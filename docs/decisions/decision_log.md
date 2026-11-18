@@ -2,6 +2,15 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-11-22: Stay on the Neon Free plan and watch per-branch size
+
+- **Context:** A 2026-11-18 draft proposed upgrading to Launch on the reading that the Free plan's 1 GB cap applies to the whole project (about 1.25 GB). Checks on 2026-11-22 show the cap is per branch (`branch_logical_size_limit` 1024 MB): Preview alone at 1018 MB triggered `DiskFull` on 2026-11-15, and every write since then (Week 12 close, Monday refresh, rollback drill, Week 13 close) succeeded with the branches combined above 1 GB. After the Week 13 close Production is 750.0 MB and Preview 583.4 MB.
+- **Decision:** Stay on Free. Upgrade to Launch if Production `pg_database_size` passes about 900 MB. Pruning, compaction and schema changes stay frozen until after 2026-12-13.
+- **Fallback forecast (Launch: $0.106 per CU-hour, $0.35 per GB-month storage, $0.20 per GB-month history, 10 branches included):** about $2 to $3 a month (about $25 to $35 a year). The Free plan's flat $10 a month "Increase your limits" add-on costs more at this usage.
+- **Risk:** Growth is about 90 MB per release per branch, so Production reaches about 930 MB after the two remaining closes (2026-11-29, 2026-12-13) and more if Monday refreshes also publish. Check after each close.
+- **Impact:** No code or schema change. The downgrade test under backlog package B4 applies only if an upgrade happens.
+- **Source:** session log `session_logs/2026-11-22/01-neon-storage-review.md`.
+
 ## 2026-11-17: Adopt four display-only ideas from the JP+ site review
 
 - **Context:** Owner-requested review of jpplusratings.com against Stratum Production on Week 12.

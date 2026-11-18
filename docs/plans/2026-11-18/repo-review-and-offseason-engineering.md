@@ -24,7 +24,7 @@ Acceptance for the offseason engineering packages (Phase B, after 2026-12-13):
 
 - **Inspected baseline:** `dev` (`origin/dev`) at `aae08563`; `origin/main` at `a7d03f2d` (`Merge pull request #39 from connorkitchings/dev`, merging `1036c7e1`). Week 12 is active on Production and Preview (`0a435fd6f2499457f26d7deb`, 66 of 66 games predicted and lined).
 - **In-season risk constraint:** `weekly-season-update.yml` checks out `ref: dev` and automatically activates Production when its gates pass. Only three closes remain in the 2026 regular season (Sun 2026-11-22 Week 12→13, Sun 2026-11-29 Week 13→14, and Sun 2026-12-13 Week 15 final close). Any in-season edit to `scripts/ops/weekly_automation.py`, `scripts/pipeline/`, `src/cks_picks_cfb/season/`, or `src/cks_picks_cfb/forecast/` carries live rollover risk and is deferred to post-2026-12-13 unless required by an emergency stop.
-- **Neon constraint:** Owner decision 2026-11-18: no Neon pruning, compaction or schema changes during the remaining 3–4 weeks of the 2026 season.
+- **Neon constraint:** Owner decision 2026-11-18: no Neon pruning, compaction or schema changes during the remaining 3–4 weeks of the 2026 season. The Neon project stays on the Free plan (1024 MB cap per branch) with a size watch and a Launch upgrade if Production passes about 900 MB (decision 2026-11-22); in-database pruning, compaction and schema changes stay frozen until after 2026-12-13.
 
 ---
 
