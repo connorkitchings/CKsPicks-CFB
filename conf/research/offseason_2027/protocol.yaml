@@ -6,7 +6,10 @@
 # a numeric threshold. Amendments 3, 5, 6, 8 and 11 were applied the same day.
 # Amendment 2 (2026-11-19) records the paired-interval method; no threshold changes.
 protocol_id: offseason_2027_v1
-comparison_models: [frozen_v5, v5-common]
+# Amendment 1 (2026-11-24): comparator is Operational V5; frozen_v5 is retained as the
+# Historical V5 reproducibility reference.
+comparison_models: [operational_v5, v5-common]
+reference_models: {reproducibility: frozen_v5, historical_comparator: closed_v6}
 # Fitting data may include 2015-2019 and 2021-2025; 2020 is always excluded.
 development_seasons: [2015, 2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024, 2025]
 headline_seasons: [2022, 2023, 2024, 2025]
@@ -49,3 +52,9 @@ adoption:
   early_weeks_not_worse_than_v5: [0, 1, 2, 3, 4]
 market_reporting: after_football_priorities_frozen   # amendment 5
 offset_rule_2027: serving_offsets_if_available_before_kickoff_else_zero_for_both_arms   # amendment 11, provisional
+# Amendments 12 to 17 (2026-11-24): each adds a requirement; no threshold changes.
+power_disclosure: {sigma_declared_before_run: true, mde_declared_before_run: true}
+families: {declare_before_run: true, report: [spa, mcs], common_resample_indices: true, negative_control_required: true}
+holdout_finalists: {max_per_target: 3, multiplicity: holm}
+sensitivity_intervals: [game_level, team_clustered_totals]
+ledger: {required: true, fields: [run_id, commit, protocol_hash, family, arm, look_count]}

@@ -1,6 +1,6 @@
 # V6 research program
 
-**Status:** Proposed, non-authoritative until the owner approves it. Documentation only: no code, model, configuration, data or production change is authorized by this page.
+**Status:** Owner decisions recorded 2026-11-24 (Section 9); the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
 **Created:** 2026-11-24
 **Scope:** one reviewed approach for post-season model work, which starts after the 2026-12-13 final close ([direction memo, 2026-11-14](direction-2026-11-14.md)). It covers the research tracks, the experiments, how statistical significance is judged, and how correlation is kept apart from causation.
 
@@ -172,14 +172,14 @@ Score 2026 once with Holm across the finalists; refit through 2026; then post-fr
 | Frozen P3 | Comparator in every family; forward test in 2027 |
 | Backlog section B items (priors, venue, garbage-time rule, offense-evidence input) | Phase 2 and F1/F2 arms; venue stays closed per step 4D |
 
-## 9. Open owner decisions
+## 9. Owner decisions (2026-11-24)
 
-1. Amendment 1 (the comparator). Recommendation: Operational V5, with Historical V5 as the reproducibility reference.
-2. The Week 7 cutoff violation: which remedy the holdout export uses.
-3. The R4 scoring rule.
-4. Whether the blending family counts as "V6".
-5. The finalist cap (this page proposes 3 per target).
-6. Whether to apply the drafted protocol amendments 12 to 17 ([protocol file](../plans/2026-11-12/02-offseason-research-protocol.md), "Proposed amendments 12 to 17").
+1. **Comparator (amendment 1):** Operational V5. Applied in the protocol.
+2. **Week 7 cutoff violation:** reset the Week 7 market quotes only, using the latest earlier quotes that meet each game's cutoff; stale lines are acceptable and missing coverage stays missing. Week 7 stays in the export. Recorded in the [holdout contract](../plans/2026-11-12/05-holdout-replay-readiness.md).
+3. **R4 scoring rule:** approved as the next-model rule, with the quarter-line check; a contract is still needed to implement it and re-derive the 2025 terminal table and priors. Recorded in the [score attribution investigation](../modeling/score_attribution_investigation_2026.md).
+4. **Amendments 12 to 17:** all six applied, in the protocol and `protocol.yaml`.
+5. **Finalist cap:** 3 per target, with Holm correction.
+6. **Blending family:** counts as V6. The owner expects a new architecture will probably still be needed but does not require one; the Phase 4 checkpoint therefore reports blend results and architecture results separately.
 
 ## 10. Sources
 

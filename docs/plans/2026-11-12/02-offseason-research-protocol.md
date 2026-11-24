@@ -79,7 +79,7 @@ Source: [V5 baseline audit and model analysis framework](../2026-11-14/01-v5-bas
 
 ## Proposed amendments 12 to 17 (drafted 2026-11-24, not applied)
 
-Source: [V6 research program](../../planning/v6-research-program.md). Each needs a dated entry in this file and in `conf/research/offseason_2027/protocol.yaml` on separate owner approval; `protocol.yaml` is unchanged. Each amendment adds a requirement and none relaxes a threshold. YAML shown is the proposed diff only.
+Source: [V6 research program](../../planning/v6-research-program.md). Applied on 2026-11-24 in the entry at the end of this file, with the matching `conf/research/offseason_2027/protocol.yaml` change. Each amendment adds a requirement and none relaxes a threshold. YAML shown is the proposed diff only.
 
 - **12. Sigma and minimum detectable effect.**
   - Previous: sigma was measured after the fact in the survey.
@@ -111,3 +111,11 @@ Source: [V6 research program](../../planning/v6-research-program.md). Each needs
   - Proposed: every scoring run is logged with run ID, commit, protocol hash, family, arm and cumulative look count, and each reported result states its look count.
   - Why it loosens nothing: it adds reporting and does not change any threshold.
   - YAML: `ledger: {required: true, fields: [run_id, commit, protocol_hash, family, arm, look_count]}`
+
+### Amendment 2026-11-24 (owner approved amendment 1 of the baseline audit contract and amendments 12 to 17)
+
+Source: [V6 research program](../../planning/v6-research-program.md) and the audit's proposed amendment 1. Each item is previous state, revised state. No numeric threshold changes.
+
+- **1. Comparator.** Previous: "frozen V5". Revised: the comparator is **Operational V5**; Historical V5 stays as the reproducibility reference and Closed V6 as a historical comparator; `v5-common` is unchanged. The audit notes this is not uniformly stricter (the repaired model is better pooled but worse at some stages).
+- **12 to 17.** Applied as drafted in the section above ("Proposed amendments 12 to 17"), with this addition to 14: the finalist cap is **3 per target** (owner confirmed 2026-11-24). Finalists exclude B1s, B3 and P1 to P4 (their 2026 weeks 0 to 6 were scored on 2026-11-15) and P3 keeps its 2027 forward test.
+- **Mirror:** `protocol.yaml` records these keys.

@@ -58,3 +58,10 @@ Approval and resume gate: on 2026-11-18 the owner approved **Phase 1 (Tasks 1 an
 - Before Task 4, resolve Week 7 explicitly in this contract. Retain the original manifest and hashes as replay provenance. For a forecast-time market view, require each quote to meet its game's applicable cutoff and leave Week 7 market coverage missing unless earlier quotes with proven identity and timestamps are recovered. Verify football-input timing independently. Add a real-manifest regression test before rerunning the final export twice and recording its hash.
 
 Related: [near-kickoff line capture](01-near-kickoff-line-capture.md) (the captures included in the export), the [research protocol](02-offseason-research-protocol.md), and the [2026-11-18 repository review](../2026-11-18/repo-review-and-offseason-engineering.md).
+
+### Week 7 resolution (owner decision 2026-11-24)
+
+- **Scope:** only the Week 7 market quotes are reset. Week 7 stays in the holdout export; its football inputs and outcomes are unchanged and their timing is still verified independently, as required above.
+- **Quotes:** replace the 610 late quote rows with the latest earlier quotes that meet each game's cutoff and have proven identity and timestamps. Slightly stale lines are acceptable to the owner ("it worked already so getting slightly out of date lines isn't terrible"). Where no such quote can be recovered, Week 7 market coverage for that game stays missing; no late quote is relabelled or backdated.
+- **Provenance:** the original `w7_v1` manifest and its hashes are retained as replay provenance. Whether the exporter's `captured_at` guard needs a new manifest is an implementation question for Task 4, with a real-manifest regression test and two identical export runs, per the paragraph above.
+- **Market use:** unchanged. Quotes feed only post-freeze (L2) monitoring, never selection.
