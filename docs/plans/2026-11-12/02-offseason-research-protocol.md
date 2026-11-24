@@ -76,3 +76,38 @@ Source: [V5 baseline audit and model analysis framework](../2026-11-14/01-v5-bas
   - **Sensitivity analysis (declared before any candidate is evaluated):** a game-level resampling interval is reported next to the block interval for every comparison. It is reported only; the adoption gate uses the block interval.
   - **Distinct from prediction intervals:** the 95% comparison interval concerns the difference in MAE between two models. The 90% interval coverage and width metrics describe each model's own predictive intervals and are unchanged.
 - **Still open:** amendment 1 (comparator).
+
+## Proposed amendments 12 to 17 (drafted 2026-11-24, not applied)
+
+Source: [V6 research program](../../planning/v6-research-program.md). Each needs a dated entry in this file and in `conf/research/offseason_2027/protocol.yaml` on separate owner approval; `protocol.yaml` is unchanged. Each amendment adds a requirement and none relaxes a threshold. YAML shown is the proposed diff only.
+
+- **12. Sigma and minimum detectable effect.**
+  - Previous: sigma was measured after the fact in the survey.
+  - Proposed: before every candidate run, measure sigma against the comparator on the selection seasons and record the minimum detectable effect in the run's contract. If the declared gain bar is below the minimum detectable effect, the contract says so and the result is reported as exploratory.
+  - Why it loosens nothing: the 0.20 gain bar and the 95% interval are unchanged; this only adds disclosure.
+  - YAML: `power_disclosure: {sigma_declared_before_run: true, mde_declared_before_run: true}`
+- **13. Declared families.**
+  - Previous: amendment 3 froze families and the finalist rule in general terms.
+  - Proposed: each family lists its arms (bounded), the predicted locus of each arm's gain, and its minimum detectable effect before any run. Each family reports a Hansen SPA result (or Model Confidence Set where the question is "which are indistinguishable") with common resample indices across arms.
+  - Why it loosens nothing: it adds a family-level test on top of the per-candidate gate.
+  - YAML: `families: {declare_before_run: true, report: [spa, mcs], common_resample_indices: true}`
+- **14. 2026 finalist cap.**
+  - Previous: amendment 4 (folded into 7) restricts 2026 scoring to a candidate or a bounded pre-declared set, with no number.
+  - Proposed: at most 3 frozen finalists per target are scored on 2026, once, with a Holm correction across them.
+  - Why it loosens nothing: it makes the bound explicit and adds a multiplicity correction.
+  - YAML: `holdout_finalists: {max_per_target: 3, multiplicity: holm}`
+- **15. Team-clustered sensitivity interval.**
+  - Previous: only a game-level sensitivity interval is reported (amendment 2).
+  - Proposed: total-MAE comparisons also report a team-clustered interval. It is a sensitivity report; the gate stays the season-week block interval.
+  - Why it loosens nothing: no gate changes. This closes the survey's open question.
+  - YAML: `paired_interval.sensitivity_reported: [game_level, team_clustered_totals]`
+- **16. Negative-control arm.**
+  - Previous: none.
+  - Proposed: each family includes one negative-control arm (shuffled within-season evidence or a placebo input) run through the same procedure, and reports how often it clears the gate.
+  - Why it loosens nothing: it adds a calibration check; a family whose negative control clears the gate is not adoptable on that result.
+  - YAML: `families.negative_control_required: true`
+- **17. Experiment ledger and look count.**
+  - Previous: amendment 3 notes that a ledger records looks.
+  - Proposed: every scoring run is logged with run ID, commit, protocol hash, family, arm and cumulative look count, and each reported result states its look count.
+  - Why it loosens nothing: it adds reporting and does not change any threshold.
+  - YAML: `ledger: {required: true, fields: [run_id, commit, protocol_hash, family, arm, look_count]}`

@@ -44,6 +44,7 @@ Chosen only after section A shows where the error is; the likely areas are:
 - Measurement refinements: the garbage-time rule for the Net success rate (the analysis in `session_logs/2026-11-09/06-nsr-keep-garbage-time-impl.md` points to a flat margin cut of about 24 points; the owner kept the current rule for 2026, so this is a candidate for the next model version, which needs a stored column and a release), turnover margin, and the historical EPA replacement.
 - Offense-evidence input: whether adjusted yards per play (or EPA per play) predicts future scoring better than adjusted points per possession, per the [adjusted YPP predictive diagnostic](../plans/2026-11-19/adjusted-ypp-predictive-diagnostic.md) (Draft); the display side is [specified here](../plans/2026-11-19/yards-per-play-display.md).
 - Rating-system structure questions raised by the audit, once its original-artifact verification can be completed.
+- Sequencing for all of the above: the [V6 research program](v6-research-program.md) (proposed; families, evidence standard, phases).
 - Background reading, no commitment: the [V6 methodology survey](../research/v6-methodology-survey-2026-11.md) (rating systems, totals structure, evaluation decisions, input feasibility).
 
 ## C. 2027 rollover readiness

@@ -5,6 +5,8 @@
 **Scope:** Alternative 3-track V6 modeling strategy for post-2026-12-13 offseason research. No code, model, schema, or production changes are authorized by this document.  
 **Related:** [V6 methodology survey](v6-methodology-survey-2026-11.md) · [Offseason research protocol](../plans/2026-11-12/02-offseason-research-protocol.md) · [V5 baseline audit](../plans/2026-11-14/01-v5-baseline-audit-and-analysis-framework.md) · [Ratings laboratory v1](ratings-lab-v1.md)
 
+**Program:** sequenced with the other V6 work in the [V6 research program](../planning/v6-research-program.md) (proposed).
+
 ---
 
 ## Purpose and Framing
