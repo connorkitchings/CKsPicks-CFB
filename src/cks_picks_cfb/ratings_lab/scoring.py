@@ -205,7 +205,9 @@ def dyadic_team_se(diff, team_home, team_away) -> dict:
     floor = float((e**2).sum()) / n**2
     if not np.isfinite(v) or v < 0:
         raise ValueError(f"dyadic_team_se: invalid variance {v}")
-    floored = v < floor
+    # With no shared teams v equals the floor in exact arithmetic; the relative
+    # tolerance keeps summation-order round-off from setting the flag.
+    floored = v < floor * (1.0 - 1e-9)
     se = float(np.sqrt(floor if floored else v))
     mean = float(diff.mean())
     return {

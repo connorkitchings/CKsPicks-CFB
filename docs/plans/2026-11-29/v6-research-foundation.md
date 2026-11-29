@@ -141,3 +141,4 @@ Log: `session_logs/2026-11-29/06-v6-research-foundation.md`. Previous approach i
 6. **Stage manifests** land under `ratings-lab/v1/runs/<identity>/` (fixed by `publish_stage`); data objects stay under `v6-foundation/`.
 7. **Quarantine reasons:** captured `population == "unresolved"` gives `classification_unresolved`. The builders use one reason per game, first match wins, and the certified final is the `game_outcomes` points. `plays_missing_overtime` fires when an overtime game's plays top out below period 5. A team missing from the season crosswalk quarantines the game.
 8. The optional `scripts/research/README.md` entry was not added.
+9. **Dyadic floor flag:** the floor comparison uses a relative tolerance (`v < floor × (1 − 1e-9)`). With no shared teams `V` equals the floor in exact arithmetic, and summation-order round-off set the flag on the CI runner. The floor value and the SE are unchanged to within round-off.
