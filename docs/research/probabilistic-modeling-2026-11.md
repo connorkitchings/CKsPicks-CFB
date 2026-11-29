@@ -191,6 +191,8 @@ Paired per-game differences, scored seasons 2023 to 2025, FBS-vs-FBS. Block resa
 
 Reading: per-game paired SDs for the probability scores are small when only sigma changes (0.03 log loss) and large when mu changes (0.40). The binned sigma slightly worsens log loss and Brier and slightly improves CRPS, all inside the MDE. Heteroscedasticity exists (P2) but this simple binned form does not convert it into a detectable gain on 2023 to 2025. Block standard errors are 1.0 to 1.3 times the game-level ones, so a game-level interval would be a little too narrow.
 
+**Erratum (2026-11-29).** The projected MDEs above scaled the block standard error by `sqrt(2998/2264)`; the correct projection from n = 2,264 to N = 2,998 is `sqrt(2264/2998)`, so every projected MDE is smaller by a factor of about 0.755. Corrected P6(b) values: log loss 0.0017 (was 0.0023), Brier 0.0006 (was 0.0008), CRPS 0.0167 (was 0.0221). The observed means, intervals and the locked Amendment 18 floors (0.0025 log loss, 0.025 CRPS) are unchanged; the floors sit further above the detectable size than first reported. See [V6 probabilistic readiness](../planning/v6-probabilistic-readiness-2026-11-29.md).
+
 **Population note.** The scored n for these probes is 2,264 because 2022 only trains. Every MDE is quoted at n = 2,998 for comparison with the survey table; the survey's 3,483-game MDEs are for MAE only and are not comparable to probability scores.
 
 ## 6. Data inventory and gaps
