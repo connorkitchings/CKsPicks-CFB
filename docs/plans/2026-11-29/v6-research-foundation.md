@@ -1,6 +1,6 @@
 # V6 research foundation: scoring, ledger, forecast parent, overtime facts and classification
 
-- **Status:** In Progress
+- **Status:** Implemented
 - **Created:** 2026-11-29
 - **Planner:** Sol
 - **Approval source:** Owner approved in the 2026-11-29 planning session, including two design choices: one immutable ledger object per look, and a dyadic-robust team-clustered SE.
@@ -128,3 +128,16 @@ The schema is `forecast_parent_v1`: one row per `(season, week, game_id)`.
 ## Handoff/amendments
 
 The owner approved this session; implementation starts in a fresh Terra task with the repository-local implement-plan skill and this exact path. No entry gate blocks it before 2026-12-13, because all of it is read-only lab work. Downstream work is out of scope: the earlier-fold V5 export needs its own F5 amendment, and the G1 matrices and the F5 construction code come later. A mechanical amendment (a naming, file-split or fixture detail) may proceed if recorded here with its reason, previous approach, revised approach and impact. Changes to metric definitions, the parity targets, the ledger fields or hashing, the schema fields, quarantine rules or the data boundary return to Sol.
+
+### Implementation amendments (2026-11-29, mechanical; no design change)
+
+Log: [`session_logs/2026-11-29/06-v6-research-foundation.md`](../../../session_logs/2026-11-29/06-v6-research-foundation.md). Previous approach is the contract text above; each revision only fixes a detail the text left open.
+
+1. **`integer_crps`:** the sum runs over thresholds `k = min … max−1`, plus `|y − nearest edge|` outside the support. This is the only reading that gives `|y − k0|` for a point mass. `y` must be an integer; a brute-force test checks it. Impact: none.
+2. **`block_index_matrix`** returns a frozen `BlockIndex(blocks, matrix)` so `block_bootstrap` can reject a different block set. `equal_tail_interval` is split into a Gaussian and an integer-PMF function, and `within_season_permutation` permutes the named columns jointly. Impact: naming only.
+3. **Ledger:** functions take an injected `ResearchStorage` and a protocol-bytes reader that defaults to `git show`; no CLI. `protocol_hash` is verified at `append` only, not on read. Impact: none.
+4. **Forecast parent:** row `input_sha256` equals `sha256(canonical_json(manifest.input_sha256))`; `fcs_mean_term_applied` is an integer count (1 applied, 0 suppressed with reason); the team-reversal defect is caught by `verify_completed_counts`, which also checks home/away IDs; `rows_sha256` uses ISO-8601 UTC strings and null for NaN; 2026 is refused in addition to `FORBIDDEN_SEASONS` (2020). Impact: none.
+5. **Parity test** pins the probe SHA-256 as a constant rather than parsing the log.
+6. **Stage manifests** land under `ratings-lab/v1/runs/<identity>/` (fixed by `publish_stage`); data objects stay under `v6-foundation/`.
+7. **Quarantine reasons:** captured `population == "unresolved"` gives `classification_unresolved`. The builders use one reason per game, first match wins, and the certified final is the `game_outcomes` points. `plays_missing_overtime` fires when an overtime game's plays top out below period 5. A team missing from the season crosswalk quarantines the game.
+8. The optional `scripts/research/README.md` entry was not added.
