@@ -1,11 +1,11 @@
 # V6 research foundation: scoring, ledger, forecast parent, overtime facts and classification
 
-- **Status:** Approved
+- **Status:** In Progress
 - **Created:** 2026-11-29
 - **Planner:** Sol
 - **Approval source:** Owner approved in the 2026-11-29 planning session, including two design choices: one immutable ledger object per look, and a dyadic-robust team-clustered SE.
 - **Baseline:** Local `dev` at `d21ac882`. [Readiness review](../../planning/v6-probabilistic-readiness-2026-11-29.md) (Tier 1 items 2–4, Tier 2 items 6–7, Section 6), [F5 contract](f5-predictive-distributions.md), [G1 contract](g1-postgame-win-expectancy.md), [protocol](../2026-11-12/02-offseason-research-protocol.md) and `conf/research/offseason_2027/protocol.yaml`.
-- **Implementation log:** `session_logs/YYYY-MM-DD/NN-v6-research-foundation.md` on the execution date.
+- **Implementation log:** `session_logs/2026-11-29/06-v6-research-foundation.md`.
 - **Commit policy:** Separate local planning commit. Terra commits locally on `dev` as tasks complete. Do not push while a weekly run is in progress or before `dev` is reconciled with `origin/dev`.
 
 ## Goal and acceptance
