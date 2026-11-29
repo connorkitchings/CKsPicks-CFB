@@ -1,6 +1,6 @@
 # V6 research program
 
-**Status:** Owner decisions recorded 2026-11-24 (Section 9); the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
+**Status:** Owner decisions recorded 2026-11-24 (Section 9); family F5 and diagnostic G1 added 2026-11-29, with open owner decisions in Section 10; the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
 **Created:** 2026-11-24
 **Scope:** one reviewed approach for post-season model work, which starts after the 2026-12-13 final close ([direction memo, 2026-11-14](direction-2026-11-14.md)). It covers the research tracks, the experiments, how statistical significance is judged, and how correlation is kept apart from causation.
 
@@ -14,6 +14,7 @@ Sources this program joins:
 - [V6 methodology survey](../research/v6-methodology-survey-2026-11.md): public rating systems, measured power, data feasibility.
 - [V6 alternative research tracks](../research/v6-alternative-tracks-2026-11.md): Track 1 (joint solver), Track 2 (combined efficiency signal), Track 3 (totals from pace and efficiency).
 - Draft diagnostics from 2026-11-19: [adjusted YPP](../plans/2026-11-19/adjusted-ypp-predictive-diagnostic.md), [pooled team-score totals](../plans/2026-11-19/pooled-team-score-totals-diagnostic.md), the [totals drive sample](../modeling/offseason_totals_drive_sample.md), and the forecast-weather pilot in the [two-week preparation plan](../plans/2026-11-19/model-head-start.md).
+- [Probabilistic modeling research (2026-11-29)](../research/probabilistic-modeling-2026-11.md): win-probability and score-distribution methods, probes P1 to P6, and the source list for F5 and G1.
 - [Offseason research protocol](../plans/2026-11-12/02-offseason-research-protocol.md) and `conf/research/offseason_2027/protocol.yaml`: the approved gates.
 
 Standing guardrails (owner, 2026-11-19): football-only inputs (policy label L1), 2020 excluded everywhere, postseason excluded from training, calibration and scoring, 2026 reserved for one-shot confirmation.
@@ -145,10 +146,22 @@ Output is a ranked list of measurement inputs. No adoption follows from this pha
 
 Each family is declared with bounded arms, predicted locus and minimum detectable effect before any run.
 
-- **F1, solver:** Track 1 arms T1-A, T1-B and T1-C. Add separate `lam_off` and `lam_def` values (the design already has both but does not say they should differ), decay tuned on predictive likelihood, and a dynamic variant with two variance components.
+- **F1, solver:** Track 1 arms T1-A, T1-B and T1-C. Add separate `lam_off` and `lam_def` values (the design already has both but does not say they should differ), decay tuned on predictive likelihood, and a dynamic variant with two variance components. **Stretch arm (offline only):** a full Bayesian state-space rating model (PyMC, NumPyro or Stan) with posterior rating uncertainty. It needs a measured compute budget on the real data before it is scoped; no runtime was found in the literature ([probabilistic modeling research](../research/probabilistic-modeling-2026-11.md), Sections 4.6 and 7).
 - **F2, measurement:** Track 2. The arms come from Phase 2's ranking, not a fixed list, and add arms for turnover-luck neutralization and soft garbage-time weighting.
-- **F3, totals:** runs in parallel with F1 and F2, not after them. Start with the pooled team-score diagnostic already drafted, which closes the structure question cheaply. Then the Track 3 ladder T3-A to T3-D, with the KenPom-style multiplicative form as a named arm.
-- **F4, blending and calibration:** an equal-weight blend of V5 or P3 with the F1/F2 winner, then a weight fitted on earlier seasons only. Also a variance model in which uncertainty grows with rating gap and stage. Low sigma means this family is the most likely to clear the gate.
+- **F3, totals:** runs in parallel with F1 and F2, not after them. Start with the pooled team-score diagnostic already drafted, which closes the structure question cheaply. Then the Track 3 ladder T3-A to T3-D, with the KenPom-style multiplicative form as a named arm. **Deliverable owned here: the joint team-score distribution** (the pooled team-score track), which should allow regime-dependent covariance (probe P4: home and away errors are nearly uncorrelated overall, but margin and total errors couple when the predicted gap is large, and in overtime). F5 consumes this distribution and does not own it.
+- **F4, blending:** an equal-weight blend of V5 or P3 with the F1/F2 winner, then a weight fitted on earlier seasons only. Low sigma means this family is the most likely to clear the gate. The variance model that was here (uncertainty growing with rating gap and stage) moved to F5-B, so F4 now holds only blending.
+- **F5, probabilistic layer** on a fixed `mu` from the F1 to F4 winner (or Operational V5 if none is adopted). F5 changes the predictive distribution and leaves margin and total MAE unchanged by construction. The evidence base is the [probabilistic modeling research](../research/probabilistic-modeling-2026-11.md); the MDEs below come from its probe P6(b) (fixed V5 `mu`, constant sigma against a stage-and-gap-binned sigma, FBS-vs-FBS, scored 2023 to 2025, n = 2,264, quoted at n = 2,998).
+
+  | Arm | What it does | Predicted locus | MDE slot (log loss / Brier / CRPS) |
+  |---|---|---|---|
+  | F5-A | `Phi(mu/sigma)` baseline with the stored rolling-origin sigma | Reference: log loss 0.561, slope 1.06, 90% coverage 92.4% | n/a (comparator) |
+  | F5-B | Heteroscedastic sigma (moved from F4): early stages, large predicted gaps, FCS involvement | Stages 0 to 2 (residual SD about 19 against 16 later) and FCS-involved games | 0.0023 / 0.0008 / 0.022. The simple binned form measured -0.0005 / -0.0002 / +0.016, inside the MDE |
+  | F5-D | Discrete margin distribution and key numbers by simulation | Margins within 3 points (observed 17.5% against 12.4% under the Gaussian) | Slot to be set from a P6-style run on the discrete model before it runs |
+  | F5-E | Posterior-predictive simulation of rating variance, with the D10 double-counting guard (the empirical outcome variance already contains rating uncertainty) | Early stages, where rating variance is largest | Slot to be set from a P6-style run before it runs |
+  | F5-R | Out-of-sample win-probability recalibration (Platt or temperature, fit on earlier seasons) | Mid-range probabilities (middle deciles) | Measured out of sample: Platt 0.0005 worse on log loss and 0.0001 better on Brier; temperature 0.0013 worse on log loss |
+
+  F5-C is intentionally unused: the joint team-score distribution moved to F3. Every F5 candidate must also pass non-regression on margin and total MAE (unchanged by construction) and keep 90% coverage in 0.87 to 0.93. The proposed new targets and gates are in protocol amendment 18 (drafted, not applied).
+- **G1, postgame win expectancy (deserved-win probability):** a box-score model fit strictly on prior seasons (point-in-time), run first as a **diagnostic**. Its benchmark is the CFBD postgame win probability (log loss 0.24 to 0.29, accuracy 87 to 90%, 2022 to 2025, all completed games), whose spread use is unclear, so it is a diagnostic benchmark and never an input. Any use as a rating input goes through the F2 turnover-luck arm under the same leakage guard.
 
 ### Phase 4: checkpoint
 
@@ -169,6 +182,12 @@ Score 2026 once with Holm across the finalists; refit through 2026; then post-fr
 | Track 1 | F1 |
 | Track 2 | F2 |
 | Track 3 | F3 |
+| Joint team-score distribution (pooled team-score track) | F3 deliverable; F5 consumes it |
+| Heteroscedastic sigma (was in F4) | F5-B |
+| Probabilistic layer: baseline, discrete margin, posterior-predictive simulation, recalibration | F5-A, F5-D, F5-E, F5-R (F5-C unused) |
+| Full Bayesian state-space rating model | F1 offline stretch arm |
+| Postgame win expectancy | G1, diagnostic first; rating input only through the F2 turnover-luck arm |
+| In-game win probability | Not in this program; deferred in the [backlog](offseason-2027-backlog.md) |
 | Frozen P3 | Comparator in every family; forward test in 2027 |
 | Backlog section B items (priors, venue, garbage-time rule, offense-evidence input) | Phase 2 and F1/F2 arms; venue stays closed per step 4D |
 
@@ -181,7 +200,17 @@ Score 2026 once with Holm across the finalists; refit through 2026; then post-fr
 5. **Finalist cap:** 3 per target, with Holm correction.
 6. **Blending family:** counts as V6. The owner expects a new architecture will probably still be needed but does not require one; the Phase 4 checkpoint therefore reports blend results and architecture results separately.
 
-## 10. Sources
+## 10. Open owner decisions (2026-11-29, probabilistic modeling research)
+
+1. **Amendment 18 (new targets `win_prob` and `predictive_distribution`):** apply, change or drop. It is drafted in the [protocol](../plans/2026-11-12/02-offseason-research-protocol.md); `protocol.yaml` is untouched.
+2. **2026 holdout multiplicity for the new targets:** a separate Holm family (at most 3 finalists, which raises the total number of 2026 looks) or sharing the existing family.
+3. **Recalibration-slope band:** the drafted band (0.85 to 1.15) is set around the measured baseline of 1.06 (probe P1); confirm or tighten it before any F5 run.
+4. **FCS-involved games:** headline probabilities on FBS-vs-FBS only (as for MAE), or give FCS-involved games their own sigma (probe P1: their pooled-sigma probabilities are worse than a constant forecast).
+5. **Order of work:** whether F5 waits for the F1 to F4 winner or runs on Operational V5 `mu` first. F5 changes no point forecast, so running it first is cheap, but it uses a look on 2022 to 2025.
+6. **Postgame win expectancy (G1):** approve diagnostic-only first. The CFBD postgame probability's spread use is unclear, and its 2025 accuracy (90.3%) differs from earlier seasons (87%), so its provenance needs checking before anything relies on it.
+7. **In-game win probability:** confirm it stays deferred to the backlog.
+
+## 11. Sources
 
 Source documents are linked in Section 1. External references below were gathered while planning on 2026-11-24 and were **not re-fetched** when this page was written; verify before citing outside the project. Tier tags: see Section 4. Anything not already in the survey's source list is tagged `[S]`.
 

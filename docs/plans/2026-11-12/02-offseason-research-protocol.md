@@ -119,3 +119,20 @@ Source: [V6 research program](../../planning/v6-research-program.md) and the aud
 - **1. Comparator.** Previous: "frozen V5". Revised: the comparator is **Operational V5**; Historical V5 stays as the reproducibility reference and Closed V6 as a historical comparator; `v5-common` is unchanged. The audit notes this is not uniformly stricter (the repaired model is better pooled but worse at some stages).
 - **12 to 17.** Applied as drafted in the section above ("Proposed amendments 12 to 17"), with this addition to 14: the finalist cap is **3 per target** (owner confirmed 2026-11-24). Finalists exclude B1s, B3 and P1 to P4 (their 2026 weeks 0 to 6 were scored on 2026-11-15) and P3 keeps its 2027 forward test.
 - **Mirror:** `protocol.yaml` records these keys.
+
+## Proposed amendment 18: probabilistic targets (drafted 2026-11-29, not applied)
+
+Source: [probabilistic modeling research](../../research/probabilistic-modeling-2026-11.md) and the [V6 research program](../../planning/v6-research-program.md), family F5. `protocol.yaml` is not changed by this entry. Existing margin and total MAE gates are unchanged, so nothing is loosened.
+
+- **18. New targets `win_prob` and `predictive_distribution`.**
+  - Previous: every gate is MAE on the margin and total. Gaussian CRPS, the calibration slope and 90% coverage are diagnostics only.
+  - Proposed: add two targets, scored on the home-win outcome and on the predictive distribution of the margin. F5 candidates must also pass non-regression on margin and total MAE, which they leave fixed by construction.
+  - Primary metrics: log loss on the home-win outcome (`win_prob`); CRPS, or the ranked probability score over the margin (`predictive_distribution`). Brier is reported alongside.
+  - Bounds: the logistic recalibration slope (outcome on `logit(p)`) must lie within a declared band, set from the P1 baseline before any F5 run (measured baseline 1.06 on FBS-vs-FBS games, 2023 to 2025, n = 2,264, so a provisional band of 0.85 to 1.15 is proposed); 90% interval coverage stays within the existing 0.87 to 0.93.
+  - Population: regular-season FBS-vs-FBS games, with FCS-involved games reported separately, as for amendment 8. Comparator: Operational V5 with its stored sigma.
+  - Resampling: season-week block bootstrap, two-sided 95% (primary), with game-level and team-clustered sensitivity, as in amendments 2 and 15.
+  - Power disclosure (amendment 12) applies. Measured per-game paired SDs on 2023 to 2025: 0.033 (log loss) and 0.0115 (Brier) when only sigma changes, and 0.397 and 0.168 when `mu` changes. Minimum detectable effects at n = 2,998 are 0.0023 and 0.0008 for a sigma-only change, and 0.031 and 0.0135 for a `mu` change.
+  - The 2026 holdout: a **separate Holm family** is proposed for the new targets (at most 3 finalists, as in amendment 14). This raises the total number of 2026 looks, which 2026 scoring has already partly used (weeks 0 to 6, amendment 7). Whether to use a separate family or share the existing one is an **owner decision**.
+  - Inputs stay L1: market lines are never an input. P(cover) and P(over) against lines remain post-forecast L2 views only.
+  - Why it loosens nothing: no existing threshold or population changes, and the new targets add gates without replacing any.
+  - YAML (proposed diff only): `targets: [win_prob, predictive_distribution]`; `win_prob: {primary: log_loss, calibration_slope_band: [0.85, 1.15]}`; `predictive_distribution: {primary: crps, interval_90_coverage: [0.87, 0.93]}`; `holdout_finalists_probabilistic: {max_per_target: 3, multiplicity: holm, separate_family: proposed}`
