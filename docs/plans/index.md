@@ -10,6 +10,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
+| [V6 research foundation](2026-11-29/v6-research-foundation.md) | Shared scoring module, hash-chained experiment ledger, `forecast_parent_v1` schema, overtime and regulation-margin facts, per-season FBS/FCS crosswalk | Approved. Read-only lab work; may start before the December 13 final close. |
 | [F5 predictive distributions](2026-11-29/f5-predictive-distributions.md) | Continuous scale, discrete margins and conditional posterior variance on a frozen mean | Approved. Requires the verified December 13 final close and the F1–F4 development winner freeze. |
 | [G1 postgame win expectancy](2026-11-29/g1-postgame-win-expectancy.md) | Raw-box and enriched postgame diagnostics with a CFBD benchmark | Approved. May start independently after the verified December 13 final close. |
 | [Yards per play display](2026-11-19/yards-per-play-display.md) | Display-only `ypp` and `adj_ypp` team stats (shared adjustment helper, registry entries, two web rows); not a V5 input, no change to ratings or forecasts | Approved 2026-11-19; rows appear after the next close-week release; target merge to `main` before the Sunday 2026-11-22 close. |
