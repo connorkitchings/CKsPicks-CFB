@@ -131,7 +131,7 @@ The owner approved this session; implementation starts in a fresh Terra task wit
 
 ### Implementation amendments (2026-11-29, mechanical; no design change)
 
-Log: [`session_logs/2026-11-29/06-v6-research-foundation.md`](../../../session_logs/2026-11-29/06-v6-research-foundation.md). Previous approach is the contract text above; each revision only fixes a detail the text left open.
+Log: `session_logs/2026-11-29/06-v6-research-foundation.md`. Previous approach is the contract text above; each revision only fixes a detail the text left open.
 
 1. **`integer_crps`:** the sum runs over thresholds `k = min … max−1`, plus `|y − nearest edge|` outside the support. This is the only reading that gives `|y − k0|` for a point mass. `y` must be an integer; a brute-force test checks it. Impact: none.
 2. **`block_index_matrix`** returns a frozen `BlockIndex(blocks, matrix)` so `block_bootstrap` can reject a different block set. `equal_tail_interval` is split into a Gaussian and an integer-PMF function, and `within_season_permutation` permutes the named columns jointly. Impact: naming only.
