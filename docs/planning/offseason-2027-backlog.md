@@ -79,13 +79,13 @@ Recovery backup from the 2026-10-28 worktree cleanup (owner decision 2026-11-11:
 - Automation commits made with `GITHUB_TOKEN` do not trigger CI; add an in-workflow post-commit verification step (`contracts/validation.py` + focused season/manifest pytest checks) in `weekly-season-update.yml`, and add refusal guards to legacy `Makefile` targets (`team-stats`, `matchup-data`, `prepare-week`, `promote-silver`).
 - Unused market-quotes catalog version and other small cleanups listed under Open items in the status page.
 
-## H. Deferred modeling work
-
-- **In-game win probability** (deferred 2026-11-29; see [probabilistic modeling research](../research/probabilistic-modeling-2026-11.md)). Stage 1: a historical play-state model (score difference, time remaining, down, distance, yards to goal, possession, timeouts, with a pregame-strength prior from the V5 margin forecast), fit on earlier seasons and scored on 2022 to 2025 against CFBD's per-play win probability. Stage 2: a live play-by-play feed. Stage 3: serving and UI. Data readiness (probe P5, completed regular-season games, 2022 to 2025): period, clock, down, distance, yards to goal and both scores are 100% populated; timeouts are 99.6 to 99.8% in 2022 to 2024 and 94.1% in 2025; `ppa` is about 75% populated; overtime is derivable from `period >= 5`. Out of scope until after the 2026-12-13 close and an approved contract.
-
 ## G. Site and product
 
 - Small fixes from the final site review: all closed in PR #39 (`a7d03f2d`, site v2.0.0), including the 404 theme application fix (`66ce7294`), short team names in the forecast card, and the Bye row on team schedules.
 - Web read performance ([contract](../plans/2026-10-29/01-web-read-performance.md), expanded 2026-11-18 with PostgreSQL double-referenced CTE materialization fixes in `tie-sql.ts`, `getCurrentRatings` and `prediction_grades` joins, plus lazy `/stats` chart loading).
 - [JP+ site review adoptions](../plans/2026-11-17/jpplus-review-adoptions.md): approved 2026-11-17 and deferred until after the offseason model and methods work.
 - Content and explainability. Owner decision 2026-11-11: the site is primarily an analytics site, and market comparison and bet finding are a central spoke of that analytics wheel, so betting views are part of the analytics product rather than a separate tool. Weigh model research against explainability and market-comparison content on that basis.
+
+## H. Deferred modeling work
+
+- **In-game win probability** (deferred 2026-11-29, owner confirmed deferral 2026-11-29; see [probabilistic modeling research](../research/probabilistic-modeling-2026-11.md)). Stage 1: a historical play-state model (score difference, time remaining, down, distance, yards to goal, possession, timeouts, with a pregame-strength prior from the V5 margin forecast), fit on earlier seasons and scored on 2022 to 2025 against CFBD's per-play win probability. Stage 2: a live play-by-play feed. Stage 3: serving and UI. Data readiness (probe P5, completed regular-season games, 2022 to 2025): period, clock, down, distance, yards to goal and both scores are 100% populated; timeouts are 99.6 to 99.8% in 2022 to 2024 and 94.1% in 2025; `ppa` is about 75% populated; overtime is derivable from `period >= 5`. Out of scope until after the 2026-12-13 close and an approved contract.

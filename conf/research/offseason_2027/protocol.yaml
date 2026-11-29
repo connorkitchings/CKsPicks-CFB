@@ -5,6 +5,7 @@
 # Amendments 7, 9 and 10 (2026-11-15) are recorded in the same contract; none changes
 # a numeric threshold. Amendments 3, 5, 6, 8 and 11 were applied the same day.
 # Amendment 2 (2026-11-19) records the paired-interval method; no threshold changes.
+# Amendment 18 (2026-11-29): adds probabilistic targets; margin and total gates unchanged.
 protocol_id: offseason_2027_v1
 # Amendment 1 (2026-11-24): comparator is Operational V5; frozen_v5 is retained as the
 # Historical V5 reproducibility reference.
@@ -58,3 +59,15 @@ families: {declare_before_run: true, report: [spa, mcs], common_resample_indices
 holdout_finalists: {max_per_target: 3, multiplicity: holm}
 sensitivity_intervals: [game_level, team_clustered_totals]
 ledger: {required: true, fields: [run_id, commit, protocol_hash, family, arm, look_count]}
+# Amendment 18 (2026-11-29): probabilistic targets, additive to the margin and total gates.
+probabilistic_targets: [win_prob, predictive_distribution]
+probabilistic_adoption:
+  population: fbs_vs_fbs_regular_season
+  paired_interval_excludes_zero_on_claimed_target: true
+  win_prob: {primary: log_loss, reported: [brier], gain_min: 0.0025}
+  predictive_distribution: {primary: crps, discrete_form: crps_integer_support, gain_min: 0.025}
+  calibration_slope_band: [0.85, 1.15]
+  interval_90_coverage: [0.87, 0.93]
+  margin_total_mae_non_regression: true
+probabilistic_holdout_finalists: {family: separate, max_total: 2, multiplicity: holm, excluded_arms: [f5_r]}
+fcs_win_prob_display_requires: [fcs_sigma, fcs_mean_term]

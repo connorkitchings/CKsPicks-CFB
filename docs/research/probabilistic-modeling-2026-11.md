@@ -270,3 +270,5 @@ Tags are as in the header. URLs were returned by the 2026-11-29 research agents;
 - Cox calibration `[S]`: https://calzone-docs.readthedocs.io/en/latest/notebooks/cox.html
 
 **Not read directly** (cited through secondary sources): Murphy 1973, Cox 1958, Platt 1999, Gneiting and Raftery 2007, Diebold and Mariano 1995, Stern 1991.
+
+The owner decisions are recorded in program Section 10 (2026-11-29), and amendment 18 is applied in the protocol.

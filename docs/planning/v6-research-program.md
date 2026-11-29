@@ -1,6 +1,6 @@
 # V6 research program
 
-**Status:** Owner decisions recorded 2026-11-24 (Section 9); family F5 and diagnostic G1 added 2026-11-29, with open owner decisions in Section 10; the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
+**Status:** Owner decisions recorded 2026-11-24 (Section 9); family F5 and diagnostic G1 added 2026-11-29, owner decisions on F5 recorded 2026-11-29 (Section 10); the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
 **Created:** 2026-11-24
 **Scope:** one reviewed approach for post-season model work, which starts after the 2026-12-13 final close ([direction memo, 2026-11-14](direction-2026-11-14.md)). It covers the research tracks, the experiments, how statistical significance is judged, and how correlation is kept apart from causation.
 
@@ -150,7 +150,7 @@ Each family is declared with bounded arms, predicted locus and minimum detectabl
 - **F2, measurement:** Track 2. The arms come from Phase 2's ranking, not a fixed list, and add arms for turnover-luck neutralization and soft garbage-time weighting.
 - **F3, totals:** runs in parallel with F1 and F2, not after them. Start with the pooled team-score diagnostic already drafted, which closes the structure question cheaply. Then the Track 3 ladder T3-A to T3-D, with the KenPom-style multiplicative form as a named arm. **Deliverable owned here: the joint team-score distribution** (the pooled team-score track), which should allow regime-dependent covariance (probe P4: home and away errors are nearly uncorrelated overall, but margin and total errors couple when the predicted gap is large, and in overtime). F5 consumes this distribution and does not own it.
 - **F4, blending:** an equal-weight blend of V5 or P3 with the F1/F2 winner, then a weight fitted on earlier seasons only. Low sigma means this family is the most likely to clear the gate. The variance model that was here (uncertainty growing with rating gap and stage) moved to F5-B, so F4 now holds only blending.
-- **F5, probabilistic layer** on a fixed `mu` from the F1 to F4 winner (or Operational V5 if none is adopted). F5 changes the predictive distribution and leaves margin and total MAE unchanged by construction. The evidence base is the [probabilistic modeling research](../research/probabilistic-modeling-2026-11.md); the MDEs below come from its probe P6(b) (fixed V5 `mu`, constant sigma against a stage-and-gap-binned sigma, FBS-vs-FBS, scored 2023 to 2025, n = 2,264, quoted at n = 2,998).
+- **F5, probabilistic layer** on a fixed `mu` from the F1 to F4 winner (or Operational V5 if none is adopted). F5 starts only after the F1 to F4 winner is chosen (owner, 2026-11-29). F5 changes the predictive distribution and leaves margin and total MAE unchanged by construction. The evidence base is the [probabilistic modeling research](../research/probabilistic-modeling-2026-11.md); the MDEs below come from its probe P6(b) (fixed V5 `mu`, constant sigma against a stage-and-gap-binned sigma, FBS-vs-FBS, scored 2023 to 2025, n = 2,264, quoted at n = 2,998).
 
   | Arm | What it does | Predicted locus | MDE slot (log loss / Brier / CRPS) |
   |---|---|---|---|
@@ -158,10 +158,10 @@ Each family is declared with bounded arms, predicted locus and minimum detectabl
   | F5-B | Heteroscedastic sigma (moved from F4): early stages, large predicted gaps, FCS involvement | Stages 0 to 2 (residual SD about 19 against 16 later) and FCS-involved games | 0.0023 / 0.0008 / 0.022. The simple binned form measured -0.0005 / -0.0002 / +0.016, inside the MDE |
   | F5-D | Discrete margin distribution and key numbers by simulation | Margins within 3 points (observed 17.5% against 12.4% under the Gaussian) | Slot to be set from a P6-style run on the discrete model before it runs |
   | F5-E | Posterior-predictive simulation of rating variance, with the D10 double-counting guard (the empirical outcome variance already contains rating uncertainty) | Early stages, where rating variance is largest | Slot to be set from a P6-style run before it runs |
-  | F5-R | Out-of-sample win-probability recalibration (Platt or temperature, fit on earlier seasons) | Mid-range probabilities (middle deciles) | Measured out of sample: Platt 0.0005 worse on log loss and 0.0001 better on Brier; temperature 0.0013 worse on log loss |
+  | F5-R | Out-of-sample win-probability recalibration (Platt or temperature, fit on earlier seasons) | Mid-range probabilities (middle deciles). **Measured null; not a finalist candidate** | Measured out of sample: Platt 0.0005 worse on log loss and 0.0001 better on Brier; temperature 0.0013 worse on log loss |
 
-  F5-C is intentionally unused: the joint team-score distribution moved to F3. Every F5 candidate must also pass non-regression on margin and total MAE (unchanged by construction) and keep 90% coverage in 0.87 to 0.93. The proposed new targets and gates are in protocol amendment 18 (drafted, not applied).
-- **G1, postgame win expectancy (deserved-win probability):** a box-score model fit strictly on prior seasons (point-in-time), run first as a **diagnostic**. Its benchmark is the CFBD postgame win probability (log loss 0.24 to 0.29, accuracy 87 to 90%, 2022 to 2025, all completed games), whose spread use is unclear, so it is a diagnostic benchmark and never an input. Any use as a rating input goes through the F2 turnover-luck arm under the same leakage guard.
+  F5-C is intentionally unused: the joint team-score distribution moved to F3. Every F5 candidate must also pass non-regression on margin and total MAE (unchanged by construction) and keep 90% coverage in 0.87 to 0.93. The new targets and gates are in protocol amendment 18 (applied 2026-11-29). The 2026 holdout allows at most 2 probabilistic finalists in total. Under F5-B, displaying FCS-involved win probabilities requires a separate FCS sigma and an FCS mean term first.
+- **G1, postgame win expectancy (deserved-win probability):** a box-score model fit strictly on prior seasons (point-in-time), run first as a **diagnostic**. Its benchmark is the CFBD postgame win probability (log loss 0.24 to 0.29, accuracy 87 to 90%, 2022 to 2025, all completed games), whose spread use is unclear, so it is a diagnostic benchmark and never an input (approved diagnostic-only; CFBD postgame win probability is a benchmark, never an input). Any use as a rating input goes through the F2 turnover-luck arm under the same leakage guard.
 
 ### Phase 4: checkpoint
 
@@ -169,7 +169,7 @@ The direction memo's "repair V5 or reopen the architecture" decision, taken from
 
 ### Phase 5: confirmation
 
-Score 2026 once with Holm across the finalists; refit through 2026; then post-freeze closing-line monitoring (L2) on the Weeks 12 to 15 near-kickoff captures. 2027 is the forward test, alongside P3's existing forward test.
+Score 2026 once with Holm across the finalists (the probabilistic targets form a separate Holm family of at most 2 finalists); refit through 2026; then post-freeze closing-line monitoring (L2) on the Weeks 12 to 15 near-kickoff captures. 2027 is the forward test, alongside P3's existing forward test.
 
 ## 8. How existing documents map to the phases
 
@@ -200,15 +200,17 @@ Score 2026 once with Holm across the finalists; refit through 2026; then post-fr
 5. **Finalist cap:** 3 per target, with Holm correction.
 6. **Blending family:** counts as V6. The owner expects a new architecture will probably still be needed but does not require one; the Phase 4 checkpoint therefore reports blend results and architecture results separately.
 
-## 10. Open owner decisions (2026-11-29, probabilistic modeling research)
+## 10. Owner decisions (2026-11-29)
 
-1. **Amendment 18 (new targets `win_prob` and `predictive_distribution`):** apply, change or drop. It is drafted in the [protocol](../plans/2026-11-12/02-offseason-research-protocol.md); `protocol.yaml` is untouched.
-2. **2026 holdout multiplicity for the new targets:** a separate Holm family (at most 3 finalists, which raises the total number of 2026 looks) or sharing the existing family.
-3. **Recalibration-slope band:** the drafted band (0.85 to 1.15) is set around the measured baseline of 1.06 (probe P1); confirm or tighten it before any F5 run.
-4. **FCS-involved games:** headline probabilities on FBS-vs-FBS only (as for MAE), or give FCS-involved games their own sigma (probe P1: their pooled-sigma probabilities are worse than a constant forecast).
-5. **Order of work:** whether F5 waits for the F1 to F4 winner or runs on Operational V5 `mu` first. F5 changes no point forecast, so running it first is cheap, but it uses a look on 2022 to 2025.
-6. **Postgame win expectancy (G1):** approve diagnostic-only first. The CFBD postgame probability's spread use is unclear, and its 2025 accuracy (90.3%) differs from earlier seasons (87%), so its provenance needs checking before anything relies on it.
-7. **In-game win probability:** confirm it stays deferred to the backlog.
+1. **Amendment 18 (new targets `win_prob` and `predictive_distribution`):** applied to the [protocol](../plans/2026-11-12/02-offseason-research-protocol.md) and `protocol.yaml`. Adoption needs the 95% season-week block interval to exclude zero and a point gain of at least 0.0025 log loss (`win_prob`) or 0.025 CRPS points (`predictive_distribution`), the sigma-only MDE.
+2. **2026 holdout:** a separate family with at most 2 probabilistic finalists in total across both new targets, with Holm across them. F5-R is a measured null and is not a finalist candidate; the likely finalists are continuous-stage sigma and the discrete key-number and overtime arm.
+3. **Recalibration-slope band:** 0.85 to 1.15, confirmed against the measured baseline of 1.059. A tighter band risks rejecting a calibrated model on single-season noise (about 750 games).
+4. **FCS-involved games:** FBS-vs-FBS is the headline probability population, matching MAE. Public display of FCS-involved win probabilities requires a separate FCS sigma and an FCS mean term first.
+5. **Order of work:** F5 waits for the F1 to F4 winner. The current `Phi(mu/sigma)` is already calibrated on FBS-vs-FBS, so a 2022 to 2025 selection look is not spent on it now.
+6. **Postgame win expectancy (G1):** approved as diagnostic-only first: a point-in-time box-score model benchmarked against CFBD postgame win probability. CFBD is never an input.
+7. **In-game win probability:** confirmed deferred to the backlog.
+
+Also: local `dev` stays unpushed until Sunday's weekly automation window is clear.
 
 ## 11. Sources
 

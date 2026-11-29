@@ -136,3 +136,17 @@ Source: [probabilistic modeling research](../../research/probabilistic-modeling-
   - Inputs stay L1: market lines are never an input. P(cover) and P(over) against lines remain post-forecast L2 views only.
   - Why it loosens nothing: no existing threshold or population changes, and the new targets add gates without replacing any.
   - YAML (proposed diff only): `targets: [win_prob, predictive_distribution]`; `win_prob: {primary: log_loss, calibration_slope_band: [0.85, 1.15]}`; `predictive_distribution: {primary: crps, interval_90_coverage: [0.87, 0.93]}`; `holdout_finalists_probabilistic: {max_per_target: 3, multiplicity: holm, separate_family: proposed}`
+
+### Amendment 2026-11-29 (owner approved amendment 18, refined)
+
+Source: the drafted "Proposed amendment 18" above, [probabilistic modeling research](../../research/probabilistic-modeling-2026-11.md) and the [V6 research program](../../planning/v6-research-program.md), Section 10. The draft above stays as the draft record. Each item is previous state, revised state. No existing threshold changes; this adds targets and gates.
+
+- **18. Probabilistic targets `win_prob` and `predictive_distribution`.**
+  - Previous: every gate is MAE on the margin and total; CRPS, the calibration slope and 90% coverage are diagnostics.
+  - Revised targets: `win_prob` (primary log loss; Brier reported) and `predictive_distribution` (primary CRPS; for a discrete-margin arm, CRPS over integer support, which equals the ranked probability score with unit bins). Margin and total MAE gates are unchanged, and every F5 candidate must pass margin and total MAE non-regression.
+  - **Adoption rule (refined from the draft):** the two-sided 95% season-week block interval of the paired gain must exclude zero **and** the mean gain must be at least **0.0025 log loss** (`win_prob`) or **0.025 CRPS points** (`predictive_distribution`). Why: each floor sits at the sigma-only minimum detectable effect at n = 2,998 (probe P6(b)), so it blocks only gains below the detectable size, mirroring `mae_gain_min`. Game-level and team-clustered intervals remain sensitivity reports.
+  - **Bounds:** recalibration slope within 0.85 to 1.15, set from the P1 baseline of 1.059 before any F5 run (a tighter band risks rejecting a calibrated model on single-season noise, about 750 games); 90% coverage within 0.87 to 0.93.
+  - **Population:** regular-season FBS-vs-FBS is the headline, with FCS-involved games reported separately. Displaying FCS-involved win probabilities requires a separate FCS sigma and an FCS mean term first.
+  - **2026 holdout:** a separate Holm family with at most **2 probabilistic finalists in total** across both new targets. F5-R (recalibration) is a measured null and is excluded as a finalist. This adds at most 2 looks to a holdout already partly used (amendment 7).
+  - **Timing:** set before any F5 run and before any probabilistic 2026 residual is viewed. Inputs stay L1: market lines are never an input.
+  - **Mirror:** `protocol.yaml` records these keys (additions only; `targets`, `adoption` and `holdout_finalists` are unchanged).
