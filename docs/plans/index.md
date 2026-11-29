@@ -10,6 +10,8 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
+| [F5 predictive distributions](2026-11-29/f5-predictive-distributions.md) | Continuous scale, discrete margins and conditional posterior variance on a frozen mean | Approved. Requires the verified December 13 final close and the F1–F4 development winner freeze. |
+| [G1 postgame win expectancy](2026-11-29/g1-postgame-win-expectancy.md) | Raw-box and enriched postgame diagnostics with a CFBD benchmark | Approved. May start independently after the verified December 13 final close. |
 | [Yards per play display](2026-11-19/yards-per-play-display.md) | Display-only `ypp` and `adj_ypp` team stats (shared adjustment helper, registry entries, two web rows); not a V5 input, no change to ratings or forecasts | Approved 2026-11-19; rows appear after the next close-week release; target merge to `main` before the Sunday 2026-11-22 close. |
 | [Adjusted YPP predictive diagnostic](2026-11-19/adjusted-ypp-predictive-diagnostic.md) | Read-only test of whether adjusted YPP, EPA per play or success rate predicts future scoring better than adjusted points per possession; optional single ratings-lab candidate | Draft 2026-11-19; nothing runs before the 2026-12-13 final close and an explicit owner go-ahead. |
 | [Pooled team-score totals diagnostic](2026-11-19/pooled-team-score-totals-diagnostic.md) | Narrow diagnostic of a pooled symmetric team-score and multiplicative log-link total head on existing Operational V5 states (not a repeat of steps 4C or 4D; no new inputs) | Draft 2026-11-19; nothing runs before the 2026-12-13 final close and an explicit owner go-ahead. |
