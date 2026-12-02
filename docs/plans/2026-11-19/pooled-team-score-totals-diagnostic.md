@@ -36,6 +36,36 @@ Use the Step 4C baseline logic from the pinned `c4.py`, `b5.py` and `b4.py` sour
 
 Check exact one-to-one game-key equality, total and population counts, and finite unrounded predictions. With matching SHA-256s, the pass criterion is maximum absolute difference ≤ `1e-9` points with zero relative tolerance. Record that maximum and whether it equals zero. The audit observed 0.0 in Step 4C and 2.8e-14 in a separate offline repair reproduction. A discrepancy suspends candidate scoring pending diagnosis. A baseline-only receipt consumes no candidate look.
 
+### Receipt, December 2, 2026: passed
+
+Forecast-only parity of the stored Operational V5 totals. No candidate was fitted or scored, so no candidate look was consumed.
+
+- **Command:** `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run python -m scripts.research.verify_v5_total_replay`, exit code 0. It read only the pinned local research mirror, not R2 or the data lake.
+- **Code:** run on top of documentation commit `6f13e635`, with the runner committed alongside this receipt. Runner SHA-256 `7f5e63ec3aade8d8cd6036da9e76706db77b7bbde184c0f2e47026e0f8b15f96`. Replay reference manifest SHA-256 `d2d0a4d7bfa20f19450e1eabd713172bda0f75de3fb908e11835ced9e393f89f`.
+- **Result:** maximum absolute difference **0.0** points, exactly zero, against the `1e-9` tolerance. 3,483 matched one-to-one game keys in 2022–2025, including 2,998 FBS-vs-FBS. The fitting frame had 8,520 regular-season games after the postseason exclusion, with seasons 2015, 2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024, 2025.
+- **Environment:** Python 3.12.12; numpy 2.2.6, pandas 2.3.1, pyarrow 26.0.0, scipy 1.16.1, scikit-learn 1.7.2.
+- **Runner fix before the passing run:** the first attempt stopped with a `TypeError` while applying the postseason exclusion, because `MultiIndex.isin` received a `map` object. Hash checks and the season guards had already passed, and no comparison had run. The fix passes the same keys as a list. It relaxes no check.
+
+| Verified input or recipe | SHA-256 |
+| --- | --- |
+| `source/rebuild/6a/6a-rebuild-w5-20261007-r2/forecast/feature_frame.parquet` | `7cdfcfeb4e3748124ff13d722f70f072f1968020b34f59aea83134958c6beffd` |
+| `source/artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/historical-states.parquet` | `8df690ce3d35ece3ae0bf9f68d7c6953e5907a8a7ef63f8e36fc35aa279ddaec` |
+| `output/operational-v5-historical-2026-11-14/postseason_game_ids.json` | `99f1c2a70f9d0a79013bc08e8dcff891455b23bedc9d668d8be26620cdcb41b8` |
+| `source/cfbd-2026-11-15/teams_2015.json` | `947359f00946ae40ebbacd75ce91e94eb676455bf0f596f4e398f665199990bf` |
+| `source/cfbd-2026-11-15/teams_2016.json` | `3650be057492a4e1e6721acb410e4a4639964f68327eebdf19e4c72c846de9d1` |
+| `source/cfbd-2026-11-15/teams_2017.json` | `803696fa0c78ecaaa1abced7f20e56af3f4a6a70104f6e274f2ba557f1fb42cf` |
+| `source/cfbd-2026-11-15/teams_2018.json` | `23f7c74f369d1e63fdb43dbe7b2f14e71b4438524f67bd0f43aeb8f03ba064a7` |
+| `source/cfbd-2026-11-15/teams_2019.json` | `719b72a5af0202b2ac93015c790a4f2e5b246cf52e6f89af963845ada55a160d` |
+| `source/cfbd-2026-11-15/teams_2021.json` | `c7a9c031fa99cbb296232c577b6dbfe21ae80a2c363ea97609528e59e320f720` |
+| `source/cfbd-2026-11-15/teams_2022.json` | `2272d7f19c38bf307478dda134e4621244e4a27ba382c22fc4dedcc379bd7439` |
+| `source/cfbd-2026-11-15/teams_2023.json` | `7c5f1debf95de5fe7468c1aa0221bbe20b617ec83277bb66fd0a310884863571` |
+| `source/cfbd-2026-11-15/teams_2024.json` | `889c37ab96b71c99240e113fbeff9c7b01436591059a2abcadf6d464b14598b0` |
+| `source/cfbd-2026-11-15/teams_2025.json` | `78d129eb285cc28a449dd6ea0bed158198998960b7186e78436ad3c2573114ba` |
+| `output/regular-season-benchmark-2026-11-15/predictions_operational_v5.parquet` | `5651b023a440838b0901863f7629a8ffc913945f9b1768ecb23ce12e82370da2` |
+| `scripts/step4-2026-11-15/c4.py` | `42231e6364c849a39d6bdc0af74e902d379ff6804d9f333c975561be077279ba` |
+| `scripts/step4-2026-11-15/b5.py` | `7fbd116886081794fa48e7dc95667525439c003986c4684bff706aee4900dde9` |
+| `scripts/step4-2026-11-15/b4.py` | `17f0dca4c5e747cba664fbe4132350dfa56f83388fb3e7fd3f1ac004f4f79d98` |
+
 ## Implementation and validation
 
 1. **Pin inputs.** Use the environment-selected offline research mirror. Verify the feature frame, intended-update rating states, postseason exclusions, season-specific classification and independent benchmark against the receipts in `conf/research/offseason_2027/p3_reference.json` or the implemented [foundation contract](../2026-11-29/v6-research-foundation.md). Record the hashes used. Restrict reads and fitting to 2015–2019 and 2021–2025 regular-season games. Reject duplicate keys, missing states or unknown classifications before fitting.
