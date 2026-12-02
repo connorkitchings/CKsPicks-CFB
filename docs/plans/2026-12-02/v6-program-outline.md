@@ -16,4 +16,4 @@
 
 ## Handoff
 
-The next research task executes the linked first experiment and records its result in the roadmap. Later contracts follow the evidence dependencies there. Changes to model selection, data eligibility or publication require their own review.
+The next research task executes the linked first experiment and records the full result in its contract and the decision on the roadmap. Later contracts follow the evidence dependencies there. Changes to model selection, data eligibility or publication require their own review.

@@ -15,7 +15,7 @@ Indiana ranks #5 in opponent-adjusted yards per play (YPP) but #39 in the V5 off
 
 ## Stage A: diagnostic (no model change)
 
-- **Seasons:** 2015-2019 and 2021-2025 (no 2020), point-in-time.
+- **Seasons:** 2015–2019 and 2021 for measurement screening. Use 2015 as initial history and begin earlier-season-fitted screening in 2016. Exclude 2020. Reserve 2022–2025 for subsequent game-forecast comparisons. The December 2 [signal brief](../2026-12-02/repeatable-signals-brief.md) records the revised Stage A window and overlap with increment 1.
 - **Comparison:** for each team-season and week, compare season-to-date adjusted points per possession, adjusted EPA per play, adjusted YPP and success rate on how well each predicts rest-of-season adjusted points per possession, using correlation and out-of-sample R squared.
 - **Stability:** measure week-to-week stability of points per scoring opportunity against YPP.
 - **Data:** the historical Silver play-by-play the ratings lab already reads, and the estimator from the display contract.
@@ -36,3 +36,7 @@ One ratings-lab candidate adds an adjusted-YPP-implied scoring term to the offen
 2. Before running: freeze the script and record its SHA-256 and the input hashes.
 3. Stage A is read-only against existing local research outputs; no production, schema, web or live-pipeline path is touched.
 4. No 2026 game is scored before the protocol's one-shot holdout step.
+
+## Results
+
+Pending. Record this diagnostic’s measured outcomes and artifact links here. Follow the [checkpoint workflow](../../planning/v6-checkpoints.md). The signal brief links here for the YPP result.
