@@ -2,7 +2,9 @@
 
 **Status:** Owner decisions recorded 2026-11-24 (Section 9); family F5 and diagnostic G1 added 2026-11-29, owner decisions on F5 recorded 2026-11-29 (Section 10); the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
 **Created:** 2026-11-24
-**Scope:** one reviewed approach for post-season model work, which starts after the 2026-12-13 final close ([direction memo, 2026-11-14](direction-2026-11-14.md)). It covers the research tracks, the experiments, how statistical significance is judged, and how correlation is kept apart from causation.
+**Scope:** the historical model research program under the [direction memo](direction-2026-11-14.md). It covers the research tracks, the experiments, how statistical significance is judged, and how correlation is kept apart from causation.
+
+**December 2 execution order.** The owner selected pregame team scores as the V6 goal and brought forward the historical pooled team-score diagnostic from family F3. Increment 1 can use the existing V5 states once the contract's preflight passes. The roadmap sequences later work and records dependencies. The registered adoption rules and the December 13 holdout close continue to apply. [V6 roadmap](v6-roadmap.md) · [Increment 1 contract](../plans/2026-11-19/pooled-team-score-totals-diagnostic.md)
 
 ## 1. Purpose and authority
 
@@ -13,7 +15,7 @@ Sources this program joins:
 - [V5 baseline audit and analysis framework](../plans/2026-11-14/01-v5-baseline-audit-and-analysis-framework.md): the baselines, the frozen candidate P3, and the null results for the totals head (step 4C) and the venue flag (step 4D).
 - [V6 methodology survey](../research/v6-methodology-survey-2026-11.md): public rating systems, measured power, data feasibility.
 - [V6 alternative research tracks](../research/v6-alternative-tracks-2026-11.md): Track 1 (joint solver), Track 2 (combined efficiency signal), Track 3 (totals from pace and efficiency).
-- Draft diagnostics from 2026-11-19: [adjusted YPP](../plans/2026-11-19/adjusted-ypp-predictive-diagnostic.md), [pooled team-score totals](../plans/2026-11-19/pooled-team-score-totals-diagnostic.md), the [totals drive sample](../modeling/offseason_totals_drive_sample.md), and the forecast-weather pilot in the [two-week preparation plan](../plans/2026-11-19/model-head-start.md).
+- Diagnostics first drafted on 2026-11-19: [adjusted YPP](../plans/2026-11-19/adjusted-ypp-predictive-diagnostic.md), [pooled team-score totals](../plans/2026-11-19/pooled-team-score-totals-diagnostic.md), the [totals drive sample](../modeling/offseason_totals_drive_sample.md), and the forecast-weather pilot in the [two-week preparation plan](../plans/2026-11-19/model-head-start.md).
 - [Probabilistic modeling research (2026-11-29)](../research/probabilistic-modeling-2026-11.md): win-probability and score-distribution methods, probes P1 to P6, and the source list for F5 and G1.
 - [Offseason research protocol](../plans/2026-11-12/02-offseason-research-protocol.md) and `conf/research/offseason_2027/protocol.yaml`: the approved gates.
 
@@ -176,7 +178,7 @@ Score 2026 once with Holm across the finalists (the probabilistic targets form a
 | Existing item | Place in this program |
 |---|---|
 | Adjusted YPP diagnostic (Draft) | Phase 2, Stage A (E0 to E2) |
-| Pooled team-score totals diagnostic (Draft) | Phase 3, F3, first step |
+| Pooled team-score totals diagnostic (approved December 2) | Phase 3, F3, first step |
 | Totals drive sample | Phase 2 input for finishing and opportunity; F3 inputs |
 | Forecast-weather pilot | F3, T3-D; stays modular, never blocks T3-A to T3-C |
 | Track 1 | F1 |

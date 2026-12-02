@@ -10,12 +10,11 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
-| [V6 research foundation](2026-11-29/v6-research-foundation.md) | Shared scoring module, hash-chained experiment ledger, `forecast_parent_v1` schema, overtime and regulation-margin facts, per-season FBS/FCS crosswalk | Approved. Read-only lab work; may start before the December 13 final close. |
 | [F5 predictive distributions](2026-11-29/f5-predictive-distributions.md) | Continuous scale, discrete margins and conditional posterior variance on a frozen mean | Approved. Requires the verified December 13 final close and the F1–F4 development winner freeze. |
 | [G1 postgame win expectancy](2026-11-29/g1-postgame-win-expectancy.md) | Raw-box and enriched postgame diagnostics with a CFBD benchmark | Approved. May start independently after the verified December 13 final close. |
 | [Yards per play display](2026-11-19/yards-per-play-display.md) | Display-only `ypp` and `adj_ypp` team stats (shared adjustment helper, registry entries, two web rows); not a V5 input, no change to ratings or forecasts | Approved 2026-11-19; rows appear after the next close-week release; target merge to `main` before the Sunday 2026-11-22 close. |
 | [Adjusted YPP predictive diagnostic](2026-11-19/adjusted-ypp-predictive-diagnostic.md) | Read-only test of whether adjusted YPP, EPA per play or success rate predicts future scoring better than adjusted points per possession; optional single ratings-lab candidate | Draft 2026-11-19; nothing runs before the 2026-12-13 final close and an explicit owner go-ahead. |
-| [Pooled team-score totals diagnostic](2026-11-19/pooled-team-score-totals-diagnostic.md) | Narrow diagnostic of a pooled symmetric team-score and multiplicative log-link total head on existing Operational V5 states (not a repeat of steps 4C or 4D; no new inputs) | Draft 2026-11-19; nothing runs before the 2026-12-13 final close and an explicit owner go-ahead. |
+| [Pooled team-score totals diagnostic](2026-11-19/pooled-team-score-totals-diagnostic.md) | [V6 increment 1](../planning/v6-roadmap.md). Compare two pooled team-score models with Operational V5 on matched games. | Approved 2026-12-02 for historical lab execution. Verify pinned inputs and reproduce V5 totals before scoring. |
 | [Two-week preparation for the 2027 model](2026-11-19/model-head-start.md) | Totals data audit, weather vintage pilot, frozen P3 replay and holdout preparation | In Progress. Weather captures and final holdout close have scheduled future dates. |
 | [Repository review and risk-stratified engineering plan](2026-11-18/repo-review-and-offseason-engineering.md) | Full repository review across Neon storage/provenance, `prepare` performance (`offsets.py`, `measurement-cache`), PostgreSQL CTE materialization, `/stats` lazy loading, holdout replay isolation and CI/Make guardrails | Approved 2026-11-18: Phase A1 (authority sync) and Phase A3 (offseason backlog/contract recording) completed in session; Phase A2 (Tasks 1 & 3 of holdout replay readiness) ready for Terra; Phase B packages deferred until after the 2026-12-13 final close. |
 | [JP+ review adoptions](2026-11-17/jpplus-review-adoptions.md) | Weekly movers panel, projected score, record by size of model-vs-market difference and two method-page sections, web-only from existing release data | Approved 2026-11-17 but deferred until after the offseason model and methods work; not implemented. Resume with the movers panel and difference bands; revisit projected score and the method sections against the final model first. |
@@ -68,7 +67,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 ## Closed Contracts Kept in Place
 
-Every contract still under `docs/plans/` that is not listed above, one row per file, oldest first. All are dated October 2026; lifecycle metadata, amendments and evidence stay in each file. Supersession does not mean unfinished repairs were implemented: remaining data obligations are retained in the [deferred backlog](../status.md#deferred-backlog). This table is navigation, not execution authority.
+Every contract still under `docs/plans/` that is not listed above, one row per file, oldest first. Lifecycle metadata, amendments and evidence stay in each file. Supersession does not mean unfinished repairs were implemented: remaining data obligations are retained in the [deferred backlog](../status.md#deferred-backlog). This table is navigation, not execution authority.
 
 | Date | Contract | Status |
 | --- | --- | --- |
@@ -124,6 +123,8 @@ Every contract still under `docs/plans/` that is not listed above, one row per f
 | 2026-10-19 | [Mobile and Week 8 Production release](2026-10-19/01-mobile-week8-production-release.md) | Complete |
 | 2026-10-20 | [Website UI/UX Foundations, Unified App Shell, Matchup Hero & Performance Benchmark](2026-10-20/01-website-ui-ux-improvements.md) | Implemented |
 | 2026-10-20 | [Website UI/UX Phase 2: BetCell Hierarchy, Conference Filters, Ratings Rank Badges & Collapsible Matchup Sections](2026-10-20/02-website-ui-ux-phase2.md) | Implemented |
+| 2026-12-02 | [V6 program outline](2026-12-02/v6-program-outline.md) | Implemented. Roadmap, inventory and first experiment contract. |
+| 2026-11-29 | [V6 research foundation](2026-11-29/v6-research-foundation.md) | Implemented. Shared scoring, experiment ledger, forecast-parent validation, overtime facts and FBS/FCS crosswalk. |
 
 The [data-first roadmap](../planning/data-first-football-forecasting-roadmap.md) retains independent research context. The [weekly runbook](../ops/weekly_runbook.md) is the sole recurring operational authority; old runbooks are archived. V4 is documented in the [retrospective](../modeling/v4_retrospective.md), not operated.
 

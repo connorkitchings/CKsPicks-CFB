@@ -14,6 +14,16 @@ theme:
 nav:
   - Home: index.md
   - Current Status: status.md
+  - V6:
+      - Roadmap: planning/v6-roadmap.md
+      - Inputs and Outputs: planning/v6-inputs-and-outputs.md
+      - First Experiment: plans/2026-11-19/pooled-team-score-totals-diagnostic.md
+      - V6 Research Program: planning/v6-research-program.md
+      - V6 Probabilistic Readiness: planning/v6-probabilistic-readiness-2026-11-29.md
+      - V6 Ratings Architecture Design: research/v6-ratings-architecture-design.md
+      - V6 Methodology Survey (2026-11): research/v6-methodology-survey-2026-11.md
+      - V6 Alternative Research Tracks (2026-11): research/v6-alternative-tracks-2026-11.md
+      - Probabilistic Modeling (2026-11): research/probabilistic-modeling-2026-11.md
   - 2026 Direction:
       - V5 Current Status: modeling/v5_status.md
       - V5 Offensive and Defensive Ratings Audit: modeling/v5_offense_defense_ratings_audit_2026.md
@@ -22,8 +32,6 @@ nav:
       - Production and Historical Roadmap: planning/roadmap.md
       - Offseason 2027 Backlog: planning/offseason-2027-backlog.md
       - Direction 2026-11-14: planning/direction-2026-11-14.md
-      - V6 Research Program: planning/v6-research-program.md
-      - V6 Probabilistic Readiness: planning/v6-probabilistic-readiness-2026-11-29.md
       - Rating-System Requirements: modeling/rating_system_requirements.md
       - Possession Rating Methodology: modeling/possession_rating_methodology.md
       - Measurement Catalog: modeling/measurement_catalog.md
@@ -48,10 +56,6 @@ nav:
   - Research Notes:
       - Chart Explosiveness Comparison: research/chart-explosiveness-comparison-2026-10-16.md
       - Ratings Laboratory v1: research/ratings-lab-v1.md
-      - V6 Ratings Architecture Design: research/v6-ratings-architecture-design.md
-      - V6 Methodology Survey (2026-11): research/v6-methodology-survey-2026-11.md
-      - V6 Alternative Research Tracks (2026-11): research/v6-alternative-tracks-2026-11.md
-      - Probabilistic Modeling (2026-11): research/probabilistic-modeling-2026-11.md
   - Decisions and Contracts:
       - Decision Log: decisions/decision_log.md
       - JP+ Site Review: decisions/2026-11-17-jpplus-site-review.md

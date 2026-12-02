@@ -6,9 +6,11 @@
 
 Sources: [V6 research program](v6-research-program.md), [probabilistic modeling research](../research/probabilistic-modeling-2026-11.md), the approved contracts [F5 predictive distributions](../plans/2026-11-29/f5-predictive-distributions.md) and [G1 postgame win expectancy](../plans/2026-11-29/g1-postgame-win-expectancy.md), the [data architecture blueprint](data_architecture_blueprint.md), the [offseason backlog](offseason-2027-backlog.md) and the [direction memo](direction-2026-11-14.md).
 
+**December 2 update.** The five shared research foundations have been implemented. The owner advanced the historical F3 pooled team-score comparison to increment 1. F5 scoring still requires the verified final close and the frozen F1–F4 forecast means. G1 scoring remains subject to its own post-close contract. The November 29 recommendations below describe readiness at that date. [Foundation contract](../plans/2026-11-29/v6-research-foundation.md) · [V6 roadmap](v6-roadmap.md)
+
 ## 1. Short answers
 
-1. **Most of it does not have to wait.** The 2026-12-13 gate protects two things: the live pipeline and the 2026 holdout. Read-only lab work on 2015–2025 data touches neither. Two things do have to wait: (a) anything that edits `weekly_automation.py`, `build_season_revision.py`, `refresh_score_exceptions.py`, `prepare`, the schema or Neon, and (b) any scoring look on 2022–2025 that would spend selection power before the F1–F4 winner is frozen. Building tools, assembling data and running on synthetic fixtures spends nothing.
+1. **Most of it does not have to wait.** The 2026-12-13 gate protects two things: the live pipeline and the 2026 holdout. Read-only lab work on 2015–2025 data touches neither. Two things do have to wait: (a) anything that edits `weekly_automation.py`, `build_season_revision.py`, `refresh_score_exceptions.py`, `prepare`, the schema or Neon, and (b) F5 scoring on 2022–2025 before the F1–F4 winner is frozen. Building tools, assembling data and running on synthetic fixtures spends nothing.
 2. **The data architecture is mostly enough; it needs additions, not a redesign.** All ten development seasons (2015–2019, 2021–2025) already have plays and derived measurements in the Preview lake (`docs/data/historical_data_inventory.md:90-93`), and Operational V5 rating states plus the rebuild feature frame exist for all ten. The gaps are on the research side (storage, a shared forecast interface, a ledger, historical out-of-fold forecasts) plus three missing facts. The production serving side needs nothing until a candidate is promoted, and then only additive columns.
 3. **Nothing here touches the season pipeline.** It can all start this week without risk to the championship games, as long as nothing is pushed to `dev` during a weekly run.
 
@@ -67,7 +69,7 @@ Sources: [V6 research program](v6-research-program.md), [probabilistic modeling 
 2. One small contract, "V6 research foundation": the scoring module, the ledger, the forecast-parent schema and validator, the overtime fact and the classification crosswalk (items 2, 3, 4, 6 and 7). Read-only, `scripts/research/` and `ratings_lab/` only, local lab output.
 3. An amendment to the F5 contract allowing the earlier-fold export (item 5) before 12-13 as training-fold preparation, with no 2022–2025 scoring.
 4. G1 matrix and coverage audit (item 8), then F5 fixture code (item 9).
-5. After 12-13: holdout export, Stage 1a, then F1–F4 runs, then F5 and G1 scoring under their contracts.
+5. After the December 13 close, carry out the holdout export and Stage 1a under their contracts. Follow the updated V6 roadmap for the structural experiments and the F5 and G1 contracts for probabilistic scoring.
 
 ## 5. Guardrails for this week
 
