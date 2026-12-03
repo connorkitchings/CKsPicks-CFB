@@ -104,9 +104,13 @@ Forecast-only parity of the stored Operational V5 totals. No candidate was fitte
 
 ## Results
 
+### Correction, December 3, 2026
+
+Two sentences below were wrong and have been replaced. The first said "S1 also drops the venue terms". Venue is **not** a difference between S1 and F2. V5's `home_host` and `venue_unknown` are constants in the pinned frame (`historical_features.py:121-122`) and `_design` drops them, while F2 (`c4.py`) used only `off_sum` and `def_sum`. The second said the gain is "better explained by fitting team points instead of game totals". The supported conclusion is narrower: S1's team-row fit produced better totals than published F2 on both windows. The experiment leaves open how much of that came from the fitting objective, scaling or effective regularization. S1 is kept as a reference result. A claim about why it improved needs its own controlled comparison.
+
 ### Result, December 3, 2026: S2 inconclusive
 
-**Classification: inconclusive.** S2 beat Operational V5 on FBS-vs-FBS totals in both windows, and both paired block intervals exclude zero. The selection-window gain (+0.145) is below the 0.20 advance threshold, and neither window meets the close rule. Under the [checkpoint](../../planning/v6-checkpoints.md) this means **defer**: S2 does not advance to the simple-benchmark comparison on this evidence. S1, the additive control, matched or beat S2 in both windows, so the gain does not come from the multiplicative link. It is better explained by fitting team points instead of game totals. No adoption claim follows.
+**Classification: inconclusive.** S2 beat Operational V5 on FBS-vs-FBS totals in both windows, and both paired block intervals exclude zero. The selection-window gain (+0.145) is below the 0.20 advance threshold, and neither window meets the close rule. Under the [checkpoint](../../planning/v6-checkpoints.md) this means **defer**: S2 does not advance to the simple-benchmark comparison on this evidence. S1, the additive control, matched or beat S2 in both windows, so the gain does not come from the multiplicative link. S1's team-row fit produced better totals than published F2 on both windows. How much of that came from the fitting objective, scaling or effective regularization is not settled here (see the correction above). No adoption claim follows.
 
 | S2 rule component, FBS-vs-FBS | Selection 2018/2019/2021 | Headline 2022–2025 |
 | --- | --- | --- |
@@ -186,15 +190,15 @@ The gain is broad-based. It does not come from compounding strong offenses.
 
 **S1 versus Step 4C F2** (published values; F2 was not re-run). S1 FBS-vs-FBS total MAE was 13.794 against F2's 13.907 on the selection window (−0.113), and 13.203 against 13.507 on the headline window (−0.304). The V5 MAEs here (13.928 and 13.490) match the 4C comparator implied by F2's published gains (+0.021 and −0.017), so all three sit on the same footing.
 
-Fitting team points instead of game totals changed the result. The two fits use essentially the same rating sums, plus a role term that cancels in the total (S1 also drops the venue terms). Yet S1's predicted totals are about twice as spread out as V5's (SD 3.1–3.7 against 1.5–1.6) and track actual totals more closely (r 0.20–0.21 against 0.13–0.18).
+S1's team-row fit produced better totals than F2's game-total fit on both windows. The two fits use essentially the same rating sums, plus a role term that cancels in the total. Neither uses venue: V5's venue columns are constants in the pinned frame and drop out of S1's design, and F2 used only `off_sum` and `def_sum`. Yet S1's predicted totals are about twice as spread out as V5's (SD 3.1–3.7 against 1.5–1.6) and track actual totals more closely (r 0.20–0.21 against 0.13–0.18).
 
 This qualifies Step 4C's conclusion that the flat total is a signal limit: some of the flatness came from the total-regression fit. Why the two objectives give different coefficients has not been diagnosed here.
 
 **Reasoning and next action.**
 - **Decision:** per the declared rule, S2 is **deferred**. It is not advanced and not closed.
-- **What the evidence points to:** the result reflects the team-score formulation, not the multiplicative link. S1 is a control, so its larger headline gain carries no decision weight in this contract.
+- **What the evidence points to:** the result does not come from the multiplicative link. S1's team-row fit beat published F2 on both windows, and how much of that came from the fitting objective, scaling or effective regularization remains open. S1 is a control, so its larger headline gain carries no decision weight in this contract.
 - **Follow-up:** any S1-led or revised team-score question needs a dated declaration before the examined seasons are reused. Both windows here are examined seasons, not independent confirmation.
-- **Downstream:** increment 2's ridge team-score benchmark is the natural place to test whether team-point fitting holds up against a scores-only baseline. Its brief remains a draft and was not changed here. Benchmark and measurement work continue independently.
+- **Downstream:** increment 2's scores-only ridge benchmark reports S1 as context only. It does not test why S1 improved; that needs its own controlled comparison. Benchmark and measurement work continue independently.
 
 Reporting template (as declared):
 

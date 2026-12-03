@@ -26,8 +26,8 @@ Design note: the per-team offsets are small adjustments (mean about 1.7 points, 
 
 **S2 is inconclusive, so it is deferred.**
 - **FBS-vs-FBS gain over V5:** +0.145 on the selection window (block 95% +0.065 to +0.224) and +0.225 on the headline window (+0.135 to +0.314). That misses the advance rule, which needs at least 0.20 on both windows, and the close rule.
-- **S1, the additive control:** matched or beat S2 (+0.134 and +0.287). The gain comes from fitting team points instead of game totals, not from the multiplicative link.
-- **S1 against Step 4C's F2:** S1 beats F2 by 0.113 (selection) and 0.304 (headline). That qualifies 4C's conclusion that the flat total is a pure signal limit.
+- **S1, the additive control:** matched or beat S2 (+0.134 and +0.287), so the gain does not come from the multiplicative link. S1 is kept as a reference result.
+- **S1 against Step 4C's F2:** S1's team-row fit beats published F2 by 0.113 (selection) and 0.304 (headline). The experiment leaves open how much of that came from the fitting objective, scaling or effective regularization. Venue is not a difference: V5's `home_host` and `venue_unknown` are constants in the pinned frame and drop out of S1's design, and F2 used only `off_sum` and `def_sum`. (Corrected December 3; an earlier contract sentence said S1 also drops the venue terms.)
 - **Declared slice:** the high-forecast-total prediction was not supported; the gain was smaller inside the slice.
 - **Where the arms lose:** both are worse than V5 on FBS-vs-FCS games and on individual team scores.
 
@@ -48,9 +48,4 @@ Full tables are in the contract's [Results](../../docs/plans/2026-11-19/pooled-t
 
 ## Start here next session
 
-Increment 1 has no authorized next look. Options for the owner:
-
-1. Declare a follow-up that makes the team-point formulation (S1) the challenger. It must be dated and declared before 2018–2025 are reused.
-2. Let increment 2's ridge team-score benchmark carry the team-point question.
-
-Increments 2 and 3 remain draft briefs and were not changed. Nothing is pushed.
+Review Increment 2's [benchmark contract](../../docs/plans/2026-12-02/simple-benchmarks.md) for scoring approval. It is ready: one frozen configuration each for ridge and Elo, warm-up 2015–2017, and five preflight receipts required before either look. Increment 1 has no authorized next look; any S1-led follow-up needs a dated declaration before 2018–2025 are reused. Increment 3 waits for the December 13 close and owner approval. Nothing is pushed.
