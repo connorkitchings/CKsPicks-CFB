@@ -11,7 +11,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 | Contract | Role | State / next gate |
 | --- | --- | --- |
 | [Simple benchmarks](2026-12-02/simple-benchmarks.md) | Increment 2 scores-only ridge and Elo reference forecasts. | Implemented. Scored December 3 (ledger looks 3 and 4); reference levels for increment 4. |
-| [Repeatable signals](2026-12-02/repeatable-signals-brief.md) | Increment 3 measurement screening and comparison windows. | Ready for scoring approval. Awaits the verified December 13 close, owner approval and three owner decisions. |
+| [Repeatable signals](2026-12-02/repeatable-signals-brief.md) | Increment 3 measurement screening and comparison windows. | Ready for scoring approval; design decisions settled December 3. Awaits the verified December 13 close and owner approval. |
 | [F5 predictive distributions](2026-11-29/f5-predictive-distributions.md) | Continuous scale, discrete margins and conditional posterior variance on a frozen mean | Approved. Requires the verified December 13 final close and the F1–F4 development winner freeze. |
 | [G1 postgame win expectancy](2026-11-29/g1-postgame-win-expectancy.md) | Raw-box and enriched postgame diagnostics with a CFBD benchmark | Approved. May start independently after the verified December 13 final close. |
 | [Yards per play display](2026-11-19/yards-per-play-display.md) | Display-only `ypp` and `adj_ypp` team stats (shared adjustment helper, registry entries, two web rows); not a V5 input, no change to ratings or forecasts | Approved 2026-11-19; rows appear after the next close-week release; target merge to `main` before the Sunday 2026-11-22 close. |

@@ -1,6 +1,6 @@
 # Repeatable scoring signals
 
-- **Status:** Ready for scoring approval, December 3, 2026. Preparation was authorized December 2. Nothing has been built, fitted or compared, and no ledger look exists for this family. Execution waits for the verified December 13 final close and explicit owner approval, plus the owner decisions listed at the end.
+- **Status:** Ready for scoring approval, December 3, 2026. Preparation was authorized December 2. Nothing has been built, fitted or compared, and no ledger look exists for this family. The three design decisions were settled by the owner on December 3 (see Owner design decisions). Scoring approval remains pending until after the verified December 13 final close.
 - **Implementation log:** Pending. The runner, preflight receipts and the single look come after approval. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
 - **Decision this settles:** which team-level measurements carry enough repeatable, incremental information about future scoring to justify one controlled game-forecast comparison in Increment 4. Nothing here is adopted. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md) · [Research program, Phase 2](../../planning/v6-research-program.md)
 - **Supersedes:** Stage A of the [adjusted-YPP diagnostic](../2026-11-19/adjusted-ypp-predictive-diagnostic.md). Its question is the adjusted-YPP row below and is answered by this contract's single look. It registers no look of its own.
@@ -87,14 +87,14 @@ Each measurement is screened separately for offense and defense; the defensive v
 | EPA per play | `byplay.ppa` | Sum of `ppa` ÷ scrimmage plays | Any scrimmage play in the game has missing or non-finite `ppa` (the V5 `epa_per_possession` rule); the game is dropped | **Screened.** Caveat: `ppa` comes from CFBD's expected-points model, whose training window is not documented. It is a function of play state, not team outcomes, but it is not provably point-in-time. |
 | Success rate | `byplay.down`, `yards_to_first`, `yards_to_goal`, `yards_gained` | Successful scrimmage plays ÷ scrimmage plays with valid down and distance. Success means gaining at least 50% / 70% / 100% of the needed yards on downs 1 / 2 / 3–4 (`ratings_lab.measurements` thresholds, with `yards_to_first` as distance) | Zero valid plays | **Screened** |
 | Opportunity creation | `byplay.down`, `yards_to_goal`; ledger drive eligibility | Eligible regulation drives with an eligible first-down play strictly inside the opponent's 40 ÷ eligible regulation drives (drive-sample definition) | Zero eligible drives; a drive with undeterminable status is dropped | **Screened** |
-| Finishing | Ledger scoring events | Eligible attributed points on opportunity drives ÷ opportunities | Zero opportunities, or unresolved attribution or failed score reconciliation in that game (game dropped; see owner decision 1) | **Screened**, coverage-limited at checkpoint 2 |
+| Finishing | Ledger scoring events | Eligible attributed points on opportunity drives ÷ opportunities | Zero opportunities, or unresolved attribution or failed score reconciliation in that game (only that game is dropped; owner decision 1) | **Screened**, coverage-limited at checkpoint 2 |
 | Starting field position | `byplay.yards_to_goal` on each eligible drive's first play | Mean yards to goal per eligible drive | No drive with a known start | **Context only.** Reported beside opportunity creation and finishing, never nominated, as the earlier brief specified. |
 | Interceptions per dropback | `byplay.dropback`, `interception_turnover` | Interceptions ÷ dropbacks on scrimmage plays | Zero dropbacks | **Screened** (offense giveaway; defense takeaway) |
 | Fumbles lost per scrimmage play | `byplay.fumble_turnover` | Fumbles lost ÷ scrimmage plays | Zero plays | **Screened** |
 | Clock tempo (seconds per play) | None pinned | — | — | **Not supported** (see below) |
 
 **Measurements the pinned inputs cannot support.**
-- **Clock tempo.** Pinned Silver `byplay` has no clock column. A December 3 read-only schema check of the pinned 2015 Silver `drives` partition found only drive plays, yards, periods, field position, opportunity flags, points and turnovers: no clock fields. Silver `plays`, where clock fields survive, is not pinned in the rebuild's Silver summary. Seconds per play and time of possession are therefore deferred (owner decision 2). Possession counts are supported, but the earlier brief ruled out recomputing the audit's possession-count findings, so no pace arm substitutes.
+- **Clock tempo.** Pinned Silver `byplay` has no clock column. A December 3 read-only schema check of the pinned 2015 Silver `drives` partition found only drive plays, yards, periods, field position, opportunity flags, points and turnovers: no clock fields. Silver `plays`, where clock fields survive, is not pinned in the rebuild's Silver summary. Seconds per play and time of possession are deferred until a suitable historical clock source is pinned (owner decision 2). Possession counts are supported, but the earlier brief ruled out recomputing the audit's possession-count findings, so no pace arm substitutes.
 - **Fumble-recovery luck.** `byplay` records only fumbles lost (`fumble_turnover`), not total fumbles, so the classic recovery-rate luck component cannot be built. The turnover row is limited to the two rates above. Any turnover-luck arm Increment 4 drafts must come from these observed rates.
 - **FBS-vs-FCS rest-of-season screen.** Only 7 to 19 FBS-vs-FCS games per season fall after week 4, so a rest-of-season FCS target barely exists. The FBS-vs-FCS population is reported as coverage counts only, with no comparisons. FBS-vs-FCS games never enter the headline adjuster.
 
@@ -120,15 +120,17 @@ The same procedure applies to every measurement × unit (14 screened pairs: 7 me
 
 For each measurement × unit, using only the nomination seasons:
 
-- **Nominate for Increment 4** if all of the following hold:
+Close takes precedence over nominate: when the close condition holds, the measurement is closed even if its gain is statistically positive. For example, a primary interval of 0.002 to 0.008 meets the positive-effect conditions but rules out the minimum useful gain, so it closes.
+
+- **Nominate for Increment 4** if the close condition does not hold and all of the following hold:
   - coverage is met
   - the Holm-adjusted primary one-sided p < 0.05, with the primary 95% lower bound above zero
   - the conference-season sensitivity 95% lower bound is above zero
   - partial R² is positive in at least 2 of the 3 nomination seasons
   - the split-half reliability 95% lower bound at checkpoint 8 is above zero
   - the family's negative control passes (below)
-- **Close** if coverage is met and the primary 95% upper bound of partial R² is below δ, the minimum useful partial R² (owner decision 3; recommended δ = 0.01). Closing means the measurement adds less than a 1% squared-error reduction over adjusted points per possession at the stated confidence.
-- **Defer for insufficient evidence** in every other case: coverage-limited, an interval spanning both zero and δ, a failed sensitivity or season-sign condition, or unestablished reliability. The record states which condition failed.
+- **Close** if coverage is met and the primary 95% upper bound of partial R² is below δ = 0.01, the minimum useful partial R² (owner decision 3). Closing means the measurement adds less than a 1% reduction in held-out squared error over adjusted points per possession at the stated confidence, whether or not that smaller gain is statistically positive.
+- **Defer for insufficient evidence** in every other case, that is, neither closed nor nominated: coverage-limited, an interval spanning both zero and δ, a failed sensitivity or season-sign condition, or unestablished reliability. The record states which condition failed.
 
 Each measurement is decided per unit. A measurement is nominated for the units that qualify. Opportunity creation and finishing are reported jointly (incumbent + creation + finishing, descriptive) to show whether a gain comes from creating or converting opportunities. The 2016–2017 held-out results and all stability statistics outside the nomination seasons are reported but never move a decision.
 
@@ -152,7 +154,7 @@ Each measurement is decided per unit. A measurement is nominated for the units t
 1. **Silver mirror.** Read-only Preview lake reads of `byplay` and `drives` for 2015–2019 and 2021, verified against the Silver summary's content SHAs, written create-once to the local mirror with a receipt. The reader refuses any season after 2021.
 2. **Ledger parity.** The rebuilt possession and scoring ledgers reproduce the November drive audit's eligible-drive and scoring-event counts for 2015–2019 and 2021, per season. The audit copy is SHA-checked and read with a season filter.
 3. **Adjuster parity.** The existing `adjusted_epa_window` byte-identity test passes at the pinned commit, and the adjuster reproduces a hand-checked synthetic case.
-4. **Rows and coverage, inputs only.** Rows per season × checkpoint × unit, and usable-input coverage per measurement with missing causes. These are computed before any target is read.
+4. **Rows and coverage, inputs only.** Rows per season × checkpoint × unit, and usable-input coverage per measurement with missing causes, including finishing coverage under both missingness rules (owner decision 1). These are computed before any target is read. The included-versus-excluded final-score comparison is reported with Results.
 5. **Input and code hashes.** Every input above, the neutral stage and the runner module (`scripts/research/repeatable_signals.py`).
 
 Then come the power proxy and a dated declaration commit with the pinned config, then the single look.
@@ -166,11 +168,16 @@ Then come the power proxy and a dated declaration commit with the pinned config,
 
 A nomination authorizes one controlled game-level comparison. It is not adoption.
 
-## Owner decisions needed before approval
+## Owner design decisions (December 3, 2026)
 
-1. **Finishing missingness.** The November drive sample made a unit's cumulative finishing rate missing once any input game had unresolved attribution, which left finishing for all four units in only 975 of 2,998 FBS-vs-FBS games in 2022–2025. **Recommended:** drop only the affected game, as the V5 `ppp` rule already does for the incumbent and target, and report coverage under both rules. Risk: if attribution failures cluster in high-scoring games, the drop may bias finishing. Coverage by cause is disclosed.
-2. **Clock tempo.** The pinned inputs carry no clock fields. **Recommended:** defer clock tempo and record it as unsupported, because pace is secondary to efficiency and opportunity in this screen. The alternative is to authorize locating and pinning a Silver `plays` partition with clock columns for 2015–2019 and 2021 as a separate data-preparation step before the look.
-3. **Minimum useful partial R² (δ) for closing.** **Recommended:** δ = 0.01. Smaller values make closing nearly impossible at this sample size, and larger ones would close measurements that could still matter early in the season.
+The owner settled these before any measurement was built or scored. They settle the design. Scoring approval remains pending until after the verified December 13 final close, and the integrity checks (negative controls, the integrity rule and the preflight receipts) stay in force.
+
+1. **Finishing missingness: drop only the affected game.**
+   - **Rule:** a game with unresolved scoring attribution or failed score reconciliation is dropped from that team-unit's finishing sums; the team's other usable games stay. One unresolved scoring event does not erase a team's usable history. This matches how the V5 `ppp` rule already treats the incumbent and target.
+   - **Comparison rule, reported:** finishing coverage under both rules, this one and the November drive sample's cumulative rule (a unit's rate becomes missing once any input game has unresolved attribution).
+   - **Exclusion check, reported:** a descriptive comparison of final-score distributions (team points and game totals) for included and excluded games, by season, so readers can judge whether attribution failures concentrate in high-scoring games. This check informs interpretation only; it does not change any decision rule.
+2. **Clock tempo: deferred.** The pinned inputs lack clock fields, and the earlier possession-count audit answers a different question. Clock tempo returns only when a suitable historical clock source is pinned, under a dated amendment before any look that uses it.
+3. **Minimum useful partial R²: δ = 0.01.** With adequate coverage, a measurement closes when the primary 95% upper bound of its held-out partial R² is below 0.01, a 1% reduction in held-out squared error relative to adjusted points per possession. Close takes precedence over nominate (see Decision rules).
 
 ## Results
 

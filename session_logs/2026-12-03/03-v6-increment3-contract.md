@@ -6,8 +6,8 @@
 - **Outcome:** the contract now traces each measurement to pinned fields and freezes the point-in-time construction, comparison, decision rules, controls and single-look ledger plan. It absorbs the adjusted-YPP Stage A. Clock tempo is flagged as unsupported by the pinned inputs.
 - **Plan Contract:** [`docs/plans/2026-12-02/repeatable-signals-brief.md`](../../docs/plans/2026-12-02/repeatable-signals-brief.md)
 - **Approval / Status:** Ready for scoring approval. Execution waits for the verified December 13 close and explicit owner approval.
-- **Blockers:** three owner decisions: the finishing missingness rule, clock tempo, and the closing threshold δ.
-- **Next:** owner review and decisions, then the runner and preflight receipts after December 13.
+- **Blockers:** None for the design. The owner settled the three decisions on December 3 (see Amendments and Blockers).
+- **Next:** scoring approval after the verified December 13 close, then the runner and preflight receipts.
 
 **tags:** ["research", "v6", "measurements", "contract"]
 
@@ -43,11 +43,15 @@
 
 ## Amendments and Blockers
 
-- None applied. The three owner decisions are listed at the end of the contract.
+- **Owner design decisions, December 3, recorded in the contract:**
+  - finishing drops only the affected game, with coverage reported under both rules and a final-score comparison of included and excluded games
+  - clock tempo is deferred until a historical clock source is pinned
+  - δ = 0.01, with close taking precedence over nominate
+- The integrity checks stay in force.
 
 ## Handoff Notes
 
-- **Resume at:** owner decisions 1–3 and scoring approval after the verified December 13 close. Then implement `scripts/research/repeatable_signals.py` and run preflight receipts 1–5.
+- **Resume at:** scoring approval after the verified December 13 close. Then implement `scripts/research/repeatable_signals.py` and run preflight receipts 1–5.
 - **Watch out for:**
   - Read the drive audit with a `season <= 2021` filter; it also holds 2022–2025 rows.
   - `ppa` comes from a provider model with an undocumented training window.
