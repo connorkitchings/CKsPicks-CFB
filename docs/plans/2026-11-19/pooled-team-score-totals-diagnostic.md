@@ -1,6 +1,6 @@
 # Pooled team-score totals diagnostic
 
-- **Status:** Approved for isolated historical execution, 2026-12-02. Results pending.
+- **Status:** Approved for isolated historical execution, 2026-12-02. Scored 2026-12-03: S2 **inconclusive** under the declared rule (see [Results](#results)).
 - **Created:** 2026-11-19
 - **Planner:** Sol
 - **Approval source:** On 2026-12-02 the owner approved starting historical research immediately and implementing the [V6 roadmap](../../planning/v6-roadmap.md) with this experiment first. This amends the November 19 timing for this contract. The 2026 holdout follows its separate export and confirmation contracts.
@@ -104,7 +104,100 @@ Forecast-only parity of the stored Operational V5 totals. No candidate was fitte
 
 ## Results
 
-Candidate scoring is pending. Follow the [V6 checkpoint](../../planning/v6-checkpoints.md) when recording the result.
+### Result, December 3, 2026: S2 inconclusive
+
+**Classification: inconclusive.** S2 beat Operational V5 on FBS-vs-FBS totals in both windows, and both paired block intervals exclude zero. The selection-window gain (+0.145) is below the 0.20 advance threshold, and neither window meets the close rule. Under the [checkpoint](../../planning/v6-checkpoints.md) this means **defer**: S2 does not advance to the simple-benchmark comparison on this evidence. S1, the additive control, matched or beat S2 in both windows, so the gain does not come from the multiplicative link. It is better explained by fitting team points instead of game totals. No adoption claim follows.
+
+| S2 rule component, FBS-vs-FBS | Selection 2018/2019/2021 | Headline 2022–2025 |
+| --- | --- | --- |
+| Gain vs V5 (≥ 0.20 to advance; < 0.05 to close) | +0.145 | +0.225 |
+| Paired 95% block interval (lower end > 0 to advance) | +0.065 to +0.224 | +0.135 to +0.314 |
+| Correlation, S2 vs V5 (within 0.03 to close) | 0.198 vs 0.132 (Δ 0.066) | 0.197 vs 0.176 (Δ 0.021) |
+| Advance met / close met | no / no | yes / no |
+
+**Run identity and evidence.**
+- **Commit and scripts:** both looks ran once from commit `52fe2582e29243d0381630d79acf449ee86384db`, which contains the declaration above and the tested runner. Runner `scripts/research/pooled_team_score_totals.py`, SHA-256 `adf8dc29057470355ec65d643b53ea2be7fa7a11114cb1e2c992348704ec4cbf`. Baseline loader SHA-256 `0f0a375e0cf4169512c8bdd6be1435a56d5a740bea0f12b972c24668d3a28ef3`.
+- **Inputs and protocol:** the 17 input and recipe hashes in the Preflight table. Protocol `offseason_2027_v1`, hash `47678b7d83ff52ed5afe9c1cbe96287475dca5eebf7e185bb277aa1ec6c88785`.
+- **Storage:** local research mirror `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6`. No R2 and no data lake were used, and no 2026 row was read.
+- **Ledger** (`ratings-lab/v1/ledger/offseason_2027_v1/`, family `v6_pooled_team_score_totals`, arm `s2`). Its hash chain verifies with `ledger.read_all`, one look per window, both pinned to the commit above, and the script and input hashes in each entry match. This is the first chain in the local mirror, so look counts start at 1 here.
+  - Look 1, `pooled-team-score-totals-selection-52fe2582e292`: entry SHA-256 `8dda7446589a439931c85f39aa5ff7d83bb1a9f70afbe9f1ae67aa5317bdbe47`.
+  - Look 2, `pooled-team-score-totals-headline-52fe2582e292`: entry SHA-256 `2dd52bdb5fc98b45f5ce6dbe2731da873786e9a0de204b4bcc628887f3159f03`.
+- **Outputs** (create-once, under `ratings-lab/v1/runs/<run identity>/`):
+  - Selection: `predictions.parquet` `119bd860f8b564b636ad0c6ecccd84407c4040968c4321a114d1e55c193e79da`, `metrics.json` `a4fabedda5eed4d797af2cdf047b2b1e210805697e92cd0bc44ceda0777812c1`, `scoring.json` `5f2af756d01565ba81cddc910b5605f59b32386ac2c24bf41b988fa11a9cefc7`.
+  - Headline: `predictions.parquet` `78f148aa5f17a092f19ff031c63ece5888d8529e32d23dbcb662e0a2dc8628f2`, `metrics.json` `c8bdaa6399bff7f0bd258ee727c95cd9a9d1ecaddb12f52b47f899b5119da40e`, `scoring.json` `3375c776386e6462acc36150591a8211a42b067c1242347849c6e4f083aa319a`.
+
+**Checks**, all verified from the saved outputs, never by re-running the command:
+- **Game keys:** 2,542 selection games (2,199 FBS-vs-FBS, 343 FBS-vs-FCS) and 3,483 headline games (2,998 FBS-vs-FBS, 485 FBS-vs-FCS). Every arm covers identical keys, and every prediction is finite.
+- **V5 parity:** before the headline look, the V5 total and margin each reproduced the stored forecasts with maximum difference 0.0.
+- **S2 convergence:** L-BFGS-B converged in every fold, in 8–10 iterations.
+- **Training seasons and slice thresholds:** each fold trained only on earlier seasons. The slice thresholds were 58.87, 58.80 and 58.37 (selection) and 57.88, 57.62, 57.21 and 56.78 (headline).
+- **Runtime warnings:** the runs printed NumPy `RuntimeWarning`s about overflow and division by zero inside `matmul`. These are false alarms from the Apple Accelerate BLAS build: every saved value is finite, and a pure-Python recomputation of the team-clustered SE matched the library to 1e-16.
+
+**FBS-vs-FBS totals.** Gains are paired: `|V5 error| − |arm error|`, so a positive gain means the arm beat V5. The first interval is the season/week block interval. The game-level and team-clustered intervals are sensitivities.
+
+| Window | Arm | Total MAE | Pred. SD | r with actual | Gain vs V5 | Block 95% | Game-level 95% | Team-clustered 95% |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Selection | V5 | 13.928 | 1.48 | 0.132 | — | — | — | — |
+| Selection | S1 | 13.794 | 3.14 | 0.204 | +0.134 | +0.039 to +0.229 | +0.007 to +0.262 | −0.090 to +0.359 |
+| Selection | S2 | 13.783 | 2.67 | 0.198 | +0.145 | +0.065 to +0.224 | +0.041 to +0.248 | −0.040 to +0.330 |
+| Selection | Training mean | 14.120 | 0.10 | 0.016 | −0.192 | −0.255 to −0.128 | −0.272 to −0.112 | −0.317 to −0.068 |
+| Headline | V5 | 13.490 | 1.64 | 0.176 | — | — | — | — |
+| Headline | S1 | 13.203 | 3.70 | 0.209 | +0.287 | +0.164 to +0.405 | +0.184 to +0.390 | +0.118 to +0.456 |
+| Headline | S2 | 13.265 | 3.10 | 0.197 | +0.225 | +0.135 to +0.314 | +0.149 to +0.301 | +0.099 to +0.351 |
+| Headline | Training mean | 13.802 | 0.32 | 0.035 | −0.312 | −0.370 to −0.252 | −0.377 to −0.246 | −0.434 to −0.190 |
+
+On the selection window, the team-clustered sensitivity interval for S2 includes zero. Observed paired SD of the S2 differences: 2.48 (selection) and 2.13 (headline). The declared proxy was 1.91, so the realized differences were more variable than the proxy assumed. Even so, the S2 block SEs (0.041 and 0.047) keep the 0.20 threshold detectable.
+
+**By season, FBS-vs-FBS total MAE and gain vs V5.**
+
+| Season | n | V5 | S1 (gain) | S2 (gain) | Training mean |
+| --- | --- | --- | --- | --- | --- |
+| 2018 | 733 | 14.608 | 14.490 (+0.118) | 14.481 (+0.127) | 14.772 |
+| 2019 | 734 | 13.988 | 13.845 (+0.143) | 13.855 (+0.132) | 14.129 |
+| 2021 | 732 | 13.187 | 13.045 (+0.142) | 13.012 (+0.175) | 13.459 |
+| 2022 | 734 | 13.659 | 13.010 (+0.649) | 13.160 (+0.499) | 14.062 |
+| 2023 | 750 | 13.860 | 13.598 (+0.263) | 13.641 (+0.219) | 14.143 |
+| 2024 | 752 | 13.251 | 13.191 (+0.060) | 13.210 (+0.041) | 13.498 |
+| 2025 | 762 | 13.198 | 13.013 (+0.185) | 13.048 (+0.149) | 13.514 |
+
+Every season favors both arms. The headline gain is uneven: 2022 contributes the most, and 2024 is near zero.
+
+**FBS-vs-FCS** (reported separately, not a decision input). Both arms are worse than V5. Selection: V5 13.534, S1 14.356 (−0.822, block −1.393 to −0.352), S2 14.010 (−0.476, −0.906 to −0.129), training mean 13.629. Headline: V5 12.636, S1 13.139 (−0.503, −0.909 to −0.146), S2 12.863 (−0.226, −0.500 to +0.011), training mean 12.732. The pooled team-score fit has no population term. On these games it under-predicts the home team, usually the FBS side, by about 12–13 points and over-predicts the away team by 6–9. V5's derived team means miss by about −5 and +2 to +4.
+
+**Team scores, FBS-vs-FBS** (descriptive; V5 team means come from its frozen total and margin). MAE / mean signed error (predicted − actual):
+
+| Window | Arm | Pooled | Home | Away |
+| --- | --- | --- | --- | --- |
+| Selection | V5 | 10.099 / −0.034 | 10.424 / +0.806 | 9.774 / −0.874 |
+| Selection | S1 | 10.664 / −1.191 | 10.810 / +0.291 | 10.517 / −2.672 |
+| Selection | S2 | 10.732 / −1.021 | 10.839 / +0.165 | 10.626 / −2.208 |
+| Headline | V5 | 9.585 / +0.885 | 10.064 / +1.494 | 9.107 / +0.275 |
+| Headline | S1 | 9.967 / +0.106 | 10.440 / +1.354 | 9.494 / −1.143 |
+| Headline | S2 | 10.092 / +0.294 | 10.493 / +1.347 | 9.691 / −0.758 |
+
+The arms predict totals better but individual team scores worse than V5's derived means. Their errors split unevenly between home and away and partly cancel in the total. Their role term (about +3.5 points per side, identical across folds) sets the implied home margin, and the frozen V5 margin head does that better. Only totals are in scope here; V5 margins are unchanged.
+
+**Declared high-forecast-total slice** (descriptive). **The prediction was not supported:** S2's gain was smaller inside the slice.
+- Selection: +0.155 outside on 2,127 games (game SE 0.054) versus −0.155 inside on 72 games (SE 0.246).
+- Headline: +0.233 outside on 2,707 games (SE 0.041) versus +0.152 inside on 291 games (SE 0.120).
+- S1 shows the same pattern.
+
+The gain is broad-based. It does not come from compounding strong offenses.
+
+**S1 versus Step 4C F2** (published values; F2 was not re-run). S1 FBS-vs-FBS total MAE was 13.794 against F2's 13.907 on the selection window (−0.113), and 13.203 against 13.507 on the headline window (−0.304). The V5 MAEs here (13.928 and 13.490) match the 4C comparator implied by F2's published gains (+0.021 and −0.017), so all three sit on the same footing.
+
+Fitting team points instead of game totals changed the result. The two fits use essentially the same rating sums, plus a role term that cancels in the total (S1 also drops the venue terms). Yet S1's predicted totals are about twice as spread out as V5's (SD 3.1–3.7 against 1.5–1.6) and track actual totals more closely (r 0.20–0.21 against 0.13–0.18).
+
+This qualifies Step 4C's conclusion that the flat total is a signal limit: some of the flatness came from the total-regression fit. Why the two objectives give different coefficients has not been diagnosed here.
+
+**Reasoning and next action.**
+- **Decision:** per the declared rule, S2 is **deferred**. It is not advanced and not closed.
+- **What the evidence points to:** the result reflects the team-score formulation, not the multiplicative link. S1 is a control, so its larger headline gain carries no decision weight in this contract.
+- **Follow-up:** any S1-led or revised team-score question needs a dated declaration before the examined seasons are reused. Both windows here are examined seasons, not independent confirmation.
+- **Downstream:** increment 2's ridge team-score benchmark is the natural place to test whether team-point fitting holds up against a scores-only baseline. Its brief remains a draft and was not changed here. Benchmark and measurement work continue independently.
+
+Reporting template (as declared):
+
 
 Report game counts, total MAE, gain versus Operational V5, predicted-total standard deviation, and correlation with observed totals. Include the training-average total as a sanity check. Report each window pooled and by season, with FBS-vs-FCS in separate tables. On the same games report team-score MAE and mean signed error (predicted minus actual), pooled and split by home/away role. For comparison, derive V5 team means from its frozen total and home margin. Team-score errors are descriptive and carry no additional adoption threshold.
 
