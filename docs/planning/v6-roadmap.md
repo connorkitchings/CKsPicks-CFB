@@ -2,7 +2,13 @@
 
 V6 aims to forecast the final scores of both teams before kickoff. The end product is a distribution over possible pairs of scores. From that distribution we can calculate expected home and away points, expected margin and total, prediction intervals, and each team’s chance of winning. A seven-point favorite can win a game 24–17 or 35–28. The first experiments ask whether the pregame offense and defense estimates distinguish those matchups.
 
-**Next action, December 3, 2026.** Increment 2's simple benchmarks are scored (ledger looks 3 and 4). Their ridge and Elo forecasts are the reference levels Increment 4 consumes. The Increment 3 measurement screen still waits for the December 13 close and explicit owner approval. [Benchmark results](../plans/2026-12-02/simple-benchmarks.md#results) · [Checkpoints](v6-checkpoints.md)
+**Next action, December 3, 2026: V6 is paused until the December 13 final close is verified.** Increments 1 and 2 are scored, and Increment 3's design is settled (contract at `6854d17e`). Three gates remain, in order:
+
+1. **Verify the final close.** After the December 13 run, confirm that the week-15 final-close release is live and that its active revision is the committed week-16 manifest. A green workflow is not sufficient, because later runs also finish green by skipping. [Weekly runbook, end of the regular season](../ops/weekly_runbook.md#end-of-the-regular-season)
+2. **Owner scoring approval** for Increment 3 under the contract at `6854d17e`. This is a separate gate from the close.
+3. **Execute the single historical look:** build and test the runner, complete preflight receipts 1–5, compute the power proxy, commit the frozen declaration, then score once. Increment 4 receives a nominate, defer or close decision for each measurement and unit.
+
+[Measurement contract](../plans/2026-12-02/repeatable-signals-brief.md) · [Benchmark results](../plans/2026-12-02/simple-benchmarks.md#results) · [Checkpoints](v6-checkpoints.md)
 
 ## What we know
 
