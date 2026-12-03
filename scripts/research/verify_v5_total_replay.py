@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
@@ -55,7 +56,16 @@ def read_frame(
     return frame
 
 
-def verify(root: Path) -> dict:
+@dataclass(frozen=True)
+class Baseline:
+    """The verified fitting frame, the pinned refs and the stored V5 forecasts."""
+
+    frame: pd.DataFrame
+    refs: list[dict]
+    predictions: Path
+
+
+def load_baseline_frame(root: Path) -> Baseline:
     manifest = json.loads(REFERENCE.read_text())
     inputs = manifest["inputs"]
     refs = [
@@ -79,7 +89,11 @@ def verify(root: Path) -> dict:
             "home_team",
             "away_team",
             "actual_total",
+            "actual_margin",
+            "home_points",
+            "away_points",
             "offset_total",
+            "offset_margin",
             "home_host",
             "venue_unknown",
         ],
@@ -123,7 +137,17 @@ def verify(root: Path) -> dict:
         ]
     if frame[list(FEATURES)].isna().any().any() or len(frame) != 8520:
         raise ValueError("Incomplete baseline frame")
+    if not (
+        frame.home_points.add(frame.away_points).eq(frame.actual_total).all()
+        and frame.home_points.sub(frame.away_points).eq(frame.actual_margin).all()
+    ):
+        raise ValueError("Team points disagree with the game total or margin")
+    return Baseline(frame, refs, paths[manifest["independent_baseline"]["path"]])
 
+
+def verify(root: Path) -> dict:
+    baseline = load_baseline_frame(root)
+    frame, refs = baseline.frame, baseline.refs
     forecasts = []
     for season in HEADLINE:
         train = frame.loc[frame.season.lt(season)]
@@ -138,7 +162,7 @@ def verify(root: Path) -> dict:
             )
         )
     stored = read_frame(
-        paths[manifest["independent_baseline"]["path"]],
+        baseline.predictions,
         KEYS + ["target", "prediction"],
         HEADLINE,
     )

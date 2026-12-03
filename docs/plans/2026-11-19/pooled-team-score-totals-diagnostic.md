@@ -4,7 +4,7 @@
 - **Created:** 2026-11-19
 - **Planner:** Sol
 - **Approval source:** On 2026-12-02 the owner approved starting historical research immediately and implementing the [V6 roadmap](../../planning/v6-roadmap.md) with this experiment first. This amends the November 19 timing for this contract. The 2026 holdout follows its separate export and confirmation contracts.
-- **Implementation log:** none yet. Drafted in `session_logs/2026-11-19/01-v6-methodology-research.md`.
+- **Implementation log:** `session_logs/2026-12-03/01-v6-increment1-scoring.md`. Drafted in `session_logs/2026-11-19/01-v6-methodology-research.md`.
 - **Commit policy:** Local research changes on `dev`; no push without owner instruction.
 
 ## Why this exists, and what it does not repeat
@@ -28,6 +28,32 @@ The [V6 methodology survey](../../research/v6-methodology-survey-2026-11.md) pro
 | Population | Regular-season FBS-vs-FBS (headline), FBS-vs-FCS reported separately. First evaluation window 2018, 2019 and 2021 (pooled); 2022 to 2025 reported once. 2026 is **not** scored (holdout rule; scored once after the final close under the protocol). |
 | Cannot show | That no better total exists (the ratings may simply not carry it); anything about margin; anything about new inputs (opportunity creation, finishing, field position, weather); a clean out-of-sample result (2022 to 2025 are examined seasons, not independent confirmation); any 2027 behavior. |
 
+### Declaration, December 3, 2026 (before any candidate fit)
+
+Recorded before S1 or S2 was fitted on any real game. Nothing below changes the Experiment declaration above. It fills in the "Before scoring" row of the [V6 checkpoint](../../planning/v6-checkpoints.md).
+
+- **Primary metric.** FBS-vs-FBS total MAE gain of S2 over Operational V5, `mean(|V5 total error| − |S2 total error|)`, so a positive value means S2 is better. Reported per window: the selection window (2018, 2019 and 2021, pooled) and the headline window (2022–2025). S1 and the training-mean total are controls on the same games and use the same bootstrap resample indices (2,000 season/week block replicates, seed `20260928`).
+- **Variability and minimum detectable gain (proxy-based).** No S2 fit exists before scoring, so the paired difference is approximated by `|V5 total error| − |training-mean total error|` on the 2,199 selection-window FBS-vs-FBS games. Its mean is −0.192 points: V5 beats the training mean by 0.19.
+  - Game-level SD of the paired differences: **1.913** points.
+  - Season/week block-bootstrap SE of the mean (`block_index_matrix` + `block_bootstrap`): **0.0333** points.
+  - Minimum detectable gain at 80% power with a two-sided 5% test (`mde`): **0.093** points at the selection n of 2,199, and **0.080** points projected to the 2,998 headline FBS-vs-FBS games.
+  - The 0.20-point advance threshold is **above** both MDEs, so either window can detect a gain of that size. This is a proxy. The real S2-versus-V5 differences may be more or less variable than the training-mean differences.
+- **Expected location of an effect (testable football prediction).** If the multiplicative form helps, it should help most in high-scoring matchups. In those games two strong offenses compound in a log-link model, while the additive bridge adds them up. Declared slice: games whose V5 forecast total is above the 75th percentile of that fold's V5 fitted totals on its training-season FBS-vs-FBS games (pregame, refitted per fold on training seasons only). Report the paired S2 and S1 gains inside and outside the slice. **The slice is descriptive and is not part of the decision.**
+- **Decision rules (S2, FBS-vs-FBS).**
+  - **Advance:** gain ≥ 0.20 points **and** the lower end of the paired 95% season/week block interval above zero, on **both** windows.
+  - **Close:** gain < 0.05 points **and** S2's predicted-total correlation with actual totals within 0.03 of V5's, both holding on **both** windows.
+  - **Inconclusive:** anything else.
+- **Consequence of a win.** A qualifying S2 only advances to comparison with the increment 2 simple benchmark. This experiment makes no adoption claim. Adoption needs the full protocol's family-level comparison and negative control (`conf/research/offseason_2027/protocol.yaml`).
+- **S1 versus Step 4C F2.** Required by the December 2 amendment, no F2 rerun: S1 FBS-vs-FBS total MAE is compared with the published F2 values, 13.907 (selection) and 13.507 (headline). This shows what fitting team points instead of totals changed. S2 stays the only challenger.
+- **Pins.**
+  - Protocol `offseason_2027_v1`. `protocol.yaml` SHA-256 `47678b7d83ff52ed5afe9c1cbe96287475dca5eebf7e185bb277aa1ec6c88785`, last changed in commit `9526138b`.
+  - Runner: `scripts/research/pooled_team_score_totals.py`.
+  - Baseline loader: `scripts/research/verify_v5_total_replay.py`, SHA-256 `0f0a375e0cf4169512c8bdd6be1435a56d5a740bea0f12b972c24668d3a28ef3`.
+  - Inputs: as in the Preflight table.
+  - The commit that holds this declaration and the tested runner is the one each ledger look pins. Its SHA and the runner's SHA-256 are recorded in Results.
+  - `score` refuses to run from a working tree with uncommitted changes.
+- **Looks.** Exactly two candidate looks: `score --window selection`, then `score --window headline`. Each runs once from the pinned commit. The headline look first checks V5 total **and margin** parity against the stored forecasts (≤ `1e-9`) and registers no look if parity fails. Results are verified from the saved outputs, never by re-running the command.
+
 The target is each team’s verified final points including overtime. A verified final score remains eligible when the plays omit an overtime period. The earlier evaluation window was chosen after one- and two-season fits in 2016 and 2017 destabilized earlier candidates.
 
 ## Preflight
@@ -45,6 +71,7 @@ Forecast-only parity of the stored Operational V5 totals. No candidate was fitte
 - **Result:** maximum absolute difference **0.0** points, exactly zero, against the `1e-9` tolerance. 3,483 matched one-to-one game keys in 2022–2025, including 2,998 FBS-vs-FBS. The fitting frame had 8,520 regular-season games after the postseason exclusion, with seasons 2015, 2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024, 2025.
 - **Environment:** Python 3.12.12; numpy 2.2.6, pandas 2.3.1, pyarrow 26.0.0, scipy 1.16.1, scikit-learn 1.7.2.
 - **Runner fix before the passing run:** the first attempt stopped with a `TypeError` while applying the postseason exclusion, because `MultiIndex.isin` received a `map` object. Hash checks and the season guards had already passed, and no comparison had run. The fix passes the same keys as a list. It relaxes no check.
+- **Loader refactor, December 3, 2026:** the frame-building step moved into `load_baseline_frame`, which now also projects team points and the margin offset and checks that team points sum to the stored total and margin. Re-run with the same command: maximum absolute difference **0.0** (exactly zero), 3,483 keys, 2,998 FBS-vs-FBS. New runner SHA-256 `0f0a375e0cf4169512c8bdd6be1435a56d5a740bea0f12b972c24668d3a28ef3`.
 
 | Verified input or recipe | SHA-256 |
 | --- | --- |
