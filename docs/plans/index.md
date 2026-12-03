@@ -10,7 +10,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
-| [Simple benchmarks](2026-12-02/simple-benchmarks.md) | Increment 2 scores-only ridge and Elo reference forecasts. | Draft. Prepare in parallel with increments 1 and 3. |
+| [Simple benchmarks](2026-12-02/simple-benchmarks.md) | Increment 2 scores-only ridge and Elo reference forecasts. | In Progress. Approved December 3 for implementation and isolated historical scoring. |
 | [Repeatable signals](2026-12-02/repeatable-signals-brief.md) | Increment 3 measurement screening and comparison windows. | Draft. Screening awaits the verified final close and owner approval. |
 | [F5 predictive distributions](2026-11-29/f5-predictive-distributions.md) | Continuous scale, discrete margins and conditional posterior variance on a frozen mean | Approved. Requires the verified December 13 final close and the F1–F4 development winner freeze. |
 | [G1 postgame win expectancy](2026-11-29/g1-postgame-win-expectancy.md) | Raw-box and enriched postgame diagnostics with a CFBD benchmark | Approved. May start independently after the verified December 13 final close. |

@@ -1,7 +1,7 @@
 # Simple benchmarks for V6 forecasts
 
-- **Status:** Ready for scoring approval, December 3, 2026. Scoring is pending. The owner authorized preparation on December 2 and approved this documentation pass on December 3. Nothing here has been fitted or scored, and no ledger look exists for this family.
-- **Implementation log:** Pending. The runner, preflight receipts and looks come after scoring approval.
+- **Status:** In Progress, December 3, 2026. The owner approved Increment 2 for implementation and isolated historical scoring on December 3, 2026 (session handoff approving this contract at commit `816cfa5c`). Nothing has been fitted or scored yet, and no ledger look exists for this family.
+- **Implementation log:** `session_logs/2026-12-03/02-v6-increment2-benchmarks.md` (written at close).
 - **Decision this settles:** none about adoption. The benchmarks set reference levels for Increment 4's matched comparisons. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md)
 
 ## Question and what it settles
