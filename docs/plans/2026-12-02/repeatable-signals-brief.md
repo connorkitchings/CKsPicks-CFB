@@ -1,26 +1,177 @@
 # Repeatable scoring signals
 
-- **Status:** Draft. Preparation authorized December 2. Scoring waits for the verified December 13 final close and explicit owner approval.
-- **Implementation log:** Pending. Commit locally on `dev` after validation.
-- **Decision:** Identify inputs that predict future team performance well enough to justify a game-forecast experiment. Increment 4 declares its measurement arms after this brief reports. [Roadmap](../../planning/v6-roadmap.md) · [Adjusted-YPP diagnostic](../2026-11-19/adjusted-ypp-predictive-diagnostic.md)
+- **Status:** Ready for scoring approval, December 3, 2026. Preparation was authorized December 2. Nothing has been built, fitted or compared, and no ledger look exists for this family. Execution waits for the verified December 13 final close and explicit owner approval, plus the owner decisions listed at the end.
+- **Implementation log:** Pending. The runner, preflight receipts and the single look come after approval. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
+- **Decision this settles:** which team-level measurements carry enough repeatable, incremental information about future scoring to justify one controlled game-forecast comparison in Increment 4. Nothing here is adopted. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md) · [Research program, Phase 2](../../planning/v6-research-program.md)
+- **Supersedes:** Stage A of the [adjusted-YPP diagnostic](../2026-11-19/adjusted-ypp-predictive-diagnostic.md). Its question is the adjusted-YPP row below and is answered by this contract's single look. It registers no look of its own.
 
-## Common screen
+## Question
 
-Use 2015–2019 and 2021 FBS-involved regular-season observations, excluding 2020. Assemble forecast-week offense and defense snapshots with the point-in-time loader. The 2015 season builds initial training history. Earlier-season-fitted screening starts in 2016. Fit transformations and coefficients on strictly earlier seasons. Use only eligible later games for each rest-of-season response. Create target and input from disjoint games. Record games, teams, team-weeks, denominators and availability by season, completed-game stage, role and classification. Report FBS-vs-FBS as headline and FBS-vs-FCS separately.
+At a point-in-time forecast cutoff, does a team unit's season-to-date measurement predict that unit's later opponent-adjusted points per possession beyond season-to-date opponent-adjusted points per possession, and is it stable enough to trust? The screen is evidence rungs E1 (reliability) and E2 (out-of-sample incremental validity). It cannot show game-level MAE gains, causation or market value. Those need Increment 4's registered game-forecast comparison.
 
-Use matched rows in each paired comparison. Report week-to-week stability, held-out partial R² (one minus challenger squared-error sum divided by incumbent squared-error sum), and season contrasts. The incumbent for scoring is season-to-date opponent-adjusted points per possession. Apply opponent adjustment once. Report unmeasurable rows and their causes, including zero opportunities, unverified attribution and insufficient later games. Do not convert missing observations into evidence of poor performance. [Drive sample and definitions](../../modeling/offseason_totals_drive_sample.md)
+## Seasons and exposure
 
-| Input measured before the cutoff | Future target and comparator | What earns a later test |
+| Season | Role | Why |
 | --- | --- | --- |
-| Adjusted YPP, EPA per play and success rate, screened individually | Later adjusted offensive points per possession, and defensive points allowed per possession. Add one input to the scoring incumbent. | Positive held-out incremental predictive value with stability and coverage disclosed. |
-| Opportunity creation (eligible drives with an inside-the-40 first down), finishing (credited points per opportunity), and starting field position | Later adjusted points per possession. Test each against the scoring incumbent on its own matched sample, with field position reported as context. | Repeatability and incremental information sufficient to separate opportunity creation from finishing. Report uncertain point attribution, denominator counts and missingness. |
-| Turnover components | Later adjusted points per possession. Compare the incumbent and earlier turnover components, distinguishing giveaways and takeaways by unit. | A repeatable association beyond the incumbent; draft a controlled turnover-luck arm only from the observed evidence. |
-| Clock tempo (eligible seconds per play) | Later possessions per game over earlier possession-count mean; then later scoring volume conditional on scoring efficiency and earlier possession count. | Incremental value for scoring after efficiency. Missing clock endpoints reduce coverage. Pace is secondary to scoring efficiency and opportunity. |
+| 2015 | Training rows only; no held-out result | No earlier season exists to fit on. |
+| 2016, 2017 | Training rows for later seasons; held-out results **descriptive only** | Each held-out fit sees one or two earlier seasons. Protocol Amendment 10 lets a season select among candidates only if its fit saw at least three earlier training seasons, so these results never count toward nominating, deferring or closing a measurement. |
+| 2018, 2019, 2021 | **Nomination seasons**: held-out results decide | Fits see 2015–2017, 2015–2018 and 2015–2019 respectively. |
+| 2020 | Excluded | Never exists in any input. |
+| 2022–2025 | **Not read** | Reserved for Increment 4's game-forecast comparisons. The runner filters every source to seasons ≤ 2021 before decoding rows; no 2022–2025 play, drive, score or target enters the screen. |
+| 2026 | Not read | Holdout. |
 
-In the possession audit, earlier possession counts correlated +0.016 with final totals in 2016–2019 and 2021 and +0.048 in 2022–2025, for teams with at least three earlier games. The audit did not test clock tempo. These are historical findings, not metrics to recompute in this screen. [Baseline audit, step 3C](../2026-11-14/01-v5-baseline-audit-and-analysis-framework.md)
+**Prior exposure of the nomination seasons**, disclosed with every result:
+- **Game-level evaluations:** 2018, 2019 and 2021 were the evaluation window of Increment 1 (ledger look 1, pooled team-score totals) and of Increment 2 (ledger look 3, simple benchmarks).
+- **Pace:** the November baseline audit (step 3C) correlated earlier possession counts with final totals on 2016–2019 and 2021.
+- **Measurement families:** Closed V6's four- and five-factor measurement stages evaluated related measurement families at the game level ([baseline audit](../2026-11-14/01-v5-baseline-audit-and-analysis-framework.md)).
+- **Without exposure:** the November 19 drive sample carried no outcomes, and the adjusted-YPP Stage A was never run.
 
-Reserve 2022–2025 for game-forecast comparisons. The screening window overlaps increment 1’s 2018, 2019 and 2021 evaluation seasons. Disclose this in the exposure record. No 2026 data enter screening. Predeclare measurement definitions and coverage/advance criteria in the execution contract before approval; disclose all screens and negative controls. A screen can nominate an input for one controlled game-level comparison. Adoption still requires the registered game-forecast evidence. Record inconclusive findings where instability or coverage prevents interpretation.
+This screen uses a different unit and target (team-unit rows, rest-of-season adjusted efficiency), but the same games. Its results are therefore not independent of those findings.
+
+## Pinned inputs
+
+The local research mirror is `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6`. Verify each file's SHA-256 before opening it, and check Parquet season metadata before reading rows.
+
+| Input | Source and pin | Use |
+| --- | --- | --- |
+| Forecast frame | `source/rebuild/6a/6a-rebuild-w5-20261007-r2/forecast/feature_frame.parquet`, `7cdfcfeb…` | Game keys, team names, `kickoff_utc` and nominal weeks only. No rating or outcome columns. |
+| Postseason exclusions | `output/operational-v5-historical-2026-11-14/postseason_game_ids.json`, `99f1c2a7…` | Regular season only. |
+| Classification crosswalk | Stage `28b3be0320d512ca` (`499369b8…`), `game_population.parquet` (`6ec3c3ec…`) | FBS-vs-FBS headline population and team IDs. |
+| Season team lists | `source/cfbd-2026-11-15/teams_<season>.json`, pinned in `conf/research/offseason_2027/p3_reference.json` | Conference membership for the conference-season sensitivity clusters. |
+| Neutral-site table | Increment 2 stage `simple-benchmarks-neutral-site-773ee2b62d74694a` (`0c926e5f…`) | Venue sign for the adjuster. Every 2015–2021 key is verified, with 0 unknown. |
+| Rebuild root and Silver summary | `source/rebuild/6a/6a-rebuild-w5-20261007-r2/root-manifest.json` `7865d35336b039f8983ee235c6855d2795a9b35233a779a7a67a959aee89d9b0`; `.../silver/summary.json` `06aa324f7092b6b3660947dc234d15d20f3436c7103a198877c24da5ea1cef75` | Name the exact Silver `byplay` (`byplay_v1`) and `drives` (`drives_v1`) partition per season by content SHA. |
+| Silver `byplay` and `drives`, 2015–2019 and 2021 | Preview lake, read-only, content SHA verified by `lake.read_dataset`; mirrored in preflight (receipt 1) | Play and drive evidence for every measurement. Not mirrored locally today: the local mirror holds `byplay` only for 2021–2026 under `output/score-attribution/`, and its 2021 file hash differs from the pinned partition. |
+| November drive sample audit | `.worktrees/model-head-start-evidence/totals/output/drive_audit.parquet` `4cf742b34130c823271ab9c63962c1411f9d0f44b2ee319fed35620c085bdb00` and `inputs.json` `c87e1ed34d0c1a541c8826dd428a96c20ad1a4d6139bbe3143b999e806b6c965` (git-ignored worktree; copied into the mirror under its hash in preflight) | Parity reference for the rebuilt drive ledger, read with a `season <= 2021` row filter. |
+
+Inputs exclude markets, V5 ratings and priors, CFBD postgame win probability and Elo, and every 2022–2026 row.
+
+## Point-in-time construction
+
+**Rows.** One row per FBS team, unit (offense or defense), season and checkpoint. Checkpoint *k* ∈ {2, 4, 6, 8} is the first weekly cutoff at which the team has at least *k* usable FBS-vs-FBS games. A row exists only if the team has at least 3 later FBS-vs-FBS games with a usable target value. A schedule-only count shows 123–130 eligible team-seasons per season at each checkpoint: about 1,550 rows per unit in the nomination seasons and 3,100 in total.
+
+**Cutoff and eligible input games.** These reuse Increment 2's rule.
+- **Cutoff:** the earliest regular-season kickoff in that season and week.
+- **Eligible input game:** from an earlier week of the same season, with assumed availability (kickoff + 6 hours) at or before the cutoff (`reanchoring.filter_cutoff_games`).
+- **Contribution:** every usable game at the cutoff enters the adjuster's league-wide history. The row's own input comes from its team's usable games.
+
+**Target games.** The team's FBS-vs-FBS games from the cutoff week onward. Input games come from earlier weeks and target games from the cutoff week or later, so they are disjoint by construction. An earlier-week game not yet available at the cutoff enters neither side. A synthetic test asserts that changing any target-game play leaves every input value bit-identical, and that changing any input-game play leaves the row's target unchanged.
+
+**Plays, drives and points.** All of these reuse the V5 definitions.
+- **Plays:** `data.play_filters.scrimmage_play_mask`, the V5 eligible filter minus kicking plays. It excludes garbage time, penalties and overtime.
+- **Drives:** `ratings.possession_measurements.build_possession_ledger`. A drive is eligible if it is `possession_eligible`, in regulation and has no `quality_reason`.
+- **Points:** eligible attributed offensive points from the same ledger's scoring events.
+
+**Opponent adjustment happens once, at the measurement layer.** Every measurement, including the incumbent and the target, uses `charts.adjusted_epa.adjust_team_game_values`:
+1. A single weighted venue coefficient is fit on the offense rows. Venue sign is +1 home, −1 away and 0 at a verified neutral site.
+2. The values are venue-neutralized.
+3. V5's unchanged 4-pass `adjust_possession_history` opponent-adjusts them.
+
+The adjuster takes team-game `(numerator, denominator)` pairs.
+- **Inputs:** adjusted at each cutoff from the usable FBS-vs-FBS games of that season only.
+- **Targets:** each target game's raw value is venue-neutralized and offset by its opponent's adjusted level, from a season-end fit on all of that season's FBS-vs-FBS games **except the focal team's**. The focal team's input games therefore never inform its target, not even through the opponent adjustment.
+- **No double adjustment:** the screening regression adds no opponent or schedule terms.
+- **Residual dependence (disclosed):** games between third parties can inform both the input-side and target-side opponent levels. They enter the incumbent and every challenger identically.
+
+**Incumbent and target.**
+- **Incumbent:** season-to-date adjusted points per possession.
+- **Target:** rest-of-season adjusted points per possession, the possession-weighted mean of the adjusted target-game values.
+- **Points per possession** = eligible offensive points ÷ eligible possessions. A game is unusable for this measure if its scoring attribution is unresolved or it has zero eligible possessions (the V5 `ppp` rule). An unusable game is dropped from that team-unit's sums. It does not make the cumulative value missing.
+
+## Measurements
+
+Each measurement is screened separately for offense and defense; the defensive value is the same quantity allowed. **Coverage needed** is the matched held-out headline rows as a share of rows with a usable incumbent.
+
+| Measurement | Source fields | Numerator ÷ denominator per team-game | Missing when | Status |
+| --- | --- | --- | --- | --- |
+| Adjusted yards per play | `byplay.yards_gained` | Yards on scrimmage plays ÷ scrimmage plays (sacks included as pass plays) | Zero scrimmage plays | **Screened** (answers adjusted-YPP Stage A) |
+| EPA per play | `byplay.ppa` | Sum of `ppa` ÷ scrimmage plays | Any scrimmage play in the game has missing or non-finite `ppa` (the V5 `epa_per_possession` rule); the game is dropped | **Screened.** Caveat: `ppa` comes from CFBD's expected-points model, whose training window is not documented. It is a function of play state, not team outcomes, but it is not provably point-in-time. |
+| Success rate | `byplay.down`, `yards_to_first`, `yards_to_goal`, `yards_gained` | Successful scrimmage plays ÷ scrimmage plays with valid down and distance. Success means gaining at least 50% / 70% / 100% of the needed yards on downs 1 / 2 / 3–4 (`ratings_lab.measurements` thresholds, with `yards_to_first` as distance) | Zero valid plays | **Screened** |
+| Opportunity creation | `byplay.down`, `yards_to_goal`; ledger drive eligibility | Eligible regulation drives with an eligible first-down play strictly inside the opponent's 40 ÷ eligible regulation drives (drive-sample definition) | Zero eligible drives; a drive with undeterminable status is dropped | **Screened** |
+| Finishing | Ledger scoring events | Eligible attributed points on opportunity drives ÷ opportunities | Zero opportunities, or unresolved attribution or failed score reconciliation in that game (game dropped; see owner decision 1) | **Screened**, coverage-limited at checkpoint 2 |
+| Starting field position | `byplay.yards_to_goal` on each eligible drive's first play | Mean yards to goal per eligible drive | No drive with a known start | **Context only.** Reported beside opportunity creation and finishing, never nominated, as the earlier brief specified. |
+| Interceptions per dropback | `byplay.dropback`, `interception_turnover` | Interceptions ÷ dropbacks on scrimmage plays | Zero dropbacks | **Screened** (offense giveaway; defense takeaway) |
+| Fumbles lost per scrimmage play | `byplay.fumble_turnover` | Fumbles lost ÷ scrimmage plays | Zero plays | **Screened** |
+| Clock tempo (seconds per play) | None pinned | — | — | **Not supported** (see below) |
+
+**Measurements the pinned inputs cannot support.**
+- **Clock tempo.** Pinned Silver `byplay` has no clock column. A December 3 read-only schema check of the pinned 2015 Silver `drives` partition found only drive plays, yards, periods, field position, opportunity flags, points and turnovers: no clock fields. Silver `plays`, where clock fields survive, is not pinned in the rebuild's Silver summary. Seconds per play and time of possession are therefore deferred (owner decision 2). Possession counts are supported, but the earlier brief ruled out recomputing the audit's possession-count findings, so no pace arm substitutes.
+- **Fumble-recovery luck.** `byplay` records only fumbles lost (`fumble_turnover`), not total fumbles, so the classic recovery-rate luck component cannot be built. The turnover row is limited to the two rates above. Any turnover-luck arm Increment 4 drafts must come from these observed rates.
+- **FBS-vs-FCS rest-of-season screen.** Only 7 to 19 FBS-vs-FCS games per season fall after week 4, so a rest-of-season FCS target barely exists. The FBS-vs-FCS population is reported as coverage counts only, with no comparisons. FBS-vs-FCS games never enter the headline adjuster.
+
+## Frozen comparison
+
+The same procedure applies to every measurement × unit (14 screened pairs: 7 measurements × 2 units).
+
+| Element | Frozen choice |
+| --- | --- |
+| Incumbent | Season-to-date adjusted points per possession, same unit |
+| Future target | Rest-of-season adjusted points per possession, same unit (offense scored, or defense allowed) |
+| Matched population | FBS team-unit rows at checkpoints 2/4/6/8 with a usable incumbent, a usable challenger and a target from at least 3 usable later FBS-vs-FBS games. Rows missing the challenger leave **both** arms for that comparison and are counted by cause: zero denominator, unresolved attribution, missing `ppa`, or insufficient later games. A missing value is never treated as poor performance. |
+| Model | For each held-out season *S*, ordinary least squares of target on checkpoint indicators plus the incumbent (incumbent arm), and plus the challenger (challenger arm), fit on rows from strictly earlier screening seasons. Standardization uses training rows only. No imputation, interactions or tuning. |
+| Incremental predictive metric (E2) | Held-out partial R² = 1 − Σ SSE(challenger arm) / Σ SSE(incumbent arm), pooled over the nomination seasons. Also reported by season, by checkpoint and descriptively for 2016–2017. |
+| Stability statistic (E1) | Split-half reliability at checkpoint 8 (and 4, descriptive). Odd- and even-numbered usable input games give two raw, venue-neutral season-to-date values per team-unit. Their correlation across team-seasons is Spearman–Brown corrected. It is computed for every measurement and for the incumbent, on input games only, so it never touches targets. |
+| Uncertainty, primary | Cluster bootstrap over **team-seasons**, 2,000 replicates, seed `20260928`. Held-out predictions are fixed and rows are resampled by cluster. One shared index matrix per unit and matched key set is used for both arms. Team-season clusters keep every checkpoint row of a team-season together, which accounts for rest-of-season targets that share games across a team's repeated checkpoint rows. |
+| Uncertainty, sensitivity | Cluster bootstrap over **conference-season** clusters, with independent FBS teams as their own cluster. This captures most cross-team target overlap, because most later games are conference games. Also reported: game-free season contrasts, meaning the partial R² sign in each nomination season. |
+| Multiplicity | Holm correction across the 14 screened pairs, on one-sided cluster-bootstrap p-values (share of replicates with partial R² ≤ 0). |
+| Coverage needed | Matched rows ≥ 70% of incumbent-eligible rows in the pooled nomination seasons, and ≥ 50% at every checkpoint. Otherwise the pair is coverage-limited. |
+| Power disclosure | Declared after preflight and before the look, with no challenger fitted. The proxy is the incumbent arm against a checkpoint-indicators-only arm on the nomination seasons. Report its partial R², the team-season cluster SE and the implied minimum detectable partial R² (2.8 × SE). |
+
+## Decision rules
+
+For each measurement × unit, using only the nomination seasons:
+
+- **Nominate for Increment 4** if all of the following hold:
+  - coverage is met
+  - the Holm-adjusted primary one-sided p < 0.05, with the primary 95% lower bound above zero
+  - the conference-season sensitivity 95% lower bound is above zero
+  - partial R² is positive in at least 2 of the 3 nomination seasons
+  - the split-half reliability 95% lower bound at checkpoint 8 is above zero
+  - the family's negative control passes (below)
+- **Close** if coverage is met and the primary 95% upper bound of partial R² is below δ, the minimum useful partial R² (owner decision 3; recommended δ = 0.01). Closing means the measurement adds less than a 1% squared-error reduction over adjusted points per possession at the stated confidence.
+- **Defer for insufficient evidence** in every other case: coverage-limited, an interval spanning both zero and δ, a failed sensitivity or season-sign condition, or unestablished reliability. The record states which condition failed.
+
+Each measurement is decided per unit. A measurement is nominated for the units that qualify. Opportunity creation and finishing are reported jointly (incumbent + creation + finishing, descriptive) to show whether a gain comes from creating or converting opportunities. The 2016–2017 held-out results and all stability statistics outside the nomination seasons are reported but never move a decision.
+
+## Negative controls
+
+- **One control per measurement × unit.** The challenger's season-to-date values are permuted across team-units **within the same season, checkpoint and unit**, with `numpy.random.default_rng([20261204, season, checkpoint, unit_code])`. The incumbent and target stay real. The control runs through the identical fit, bootstrap and decision rule.
+- **Why within season and checkpoint:** this keeps the schedule composition and checkpoint timing that a coarser shuffle would let a control exploit, which is the lesson of Increment 2's integrity amendment. It breaks only the link between a team's measurement and its own future scoring.
+- **Integrity rule:** if any control meets the nomination rule, the family has an integrity failure. Interpretation pauses for diagnosis from saved outputs before any result is read. The look stays recorded either way.
+- **Reported:** how many of the 14 controls clear each condition.
+
+## Ledger and looks
+
+- **One look in total.** Family `v6_repeatable_signals`, protocol `offseason_2027_v1`. The look number is assigned from the verified chain at execution (expected 5).
+- **Entry:** arm `measurement_screen`, control arm `within_season_checkpoint_permutation`. Metadata carries the measurement list, the module and input SHA-256s and the contract Results link. It is written before any challenger statistic is computed.
+- **One run:** a single run computes every measurement, both units, all held-out seasons and all controls, from a pinned clean commit. Re-runs are refused. Any further look needs a dated amendment declared before it.
+- **The adjusted-YPP diagnostic spends no look.** Its Stage A is the adjusted-YPP row of this look, and its Stage B is replaced by the Increment 4 path below.
+- **Preflight is forecast-free** (receipts 1–5). The power proxy fits no challenger.
+
+## Preflight receipts (after approval, before the look)
+
+1. **Silver mirror.** Read-only Preview lake reads of `byplay` and `drives` for 2015–2019 and 2021, verified against the Silver summary's content SHAs, written create-once to the local mirror with a receipt. The reader refuses any season after 2021.
+2. **Ledger parity.** The rebuilt possession and scoring ledgers reproduce the November drive audit's eligible-drive and scoring-event counts for 2015–2019 and 2021, per season. The audit copy is SHA-checked and read with a season filter.
+3. **Adjuster parity.** The existing `adjusted_epa_window` byte-identity test passes at the pinned commit, and the adjuster reproduces a hand-checked synthetic case.
+4. **Rows and coverage, inputs only.** Rows per season × checkpoint × unit, and usable-input coverage per measurement with missing causes. These are computed before any target is read.
+5. **Input and code hashes.** Every input above, the neutral stage and the runner module (`scripts/research/repeatable_signals.py`).
+
+Then come the power proxy and a dated declaration commit with the pinned config, then the single look.
+
+## What Increment 4 receives for each nominated measurement
+
+- the frozen definition, missingness rule and adjuster, with the runner SHA-256, so Increment 4 builds 2022–2025 inputs itself from frozen code
+- the nominated units and the screen's evidence: partial R² with primary and sensitivity intervals, per-season and per-checkpoint values, reliability, coverage by checkpoint and missing causes, and the negative-control outcome
+- a **predicted locus**: the checkpoints where the held-out partial R² was largest, which Increment 4 must declare as the expected location of any game-level gain
+- the exposure disclosure above
+
+A nomination authorizes one controlled game-level comparison. It is not adoption.
+
+## Owner decisions needed before approval
+
+1. **Finishing missingness.** The November drive sample made a unit's cumulative finishing rate missing once any input game had unresolved attribution, which left finishing for all four units in only 975 of 2,998 FBS-vs-FBS games in 2022–2025. **Recommended:** drop only the affected game, as the V5 `ppp` rule already does for the incumbent and target, and report coverage under both rules. Risk: if attribution failures cluster in high-scoring games, the drop may bias finishing. Coverage by cause is disclosed.
+2. **Clock tempo.** The pinned inputs carry no clock fields. **Recommended:** defer clock tempo and record it as unsupported, because pace is secondary to efficiency and opportunity in this screen. The alternative is to authorize locating and pinning a Silver `plays` partition with clock columns for 2015–2019 and 2021 as a separate data-preparation step before the look.
+3. **Minimum useful partial R² (δ) for closing.** **Recommended:** δ = 0.01. Smaller values make closing nearly impossible at this sample size, and larger ones would close measurements that could still matter early in the season.
 
 ## Results
 
-Pending. Record the ranked measurements, matched samples, uncertainty, coverage exceptions and decision for each candidate here. Link the detailed artifacts and ledger entries. Follow the [checkpoint workflow](../../planning/v6-checkpoints.md) and record the decision link on the roadmap.
+Pending. Record the ranked measurements, matched samples, uncertainty, coverage exceptions and decision for each measurement × unit here. Link the detailed artifacts and the ledger entry. Follow the [checkpoint workflow](../../planning/v6-checkpoints.md) and record the decision link on the roadmap.
