@@ -27,7 +27,7 @@ Verify each file's SHA-256 with `replay_frozen_p3._verified_file` before opening
 | Classification crosswalk stage manifest | `output/ratings-lab/v1/runs/28b3be0320d512ca/classification.json` | `499369b80e679f5eb3877d9f425950e8570a40b0de8b4fab6078d9654ed558b2` |
 | Crosswalk game populations | `output/ratings-lab/v1/v6-foundation/classification/28b3be0320d512ca/game_population.parquet` | `6ec3c3ec53611f45e04fa822785297dc48f3ca656f6508800a8a401c2addeba8` |
 | Crosswalk quarantine (zero quarantined games) | `output/ratings-lab/v1/v6-foundation/classification/28b3be0320d512ca/quarantine.json` | `855f7295d334368b2b568b66de36b71ac100be8e03667243c39ecb7bdc691ec1` |
-| Neutral-site table | Built and pinned in preflight (below) | Pending |
+| Neutral-site table (stage manifest) | `output/ratings-lab/v1/runs/simple-benchmarks-neutral-site-773ee2b62d74694a/neutral-site.json` | `0c926e5f6989e76f8b47c7c7b175712e8c0c9c80d4b4e67d1fb6385952d1ea01` |
 
 Inputs exclude markets, V5 ratings and priors, and every 2026 row.
 
@@ -145,6 +145,54 @@ Each item produces a receipt before any look:
 3. P1 reproduction on 2022–2025.
 4. P3 file copied into the mirror, and replay parity.
 5. Input-hash receipt for every file above.
+
+## Declaration and preflight receipts
+
+Written December 3, 2026, after preflight and before either look. Nothing below was chosen after seeing a benchmark forecast: no ridge, Elo or permuted-ridge model was fitted on real data before this declaration.
+
+**Code.** Runner `scripts/research/simple_benchmarks.py` (SHA-256 `f61b4c50862d9fc47c31d2954ce868f4c087084fb01a3ee29c0545740cb005b5`) and pure model module `scripts/research/simple_benchmark_models.py` (SHA-256 `4d04813b737f625fa626b3da7751ee21aa088c5b7762d74002ca232ac45e57d5`), implemented in commit `839fbecb`. Pinned config `conf/research/offseason_2027/simple_benchmarks.json` names both module hashes, the neutral-site stage and the preflight stage; `score` refuses unless each module's on-disk hash equals the config, the preflight receipt and `git show HEAD:<path>`.
+
+**Shared declarations.**
+- **Permutation seed:** `20261203`. Weekly fits use `default_rng([seed, season, week])`; season-end fits use `default_rng([seed, season, 99])`. The whole chain from 2015 is permuted.
+- **Training means,** from all earlier regular-season games (both populations): home team points = mean home points, away team points = mean away points, total = their sum (checked equal to `baseline_fold`'s training mean within 1e-9), home margin = their difference. Being role-specific, the training mean carries the same home advantage the permuted control can learn.
+- **Base rate:** the home-win rate over strictly earlier seasons' decisive regular-season games.
+- **Team-score MAE unit:** the per-game mean of the home and away absolute errors, computed before paired gains and intervals.
+- **Gain direction:** `gain = |comparator error| − |benchmark error|` (log loss and Brier: comparator loss − benchmark loss). Positive means the benchmark is better. For the control, `gain = |training-mean error| − |control error|`, so positive means the control is better.
+- **Integrity flag:** set if any control-over-training-mean gain (team, total or margin; FBS-vs-FBS or FBS-vs-FCS) has a season/week block 95% interval whose lower end is above zero.
+- **Intervals:** one `block_index_matrix` (seed `20260928`, 2,000 replicates) per window, population and matched key set, shared by every arm on that key set; the decisive-game key set for probabilities has its own. Game-level and team-clustered intervals come from `paired_summary`.
+
+**Power (proxy; nothing fitted).** V5 against the training mean on the 2,199 FBS-vs-FBS games of 2018/2019/2021, and P1 against the base rate on the same games (none tied). MDE is two-sided 5% at 80% power from the season/week block SE.
+
+| Proxy target | Mean (V5 − training mean) | Per-game SD | Block SE | MDE at 2,199 | MDE projected |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Team-score MAE | −1.339 | 4.289 | 0.0987 | 0.277 | 0.237 (2,998) |
+| Total MAE | −0.192 | 1.913 | 0.0333 | 0.093 | 0.080 (2,998) |
+| Margin MAE | −2.990 | 11.248 | 0.2494 | 0.699 | 0.598 (2,998) |
+| Log loss, P1 − base rate | −0.117 | 0.463 | 0.0102 | 0.029 | 0.025 (2,998 decisive) |
+
+The total-MAE row reproduces Increment 1's published proxy, which cross-checks the comparator path.
+
+**Preflight receipts.** All from commit `839fbecb`, local mirror `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6`, no R2 lab storage. Stage `ratings-lab/v1/runs/simple-benchmarks-preflight-839fbecbee6e/preflight.json`, SHA-256 `8f8a9244ffbb157e56e32ed94fafb35e2697267b2d0d9fcaf590e99a1eec9306`.
+
+1. **Neutral-site table.** Built from the Preview lake `fbs_involved_games` captures, whose content SHA and version for every season equal the crosswalk manifest's `input_refs`, plus the second source for 2021–2025. Stage SHA-256 above; `neutral_site.parquet` `8d44e46a50439b85a18f55aa0975580039f6f83280188ec7ea760029de5fd57b`, `receipt.json` `7dc8a3f88fcadf8b20208e318c614e3302dbfbe071878beddcd6bbcf8e132e7b`. Every one of the 8,520 keys has a verified flag; there are zero unknown and zero conflicting games, so the early-season asymmetry the contract anticipated did not materialize. V5 still carries no venue information.
+
+   | Season | 2015 | 2016 | 2017 | 2018 | 2019 | 2021 | 2022 | 2023 | 2024 | 2025 |
+   | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+   | Neutral | 27 | 28 | 27 | 24 | 20 | 21 | 20 | 23 | 39 | 23 |
+   | Non-neutral | 802 | 804 | 807 | 821 | 828 | 828 | 834 | 845 | 834 | 865 |
+
+2. **Early V5 parity and variance lineage** (`early_v5.json` `3f41af692ee094eddf08b587875de0c0f7900d13032dbdab7d47f0e1e27c9cec`, `variance_recipe.json` `1864c57b3546acccde79e780a013222f33f67b64dd2838861df8fd6f97775de8`, `early_variance_lineage.json` `7d27e220466a80fc681315e7795f4364628517978f670622cfaa2d6ab69321b9`). The `_calibration_variance` recipe reproduced every pinned 2022–2025 variance and calibration count with gap 0.0. The early file's 2,542 keys equal the `baseline_fold` replay, with margin and total maximum difference 0.0. The early variances and counts also reproduce with gap 0.0, so **the early P1 comparison is available**.
+3. **P1 reproduction** (`p1.json` `73b0d3bbcd09d80fff9a1585bd92e472542d718996146864eca930ae27489f84`): log loss 0.56116 and Brier 0.19126 on 2,264 games, rounding to the published 0.5612 and 0.1913.
+4. **P3** (`p3.json` `3c5253e2b053f7524f089a89f3b8aa262ad13cb674b069712525a5c35bf21dcc`): the frozen file was copied, SHA-checked before and after, to `source/model-head-start-evidence/p3/predictions.parquet` (`4a60ff04…`). `replay` reproduced `p3` and `baseline` on all 3,483 keys with maximum difference 0.0. The early replay `early_p3.parquet` (`476ee55a0af9875f973b0b3bedec274eec5ec955434aaab6d1841121563af111`) covers 2,542 games, 2,199 FBS-vs-FBS.
+5. **Input hashes and eligibility** (`input_hashes.json` `131029208b056a20bad95c796e8a1bbb795d4d5260524fca4ef570d34d9fbd75`, 24 inputs; `cutoffs.json` `1351680863d5952c13068423a6c763b4360e845a213202461356802bbadb5f0b`). All 152 week cutoffs and their usable-game sets obey the assumed-availability rule. The synthetic future-result invariance check passed for ridge, Elo and the permuted ridge (55 earlier forecasts compared each). Name-based tiers agree with the crosswalk on every game side, giving 2,199 and 2,998 FBS-vs-FBS games.
+
+## Amendments
+
+**December 3, 2026 (mechanical clarifications, before scoring).**
+- **Preseason anchoring.** "Anchor effects on the preseason scores-only states" and "anchor intercept and home-role coefficient to their previous values" are read as the preseason state: each weekly ridge fit is a function of the carried preseason state and that cutoff's usable games only, not of the previous week's fit. An empty fold therefore returns the preseason values.
+- **FCS opponent class** comes from the season team lists (`classification` of `fcs`, `ii` or `iii`), because the crosswalk's classification columns contain only `fbs` and `fcs`. In the pinned data every FBS-vs-FCS opponent is classed `fcs`, so the by-class breakdown has a single class.
+- **Neutral-site extra keys.** After the pinned postseason exclusions, the second source still held one regular-season key outside the 8,520: 2024 game `401640992` (App State vs Liberty, not played). The primary lake marks it not completed, and the crosswalk population is defined as the lake's regular-season completed games. The join therefore also excludes, before any key check, keys the primary lake marks as not regular or not completed, and lists them in the receipt (only this one). Any other extra key still fails the build.
+- **Window history caps.** The early look filters the frame to seasons ≤ 2021 before any benchmark fit; the headline look replays 2015–2021 to initialize states and forecasts 2022–2025. Each look writes `predictions.parquet` and `fits.parquet` before computing `metrics.json`.
 
 ## Results
 

@@ -1,0 +1,14 @@
+{
+  "neutral_stage": {
+    "key": "ratings-lab/v1/runs/simple-benchmarks-neutral-site-773ee2b62d74694a/neutral-site.json",
+    "sha256": "0c926e5f6989e76f8b47c7c7b175712e8c0c9c80d4b4e67d1fb6385952d1ea01"
+  },
+  "preflight_stage": {
+    "key": "ratings-lab/v1/runs/simple-benchmarks-preflight-839fbecbee6e/preflight.json",
+    "sha256": "8f8a9244ffbb157e56e32ed94fafb35e2697267b2d0d9fcaf590e99a1eec9306"
+  },
+  "modules": {
+    "scripts/research/simple_benchmarks.py": "f61b4c50862d9fc47c31d2954ce868f4c087084fb01a3ee29c0545740cb005b5",
+    "scripts/research/simple_benchmark_models.py": "4d04813b737f625fa626b3da7751ee21aa088c5b7762d74002ca232ac45e57d5"
+  }
+}
