@@ -1,7 +1,7 @@
 # Simple benchmarks for V6 forecasts
 
-- **Status:** In Progress, December 3, 2026. The owner approved Increment 2 for implementation and isolated historical scoring on December 3, 2026 (session handoff approving this contract at commit `816cfa5c`). Nothing has been fitted or scored yet, and no ledger look exists for this family.
-- **Implementation log:** `session_logs/2026-12-03/02-v6-increment2-benchmarks.md` (written at close).
+- **Status:** Implemented, December 3, 2026. The owner approved Increment 2 for implementation and isolated historical scoring on December 3, 2026 (session handoff approving this contract at commit `816cfa5c`). Both looks are scored: ledger looks 3 and 4. See [Results](#results).
+- **Implementation log:** `session_logs/2026-12-03/02-v6-increment2-benchmarks.md`.
 - **Decision this settles:** none about adoption. The benchmarks set reference levels for Increment 4's matched comparisons. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md)
 
 ## Question and what it settles
@@ -202,4 +202,74 @@ The total-MAE row reproduces Increment 1's published proxy, which cross-checks t
 
 ## Results
 
-Pending. Follow the [checkpoint workflow](../../planning/v6-checkpoints.md), link immutable artifacts and ledger entries here, and record the result link on the roadmap. Material changes require a dated amendment before scoring.
+Scored December 3, 2026. All reporting is descriptive; no gate advances anything. The ridge and Elo forecasts are reference levels for Increment 4. Both windows were examined before these looks, so they are not independent confirmation.
+
+**Summary (FBS-vs-FBS).**
+- **Ridge totals beat V5 on both windows.** Total MAE gain +0.78 on 2018/2019/2021 (block 95% +0.54 to +1.04) and +0.65 on 2022–2025 (+0.48 to +0.82). Ridge also beat the training mean and Increment 1's S1 (context only) on totals.
+- **Ridge team scores** beat V5 on 2018/2019/2021 (+0.26, +0.11 to +0.41). On 2022–2025 the gain was +0.13 (−0.002 to +0.25).
+- **Ridge margins** tied V5 on both windows (+0.03 and −0.17, both intervals spanning zero) and lost to frozen P3 on both (−0.39 and −0.58).
+- **Elo probabilities** tied P1 on 2018/2019/2021 (log loss −0.002, −0.014 to +0.012) and were worse on 2022–2025 (log loss −0.016, −0.026 to −0.005; Brier −0.005, −0.009 to −0.0005). Both windows beat the earlier-outcome base rate by a wide margin.
+- **Elo margins** were the weakest of the margin forecasts on 2022–2025: worse than V5 (−0.31), P3 (−0.72) and ridge (−0.14, interval reaching +0.006). On 2018/2019/2021 Elo beat ridge (+0.18) and tied V5 and P3.
+- **Negative control:** on FBS-vs-FBS it lost to the training mean on every target in both windows, so the amended integrity rule passed. The declared all-population flag triggered on FBS-vs-FCS team and margin in both windows; that is the schedule-composition effect diagnosed in the integrity amendment above, and those comparisons are descriptive.
+
+**FBS-vs-FBS paired gains.** Gain = comparator error − benchmark error; positive means the benchmark is better. Intervals are season/week block 95%; game-level and team-clustered sensitivity intervals are in `metrics.json`.
+
+| Benchmark, target | Comparator | 2018/2019/2021 (n 2,199): MAE bench / comp, gain [block 95%] | 2022–2025 (n 2,998): MAE bench / comp, gain [block 95%] |
+| --- | --- | --- | --- |
+| Ridge, team | V5 | 9.840 / 10.099, +0.259 [+0.110, +0.412] | 9.458 / 9.585, +0.128 [−0.002, +0.246] |
+| Ridge, team | Training mean | 9.840 / 11.438, +1.598 [+1.462, +1.740] | 9.458 / 10.839, +1.382 [+1.262, +1.505] |
+| Ridge, total | V5 | 13.146 / 13.928, +0.782 [+0.539, +1.037] | 12.839 / 13.490, +0.651 [+0.477, +0.821] |
+| Ridge, total | Training mean | 13.146 / 14.120, +0.975 [+0.738, +1.220] | 12.839 / 13.802, +0.963 [+0.752, +1.168] |
+| Ridge, total | S1 (context) | 13.146 / 13.794, +0.648 [+0.395, +0.912] | 12.839 / 13.203, +0.364 [+0.218, +0.501] |
+| Ridge, margin | V5 | 14.119 / 14.144, +0.025 [−0.289, +0.322] | 13.519 / 13.345, −0.174 [−0.411, +0.055] |
+| Ridge, margin | P3 | 14.119 / 13.729, −0.390 [−0.683, −0.116] | 13.519 / 12.938, −0.582 [−0.894, −0.315] |
+| Ridge, margin | Training mean | 14.119 / 17.134, +3.014 [+2.696, +3.369] | 13.519 / 16.111, +2.592 [+2.310, +2.886] |
+| Elo, margin | V5 | 13.941 / 14.144, +0.203 [−0.108, +0.523] | 13.659 / 13.345, −0.314 [−0.584, −0.050] |
+| Elo, margin | P3 | 13.941 / 13.729, −0.212 [−0.500, +0.065] | 13.659 / 12.938, −0.721 [−1.064, −0.411] |
+| Elo, margin | Ridge | 13.941 / 14.119, +0.178 [+0.050, +0.298] | 13.659 / 13.519, −0.139 [−0.277, +0.006] |
+| Elo, log loss | P1 | 0.5636 / 0.5621, −0.0015 [−0.0140, +0.0116] | 0.5846 / 0.5689, −0.0157 [−0.0264, −0.0053] |
+| Elo, log loss | Base rate | 0.5636 / 0.6795, +0.1159 [+0.1024, +0.1305] | 0.5846 / 0.6821, +0.0975 [+0.0841, +0.1125] |
+| Elo, Brier | P1 | 0.1902 / 0.1901, −0.0001 [−0.0052, +0.0049] | 0.1989 / 0.1943, −0.0046 [−0.0088, −0.0005] |
+| Elo, Brier | Base rate | 0.1902 / 0.2431, +0.0529 [+0.0469, +0.0594] | 0.1989 / 0.2444, +0.0454 [+0.0393, +0.0521] |
+
+No FBS-vs-FBS game in either window is tied, so all 2,199 and 2,998 games are scored for probability. The ridge team-score gain over V5 on 2022–2025 has a game-level interval above zero (+0.024 to +0.232) but block and team-clustered intervals that reach zero.
+
+**Role-level team scores, FBS-vs-FBS (MAE, signed bias = forecast − actual).** Ridge is nearly unbiased by role: home +0.51 and away −0.71 (2018/2019/2021), home +0.48 and away −0.66 (2022–2025). V5's bias is home +0.81 and away −0.87, then home +1.49 and away +0.28. The training mean over-predicts home points by +2.31 and +2.86.
+
+**Negative control, FBS-vs-FBS** (gain = training-mean error − control error; positive would mean the control is better):
+
+| Target | 2018/2019/2021 | 2022–2025 |
+| --- | --- | --- |
+| Team | −0.562 [−0.729, −0.418] | −0.606 [−0.752, −0.464] |
+| Total | −0.378 [−0.529, −0.228] | −0.154 [−0.294, −0.014] |
+| Margin | −1.396 [−1.764, −1.045] | −1.866 [−2.238, −1.514] |
+
+Real ridge beat the control on every FBS-vs-FBS target: team +2.16 and +1.99, total +1.35 and +1.12, margin +4.41 and +4.46 (all block intervals above zero).
+
+**FBS-vs-FCS (343 and 485 games, all opponents classed `fcs`).**
+- Ridge beat V5 on team scores (+0.55, +0.07 to +0.98; +0.80, +0.42 to +1.11). On margins the gain was +1.03 (−0.33 to +2.39) and +1.39 (+0.65 to +2.14). Totals tied V5 (+0.26; −0.07).
+- Ridge margins tied P3 (−0.44; −0.48).
+- Elo margins were worse than ridge (−1.97; −0.89) and P3 (−2.41; −1.38), and tied V5.
+- Elo probabilities: log loss +0.028 (−0.025 to +0.077) and +0.045 (+0.003 to +0.078) against P1; Brier +0.013 and +0.014.
+- The control beat the training mean on team (+1.50; +1.66) and margin (+3.43; +3.69) but not on totals (−0.17; −0.25). This is the diagnosed early-season home-margin effect. Every FBS-vs-FCS comparison against the training mean is descriptive. The pooled FCS limitation applies: a single shared FCS strength cannot separate strong from weak FCS opponents.
+
+**Elo margin slopes** (zero-intercept fit on earlier seasons only, frozen per season): 0.0760 (2018, 2,495 games), 0.0756 (2019, 3,340), 0.0730 (2021, 4,188), 0.0718 (2022, 5,037), 0.0717 (2023, 5,891), 0.0703 (2024, 6,759), 0.0688 (2025, 7,632). Both looks produced identical 2016–2021 slopes, consistent with the early look's history cap and a deterministic chain.
+
+**Limitations.**
+- **Venue asymmetry against V5.** Ridge and Elo use 170 verified neutral-site games in these windows (65 early, 105 headline); V5 carries no venue information. Every benchmark-vs-V5 comparison carries this asymmetry. No game had unknown or conflicting venue information.
+- **Pooled FCS.** All FCS opponents share one strength, and every FBS-vs-FCS opponent in the pinned data is classed `fcs`, so there is no by-class contrast.
+- **Assumed availability.** Kickoff + 6 hours stands in for the missing completion time. No fit in either look used a score whose assumed availability falls after its cutoff (90 and 152 weekly fits per model).
+- **Exposure.** Both windows were examined before these looks, so these are reference levels, not independent evidence. S1 is historical context only.
+- **Integrity rule.** The rule was restricted to FBS-vs-FBS after the early look, with owner approval; see the integrity amendment above.
+
+**Run identity and evidence.**
+- **Commits:** look 3 (early) from `ee58a69bd7684e4cdfdf409bd18d1f6a46b57a72`, which holds the declaration and receipts. Look 4 (headline) from `7db2931302ceff87e25f7339f6e5c80c0189715a`, which adds only the integrity amendment. The module hashes are unchanged across both and match the pinned config, the preflight receipt and `git show` at each commit.
+- **Ledger** (`ratings-lab/v1/ledger/offseason_2027_v1/`, family `v6_simple_benchmarks`, arm `ridge_elo`, control arms `ridge_permuted` and `training_mean`). `ledger.read_all` verifies a chain of four looks; this family added exactly looks 3 and 4.
+  - Look 3, `simple-benchmarks-early-ee58a69bd768`: entry `000003.json`, SHA-256 `6c1fabae979f5af022b4245b3c329b5c68f3272032d60d7cfc34bd28b6e9f5df`.
+  - Look 4, `simple-benchmarks-headline-7db2931302ce`: entry `000004.json`, SHA-256 `a400e4220b04e02cd42d43711596b3453048b600c06dafb98684d1ad35340e40`.
+- **Outputs** (create-once, under `ratings-lab/v1/runs/<run identity>/`), verified through `stage_at`:
+  - Early: `predictions.parquet` `549723d1834b945f9a5a945001e9db2922e5623b7199f03cf551b5c3b846f6da`, `fits.parquet` `97c170777c4439825f3a6074a48aa4fdc0455807d2df18ce001b532db0aadd57`, `metrics.json` `917df4c9f61c059f5e7d84efe908ec879528c740003eda84c71b6356d9ac66e4`, `scoring.json` `c4d5e1f8600ac9f3d86038d6511b143fb94986f1bb4170bb6061f1cc5885706b`.
+  - Headline: `predictions.parquet` `82313a933e31cf3f6d08fcaccba32ac017b632436dbc54b2a606dee6a98686ea`, `fits.parquet` `dc80dbc127c04e515fffc3a1c101d09ce28f3ee579044c1fc4977ae57a0a4625`, `metrics.json` `a27b2585a59cf3cfe1836c24e0d6b109097214dccd9c9df8d67f260f358a1e53`, `scoring.json` `1d112f6bc975c4e0896d3cbcfb2fd248867419f2293ed62cb232d9c81daa0ece`.
+- **Checks, from saved outputs only:** 2,542 games (2,199 FBS-vs-FBS) for 2018/2019/2021 and 3,483 (2,998) for 2022–2025; every prediction finite; only window seasons scored; the 24 input hashes in each ledger entry match the files present in the mirror. No 2026 row was read, and no R2 lab storage was used.
+
+**Reference forecasts for Increment 4.** Per-game `ridge_home`, `ridge_away`, `ridge_total`, `ridge_margin`, `elo_p`, `elo_margin` and the matched comparators (V5, P3, P1, training mean, base rate, S1) are in the two `predictions.parquet` files above. Read them by SHA-256 from the local mirror (`CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6`).
