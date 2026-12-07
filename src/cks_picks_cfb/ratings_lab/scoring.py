@@ -234,7 +234,7 @@ def paired_summary(
         "game_level_se": game_se,
         "season_week_block_se": boot["se"],
         "block_ci95": boot["ci95"],
-        "design_effect_se_ratio": boot["se"] / game_se,
+        "design_effect_se_ratio": boot["se"] / game_se if game_se > 0 else float("nan"),
         "game_level_ci95": [mean - Z_95 * game_se, mean + Z_95 * game_se],
         "dyadic_team_se": dyadic["se"],
         "dyadic_team_ci95": dyadic["ci95"],

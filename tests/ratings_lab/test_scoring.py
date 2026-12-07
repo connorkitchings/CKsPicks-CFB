@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import math
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -246,6 +249,19 @@ def test_paired_summary_reports_all_fields_and_projected_mde():
     assert sc.paired_summary(diff, blocks, index, home, away)["mde_projected"] == (
         pytest.approx(s["mde_observed"])
     )
+
+
+def test_paired_summary_zero_variance_reports_nan_ratio_without_warning():
+    rng = np.random.default_rng(8)
+    n = 96
+    blocks = np.repeat(np.arange(12), 8)
+    diff = np.zeros(n)
+    home, away = rng.integers(0, 20, n), rng.integers(20, 40, n)
+    index = sc.block_index_matrix(blocks, replicates=200, seed=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        s = sc.paired_summary(diff, blocks, index, home, away)
+    assert math.isnan(s["design_effect_se_ratio"])
 
 
 # --------------------------------------------------------------- permutation
