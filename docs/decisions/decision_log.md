@@ -2,6 +2,13 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-07: One-off prune of superseded releases on both Neon branches (keep 3)
+
+- **Context:** The Week 14 to 15 close failed three times (runs `47676415804`, `47715101014`, `47744699305`, 2026-12-06 to 07) at `release production` with `DiskFull ... project size limit (1024 MB)`. Production held 13 releases at 1023.3 MB (Neon logical size) and Preview held 10 at 907.9 MB. Table files were 85 to 95% live tuples, so compaction alone could not free space.
+- **Decision:** A one-off, owner-approved exception to "season releases are retained" on both branches, keeping 3 releases on each. Production keeps `98cfabfd` (active), `8b2ab3d1` (rollback target) and `c660d8c8`, and deletes 10 releases and 13 history rows. Preview keeps `49d16064` (active), `98cfabfd` and `8b2ab3d1`, and deletes 7 releases and 7 history rows. This lifts the 2026-11-22 freeze on pruning and compaction for this operation only.
+- **Impact:** Production went from 1000 MB to 307.6 MB (`pg_database_size`) and Preview from 885 MB to 350.5 MB. The immutability triggers were disabled for about 3 minutes per branch, with no workflow running, and re-enabled with asserted counts. Deleted release and history rows are exported to `session_logs/2026-12-07/01-neon-release-prune-export.json`. The Launch upgrade trigger (Production above about 900 MB) is no longer near: growth is about 90 MB per close and one close remains.
+- **Source:** session log `session_logs/2026-12-07/01-neon-release-prune.md`; precedent `session_logs/2026-11-15/04-preview-release-prune.md`.
+
 ## 2026-11-22: Stay on the Neon Free plan and watch per-branch size
 
 - **Context:** A 2026-11-18 draft proposed upgrading to Launch on the reading that the Free plan's 1 GB cap applies to the whole project (about 1.25 GB). Checks on 2026-11-22 show the cap is per branch (`branch_logical_size_limit` 1024 MB): Preview alone at 1018 MB triggered `DiskFull` on 2026-11-15, and every write since then (Week 12 close, Monday refresh, rollback drill, Week 13 close) succeeded with the branches combined above 1 GB. After the Week 13 close Production is 750.0 MB and Preview 583.4 MB.
