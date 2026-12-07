@@ -5,6 +5,7 @@
 - **Planner:** Sol
 - **Deferral:** Owner decided on 2026-11-17 not to implement before the offseason model work. When resuming, tasks A and C can proceed as written; revisit B (projected score) against the final totals behavior (V5 totals are close to flat) and D (method sections) against the final rating scale and model description before implementing.
 - **Approval source:** Owner approval in the 2026-11-17 planning session (decisions recorded in [the JP+ site review](../../decisions/2026-11-17-jpplus-site-review.md)).
+- **Addendum:** [Punt and Rally addendum (2026-12-07)](#punt-and-rally-addendum-2026-12-07) adds items E to G and a second split for item C, under the same status and deferral.
 - **Implementation log:** Pending
 - **Commit policy:** Commit on local dev as tasks complete (default)
 
@@ -53,6 +54,41 @@ Add four display-only features learned from the JP+ review, all from existing re
 - New section `#other-models` ("How Stratum differs from other models"): SP+, FPI and margin-of-victory models (Sagarin/Massey) in general public terms; Stratum's distinctions (possession-based, market-blind, point-in-time, live public record from Week 0).
 - Add both IDs to the `CONTENTS` array; keep all existing IDs (`#team-strength`, `#prior`, `#updates`, `#forecasts`, `#grading`, ...) unchanged.
 - Point the "Read the methodology" link in the `TeamsHub.tsx` footer "How to read these ratings" disclosure to `/model/method#reading-the-ratings`.
+
+## Punt and Rally addendum (2026-12-07)
+
+- **Approval source:** Owner decisions on 2026-12-07, recorded in [the Punt and Rally site review](../../decisions/2026-12-07-puntandrally-site-review.md). Status and deferral are unchanged: Approved, deferred until after the offseason model and methods work. When resuming, check items E to G against the 2027 model's forecast fields before implementing.
+- **Scope:** Web-only and display-only, from existing grades and forecasts; the baseline, constraints, out-of-scope list and betting-policy wording above apply. No schema, migration, pipeline or model change. Items E and G need fields that `clientView()` in `web/src/app/model/page.tsx` strips today, so compute their rows server-side there (as `market` and `pairs` are) and add only the fields shown.
+- **Shared definitions:** `predictedSpread` is the home margin (+ means home favored); the actual home margin is `homePoints - awayPoints`. Grade only games with a final score and a non-null `predictedSpread`, from the point-in-time forecast behind the grade; never recompute a forecast from later data.
+
+### C (amended). Second split by market spread size
+
+- Add a second table to item C: the same W-L-P, win % and decided count, banded by the size of the market spread, `abs(canonicalSpread)` with `marketSpread` as fallback, in half-open bands on the unrounded value: `< 3.5`, `3.5 <= x < 7.5`, `7.5 <= x < 14.5`, `>= 14.5` (toss-up, close, clear, mismatch). Add the margin MAE per band.
+- Acceptance: a unit test asserts the bands sum exactly to `overall.spread`; values exactly 3.5, 7.5 and 14.5 fall in the higher band; games without a market spread are counted in a separate "No line" row, so the sum still holds.
+
+### E. Per-game accuracy table (Model page)
+
+- New table on `/model`: week, matchup (away at home, or "vs" when neutral), final score, projected margin, projected total, market spread and total (the line behind the grade), absolute margin error `abs(actual margin - predictedSpread)` and absolute total error. Newest first; sortable by week and by margin error; the existing week selector filters it. Missing values show "—".
+- Wrap in `ResponsiveDisclosure` (collapsed below `sm`), so the phone layout and `mobile-slate.spec.ts` stay unchanged; the table scrolls horizontally inside its own container on phones rather than widening the page.
+- Acceptance: a unit test asserts the row count equals `summary.evaluated` and the mean of the row margin errors equals `summary.marginMae` to rounding; a Playwright fixture checks sorting and the week filter; `axe.spec.ts` stays green.
+
+### F. Win probability, straight-up record and calibration table (gated)
+
+- **Gate:** implement only after backlog A's interval-calibration check passes for the margin standard deviation (`predictedSpreadStdDev`): in the 2021 to 2025 development view and the 2026 monitoring view, the actual win rate in each probability bin below with at least 30 games falls inside the binomial 95% interval of the mean stated probability. If it fails, ship the straight-up record only and record the result here as an amendment.
+- Home win probability `p = Φ(predictedSpread / predictedSpreadStdDev)`; display the projected winner's chance, `max(p, 1 - p)`, as a whole percent, labeled "Chance the projected winner wins". Hidden when `predictedSpreadStdDev` is null or not positive, and in market-only publication mode (`lib/publication.ts`).
+- Game cards: show it on `PredictionGameCard` and `MatchupHero` under the same layout rules as item B (`mobile-slate.spec.ts` and `mobile-matchup.spec.ts` invariants unchanged); not on the phone `CompactGameRow`. Add `predictedSpreadStdDev` to `GradedGamePick` from the same source as the 95% band coverage in `web/src/lib/v5.ts`.
+- `/model`: a straight-up record (projected winner by the sign of `predictedSpread`; a zero spread is excluded and counted separately) and a calibration table with half-open bins on the unrounded probability, `50-60%`, `60-70%`, `70-85%`, `>= 85%`, each showing games, straight-up record, mean stated probability and actual win rate.
+- Acceptance: unit tests for `Φ` against known values, a zero spread (50%), a null or zero standard deviation (hidden), bin edges at exactly 60%, 70% and 85% (higher bin), and the bins summing to the straight-up record.
+
+### G. Bias next to MAE (Model page)
+
+- Mean signed margin error, `mean(predictedSpread - actual home margin)` (positive means the model rated the home side too high), shown next to margin MAE: overall, home-site games and neutral-site games. The neutral flag comes from the stored game's neutral-site field (already read in `web/src/lib/queries.ts`); add it to `GradedGamePick`.
+- Copy explains the sign in plain words ("positive: the model favored the home team too much"). Descriptive only.
+- Acceptance: a unit test asserts home and neutral counts sum to `summary.evaluated` and the overall bias is their count-weighted mean; a fixture with a known neutral-site game shows it in the neutral row.
+
+### Addendum validation
+
+- `npm run test:publication`, `make check`, `make web-e2e`, the visual checks listed below at 1440, 390 and 320, and `uv run mkdocs build --strict`.
 
 ## Validation
 

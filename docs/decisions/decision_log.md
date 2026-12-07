@@ -2,6 +2,13 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-07: Adopt three accuracy views from the Punt and Rally site review
+
+- **Context:** Owner-requested review of puntandrally.com, a one-person FBS-only site built on CFBD data and the closest peer to Stratum found so far, for lessons for the 2027 model and site. Text fetch of 11 pages plus a desktop visual pass of the analytics pages; the phone layout was not inspected.
+- **Decision:** Adopt a per-game accuracy table on `/model`, win probability with a straight-up record and calibration table (gated on a variance calibration check from backlog A), and mean signed error next to MAE overall and for home and neutral games. Add a market-spread-size split to the approved difference-band record. Defer the next-update date and rating tier labels. Tie the postgame control and luck view to the approved G1 postgame win expectancy research, a close-game-luck panel and the hypothetical-matchup tool to later work, and roster and portal prior inputs to backlog B. Reject trend pages, betting picks, republished third-party ratings, news aggregation and the menu sprawl.
+- **Impact:** Documentation only. The items are an addendum to the JP+ adoption contract, which stays Approved and deferred until after the offseason model and methods work.
+- **Source:** [decision record](2026-12-07-puntandrally-site-review.md), [contract addendum](../plans/2026-11-17/jpplus-review-adoptions.md#punt-and-rally-addendum-2026-12-07), session log `session_logs/2026-12-07/03-puntandrally-site-review.md`.
+
 ## 2026-12-07: One-off prune of superseded releases on both Neon branches (keep 3)
 
 - **Context:** The Week 14 to 15 close failed three times (runs `47676415804`, `47715101014`, `47744699305`, 2026-12-06 to 07) at `release production` with `DiskFull ... project size limit (1024 MB)`. Production held 13 releases at 1023.3 MB (Neon logical size) and Preview held 10 at 907.9 MB. Table files were 85 to 95% live tuples, so compaction alone could not free space.
