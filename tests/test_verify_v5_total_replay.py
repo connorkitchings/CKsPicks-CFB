@@ -32,9 +32,7 @@ def write_frame(
     return path
 
 
-def test_row_group_outside_bounds_rejects_before_decoding_rows(
-    tmp_path, monkeypatch
-):
+def test_row_group_outside_bounds_rejects_before_decoding_rows(tmp_path, monkeypatch):
     path = write_frame(
         tmp_path / "frame.parquet",
         [2015, 2016, 2017, 2026],
