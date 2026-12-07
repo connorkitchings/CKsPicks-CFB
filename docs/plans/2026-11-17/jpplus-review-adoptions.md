@@ -5,7 +5,7 @@
 - **Planner:** Sol
 - **Deferral:** Owner decided on 2026-11-17 not to implement before the offseason model work. When resuming, tasks A and C can proceed as written; revisit B (projected score) against the final totals behavior (V5 totals are close to flat) and D (method sections) against the final rating scale and model description before implementing.
 - **Approval source:** Owner approval in the 2026-11-17 planning session (decisions recorded in [the JP+ site review](../../decisions/2026-11-17-jpplus-site-review.md)).
-- **Addendum:** [Punt and Rally addendum (2026-12-07)](#punt-and-rally-addendum-2026-12-07) adds items E to G and a second split for item C, under the same status and deferral.
+- **Addendum:** [Punt and Rally addendum (2026-12-07)](#punt-and-rally-addendum-2026-12-07) adds items E to H and a second split for item C, under the same status and deferral.
 - **Implementation log:** Pending
 - **Commit policy:** Commit on local dev as tasks complete (default)
 
@@ -60,6 +60,7 @@ Add four display-only features learned from the JP+ review, all from existing re
 - **Approval source:** Owner decisions on 2026-12-07, recorded in [the Punt and Rally site review](../../decisions/2026-12-07-puntandrally-site-review.md). Status and deferral are unchanged: Approved, deferred until after the offseason model and methods work. When resuming, check items E to G against the 2027 model's forecast fields before implementing.
 - **Scope:** Web-only and display-only, from existing grades and forecasts; the baseline, constraints, out-of-scope list and betting-policy wording above apply. No schema, migration, pipeline or model change. Items E and G need fields that `clientView()` in `web/src/app/model/page.tsx` strips today, so compute their rows server-side there (as `market` and `pairs` are) and add only the fields shown.
 - **Shared definitions:** `predictedSpread` is the home margin (+ means home favored); the actual home margin is `homePoints - awayPoints`. Grade only games with a final score and a non-null `predictedSpread`, from the point-in-time forecast behind the grade; never recompute a forecast from later data.
+- **Small samples (owner, 2026-12-07):** in every aggregate table of items C, F and G, a row with fewer than eight decided games renders in muted type with the note "Fewer than eight games: a sample, not a result." Values still show; nothing is hidden.
 
 ### C (amended). Second split by market spread size
 
@@ -86,6 +87,11 @@ Add four display-only features learned from the JP+ review, all from existing re
 - Copy explains the sign in plain words ("positive: the model favored the home team too much"). Descriptive only.
 - Acceptance: a unit test asserts home and neutral counts sum to `summary.evaluated` and the overall bias is their count-weighted mean; a fixture with a known neutral-site game shows it in the neutral row.
 
+### H. Share within a touchdown (Model page; owner, 2026-12-07)
+
+- Next to margin MAE (with item G's bias), show the share of graded games whose absolute margin error is at most 7 points, as a whole percent with its count (for example "38% within 7 points, 294 of 774"), overall and for the home and neutral rows of item G.
+- Acceptance: a unit test covers an error of exactly 7.0 (counted as within), 7.01 (not), and an empty set (hidden, not 0%).
+
 ### Addendum validation
 
 - `npm run test:publication`, `make check`, `make web-e2e`, the visual checks listed below at 1440, 390 and 320, and `uv run mkdocs build --strict`.
@@ -105,4 +111,4 @@ Add four display-only features learned from the JP+ review, all from existing re
 
 ### Copy-ready Terra prompt
 
-> Implement the approved contract `docs/plans/2026-11-17/jpplus-review-adoptions.md` on a new worktree branched from local `dev`. Read `AGENTS.md` and `docs/status.md` first. Work through tasks A to D in order, commit each locally on the worktree branch with conventional commits, add the 2.0.0 `CHANGELOG.md` entries, and run `make check`, `make web-e2e` and the visual checks listed in the contract. Do not change version files, the share card, or anything listed as out of scope. Write the implementation log, integrate into local `dev`, and do not push or deploy.
+> Implement the approved contract `docs/plans/2026-11-17/jpplus-review-adoptions.md` on a new worktree branched from local `dev`. Read `AGENTS.md` and `docs/status.md` first. Work through tasks A to D and the Punt and Rally addendum items C (amended) and E to H in order (item F's win probability only if its calibration gate passes), commit each locally on the worktree branch with conventional commits, add the 2.0.0 `CHANGELOG.md` entries, and run `make check`, `make web-e2e` and the visual checks listed in the contract. Do not change version files, the share card, or anything listed as out of scope. Write the implementation log, integrate into local `dev`, and do not push or deploy.
