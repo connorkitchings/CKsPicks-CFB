@@ -1,5 +1,6 @@
 """Isolated, versioned research for alternative team ratings."""
 
+from . import forecast_parent, game_facts, ledger, scoring
 from .artifacts import (
     LabStore,
     ResearchArtifact,
@@ -36,6 +37,10 @@ from .reanchoring import (
 )
 
 __all__ = [
+    "forecast_parent",
+    "game_facts",
+    "ledger",
+    "scoring",
     "ContinuityTable",
     "DIFFERENTIAL_SPREAD_FEATURES",
     "DIFFERENTIAL_TOTAL_FEATURES",

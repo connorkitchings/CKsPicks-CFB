@@ -2,6 +2,36 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-07: Adopt three accuracy views from the Punt and Rally site review
+
+- **Context:** Owner-requested review of puntandrally.com, a one-person FBS-only site built on CFBD data and the closest peer to Stratum found so far, for lessons for the 2027 model and site. Text fetch of 11 pages plus a desktop visual pass of the analytics pages; the phone layout was not inspected.
+- **Decision:** Adopt a per-game accuracy table on `/model`, win probability with a straight-up record and calibration table (gated on a variance calibration check from backlog A), and mean signed error and the share within a touchdown next to MAE, overall and for home and neutral games, with small-sample rows muted. Add a market-spread-size split to the approved difference-band record. Defer the next-update date and rating tier labels. Tie the postgame control and luck view to the approved G1 postgame win expectancy research, a close-game-luck panel and the hypothetical-matchup tool to later work, and roster and portal prior inputs to backlog B. Reject trend pages, betting picks, republished third-party ratings, news aggregation and the menu sprawl.
+- **Impact:** Documentation only. The items are an addendum to the JP+ adoption contract, which stays Approved and deferred until after the offseason model and methods work.
+- **Source:** [decision record](2026-12-07-puntandrally-site-review.md), [contract addendum](../plans/2026-11-17/jpplus-review-adoptions.md#punt-and-rally-addendum-2026-12-07), session log `session_logs/2026-12-07/03-puntandrally-site-review.md`.
+
+## 2026-12-07: One-off prune of superseded releases on both Neon branches (keep 3)
+
+- **Context:** The Week 14 to 15 close failed three times (runs `47676415804`, `47715101014`, `47744699305`, 2026-12-06 to 07) at `release production` with `DiskFull ... project size limit (1024 MB)`. Production held 13 releases at 1023.3 MB (Neon logical size) and Preview held 10 at 907.9 MB. Table files were 85 to 95% live tuples, so compaction alone could not free space.
+- **Decision:** A one-off, owner-approved exception to "season releases are retained" on both branches, keeping 3 releases on each. Production keeps `98cfabfd` (active), `8b2ab3d1` (rollback target) and `c660d8c8`, and deletes 10 releases and 13 history rows. Preview keeps `49d16064` (active), `98cfabfd` and `8b2ab3d1`, and deletes 7 releases and 7 history rows. This lifts the 2026-11-22 freeze on pruning and compaction for this operation only.
+- **Impact:** Production went from 1000 MB to 307.6 MB (`pg_database_size`) and Preview from 885 MB to 350.5 MB. The immutability triggers were disabled for about 3 minutes per branch, with no workflow running, and re-enabled with asserted counts. Deleted release and history rows are exported to `session_logs/2026-12-07/01-neon-release-prune-export.json`. The Launch upgrade trigger (Production above about 900 MB) is no longer near: growth is about 90 MB per close and one close remains.
+- **Source:** session log `session_logs/2026-12-07/01-neon-release-prune.md`; precedent `session_logs/2026-11-15/04-preview-release-prune.md`.
+
+## 2026-11-22: Stay on the Neon Free plan and watch per-branch size
+
+- **Context:** A 2026-11-18 draft proposed upgrading to Launch on the reading that the Free plan's 1 GB cap applies to the whole project (about 1.25 GB). Checks on 2026-11-22 show the cap is per branch (`branch_logical_size_limit` 1024 MB): Preview alone at 1018 MB triggered `DiskFull` on 2026-11-15, and every write since then (Week 12 close, Monday refresh, rollback drill, Week 13 close) succeeded with the branches combined above 1 GB. After the Week 13 close Production is 750.0 MB and Preview 583.4 MB.
+- **Decision:** Stay on Free. Upgrade to Launch if Production `pg_database_size` passes about 900 MB. Pruning, compaction and schema changes stay frozen until after 2026-12-13.
+- **Fallback forecast (Launch: $0.106 per CU-hour, $0.35 per GB-month storage, $0.20 per GB-month history, 10 branches included):** about $2 to $3 a month (about $25 to $35 a year). The Free plan's flat $10 a month "Increase your limits" add-on costs more at this usage.
+- **Risk:** Growth is about 90 MB per release per branch, so Production reaches about 930 MB after the two remaining closes (2026-11-29, 2026-12-13) and more if Monday refreshes also publish. Check after each close.
+- **Impact:** No code or schema change. The downgrade test under backlog package B4 applies only if an upgrade happens.
+- **Source:** session log `session_logs/2026-11-22/01-neon-storage-review.md`.
+
+## 2026-11-17: Adopt four display-only ideas from the JP+ site review
+
+- **Context:** Owner-requested review of jpplusratings.com against Stratum Production on Week 12.
+- **Decision:** Adopt a weekly rating-movers panel, a projected score on games, record by size of model-vs-market difference, and "How to read the ratings" plus "How Stratum differs from other models" on `/model/method`. Defer the rating scale (methods discussion), season simulation and futures, résumé narratives, line-movement and CLV views, and the archive. Reject the hype banner, betting picks and hover-only menus.
+- **Impact:** Implementation deferred by the owner until after the offseason model and methods work (projected score and method sections depend on the final totals behavior and rating scale). One approved web-only contract; no schema, pipeline or model change; site stays at 2.0.0.
+- **Source:** [decision record](2026-11-17-jpplus-site-review.md), [contract](../plans/2026-11-17/jpplus-review-adoptions.md), session log `session_logs/2026-11-17/03-jpplus-site-review.md`.
+
 ## 2026-11-15: One-off prune of superseded Preview releases
 
 - **Context:** The Preview Neon branch reached 1003 MB of the 1 GB Free-plan cap and the Week 11 to 12 close failed at `release preview` with `DiskFull`.

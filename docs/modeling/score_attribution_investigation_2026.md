@@ -214,6 +214,8 @@ The manual readings agree with the records: `401856661` (A) shows the stale pena
 - **Inventory is 56 games, not 55.** The contract's union of the audit ledger and the exceptions file is 55; the current builder also quarantines `401858279` with no exception, so it is included and flagged.
 - **Decisions for the owner.** (1) Whether to open a contract that adopts R4 plus the quarter-line gate as the next-model measurement rule, and whether it should also re-derive the 2025 terminal table and priors. (2) Whether to open the play-text ledger contract for classes B and D. (3) Whether to ask the provider about the feed defect.
 
+**Owner decision 2026-11-24:** approved adopting R4 plus the quarter-line gate as the next-model scoring rule, including re-deriving the 2025 terminal table and priors. A contract is still required before any implementation; nothing was changed in this session. Decisions (2) and (3) above remain open.
+
 ## Appendix: every game
 
 | Game | Week | Final | Kind | Max running | Regressions | Class | R1 resolves | R4 resolves |
