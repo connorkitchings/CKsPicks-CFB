@@ -1,0 +1,215 @@
+"""Write the input CSVs for the cfbfastR EP/EPA reference fixtures.
+
+Reads the pinned 2021 lab files read-only, verifies their SHA-256s and writes
+two committed inputs that `generate_cfbfastr_fixtures.R` scores:
+
+- `tests/fixtures/epa/ep_model_layer_input.csv`: a structured grid of edge
+  states plus a seeded sample of eligible 2021 scrimmage states.
+- `tests/fixtures/epa/epa_sequences_input.csv`: every byplay_v2 row of three
+  hand-picked games joined one-to-one to Silver plays.
+
+The lab root comes from `CFB_LAB_LOCAL_ROOT`. Run from the repository root:
+`uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+REPO = Path(__file__).resolve().parents[3]
+OUT = REPO / "tests/fixtures/epa"
+SAMPLE_SIZE = 500
+SAMPLE_SEED = 20261208
+V2 = (
+    "output/ratings-lab/v1/runs/epa-byplay-v2-2021-dee7d8891103/byplay_v2.parquet",
+    "3a6944d04d907e44c307265a68569d171bc420debf80ed3097073a5c83a5a62d",
+)
+PLAYS_SHA = "3a3d34bd58138306ab5cdc64b3debe8c4108567017a1a588466467a5242f4d1d"
+PLAYS = (f"source/silver-mirror/plays/{PLAYS_SHA}.parquet", PLAYS_SHA)
+KEYS = ["season", "game_id", "source_play_id"]
+# Why each game is in the EPA layer is recorded in generate_cfbfastr_fixtures.R.
+SEQUENCE_GAMES = (401310699, 401331241, 401309648)
+PLAY_COLUMNS = [
+    "play_id",
+    "game_id",
+    "season",
+    "week",
+    "drive_id",
+    "drive_number",
+    "play_number",
+    "offense",
+    "offense_conference",
+    "defense",
+    "defense_conference",
+    "home",
+    "away",
+    "offense_score",
+    "defense_score",
+    "period",
+    "clock_minutes",
+    "clock_seconds",
+    "offense_timeouts",
+    "defense_timeouts",
+    "yardline",
+    "yards_to_goal",
+    "down",
+    "distance",
+    "scoring",
+    "yards_gained",
+    "play_type",
+    "play_text",
+    "ppa",
+    "wallclock",
+]
+STATE_COLUMNS = [
+    "seconds_left_in_half",
+    "down",
+    "distance",
+    "yards_to_goal",
+    "pos_score_diff",
+]
+
+DOWNS = (1, 2, 3, 4)
+DISTANCES = (1, 2, 3, 5, 10, 15, 20, 30, 99)
+YARDS_TO_GOAL = (1, 2, 5, 10, 20, 25, 50, 75, 80, 90, 98, 99)
+SECONDS = (0, 1, 30, 119, 120, 121, 900, 1799, 1800)
+SCORE_DIFFS = (-70, -35, -8, -7, -3, -1, 0, 1, 3, 7, 8, 35, 70)
+# (seconds_left_in_half, down, distance, yards_to_goal, pos_score_diff)
+ANCHORS = (
+    (1800, 1, 10, 75, 0),
+    (900, 3, 7, 45, -3),
+    (119, 4, 2, 30, -7),
+    (30, 2, 5, 10, 8),
+)
+
+
+def read_pinned(root: Path, pin: tuple[str, str]) -> pd.DataFrame:
+    path = root / pin[0]
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != pin[1]:
+        raise SystemExit(f"SHA-256 mismatch for {path}: {digest} != {pin[1]}")
+    return pd.read_parquet(path)
+
+
+def grid_states() -> pd.DataFrame:
+    """Edge states: one- and two-dimension sweeps around anchors, never a full product."""
+    rows: set[tuple[int, int, int, int, int]] = set()
+    for ytg in YARDS_TO_GOAL:  # every down at each field-position edge
+        for down in DOWNS:
+            rows.add((900, down, min(10, ytg), ytg, 0))
+    for ytg in (1, 2, 5, 10):  # goal to go: distance equals yards to goal
+        for down in DOWNS:
+            for secs in (1800, 120, 1):
+                rows.add((secs, down, ytg, ytg, 0))
+    for secs, down, dist, ytg, diff in ANCHORS:  # one dimension at a time
+        rows.update((secs, d, dist, ytg, diff) for d in DOWNS)
+        rows.update((secs, down, x, max(ytg, x), diff) for x in DISTANCES)
+        rows.update((secs, down, min(dist, y), y, diff) for y in YARDS_TO_GOAL)
+        rows.update((s, down, dist, ytg, diff) for s in SECONDS)
+        rows.update((secs, down, dist, ytg, s) for s in SCORE_DIFFS)
+    for down, dist, ytg in ((1, 10, 75), (4, 3, 35)):  # clock by score
+        rows.update((s, down, dist, ytg, d) for s in SECONDS for d in SCORE_DIFFS)
+    grid = pd.DataFrame(sorted(rows), columns=STATE_COLUMNS)
+    grid.insert(0, "source", "grid")
+    return grid
+
+
+def sample_states(joined: pd.DataFrame) -> pd.DataFrame:
+    eligible = joined[
+        joined["clock_minutes"].notna()
+        & joined["clock_seconds"].notna()
+        & joined["down"].between(1, 4)
+        & (joined["distance"] > 0)
+        & joined["yards_to_goal"].between(1, 99)
+        & joined["period"].between(1, 4)
+    ].sort_values(KEYS)
+    picked = eligible.sample(
+        n=SAMPLE_SIZE, random_state=np.random.RandomState(SAMPLE_SEED)
+    )
+    picked = picked.sort_values(KEYS)
+    half_bonus = np.where(picked["period"].isin([1, 3]), 900, 0)
+    seconds = picked["clock_minutes"] * 60 + picked["clock_seconds"] + half_bonus
+    return pd.DataFrame(
+        {
+            "source": "sample_2021",
+            "season": picked["season"].to_numpy(),
+            "game_id": picked["game_id"].astype(str).to_numpy(),
+            "source_play_id": picked["source_play_id"].to_numpy(),
+            "seconds_left_in_half": seconds.astype("int64").to_numpy(),
+            "down": picked["down"].to_numpy(),
+            "distance": picked["distance"].to_numpy(),
+            "yards_to_goal": picked["yards_to_goal"].to_numpy(),
+            "pos_score_diff": (
+                picked["offense_score"] - picked["defense_score"]
+            ).to_numpy(),
+        }
+    )
+
+
+def sequence_rows(v2: pd.DataFrame, joined: pd.DataFrame) -> pd.DataFrame:
+    rows = joined[joined["game_id"].isin(SEQUENCE_GAMES)]
+    found = set(rows["game_id"])
+    if found != set(SEQUENCE_GAMES):
+        raise SystemExit(
+            f"Sequence games missing from v2: {set(SEQUENCE_GAMES) - found}"
+        )
+    if len(rows) != v2["game_id"].isin(SEQUENCE_GAMES).sum():
+        raise SystemExit("Sequence rows do not cover every v2 row of the chosen games")
+    return (
+        rows[["source_play_id", *PLAY_COLUMNS]]
+        .sort_values(["game_id", "source_play_id"])
+        .reset_index(drop=True)
+    )
+
+
+def write_csv(frame: pd.DataFrame, name: str) -> None:
+    path = OUT / name
+    frame.to_csv(path, index=False, lineterminator="\n")
+    print(f"wrote {path.relative_to(REPO)}: {len(frame)} rows")
+
+
+def main() -> None:
+    if not (root := os.environ.get("CFB_LAB_LOCAL_ROOT")):
+        raise SystemExit("Set CFB_LAB_LOCAL_ROOT to the local lab root")
+    root = Path(root).expanduser()
+    v2 = read_pinned(root, V2)
+    plays = read_pinned(root, PLAYS)
+    if (
+        v2.duplicated(KEYS).any()
+        or plays.duplicated(["season", "game_id", "play_id"]).any()
+    ):
+        raise SystemExit("Join keys are not unique")
+    joined = v2[KEYS].merge(
+        plays.rename(columns={"play_id": "source_play_id"}).assign(
+            play_id=plays["play_id"]
+        ),
+        on=KEYS,
+        how="inner",
+        validate="1:1",
+    )
+    if len(joined) != len(v2):
+        raise SystemExit(f"v2 to plays join matched {len(joined)} of {len(v2)} rows")
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    states = pd.concat([grid_states(), sample_states(joined)], ignore_index=True)
+    states.insert(0, "state_id", np.arange(1, len(states) + 1))
+    columns = [
+        "state_id",
+        "source",
+        "season",
+        "game_id",
+        "source_play_id",
+        *STATE_COLUMNS,
+    ]
+    states["season"] = states["season"].astype("Int64")
+    write_csv(states[columns], "ep_model_layer_input.csv")
+    write_csv(sequence_rows(v2, joined), "epa_sequences_input.csv")
+
+
+if __name__ == "__main__":
+    main()
