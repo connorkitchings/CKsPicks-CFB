@@ -15,6 +15,7 @@ from cks_picks_cfb.epa import (
     CLASS_COLUMNS,
     STATE_COLUMNS,
     EPModel,
+    FGModel,
     MissingStateError,
     ModelChecksumError,
 )
@@ -158,3 +159,69 @@ def test_load_without_lab_root_and_repo_copy_raises_naming_variable(
 
 def test_predict_matches_cfbfastr_r_reference(model: EPModel) -> None:
     assert_parity(model, PARITY_FIXTURE)
+
+
+FG_PIN = json.loads(PIN_PATH.read_text())["fg_model"]
+FG_MODEL_FILE = REPO_ROOT / FG_PIN["repo_path"]
+
+
+@pytest.fixture(scope="module")
+def fg_model() -> FGModel:
+    return FGModel.load()
+
+
+def test_fg_load_wrong_pinned_sha256_raises_checksum_error(tmp_path: Path) -> None:
+    doc = json.loads(PIN_PATH.read_text())
+    doc["fg_model"]["sha256"] = "0" * 64
+    pin_path = tmp_path / "pin.json"
+    pin_path.write_text(json.dumps(doc))
+    with pytest.raises(ModelChecksumError):
+        FGModel.load(pin_path=pin_path)
+
+
+def test_fg_load_modified_model_bytes_raises_checksum_error(tmp_path: Path) -> None:
+    raw = bytearray(FG_MODEL_FILE.read_bytes())
+    raw[len(raw) // 2] ^= 0xFF
+    tampered = tmp_path / "fg_model.ubj"
+    tampered.write_bytes(bytes(raw))
+    with pytest.raises(ModelChecksumError):
+        FGModel.load(model_path=tampered)
+
+
+@pytest.mark.parametrize(
+    ("season", "era"),
+    [
+        (2006, [1, 0, 0, 0]),
+        (2007, [0, 1, 0, 0]),
+        (2013, [0, 1, 0, 0]),
+        (2014, [0, 0, 1, 0]),
+        (2020, [0, 0, 1, 0]),
+        (2021, [0, 0, 0, 1]),
+    ],
+)
+def test_fg_era_one_hot_boundaries(fg_model: FGModel, season: int, era: list) -> None:
+    np.testing.assert_array_equal(fg_model.era_one_hot(season), era)
+
+
+def test_fg_make_prob_falls_with_distance(fg_model: FGModel) -> None:
+    probs = fg_model.make_prob([2, 15, 30, 45], 2021)
+    assert ((probs > 0) & (probs < 1)).all()
+    assert (np.diff(probs) < 0).all()
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, None])
+def test_fg_make_prob_refuses_missing_yards(fg_model: FGModel, bad) -> None:
+    with pytest.raises(MissingStateError, match="yards_to_goal"):
+        fg_model.make_prob([20, bad], 2021)
+
+
+def test_fg_make_prob_matches_cfbfastr_r_reference(fg_model: FGModel) -> None:
+    expected = pd.read_csv(REPO_ROOT / "tests/fixtures/epa/epa_sequences_expected.csv")
+    kicks = expected[expected["fg_make_prob"].notna()]
+    assert len(kicks) > 0
+    np.testing.assert_allclose(
+        fg_model.make_prob(kicks["yards_to_goal"], 2021),
+        kicks["fg_make_prob"],
+        atol=1e-5,
+        rtol=0,
+    )

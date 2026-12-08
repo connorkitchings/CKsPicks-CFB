@@ -48,6 +48,7 @@ _PINNED_CLASS_ORDER = (
     "No_Score",
 )
 _VALID_DOWNS = (1, 2, 3, 4)
+_FG_FEATURES = ("yards_to_goal", "era0", "era1", "era2", "era3")
 
 
 class ModelChecksumError(ValueError):
@@ -58,7 +59,7 @@ class MissingStateError(ValueError):
     """A required state column is absent or holds a missing/non-finite value."""
 
 
-def _resolve_model_path(pin: dict, model_path: Path | None) -> Path:
+def _resolve_model_path(pin: dict, model_path: Path | None, label: str) -> Path:
     if model_path is not None:
         return Path(model_path)
     repo_copy = REPO_ROOT / pin["repo_path"]
@@ -67,15 +68,39 @@ def _resolve_model_path(pin: dict, model_path: Path | None) -> Path:
     lab_root = os.environ.get(LAB_ROOT_ENV)
     if not lab_root:
         raise FileNotFoundError(
-            f"EP model not found at {pin['repo_path']} and {LAB_ROOT_ENV} is not set"
+            f"{label} model not found at {pin['repo_path']} and {LAB_ROOT_ENV} is not set"
         )
     lab_copy = Path(lab_root).expanduser() / pin["lab_path"]
     if not lab_copy.is_file():
         raise FileNotFoundError(
-            f"EP model not found at {pin['repo_path']} or at {pin['lab_path']} "
+            f"{label} model not found at {pin['repo_path']} or at {pin['lab_path']} "
             f"under {LAB_ROOT_ENV}"
         )
     return lab_copy
+
+
+def _load_verified_booster(
+    pin: dict, model_path: Path | None, label: str
+) -> xgb.Booster:
+    """Read the pinned booster, refusing bytes or feature names that differ from the pin.
+
+    The SHA-256 is checked before the bytes are parsed.
+    """
+    path = _resolve_model_path(pin, model_path, label)
+    raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != pin["sha256"]:
+        raise ModelChecksumError(
+            f"{label} model {path.name} has sha256 {digest}, pin expects {pin['sha256']}"
+        )
+    booster = xgb.Booster(params={"nthread": 1})
+    booster.load_model(bytearray(raw))
+    if tuple(booster.feature_names or ()) != tuple(pin["features"]):
+        raise ValueError(
+            f"{label} booster features {booster.feature_names} do not match pin "
+            f"{list(pin['features'])}"
+        )
+    return booster
 
 
 @dataclass(frozen=True)
@@ -92,15 +117,6 @@ class EPModel:
         """Load the pinned booster, refusing a file whose bytes or shape differ from the pin."""
         pin_doc = json.loads(Path(pin_path).read_text())
         pin = pin_doc["ep_model"]
-        path = _resolve_model_path(pin, model_path)
-
-        raw = path.read_bytes()
-        digest = hashlib.sha256(raw).hexdigest()
-        if digest != pin["sha256"]:
-            raise ModelChecksumError(
-                f"EP model {path.name} has sha256 {digest}, pin expects {pin['sha256']}"
-            )
-
         if tuple(pin["class_order"]) != _PINNED_CLASS_ORDER:
             raise ValueError(
                 f"Pin class_order {pin['class_order']} does not match {list(_PINNED_CLASS_ORDER)}"
@@ -108,13 +124,8 @@ class EPModel:
         if len(pin["class_points"]) != len(pin["class_order"]):
             raise ValueError("Pin class_points and class_order differ in length")
 
-        booster = xgb.Booster(params={"nthread": 1})
-        booster.load_model(bytearray(raw))
+        booster = _load_verified_booster(pin, model_path, "EP")
         features = tuple(pin["features"])
-        if tuple(booster.feature_names or ()) != features:
-            raise ValueError(
-                f"Booster features {booster.feature_names} do not match pin {list(features)}"
-            )
         n_classes = int(
             json.loads(booster.save_config())["learner"]["learner_model_param"][
                 "num_class"
@@ -176,3 +187,55 @@ class EPModel:
         result = pd.DataFrame(probs, columns=list(CLASS_COLUMNS), index=states.index)
         result["ep"] = (probs * self.class_points).sum(axis=1)
         return result
+
+
+@dataclass(frozen=True)
+class FGModel:
+    """Pinned cfbfastR field-goal make-probability booster (``binary:logistic``).
+
+    Ports ``.fg_make_prob()`` and ``.cfb_era_onehot()`` from cfbfastR
+    ``R/pbp_model_artifacts.R``: features are ``yards_to_goal`` and a one-hot
+    rule era cut at the pinned seasons (2006/2013/2020).
+    """
+
+    booster: xgb.Booster
+    era_cuts: tuple[int, int, int]
+
+    @classmethod
+    def load(cls, pin_path: Path = PIN_PATH, model_path: Path | None = None) -> FGModel:
+        """Load the pinned FG booster, refusing a file whose bytes or features differ from the pin."""
+        pin = json.loads(Path(pin_path).read_text())["fg_model"]
+        if tuple(pin["features"]) != _FG_FEATURES:
+            raise ValueError(
+                f"Pin FG features {pin['features']} do not match {list(_FG_FEATURES)}"
+            )
+        era_cuts = tuple(int(cut) for cut in pin["era_cuts"])
+        if len(era_cuts) != 3:
+            raise ValueError(f"Pin era_cuts must hold three seasons; got {era_cuts}")
+        booster = _load_verified_booster(pin, model_path, "FG")
+        return cls(booster=booster, era_cuts=era_cuts)
+
+    def era_one_hot(self, season: int) -> np.ndarray:
+        """Return ``era0..era3`` for a season: ``<= lo``, ``(lo, mid]``, ``(mid, hi]``, ``> hi``."""
+        lo, mid, hi = self.era_cuts
+        return np.array(
+            [season <= lo, lo < season <= mid, mid < season <= hi, season > hi],
+            dtype=np.float64,
+        )
+
+    def make_prob(self, yards_to_goal, season: int) -> np.ndarray:
+        """Return the make probability of a kick from each ``yards_to_goal``.
+
+        Null or non-finite yards raise ``MissingStateError``; nothing is filled.
+        """
+        yards = pd.to_numeric(pd.Series(yards_to_goal), errors="coerce").to_numpy(
+            dtype=np.float64
+        )
+        if not np.isfinite(yards).all():
+            raise MissingStateError("yards_to_goal holds null or non-finite values")
+        if len(yards) == 0:
+            return np.empty(0, dtype=np.float64)
+        era = np.tile(self.era_one_hot(season), (len(yards), 1))
+        matrix = np.column_stack([yards, era])
+        dmatrix = xgb.DMatrix(matrix, feature_names=list(_FG_FEATURES), nthread=1)
+        return self.booster.predict(dmatrix).astype(np.float64)
