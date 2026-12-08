@@ -1,0 +1,180 @@
+{
+  "columns": {
+    "clock_minutes": "int64",
+    "clock_seconds": "int64",
+    "game_id": "int64",
+    "play_id": "string",
+    "season": "int64"
+  },
+  "keys": [
+    "season",
+    "game_id",
+    "play_id"
+  ],
+  "lab_root_env": "CFB_LAB_LOCAL_ROOT",
+  "schema_version": "epa_postseason_clock_recovery_v1",
+  "seasons": {
+    "2015": {
+      "capture": {
+        "capture_id": "c1890243997b4e2b97dc833b39b10ca0",
+        "object_sha256": "380342f56a37bddfbaefc1bd33649ae7090360001bb317b7728895dd63bf0d16",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=180dd7e2cb2c18232bdc9a5fa8e3247daa75e193b30858ee3b8a0947b6d1d0f3/observations/c1890243997b4e2b97dc833b39b10ca0.json",
+        "row_count": 7771,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=180dd7e2cb2c18232bdc9a5fa8e3247daa75e193b30858ee3b8a0947b6d1d0f3/data.parquet"
+      },
+      "output": {
+        "path": "source/clock-recovery/2015-c1890243997b4e2b97dc833b39b10ca0.parquet",
+        "recovered": 7771,
+        "rows": 7771,
+        "sha256": "8aa532557b157ffc0587452fd16da86eacd7d13379a26837faa9aa509d08c13f",
+        "still_null": 0
+      },
+      "receipt": {
+        "path": "source/clock-recovery/2015-c1890243997b4e2b97dc833b39b10ca0.receipt.json",
+        "sha256": "4141097999e0df3965eb24f7f40a8af5f4356df41adad583d9714383e4433905"
+      },
+      "silver_plays": {
+        "content_sha": "051bb4147922894a140e6b412355c5ae32efae8803ec48ac8bd52cc2631c0275",
+        "mirror": "source/silver-mirror/plays/051bb4147922894a140e6b412355c5ae32efae8803ec48ac8bd52cc2631c0275.parquet",
+        "row_count": 160180,
+        "uri": "lake/silver/dataset=plays/version=3f9a66519bdf8432dec92ba2/data.parquet",
+        "version_id": "3f9a66519bdf8432dec92ba2"
+      }
+    },
+    "2016": {
+      "capture": {
+        "capture_id": "02b81ffef6964a39a4d9719eb31131f5",
+        "object_sha256": "17051c0ea00c8a6977546fb5f6fbb2108ac881eb977a1e830d163ea829765464",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=b2f5a911683986fb865db7f61ea413d3f60ac567212c9f12c90641053f35f161/observations/02b81ffef6964a39a4d9719eb31131f5.json",
+        "row_count": 7540,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=b2f5a911683986fb865db7f61ea413d3f60ac567212c9f12c90641053f35f161/data.parquet"
+      },
+      "output": {
+        "path": "source/clock-recovery/2016-02b81ffef6964a39a4d9719eb31131f5.parquet",
+        "recovered": 7540,
+        "rows": 7540,
+        "sha256": "788f231b00b74a7ebc6a2429bc3587297cb5bdf2925c7ed6fddcd782e3bb2fdb",
+        "still_null": 0
+      },
+      "receipt": {
+        "path": "source/clock-recovery/2016-02b81ffef6964a39a4d9719eb31131f5.receipt.json",
+        "sha256": "55ecbdef1bfd0d8d2af837092a2d78098bac4eec5ebc8a5f05173c9671b7edeb"
+      },
+      "silver_plays": {
+        "content_sha": "3868214ad644c8cfa425acb955db097c01647a241ec0205999c070ab28abd084",
+        "mirror": "source/silver-mirror/plays/3868214ad644c8cfa425acb955db097c01647a241ec0205999c070ab28abd084.parquet",
+        "row_count": 158518,
+        "uri": "lake/silver/dataset=plays/version=4f44169a36791a47ca2ee3f4/data.parquet",
+        "version_id": "4f44169a36791a47ca2ee3f4"
+      }
+    },
+    "2017": {
+      "capture": {
+        "capture_id": "1d227f467c4247e883492cc9ac217edd",
+        "object_sha256": "75b4ea48d6c1c655094af73bdbd2114ea95c0252660f04a3b0e16221522b5ce3",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=98c31b4bdaf4b9f9b768ebfa69db2f0cc2c441bc09e932385bbcbdeb8c1489ee/observations/1d227f467c4247e883492cc9ac217edd.json",
+        "row_count": 7427,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=98c31b4bdaf4b9f9b768ebfa69db2f0cc2c441bc09e932385bbcbdeb8c1489ee/data.parquet"
+      },
+      "output": {
+        "path": "source/clock-recovery/2017-1d227f467c4247e883492cc9ac217edd.parquet",
+        "recovered": 7427,
+        "rows": 7427,
+        "sha256": "694f1b28afebb5dae38396457d0dca0e68d3e9c341de11a27243342c67dbb838",
+        "still_null": 0
+      },
+      "receipt": {
+        "path": "source/clock-recovery/2017-1d227f467c4247e883492cc9ac217edd.receipt.json",
+        "sha256": "bcdb4db6f9c1aa78e262ae355f6311a5bb59fcb82245a1e17fa5d30adc6cc70d"
+      },
+      "silver_plays": {
+        "content_sha": "a27d3bf18993cc43cc80f3260bd8b2eac80739d103c6eb86e49b8bad66c3254d",
+        "mirror": "source/silver-mirror/plays/a27d3bf18993cc43cc80f3260bd8b2eac80739d103c6eb86e49b8bad66c3254d.parquet",
+        "row_count": 158574,
+        "uri": "lake/silver/dataset=plays/version=cbbb83533432f8637ffc979a/data.parquet",
+        "version_id": "cbbb83533432f8637ffc979a"
+      }
+    },
+    "2018": {
+      "capture": {
+        "capture_id": "b99975eef14d4f6fb2ddb5e98319d376",
+        "object_sha256": "d4cdaaf0d65ca911c52286e11b730d41f61f74643f987de0bcdd877239326607",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=6a95c84eb909bc8fb676c3f9df0242deef619d74e08c09870b0f8db52628439d/observations/b99975eef14d4f6fb2ddb5e98319d376.json",
+        "row_count": 6968,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=6a95c84eb909bc8fb676c3f9df0242deef619d74e08c09870b0f8db52628439d/data.parquet"
+      },
+      "output": {
+        "path": "source/clock-recovery/2018-b99975eef14d4f6fb2ddb5e98319d376.parquet",
+        "recovered": 6968,
+        "rows": 6968,
+        "sha256": "766dac3b504986ba29d1f4f801debda317cb157720cebaeaced776a36ae49b3e",
+        "still_null": 0
+      },
+      "receipt": {
+        "path": "source/clock-recovery/2018-b99975eef14d4f6fb2ddb5e98319d376.receipt.json",
+        "sha256": "0205b1e50a95e8ac4fc3fa5a2544d81b961da147b25e38ffe0af40969c429e68"
+      },
+      "silver_plays": {
+        "content_sha": "5d3b41d470ae0c7ff850127627575e3fca001969e5b915237e2f01a4313921ce",
+        "mirror": "source/silver-mirror/plays/5d3b41d470ae0c7ff850127627575e3fca001969e5b915237e2f01a4313921ce.parquet",
+        "row_count": 160512,
+        "uri": "lake/silver/dataset=plays/version=4709987c41cc3ad53174ba76/data.parquet",
+        "version_id": "4709987c41cc3ad53174ba76"
+      }
+    },
+    "2019": {
+      "capture": {
+        "capture_id": "4087144007304cbe96824debb6b1732d",
+        "object_sha256": "11ba33f6a4fd7751d2a39d06978a4835e80b181d7f93bd605f7c99e051f5c01d",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=d34b53d4e16db8bd81271d197376914c05292826c2e09bca204e0e0d18e9f6a2/observations/4087144007304cbe96824debb6b1732d.json",
+        "row_count": 7184,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=d34b53d4e16db8bd81271d197376914c05292826c2e09bca204e0e0d18e9f6a2/data.parquet"
+      },
+      "output": {
+        "path": "source/clock-recovery/2019-4087144007304cbe96824debb6b1732d.parquet",
+        "recovered": 7184,
+        "rows": 7184,
+        "sha256": "a288a56c20c1ceb1339d5e9ccaf87bcf3313e61a342c44a7ce5c49f9fcfefd75",
+        "still_null": 0
+      },
+      "receipt": {
+        "path": "source/clock-recovery/2019-4087144007304cbe96824debb6b1732d.receipt.json",
+        "sha256": "c1c533870ec5fef9092cd51cbfc6ea283078cb5dbe7c89f3d0431efa5684a319"
+      },
+      "silver_plays": {
+        "content_sha": "e976f402689ae72c9cc0284b0e1e0b77dda587e357ee1f981539a74b08609132",
+        "mirror": "source/silver-mirror/plays/e976f402689ae72c9cc0284b0e1e0b77dda587e357ee1f981539a74b08609132.parquet",
+        "row_count": 159915,
+        "uri": "lake/silver/dataset=plays/version=c012fe1be4f53f03f0beef28/data.parquet",
+        "version_id": "c012fe1be4f53f03f0beef28"
+      }
+    },
+    "2021": {
+      "capture": {
+        "capture_id": "abc0e7a8515344a7a8ed246347faeae8",
+        "object_sha256": "d0e924aae86f797fdd1ab33fed71657fdab3547037ee85a2d24d41cbc056767c",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=dd70a54efe3a4a0e2ed7aead28c91d53ddabd28183c0f7bd531cb432788f3bbf/observations/abc0e7a8515344a7a8ed246347faeae8.json",
+        "row_count": 6865,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=dd70a54efe3a4a0e2ed7aead28c91d53ddabd28183c0f7bd531cb432788f3bbf/data.parquet"
+      },
+      "output": {
+        "path": "source/clock-recovery/2021-abc0e7a8515344a7a8ed246347faeae8.parquet",
+        "recovered": 6865,
+        "rows": 6865,
+        "sha256": "922c33013f8ac6ff8cfd83f5ff18a08f63511cd6d876dc5ce6c4606f519cb9d7",
+        "still_null": 0
+      },
+      "receipt": {
+        "path": "source/clock-recovery/2021-abc0e7a8515344a7a8ed246347faeae8.receipt.json",
+        "sha256": "422c034a1e229a4854bee201537da91714ea8381b9b34838fb14c11dd4559e87"
+      },
+      "silver_plays": {
+        "content_sha": "3a3d34bd58138306ab5cdc64b3debe8c4108567017a1a588466467a5242f4d1d",
+        "mirror": "source/silver-mirror/plays/3a3d34bd58138306ab5cdc64b3debe8c4108567017a1a588466467a5242f4d1d.parquet",
+        "row_count": 158498,
+        "uri": "lake/silver/dataset=plays/version=0a3314a3d48c77c0141077c5/data.parquet",
+        "version_id": "0a3314a3d48c77c0141077c5"
+      }
+    }
+  }
+}
