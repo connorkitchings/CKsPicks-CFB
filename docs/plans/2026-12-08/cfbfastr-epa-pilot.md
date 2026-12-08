@@ -1,0 +1,150 @@
+# cfbfastR EPA pilot (EPA increments 1–5)
+
+- **Status:** Approved
+- **Created:** 2026-12-08
+- **Planner:** Sol
+- **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` (Increment 1); later increments log their own sessions
+- **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
+
+## Goal and acceptance
+
+**Problem.** Every EPA-style measurement in the project is CFBD PPA. `epa_per_play` is an alias of `ppa_per_play` (`src/cks_picks_cfb/metrics/registry.py`). PPA comes from an expected-points model whose training window and inputs are undocumented. Its nulls are systematic by situation ([known issue 3](../../data/known_issues.md#3-zero-ppa-plays-that-may-be-missing-values)), and CFBD revises turnover values after the fact. The project has no independent per-play expected-points value whose model, inputs and version it controls.
+
+**Outcome.** A pinned, offline Python implementation of the published cfbfastR expected-points model, with values carried next to PPA in a new versioned play dataset. Its parity with the R reference is proven on committed fixtures. A pilot through the 2021 regular season, written only to the local lab root, shows where the two measures agree and disagree, and why.
+
+**Acceptance (all required):**
+1. An input audit records the source and transformation of every model input, and coverage by season and play type. The source partitions are pinned.
+2. The model file, upstream revision, R and cfbfastR versions and the licenses are pinned and verified, with checksums.
+3. The Python adapter loads the pinned model with the installed xgboost, makes no network calls at runtime, and matches the committed R fixtures within 1e-5 on EP and EPA, with identical eligibility and missingness.
+4. State normalization produces seconds left in the half, possession-relative state and pre-play score. Overtime and unresolvable states are quarantined with a reason, and no missing value is filled.
+5. A new dataset contract `byplay_epa_v1` exists. Existing contracts are byte-unchanged.
+6. Pilot reconciliation reports exist for the hand-picked games, one week and the 2021 regular season. In each, identity is preserved and PPA matches the pinned source exactly.
+7. The owner records a go or no-go decision. Only after that is a contract written for increments 6–10.
+
+## Baseline and constraints
+
+**Baseline.** Increment 3 results commit `ae9c1edd` before merging into local `dev`, worktree `.worktrees/connorkitchings-v6-resume-epa`. Facts verified on December 8:
+- **Clock.** Silver `plays` keeps `clock_minutes` and `clock_seconds` (`src/cks_picks_cfb/data/silver/builders.py:293`). The mirrored 2015–2019 and 2021 `byplay_v1` partitions lack both clock fields and `source_play_id`, and Silver `plays` is not pinned in the 6A rebuild's Silver summary (Increment 3 brief, unsupported measurements).
+- **Zero fills.** `features/byplay/enrichment.py` keeps `ppa` nullable when `nullable_ppa` is set (the 6A build). It still fills these with zero: `yards_gained`, `yards_to_first`, `yards_to_goal`, `yard_line`, `offense_score`, `defense_score` and `down`; `season`, `week`, `game_id`, `quarter` and `play_number`; and the special-teams and play flags. A filled zero is indistinguishable from a real zero for an expected-points model. For example, `down == 0` and `yards_to_goal == 0` are not valid states.
+- **Identity.** Play identity follows [known issue 15](../../data/known_issues.md#15-sequence-key-dedup-removes-distinct-provider-plays-confirmed-2026-10-09). `byplay_v2` is provider-keyed, and `byplay_v1` fails closed on a distinct-play collision. One 2021 collision game exists: `401310699`. Evidence: `docs/plans/2026-10-08/repair-track-evidence/play-identity-census.json`, `src/cks_picks_cfb/data/play_order.py`.
+- **Running score.** The running score is not monotonic in the feed ([known issue 1](../../data/known_issues.md#1-play-by-play-running-score-is-not-monotonic-opened-2026-10-02)).
+- **Period labels and order.** Period labels and play order can disagree with the clock ([known issue 17](../../data/known_issues.md#17-some-plays-carry-a-stale-period-label-and-play-order-disagrees-with-the-clock-opened-2026-10-09)).
+
+**Pilot identity.** Use provider-keyed `byplay_v2` with exact string IDs. When a compatible pinned v2 partition is unavailable, rebuild it locally under `CFB_LAB_LOCAL_ROOT` from pinned Silver `plays` using `build_preaggregation_pipeline(play_identity="byplay_v2", nullable_ppa=True)` after the read-only audit. Keep the 6A v1 mirror read-only for historical comparisons. Never derive v2 from the lossy v1 rows.
+
+**Owner decisions (December 8, 2026).**
+1. **Look-ahead exposure.** cfbfastR's expected-points model is reported as fitted on 2004–2025. This window covers every development season (2015–2019 and 2021–2025), including 2022–2025 reserved for Increment 4 comparisons. This contract builds it as data infrastructure only. Any later predictive use must declare this exposure the way CFBD PPA's unknown window is declared. The registered 2026 holdout is outside the reported window.
+2. **Parity reference.** Install a pinned R and cfbfastR only to generate committed fixture CSVs. The pipeline stays pure Python, and no R runs in CI or at runtime.
+3. **Scope.** This contract covers increments 1–5 only. Pilot outputs go to the local lab root, with no R2 Silver writes. Aggregation, backfill and pipeline integration (increments 6–10) need a second contract after the exit gate. Increment 10 also needs a Preview rehearsal and comes after the close.
+4. **Claims to verify, not assume.** The following upstream claims are checked against upstream sources in Increment 2:
+   - the model is "multiclass XGBoost, 2,219,607 plays, 2004–2025"
+   - sportsdataverse-py ships the same model file
+   - cfbfastR and sportsdataverse-py are MIT licensed
+   - xgboost 3.1.1, already installed, loads the file
+5. **Reuse existing evidence.** Build on the play-identity census, `play_order.py` and the nullable-PPA 6A Silver build. Do not re-derive them. The historical EPA database cleanup stays a separate backlog item.
+6. **Increment 4 nominations stay on PPA.** Increment 3 nominations carry frozen CFBD PPA definitions. Moving any of them to cfbfastR EPA needs a dated amendment and a new ledger look.
+
+**Out of scope.**
+- Production and Preview releases, Neon, R2 Silver writes, `contracts/`, weekly automation and pushes.
+- Any change to `byplay_v1`, `byplay_v2`, `drives_*` or the V5 measurement lineage.
+- Team aggregation and any forecast, rating or ledger look.
+
+**Stop gates.** Stop and return to Sol if any of these occurs:
+- A package license fails verification, local model use is unauthorized or fixture redistribution is prohibited. Verify model artifact rights separately from package licenses.
+- xgboost 3.1.1 cannot load the published file without conversion.
+- An auxiliary model, such as a field-goal model, is not loadable in Python.
+- A model input has no pinned historical source.
+- A retained v2 play lacks a unique Silver source match or the 2021 v2 rebuild changes the mapped play set outside game `401310699`. Account separately for intentionally filtered source rows.
+- Parity fails after three diagnosed attempts. Per the debugging circuit breaker, name the shared assumption before trying a fourth.
+
+## Ordered changes
+
+### Increment 1: input readiness audit (read-only, writes no data)
+
+- **Components.** Run `scripts/research/epa/input_audit.py` with focused tests in `tests/test_epa_input_audit.py`. Read-only: `features/byplay/enrichment.py`, `data/silver/builders.py`, `data/silver/contracts.py`, `data/play_order.py`, the 6A rebuild Silver summary and the Increment 3 Silver mirror. Output: `docs/plans/2026-12-08/cfbfastr-epa-evidence/input-audit.md` and `.json`.
+- **Change.** Trace every model input to a source column and transformation: clock, period, down, distance, yards to goal, possession team, pre-play score for both teams, play order, and timeouts remaining if the model uses them (confirmed against the upstream feature list in Increment 2; recorded here as provisional). For each input, record:
+  - whether it survives into Silver `byplay`, Silver `plays`, both or neither
+  - every zero fill or default applied on the way, with the file and line
+  - null rate and invalid-value rate (down outside 1–4, distance ≤ 0, yards to goal outside 1–99, clock outside 0–15:00), by season (2015–2019, 2021) and by play type
+- **Source partitions.** Identify the Silver `plays` partition for each season and pin it by content SHA, read-only from the Preview lake. Check v2 rebuildability by identifying the source captures, play IDs and any correction inputs required for each partition. Measure clock matches from v2 to Silver plays on season, game ID and exact provider ID, including collision game `401310699`. Report absent pins or unavailable v2 rows as pending. The 2021 pins support both the pilot and the audit. Earlier seasons support audit coverage only.
+- **Acceptance.** Every input has a source, every fill is listed, coverage tables exist, the partitions are pinned and the join is measured. Any input without a source triggers a stop gate.
+- **Validation.** The audit writes nothing to any lake. `git diff --check`; `uv run mkdocs build --strict`.
+
+### Increment 2: model pinning, Python adapter and R fixtures
+
+- **Components.** New: `src/cks_picks_cfb/epa/__init__.py`, `src/cks_picks_cfb/epa/model.py`, `conf/research/epa/cfbfastr_ep_model.json` (pin), `scripts/research/epa/generate_cfbfastr_fixtures.R`, `tests/fixtures/epa/` (inputs, outputs and R session info) and `tests/test_epa_model.py`.
+- **Pin.** In `conf/research/epa/cfbfastr_ep_model.json`, record:
+  - the cfbfastR release tag and commit
+  - the model file path upstream and its SHA-256
+  - the auxiliary field-goal model, if one exists
+  - the R version, the cfbfastR version and the versions of its model dependencies
+  - the sportsdataverse-py file SHA-256, to confirm or refute that it is the same file
+  - the license text hash for each project (owner reports MIT for both packages) and separate evidence for model artifact use and redistribution
+  - the verified training-window and row-count claims, each with its upstream citation. A claim that cannot be verified is recorded as unverified.
+- **Model file location.** Commit the model file under `src/cks_picks_cfb/epa/models/` only when the verified terms permit redistribution and the file is at most 10 MiB. Otherwise store it locally by SHA under the lab root and document an amendment for offline CI access before relying on it.
+- **Adapter.** `model.py` loads the pinned file, refuses a checksum mismatch, builds the model's feature matrix from normalized state, and returns class probabilities and EP. It opens no network connection; a test asserts this by blocking sockets.
+- **Fixtures, generated together in one pinned R session.**
+  1. Model layer: a committed state grid of synthetic edge states plus sampled 2021 states, mapped to class probabilities and EP.
+  2. EPA layer: full play sequences for at least three hand-picked games run through cfbfastR's own EPA path.
+
+  Both layers are committed with `sessionInfo()` output. R is installed outside the repository, and installing it is confirmed with the owner when this increment starts.
+- **Acceptance.** On the state grid, each class probability and EP must match the R reference within absolute tolerance 1e-5. Preserve the full sequence fixtures for Increment 3.
+- **Validation.** `uv run pytest tests/test_epa_model.py -q`. Negative tests cover a checksum mismatch, a missing feature and a blocked network.
+
+### Increment 3: state normalization
+
+- **Components.** New: `src/cks_picks_cfb/epa/state.py`, `tests/test_epa_state.py`.
+- **Change.** From pinned `byplay` and the joined Silver `plays`, compute the state before and after each play:
+  - seconds left in the half, from period and clock
+  - possession-relative down, distance and yards to goal
+  - pre-play score difference for the possession team
+  - the next state, with possession changes and scoring events (touchdown, field goal, safety, turnover, turnover on downs, end of half) handled by explicit rules
+- **Fills.** Inputs that the audit showed were zero-filled are re-read from a nullable source. A state with a missing input is missing, never zero.
+- **Quarantine.** Overtime plays, plays whose order the audit flagged (`play_order.flag_unresolved_plays`) and transitions the rules cannot resolve are quarantined with an explicit reason.
+- **Acceptance.** Synthetic tests cover every transition rule, the end of each half, a non-monotonic running score, a stale period label and a missing clock. A changed input affects only states that depend on it. Compare complete play sequences to the R fixtures from Increment 2. Require EPA within absolute tolerance 1e-5 and identical eligibility and missingness.
+- **Validation.** `uv run pytest tests/test_epa_state.py -q`.
+
+### Increment 4: versioned play fields
+
+- **Components.** `src/cks_picks_cfb/data/silver/contracts.py` gains the additive contract `byplay_epa_v1`. New: `src/cks_picks_cfb/epa/fields.py`, `tests/test_epa_fields.py`.
+- **Contract.** A companion dataset keyed by `(season, game_id, source_play_id)` from `byplay_v2`, with these columns:
+  - `ppa`, copied unchanged
+  - `ep_before`, `ep_after`, `epa`
+  - `epa_eligible` (bool)
+  - `epa_missing_reason`, null when EPA is present; otherwise a closed vocabulary (`overtime`, `missing_input:<field>`, `unresolved_transition`, `unresolved_order`, `not_a_play`, `model_ineligible`)
+  - `epa_model_version`, formatted `cfbfastr-ep-<cfbfastR version>-<model sha12>`
+- **Rules.** Missing EPA is never zero and never replaced by `ppa`. `byplay_v1`, `byplay_v2` and every other contract stay byte-unchanged.
+- **Acceptance.** Schema tests check column types, the closed reason vocabulary, the rule that `epa` is null exactly when `epa_missing_reason` is set, and the unchanged hashes of existing contract definitions.
+- **Validation.** `uv run pytest tests/test_epa_fields.py -q`; `make contracts-check`.
+
+### Increment 5: pilot (local lab root only)
+
+- **Components.** New: `scripts/research/cfbfastr_epa_pilot.py`, `tests/test_cfbfastr_epa_pilot.py`. Outputs go under `CFB_LAB_LOCAL_ROOT` as create-once stages with receipts.
+- **Stages.** The pilot runs in three stages, in order, and each must pass before the next:
+  1. the hand-picked games from the fixtures
+  2. one 2021 regular-season week
+  3. the full 2021 regular season, including the collision game `401310699`, reported explicitly
+- **Report for each stage.**
+  - Require identical keys and row count to pinned or rebuilt v2. Compare v1 and v2 by mapped game, drive and play sequence, accounting explicitly for each provider ID at a collision. Outside `401310699` the 2021 play sets must match per the [October invariance proof](../2026-10-08/repair-track-evidence/invariance-proof-v2.json).
+  - Require exact PPA values and null masks against v2 and all unambiguously mapped v1 rows.
+  - Counts of plays with both measures, PPA only, EPA only and neither, each with its reasons.
+  - Disagreement (EPA − PPA) by down, distance bucket, field-position bucket, clock bucket and turnover type.
+  - The 25 largest disagreements, each traced to its game-state evidence (state before, state after, the play text and the PPA source).
+- **Acceptance.** All three stage reports exist, identity and PPA are exact, and no write goes outside the lab root. The runner refuses any season other than 2021 and any non-local storage.
+- **Validation.** `uv run pytest tests/test_cfbfastr_epa_pilot.py -q`. A negative test checks that the runner refuses R2 storage.
+
+### Exit gate
+
+The owner reviews the three stage reports and records a go or no-go decision here. A go authorizes Sol to write the contract for increments 6–10. A no-go records the reasons and closes the pilot.
+
+## Validation
+
+- Each increment: its focused tests, `git diff --check` and `uv run mkdocs build --strict`.
+- Increments 2–5: `make check` before merging into local `dev`.
+- Recovery: every pilot stage is create-once. A rerun with the same inputs refuses or returns the existing stage, never overwriting it.
+
+## Handoff/amendments
+
+- **Resume gate.** Owner approval received. Commit the corrected plan separately before starting the local audit. Unavailable source pins block completion of Increment 1. Record partial findings while access is pending. Increments 2–5 each run in their own implementation session with `.agent/skills/implement-plan/`.
+- **Amendments.** A mechanical amendment may proceed when architecture, interfaces, scope and acceptance stay unchanged. Any stop gate, a change to the model file location or a field-goal model treatment is material and returns to Sol. Record each amendment's reason, previous approach, revised approach and impact here.
