@@ -1,10 +1,10 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1–3 complete; amended 2026-12-08 for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, and for clock recovery and tie resolution, see Amendments 1–4)
+- **Status:** In Progress (approved 2026-12-08; Increments 1–3 and the Increment 3 follow-up complete; amended 2026-12-08 for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, and for clock recovery and tie resolution, see Amendments 1–4)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
-- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); later increments log their own sessions
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); `session_logs/2026-12-08/07-epa-increment3-recovery.md` (Increment 3 follow-up); later increments log their own sessions
 - **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
 
 ## Goal and acceptance
@@ -166,6 +166,34 @@ Increment 3 is complete as of December 8, with no stop gate. State normalization
   - The look-ahead branches for timeouts and period markers are ported but unexercised, because those rows are not fed.
   - The owner should confirm `unresolved_order` for the collision plays (R scores both).
   - Reasons emitted: `overtime`, `not_a_play`, `unresolved_order`, `missing_input:{clock,play_text,play_type,down,distance,yards_to_goal,yards_gained,offense,score,...}` and `unresolved_transition`, the last assigned only when EPA itself is null.
+
+### Increment 3 follow-up results
+
+The follow-up under Amendment 4 is complete as of December 8, with no stop gate. Of the 138 divergent rows, the 2 tied plays are now scored and match cfbfastR. The 136 null-clock rows are recovered in a separate committed fixture that matches cfbfastR on every row. The original null-clock fixture is kept as the missing-clock test case.
+
+- **Recovered clocks** (`scripts/research/epa/recover_postseason_clock.py`, pin `conf/research/epa/postseason_clock_recovery.json`, [evidence](cfbfastr-epa-evidence/clock-recovery.md) ([JSON](cfbfastr-epa-evidence/clock-recovery.json))). The raw Bronze bytes confirm the cause: every postseason capture stores `clock` as text such as `"{'minutes': 13, 'seconds': 52}"`. Each capture is checked before anything is written: SHA-256 verified, listed in the plays manifest, and requested with `season_type=postseason`. Its table is written create-once to `source/clock-recovery/<season>-<capture_id>.parquet` in the lab root, with a receipt.
+
+  | Season | Postseason capture | Rows | Recovered | Still null | Out of range | Parse failures |
+  |---|---|---:|---:|---:|---:|---:|
+  | 2015 | `c1890243…` | 7,771 | 7,771 | 0 | 0 | 0 |
+  | 2016 | `02b81ffe…` | 7,540 | 7,540 | 0 | 0 | 0 |
+  | 2017 | `1d227f46…` | 7,427 | 7,427 | 0 | 0 | 0 |
+  | 2018 | `b99975ee…` | 6,968 | 6,968 | 0 | 0 | 0 |
+  | 2019 | `40871440…` | 7,184 | 7,184 | 0 | 0 | 0 |
+  | 2021 | `abc0e7a8…` | 6,865 | 6,865 | 0 | 0 | 0 |
+
+  - **Join.** Every season joins one-to-one to Silver `plays` on `(season, game_id, play_id)`, with no unmatched rows on either side.
+  - **No remaining null clocks.** Once the recovered clocks are applied, no Silver clock in any of the six seasons is null and none conflicts. The other 15 captures in each season have no null clocks.
+  - **No provider gap remains.** `apply_recovered_clock` (`src/cks_picks_cfb/epa/clock.py`) fills only null Silver clocks, refuses a conflict, a duplicate key or a half-null clock, and records `clock_source`.
+- **Postseason parity, 2021** (local only; `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run pytest tests/test_epa_sequence.py -k postseason`). The `--postseason` mode of the fixture scripts selects the 38 games from the postseason capture and checks that they are exactly the games in the recovered table. It writes the R reference create-once to `output/epa-r-reference/2021-postseason/`: 6,532 rows, R in 13 s, and a receipt that pins the clock-recovery table. EPA agrees within 1.8e-15, and the null masks match on every row, with zero mismatches. No row has `missing_input:clock`. The 89 NA-EPA rows are 75 `not_a_play` and 14 `overtime`.
+- **Recovered-clock fixture.** The committed pair `tests/fixtures/epa/epa_clock_recovered_{input,expected}.csv` holds game `401331241`'s 138 v2 rows with recovered clocks, run through cfbfastR. It matches with zero mismatches; EPA agrees within 8.9e-16. Default-mode regeneration reproduces the four existing CSVs and the new pair byte for byte.
+- **Collision resolution** (`build_states`, `_resolve_ties`). Tie groups come from `play_order.tie_groups`, and each group is chained from the play before it to the play after it. Only the order `-216`, `-217`, `-218`, `-219` passes, so the two tied plays are scored. Their EPA matches cfbfastR within 1.1e-16, and the resolved order is the same one cfbfastR uses.
+  - **Conservative choices:** a group whose plays are not consecutive in play-ID order stays unresolved. A missing offense, yards-to-goal or yards-gained value fails the link. A neighbor play from the other offense (such as a kickoff) also leaves the group unresolved. The clock is compared only within one period.
+- **Committed three games.** Divergent rows fall from 138 to 136, all `missing_input:clock` in the null-clock fixture, with no `unresolved_order`. Week 5 stays clean.
+- **Known issue.** The Silver defect is [known issue 19](../../data/known_issues.md#19-postseason-play-captures-lose-the-game-clock-opened-2026-12-08) and a [deferred backlog](../../status.md#deferred-backlog) item. Silver, `byplay` and V5 lineage are unchanged.
+- **Carried to later increments.**
+  - The 2021 postseason games have `week == 1` in v2 and Silver (Silver `provider_week` is null for them). Any week-1 selection would mix them in, with null Silver clocks unless the recovered clocks are applied. Increment 4 must apply `apply_recovered_clock` wherever it reads postseason plays.
+  - Check the 2026 postseason capture path before Increment 9.
 
 ### Increment 4: versioned play fields
 
