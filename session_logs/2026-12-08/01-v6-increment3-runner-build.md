@@ -6,8 +6,8 @@
 - **Outcome:** the runner implements the receipt 1 mirror (`mirror-silver`), receipts 2–5 (`preflight`), the power proxy (`power`) and the single look (`score`). It is tested on synthetic data only. Nothing was fitted on real data, no ledger look exists, and nothing was pushed.
 - **Plan Contract:** [`docs/plans/2026-12-02/repeatable-signals-brief.md`](../../docs/plans/2026-12-02/repeatable-signals-brief.md)
 - **Approval / Status:** ready for scoring approval. The owner approved building ahead of the close and holding scoring and pushes.
-- **Blockers:** Preview lake credentials (`CFB_R2_PREVIEW_*`) are not available to this session, so receipt 1 has not run. The December 13 close and owner scoring approval are still pending.
-- **Next:** run `mirror-silver` with Preview credentials, then `preflight` and `power`.
+- **Blockers:** the December 13 close, owner confirmation of the interpretations, and owner scoring approval.
+- **Next:** after the verified close and approval, run `score` once.
 
 **tags:** ["research", "v6", "measurements", "runner"]
 
@@ -36,6 +36,10 @@
 - [x] `uv run mkdocs build --strict`
 - [x] `git diff --check`
 
+## Preflight
+
+- The owner ran `mirror-silver` with Preview credentials (stage `b4713213…`). `preflight` at `e33afbc0` passed receipts 2–5 (stage `640f068e…`), with exact ledger parity in every season. `power` gave minimum detectable partial R² of 0.102 (offense) and 0.089 (defense). The results are in the contract's Preflight results section, and the pinned config is committed.
+
 ## Amendments and Blockers
 
 - No contract rule changed. The interpretations await owner confirmation.
@@ -43,7 +47,7 @@
 ## Handoff Notes
 
 - **Resume at,** in order:
-  1. With Preview credentials: `zsh scripts/ops/with_preview_env.sh uv run python -m scripts.research.repeatable_signals mirror-silver` (`CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6`).
-  2. From a clean tree: `uv run python -m scripts.research.repeatable_signals preflight`, then `power`. Record the receipts and proxy in the contract.
-  3. After the verified December 13 close, owner confirmation of the interpretations and scoring approval: commit `conf/research/offseason_2027/repeatable_signals.json` (preflight stage key and SHA, module SHA), then run `score` once.
+  1. Verify the December 13 close and update `docs/status.md`.
+  2. Get owner confirmation of the interpretations and scoring approval.
+  3. From a clean tree at the config commit: `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run python -m scripts.research.repeatable_signals score`, once.
 - **Watch out for:** `with_preview_env.sh` exports only database URLs and `CFB_ARTIFACT_ENV`. The `CFB_R2_PREVIEW_*` variables must already be set in the shell. Do not push `dev` while a weekly run is active.

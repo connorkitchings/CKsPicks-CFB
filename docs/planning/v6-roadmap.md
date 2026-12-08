@@ -8,7 +8,7 @@ V6 aims to forecast the final scores of both teams before kickoff. The end produ
 2. **Owner scoring approval** for Increment 3 under the contract at `6854d17e`. This is a separate gate from the close.
 3. **Execute the single historical look:** build and test the runner, complete preflight receipts 1–5, compute the power proxy, commit the frozen declaration, then score once. Increment 4 receives a nominate, defer or close decision for each measurement and unit.
 
-**December 8:** the Increment 3 runner is built and tested on a local branch, with nothing scored or pushed. Preflight receipt 1 waits for Preview lake credentials, and the owner must confirm the [implementation interpretations](../plans/2026-12-02/repeatable-signals-brief.md#implementation-interpretations-december-8-2026-pending-owner-confirmation) before the declaration.
+**December 8:** the Increment 3 runner is built and tested, preflight receipts 1–5 passed, and the power proxy and pinned config are recorded, all on local `dev` with nothing scored or pushed. The owner must confirm the [implementation interpretations](../plans/2026-12-02/repeatable-signals-brief.md#implementation-interpretations-december-8-2026-pending-owner-confirmation) before the declaration.
 
 [Measurement contract](../plans/2026-12-02/repeatable-signals-brief.md) · [Benchmark results](../plans/2026-12-02/simple-benchmarks.md#results) · [Checkpoints](v6-checkpoints.md)
 

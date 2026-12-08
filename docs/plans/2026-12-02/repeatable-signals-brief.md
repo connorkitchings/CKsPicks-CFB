@@ -1,7 +1,7 @@
 # Repeatable scoring signals
 
 - **Status:** Ready for scoring approval, December 3, 2026. Preparation was authorized December 2. The runner is built and tested (December 8); nothing has been fitted or compared, and no ledger look exists for this family. The three design decisions were settled by the owner on December 3 (see Owner design decisions). Scoring approval remains pending until after the verified December 13 final close.
-- **Implementation log:** The runner `scripts/research/repeatable_signals.py` and its synthetic tests were built December 8 on a local branch, under the owner's plan to build ahead of the close while holding scoring and every push (`session_logs/2026-12-08/01-v6-increment3-runner-build.md`). Preflight receipts 1–5 are not yet run: receipt 1 needs Preview lake credentials, and receipts 2–5 and the power proxy need its mirror. The interpretations below need owner confirmation before the declaration commit. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
+- **Implementation log:** The runner `scripts/research/repeatable_signals.py` and its synthetic tests were built December 8 on a local branch, under the owner's plan to build ahead of the close while holding scoring and every push (`session_logs/2026-12-08/01-v6-increment3-runner-build.md`). Preflight receipts 1–5 passed and the power proxy is declared (see Preflight results). The pinned config `conf/research/offseason_2027/repeatable_signals.json` is prepared. The interpretations below need owner confirmation before the look; if any changes the runner, the preflight and the config are redone. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
 - **Decision this settles:** which team-level measurements carry enough repeatable, incremental information about future scoring to justify one controlled game-forecast comparison in Increment 4. Nothing here is adopted. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md) · [Research program, Phase 2](../../planning/v6-research-program.md)
 - **Supersedes:** Stage A of the [adjusted-YPP diagnostic](../2026-11-19/adjusted-ypp-predictive-diagnostic.md). Its question is the adjusted-YPP row below and is answered by this contract's single look. It registers no look of its own.
 
@@ -158,6 +158,39 @@ Each measurement is decided per unit. A measurement is nominated for the units t
 5. **Input and code hashes.** Every input above, the neutral stage and the runner module (`scripts/research/repeatable_signals.py`).
 
 Then come the power proxy and a dated declaration commit with the pinned config, then the single look.
+
+## Preflight results (December 8, 2026)
+
+Runner commit `e33afbc0`, module SHA-256 `6cccd7bf…` (full value in the pinned config). No challenger was fitted and no ledger entry was written.
+
+1. **Silver mirror.** Stage `repeatable-signals-silver-mirror-94018b597e0f7bd2` (`b4713213…`). For each of 2015–2019 and 2021, the `byplay_v1` and `drives_v1` partitions were read from the Preview lake, verified against the Silver summary's content SHAs and written create-once to `source/silver-mirror/`.
+2. **Ledger parity.** The rebuilt ledger matches the November drive audit exactly in every season: eligible drives, known-status drives, opportunities, opportunities with known points, drive starts, scoring drives and points. The audit was read with `season <= 2021`.
+
+   | Season | Eligible drives | Opportunities | Scoring drives | Points |
+   | --- | ---: | ---: | ---: | ---: |
+   | 2015 | 19,886 | 8,208 | 6,715 | 39,838 |
+   | 2016 | 19,667 | 8,177 | 6,724 | 40,281 |
+   | 2017 | 19,690 | 8,148 | 6,609 | 39,395 |
+   | 2018 | 19,867 | 8,314 | 6,826 | 41,100 |
+   | 2019 | 19,443 | 8,251 | 6,870 | 40,950 |
+   | 2021 | 19,041 | 8,169 | 5,804 | 34,371 |
+
+3. **Adjuster parity.** The `adjusted_epa_window` golden test passes (maximum gap 0.0), and the hand-checked two-team case recovers a venue coefficient of 0.5.
+4. **Rows and coverage, inputs only.** Each unit has 3,080 rows (offense) or 3,078 to 3,080 (defense, by measurement), of which 1,548 are in the nomination seasons: 123–130 team-seasons per season and checkpoint. Usable-input coverage is at least 99.8% for every measurement and unit at every checkpoint.
+   - **Missing inputs:** EPA per play is missing for 1 defense row and 2 offense rows (`ppa`). The incumbent is missing for 2 defense rows (unresolved attribution).
+   - **Finishing under owner decision 1:** 3,074 offense rows and 3,075 defense rows usable. Missing: 5 and 2 rows from failed reconciliation, 1 offense row from unresolved attribution, 1 defense row with zero opportunities.
+   - **Finishing under the November cumulative rule:** 2,673 offense rows and 2,675 defense rows, about 87%.
+   - **FBS-vs-FCS games:** 98–117 per season, reported as counts only.
+5. **Input and code hashes.** Stage `repeatable-signals-preflight-e33afbc09588` (`640f068e…`) holds every input SHA-256, the neutral stage (`0c926e5f…`) and the module SHA-256.
+
+**Power disclosure** (declared before the look; the incumbent arm against checkpoint indicators only, nomination seasons; no challenger fitted):
+
+| Unit | Rows | Proxy partial R² | Team-season cluster SE | Minimum detectable partial R² (2.8 × SE) |
+| --- | ---: | ---: | ---: | ---: |
+| Offense | 1,515 | 0.383 | 0.036 | 0.102 |
+| Defense | 1,514 | 0.376 | 0.032 | 0.089 |
+
+By season, the proxy ranges from 0.27 (2021) to 0.45 (2019). The SE belongs to the incumbent's large effect; a challenger's increment over the incumbent should have a much smaller SE, so these minimum detectable values are conservative. The run printed NumPy `matmul` RuntimeWarnings; NumPy 2.2.6 with Apple Accelerate raises the same warnings on a clean random product, and every proxy value is finite.
 
 ## What Increment 4 receives for each nominated measurement
 
