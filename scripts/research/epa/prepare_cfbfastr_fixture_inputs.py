@@ -8,13 +8,20 @@ two committed inputs that `generate_cfbfastr_fixtures.R` scores:
 - `tests/fixtures/epa/epa_sequences_input.csv`: every byplay_v2 row of three
   hand-picked games joined one-to-one to Silver plays.
 
+With `--week N` it instead writes `epa_sequences_input.csv` for every byplay_v2
+game of 2021 week N, plus a `receipt.json` of its pins, to
+`$CFB_LAB_LOCAL_ROOT/output/epa-r-reference/2021-weekN/` (create-once: refuses
+if the input is already there). Nothing under `tests/` is touched.
+
 The lab root comes from `CFB_LAB_LOCAL_ROOT`. Run from the repository root:
-`uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py`.
+`uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py [--week N]`.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -88,9 +95,13 @@ ANCHORS = (
 )
 
 
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def read_pinned(root: Path, pin: tuple[str, str]) -> pd.DataFrame:
     path = root / pin[0]
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = sha256_file(path)
     if digest != pin[1]:
         raise SystemExit(f"SHA-256 mismatch for {path}: {digest} != {pin[1]}")
     return pd.read_parquet(path)
@@ -151,14 +162,14 @@ def sample_states(joined: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def sequence_rows(v2: pd.DataFrame, joined: pd.DataFrame) -> pd.DataFrame:
-    rows = joined[joined["game_id"].isin(SEQUENCE_GAMES)]
+def sequence_rows(
+    v2: pd.DataFrame, joined: pd.DataFrame, games: tuple[int, ...]
+) -> pd.DataFrame:
+    rows = joined[joined["game_id"].isin(games)]
     found = set(rows["game_id"])
-    if found != set(SEQUENCE_GAMES):
-        raise SystemExit(
-            f"Sequence games missing from v2: {set(SEQUENCE_GAMES) - found}"
-        )
-    if len(rows) != v2["game_id"].isin(SEQUENCE_GAMES).sum():
+    if found != set(games):
+        raise SystemExit(f"Sequence games missing from v2: {set(games) - found}")
+    if len(rows) != v2["game_id"].isin(games).sum():
         raise SystemExit("Sequence rows do not cover every v2 row of the chosen games")
     return (
         rows[["source_play_id", *PLAY_COLUMNS]]
@@ -173,7 +184,47 @@ def write_csv(frame: pd.DataFrame, name: str) -> None:
     print(f"wrote {path.relative_to(REPO)}: {len(frame)} rows")
 
 
+def write_week_inputs(
+    root: Path, week: int, v2: pd.DataFrame, joined: pd.DataFrame
+) -> None:
+    """Write one week's sequence input and receipt to the lab, create-once."""
+    games = tuple(sorted(v2.loc[v2["week"] == week, "game_id"].unique()))
+    if not games:
+        raise SystemExit(f"No byplay_v2 games in 2021 week {week}")
+    out_dir = root / f"output/epa-r-reference/2021-week{week}"
+    target = out_dir / "epa_sequences_input.csv"
+    receipt = out_dir / "receipt.json"
+    if target.exists() or receipt.exists():
+        raise SystemExit(f"Refusing to overwrite existing outputs in {out_dir}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows = sequence_rows(v2, joined, games)
+    tmp = target.with_name(target.name + ".tmp")
+    rows.to_csv(tmp, index=False, lineterminator="\n")
+    tmp.rename(target)
+    receipt.write_text(
+        json.dumps(
+            {
+                "season": 2021,
+                "week": week,
+                "games": len(games),
+                "byplay_v2": {"path": V2[0], "sha256": V2[1]},
+                "plays": {"path": PLAYS[0], "sha256": PLAYS[1]},
+                "epa_sequences_input.csv": {
+                    "rows": len(rows),
+                    "sha256": sha256_file(target),
+                },
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    print(f"wrote {target}: {len(rows)} rows from {len(games)} games")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--week", type=int, help="write one 2021 week to the lab")
+    args = parser.parse_args()
     if not (root := os.environ.get("CFB_LAB_LOCAL_ROOT")):
         raise SystemExit("Set CFB_LAB_LOCAL_ROOT to the local lab root")
     root = Path(root).expanduser()
@@ -194,6 +245,9 @@ def main() -> None:
     )
     if len(joined) != len(v2):
         raise SystemExit(f"v2 to plays join matched {len(joined)} of {len(v2)} rows")
+    if args.week is not None:
+        write_week_inputs(root, args.week, v2, joined)
+        return
 
     OUT.mkdir(parents=True, exist_ok=True)
     states = pd.concat([grid_states(), sample_states(joined)], ignore_index=True)
@@ -208,7 +262,7 @@ def main() -> None:
     ]
     states["season"] = states["season"].astype("Int64")
     write_csv(states[columns], "ep_model_layer_input.csv")
-    write_csv(sequence_rows(v2, joined), "epa_sequences_input.csv")
+    write_csv(sequence_rows(v2, joined, SEQUENCE_GAMES), "epa_sequences_input.csv")
 
 
 if __name__ == "__main__":

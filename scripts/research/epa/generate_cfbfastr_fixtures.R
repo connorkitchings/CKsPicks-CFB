@@ -11,6 +11,13 @@
 #   tests/fixtures/epa/epa_sequences_expected.csv
 #   tests/fixtures/epa/session_info.txt
 #
+# Week mode, `Rscript ... --week N`: reads epa_sequences_input.csv and
+# receipt.json from $CFB_LAB_LOCAL_ROOT/output/epa-r-reference/2021-weekN/
+# (written by prepare_cfbfastr_fixture_inputs.py --week N), runs only layer 2
+# and writes epa_sequences_expected.csv and session_info.txt there, adding their
+# SHA-256s to receipt.json. Create-once: refuses if either output exists.
+# Outputs are written under .tmp names and renamed only after every game ran.
+#
 # Reference: cfbfastR 3.1.0 installed with R CMD INSTALL from source commit
 # cd679d3112226460ea29214e96fef4714d3b478e. The EP and FG boosters are the
 # repository copies pinned in conf/research/epa/cfbfastr_ep_model.json; their
@@ -84,6 +91,21 @@ EP_WEIGHTS <- c(0, 3, -3, -2, -7, 2, 7)
 EP_CLASSES <- c("No_Score", "FG", "Opp_FG", "Opp_Safety", "Opp_TD", "Safety", "TD")
 FIXTURES <- "tests/fixtures/epa"
 
+args <- commandArgs(trailingOnly = TRUE)
+WEEK <- NULL
+if (length(args)) {
+  if (length(args) != 2 || args[[1]] != "--week" || !grepl("^[0-9]+$", args[[2]])) {
+    stop("Usage: generate_cfbfastr_fixtures.R [--week N]")
+  }
+  WEEK <- as.integer(args[[2]])
+  lab_root <- Sys.getenv("CFB_LAB_LOCAL_ROOT")
+  if (!nzchar(lab_root)) stop("Set CFB_LAB_LOCAL_ROOT to the local lab root.")
+  FIXTURES <- file.path(path.expand(lab_root), "output/epa-r-reference",
+                        sprintf("%d-week%d", SEASON, WEEK))
+  existing <- file.exists(file.path(FIXTURES, c("epa_sequences_expected.csv", "session_info.txt")))
+  if (any(existing)) stop(sprintf("Refusing to overwrite existing outputs in %s", FIXTURES))
+}
+
 if (!file.exists("conf/research/epa/cfbfastr_ep_model.json")) {
   stop("Run from the repository root.")
 }
@@ -126,9 +148,16 @@ format_column <- function(x) {
   out[is.na(x)] <- NA_character_
   out
 }
+# Outputs go to <name>.tmp and are renamed by publish_outputs() at the end.
+tmp_path <- function(name) file.path(FIXTURES, paste0(name, ".tmp"))
 write_fixture <- function(frame, name) {
   frame <- as.data.frame(lapply(frame, format_column), stringsAsFactors = FALSE)
-  data.table::fwrite(frame, file.path(FIXTURES, name), na = "", eol = "\n")
+  data.table::fwrite(frame, tmp_path(name), na = "", eol = "\n")
+}
+publish_outputs <- function(names) {
+  for (name in names) {
+    if (!file.rename(tmp_path(name), file.path(FIXTURES, name))) stop("Rename failed: ", name)
+  }
 }
 read_fixture <- function(name, character_columns) {
   utils::read.csv(
@@ -138,22 +167,30 @@ read_fixture <- function(name, character_columns) {
   )
 }
 
-# Layer 1: the EP model on synthetic and sampled states.
-states <- read_fixture("ep_model_layer_input.csv", c("source", "game_id", "source_play_id"))
-probs <- cfbfastR:::.ep_predict(ep_model, data.frame(
-  TimeSecsRem = states$seconds_left_in_half,
-  yards_to_goal = states$yards_to_goal,
-  distance = states$distance,
-  down = states$down,
-  pos_score_diff_start = states$pos_score_diff
-))
-model_layer <- data.frame(
-  states,
-  p_td = probs$TD, p_opp_td = probs$Opp_TD, p_fg = probs$FG, p_opp_fg = probs$Opp_FG,
-  p_safety = probs$Safety, p_opp_safety = probs$Opp_Safety, p_no_score = probs$No_Score,
-  ep = apply(as.matrix(probs[EP_CLASSES]), 1, function(row) sum(row * EP_WEIGHTS))
-)
-write_fixture(model_layer, "ep_model_layer.csv")
+# Layer 1: the EP model on synthetic and sampled states (default mode only).
+if (is.null(WEEK)) {
+  states <- read_fixture("ep_model_layer_input.csv", c("source", "game_id", "source_play_id"))
+  probs <- cfbfastR:::.ep_predict(ep_model, data.frame(
+    TimeSecsRem = states$seconds_left_in_half,
+    yards_to_goal = states$yards_to_goal,
+    distance = states$distance,
+    down = states$down,
+    pos_score_diff_start = states$pos_score_diff
+  ))
+  model_layer <- data.frame(
+    states,
+    p_td = probs$TD, p_opp_td = probs$Opp_TD, p_fg = probs$FG, p_opp_fg = probs$Opp_FG,
+    p_safety = probs$Safety, p_opp_safety = probs$Opp_Safety, p_no_score = probs$No_Score,
+    ep = apply(as.matrix(probs[EP_CLASSES]), 1, function(row) sum(row * EP_WEIGHTS))
+  )
+  write_fixture(model_layer, "ep_model_layer.csv")
+} else {
+  receipt <- jsonlite::fromJSON(file.path(FIXTURES, "receipt.json"))
+  input_sha <- sha256(file.path(FIXTURES, "epa_sequences_input.csv"))
+  if (!identical(input_sha, receipt[["epa_sequences_input.csv"]]$sha256)) {
+    stop("epa_sequences_input.csv does not match its receipt.json SHA-256.")
+  }
+}
 
 # Layer 2: full sequences through cfbfastR's EPA path.
 plays <- read_fixture(
@@ -241,7 +278,9 @@ FLAGS <- c("turnover", "turnover_vec", "downs_turnover", "change_of_pos_team",
            "end_of_half", "scoring_play", "kickoff_play", "kickoff_tb", "punt")
 expected <- do.call(rbind, lapply(sort(unique(raw$game_id)), function(gid) {
   game <- raw[raw$game_id == gid, , drop = FALSE]
-  out <- run_epa_stages(game)
+  out <- tryCatch(run_epa_stages(game), error = function(e) {
+    stop(sprintf("cfbfastR failed on game %s: %s", gid, conditionMessage(e)), call. = FALSE)
+  })
   prepared <- out$prepared
   scored <- out$scored
   if (anyDuplicated(scored$id_play) || anyDuplicated(prepared$id_play)) {
@@ -304,4 +343,18 @@ session_lines <- c(
   "",
   utils::capture.output(print(utils::sessionInfo()))
 )
-writeLines(sub("[[:space:]]+$", "", session_lines), file.path(FIXTURES, "session_info.txt"))
+writeLines(sub("[[:space:]]+$", "", session_lines), tmp_path("session_info.txt"))
+
+outputs <- c(if (is.null(WEEK)) "ep_model_layer.csv", "epa_sequences_expected.csv", "session_info.txt")
+publish_outputs(outputs)
+if (!is.null(WEEK)) {
+  receipt$cfbfastR_commit <- CFBFASTR_COMMIT
+  receipt$ep_model.ubj <- list(sha256 = EP_SHA256)
+  receipt$fg_model.ubj <- list(sha256 = FG_SHA256)
+  receipt$epa_sequences_expected.csv <- list(
+    rows = nrow(expected), sha256 = sha256(file.path(FIXTURES, "epa_sequences_expected.csv"))
+  )
+  receipt$session_info.txt <- list(sha256 = sha256(file.path(FIXTURES, "session_info.txt")))
+  jsonlite::write_json(receipt, tmp_path("receipt.json"), auto_unbox = TRUE, pretty = TRUE)
+  publish_outputs("receipt.json")
+}
