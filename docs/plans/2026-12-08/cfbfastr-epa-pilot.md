@@ -1,6 +1,6 @@
 # cfbfastR EPA pilot (EPA increments 1–5)
 
-- **Status:** Approved
+- **Status:** In Progress (approved 2026-12-08, Increment 1 partial)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
@@ -70,6 +70,16 @@
 - **Source partitions.** Identify the Silver `plays` partition for each season and pin it by content SHA, read-only from the Preview lake. Check v2 rebuildability by identifying the source captures, play IDs and any correction inputs required for each partition. Measure clock matches from v2 to Silver plays on season, game ID and exact provider ID, including collision game `401310699`. Report absent pins or unavailable v2 rows as pending. The 2021 pins support both the pilot and the audit. Earlier seasons support audit coverage only.
 - **Acceptance.** Every input has a source, every fill is listed, coverage tables exist, the partitions are pinned and the join is measured. Any input without a source triggers a stop gate.
 - **Validation.** The audit writes nothing to any lake. `git diff --check`; `uv run mkdocs build --strict`.
+
+### Increment 1 results (partial)
+
+On December 8 the [local input audit](cfbfastr-epa-evidence/input-audit.md) verified the 6A lineage and all six mirrored v1 partitions. The [machine-readable evidence](cfbfastr-epa-evidence/input-audit.json) records rates by season and play type and the candidate source hashes. Reproduce with `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run python -m scripts.research.epa.input_audit` from the repository root.
+
+- All 911,833 retained rows lack clock columns and provider IDs. Both timeout columns survive. PPA is missing on 173,160 rows (18.99%) across all play types, including special teams and administrative events. This denominator cannot estimate missingness among eligible scrimmage plays.
+- In 2021, 4,934 rows have down zero. Of those, 2,605 are kickoffs and 1,647 are end-of-half or end-of-game markers. Verify nullable source states before attributing zeros to imputation.
+- V1 retains one pass reception at game `401310699`, drive 5, play 6. The census identifies two plays there (`-218` and `-217`). No unresolved order flag survives in v1. Only a provider-keyed reconciliation can establish which play survived and account for the other.
+- **Open pins.** The 6A root omits Silver `plays` for 2015, 2016, 2017, 2018 and 2019 (audit coverage) and 2021 (coverage, clock join and v2 rebuild). The October census lists candidate keys and SHA-256 values for all six. No Preview objects were read. Verify those bytes and their capture and correction lineage against the intended inputs before pinning them.
+- **Resume before Increment 2.** With Preview read credentials, complete source coverage and clock validity checks. Verify a compatible 2021 v2 partition or rebuild it locally with nullable PPA, then reconcile provider matches and the collision. Keep the audit partial until these checks pass.
 
 ### Increment 2: model pinning, Python adapter and R fixtures
 
