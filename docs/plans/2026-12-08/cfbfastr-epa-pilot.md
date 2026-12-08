@@ -1,10 +1,10 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1 and 2 complete; amended 2026-12-08 for descriptive adoption and for the pinned booster and R source, see Amendments 1 and 2)
+- **Status:** In Progress (approved 2026-12-08; Increments 1 and 2 complete, Increment 3 in progress; amended 2026-12-08 for descriptive adoption, for the pinned booster and R source, and for the Increment 3 decisions, see Amendments 1–3)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
-- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); later increments log their own sessions
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); later increments log their own sessions
 - **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
 
 ## Goal and acceptance
@@ -228,3 +228,12 @@ V6 Increment 4 resumes afterward (decision 7).
   - **Previous approach:** pin the published model; install cfbfastR from CRAN; the Components list did not name `pyproject.toml`.
   - **Revised approach:** pin the 2004–2025 booster from sportsdataverse-py history (owner choice, decision 1 unchanged); install cfbfastR from commit `cd679d31` with its dependencies from CRAN, outside the repository (owner choice); declare `xgboost==3.1.1` in `pyproject.toml` and `uv.lock`, which on Linux x86_64 also pulls `nvidia-nccl-cu12`; exempt the pinned boosters from the 1,000 KB pre-commit size check.
   - **Impact:** architecture, interfaces, scope and acceptance are unchanged. EP values differ from what today's live cfbfastR and sportsdataverse-py publish, by the difference between the two boosters.
+- **Amendment 3 (December 8, 2026, owner).**
+  - **Reason:** Increment 2 left three choices open for Increment 3: the field-goal treatment, how a missing clock counts toward parity, and which rows feed the engine.
+  - **Previous approach:** Increment 3 named only `state.py` and its tests; field-goal treatment was reserved as a material choice; the parity rule required identical missingness without saying how cfbfastR's scoring of a missing `TimeSecsRem` counts.
+  - **Revised approach:**
+    1. **Field-goal and extra-point attempts.** Port cfbfastR's make/miss mixture (`epa_fg_probs()`) with the pinned `fg_model.ubj` and its era one-hot cut at 2006/2013/2020. On these plays FG = make probability + (1 − make probability) × the missed-kick state's Opp_FG. The missed-kick state is the opponent's ball at 100 − (yards to goal + 8), first and 10, 5.065401 seconds less, score difference negated. When 0 or fewer seconds remain, every probability is zero.
+    2. **Missing clock.** EPA is null with reason `missing_input:clock`; the state is never scored through xgboost's missing-value branch. Parity treats "R had `TimeSecsRem` or `new_TimeSecsRem` NA" as the matching condition for these rows and counts them as a documented divergence.
+    3. **Input rows.** Only `byplay_v2` rows, joined one-to-one to Silver `plays`, feed the engine in Python and in R alike. The committed fixtures stay as they are.
+  - **Components added:** `src/cks_picks_cfb/epa/sequence.py` (sequence EPA, with tests in `tests/test_epa_sequence.py`) and an `FGModel` loader in `src/cks_picks_cfb/epa/model.py`, pinned by SHA-256 like `EPModel`. A local-only `--week` mode in the fixture scripts writes a create-once 2021 week-5 R reference under `CFB_LAB_LOCAL_ROOT`, never committed.
+  - **Impact:** architecture, scope and acceptance are unchanged. The missing-clock rows are the one documented exception to identical missingness.
