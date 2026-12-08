@@ -1,10 +1,10 @@
 # cfbfastR EPA pilot (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08, Increment 1 partial)
+- **Status:** In Progress (approved 2026-12-08, Increment 1 complete)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
-- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` (Increment 1); later increments log their own sessions
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); later increments log their own sessions
 - **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
 
 ## Goal and acceptance
@@ -71,15 +71,18 @@
 - **Acceptance.** Every input has a source, every fill is listed, coverage tables exist, the partitions are pinned and the join is measured. Any input without a source triggers a stop gate.
 - **Validation.** The audit writes nothing to any lake. `git diff --check`; `uv run mkdocs build --strict`.
 
-### Increment 1 results (partial)
+### Increment 1 results
 
-On December 8 the [local input audit](cfbfastr-epa-evidence/input-audit.md) verified the 6A lineage and all six mirrored v1 partitions. The [machine-readable evidence](cfbfastr-epa-evidence/input-audit.json) records rates by season and play type and the candidate source hashes. Reproduce with `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run python -m scripts.research.epa.input_audit` from the repository root.
+Increment 1 is complete as of December 8. The [local input audit](cfbfastr-epa-evidence/input-audit.md) ([JSON](cfbfastr-epa-evidence/input-audit.json)) traced every input through the six mirrored v1 partitions. The [Preview completion](cfbfastr-epa-evidence/preview-completion.md) ([JSON](cfbfastr-epa-evidence/preview-completion.json)) then pinned the sources read-only and settled the 2021 reconciliation, with no stop gate. Reproduce the audit with `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run python -m scripts.research.epa.input_audit`. Reproduce the completion with `uv run python -m scripts.research.epa.preview_completion`, run from a clean commit; it needs only the five `CFB_R2_PREVIEW_*` variables and `CFB_LAB_LOCAL_ROOT`. Its evidence comes from commit `15c87ac9`.
 
-- All 911,833 retained rows lack clock columns and provider IDs. Both timeout columns survive. PPA is missing on 173,160 rows (18.99%) across all play types, including special teams and administrative events. This denominator cannot estimate missingness among eligible scrimmage plays.
-- In 2021, 4,934 rows have down zero. Of those, 2,605 are kickoffs and 1,647 are end-of-half or end-of-game markers. Verify nullable source states before attributing zeros to imputation.
-- V1 retains one pass reception at game `401310699`, drive 5, play 6. The census identifies two plays there (`-218` and `-217`). No unresolved order flag survives in v1. Only a provider-keyed reconciliation can establish which play survived and account for the other.
-- **Open pins.** The 6A root omits Silver `plays` for 2015, 2016, 2017, 2018 and 2019 (audit coverage) and 2021 (coverage, clock join and v2 rebuild). The October census lists candidate keys and SHA-256 values for all six. No Preview objects were read. Verify those bytes and their capture and correction lineage against the intended inputs before pinning them.
-- **Resume before Increment 2.** With Preview read credentials, complete source coverage and clock validity checks. Verify a compatible 2021 v2 partition or rebuild it locally with nullable PPA, then reconcile provider matches and the collision. Keep the audit partial until these checks pass.
+- **Source pins.** Each season's Silver `plays` partition is parent 0 of its 6A `byplay` partition. All six (2015–2019, 2021) match the October census on URI, row count and SHA-256, and each uses `plays_v1` and was built from 16 captures. The 2021 pin is version `0a3314a3d48c77c0141077c5`, with 158,498 rows and content SHA `3a3d34bd…`. Create-once mirrors are at `source/silver-mirror/plays/<content_sha>.parquet` in the lab root.
+- **Corrections lineage.** The shared last parent, `856e1bac8626b395e922464f`, is `data_corrections`: 65 rows, content SHA `1231e080…`. It is mirrored the same way.
+- **Raw clock and state.** Before any fill, `clock_minutes` and `clock_seconds` are null on 4.33–4.85% of rows per season. Down, distance, yards to goal and both scores are never null in raw `plays`, so the down-zero rows in v1 are source values, not imputation. Overtime is recorded in `period` (244 plays in 2021). Clock values out of range appear only in 2021 (78 rows). Clock increases within a game and period are 0.04–0.07% of rows in 2015–2019 and 0.46% in 2021.
+- **v1 reproduction.** A local rebuild of 2021 `byplay_v1`, with nullable PPA, the corrections parent and the collision exception for game `401310699`, equals the pinned v1 cell for cell: 150,827 rows, no differing cells and no dtype differences. The parquet bytes differ, but that is serialization only and not a gate.
+- **v1 vs v2.** The local 2021 `byplay_v2` has 150,828 rows and passes the v2 contract. It is stored as lab stage `epa-byplay-v2-2021-dee7d8891103`. Outside game `401310699`, v1 and v2 agree on all 150,641 rows with no differing cells.
+- **Collision.** At drive 5, play 6 of game `401310699`, v1 keeps provider play `-217` (a 6-yard pass reception) and drops `-218` (a 2-yard rush). This matches the census prediction. V2 keeps both, which accounts for its one extra row.
+- **Clock join.** Joining v2 to `plays` on season, game ID and exact provider ID is one-to-one. All 150,828 v2 rows match, with no duplicate keys on either side. The 7,670 unmatched `plays` rows are timeouts, end-of-period markers, uncategorized events and placeholders. Among the 110,979 eligible regulation scrimmage plays (the default eligibility rule excludes overtime), the clock is missing on 5,009 (4.51%) and out of range on 26.
+- **Carried to Increment 3.** State normalization must handle the 4.5% of eligible plays with a missing clock, the 26 out-of-range clocks, clock increases within a period, down-zero source rows and overtime eligibility. Before modeling, it must also measure PPA missingness among eligible scrimmage plays; the v1 rate of 18.99% covers all rows.
 
 ### Increment 2: model pinning, Python adapter and R fixtures
 
