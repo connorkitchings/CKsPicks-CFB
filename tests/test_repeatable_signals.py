@@ -11,6 +11,8 @@ import pytest
 from cks_picks_cfb.charts.adjusted_epa import adjust_team_game_values
 from cks_picks_cfb.data.lake import DatasetRef
 from cks_picks_cfb.ratings_lab import ledger
+from cks_picks_cfb.ratings_lab.contracts import Game
+from cks_picks_cfb.ratings_lab.measurements import MeasurementRecipe, build_individual
 from scripts.research import build_classification_crosswalk
 from scripts.research import repeatable_signals as runner
 
@@ -451,6 +453,128 @@ def test_team_game_numerators_denominators_and_missing_causes():
     assert failed.finishing_why == runner.RECONCILE and pd.isna(failed.ppp_why)
     assert failed.starting_field_position_why == runner.ZERO
     assert unplayed.ypp_why == runner.ZERO and unplayed.ppp_why == runner.ZERO
+
+
+def test_success_thresholds_match_ratings_lab_measurements():
+    # (down, distance, yards_to_goal, yards_gained, hand-computed success)
+    # Threshold: 1st 50%, 2nd 70%, 3rd/4th 100% of needed yards; needed is
+    # yards_to_goal when distance <= 0 or distance >= yards_to_goal, else distance.
+    cases = [
+        (1, 10, 75, 5, True),  # threshold 5.0, at threshold
+        (1, 10, 75, 4, False),  # just below
+        (2, 10, 75, 7, True),  # threshold 7.0, at threshold
+        (2, 10, 75, 6, False),  # just below
+        (3, 2, 67, 2, True),  # threshold 2, at threshold
+        (3, 2, 67, 1, False),  # just below
+        (4, 1, 64, 1, True),  # threshold 1, at threshold
+        (4, 1, 64, 0, False),  # no gain
+        (1, 4, 4, 2, True),  # goal-to-go: needed 4, threshold 2.0, at threshold
+        (1, 0, 4, 1, False),  # distance 0: needed is yards_to_goal 4, threshold 2.0
+        (2, 3, 3, 2, False),  # goal-to-go: needed 3, threshold 2.1
+        (2, 3, 3, 3, True),  # goal-to-go: needed 3, threshold 2.1
+        (1, 15, 9, 5, True),  # distance past goal: needed 9, threshold 4.5
+    ]
+    expected_successes, expected_plays = 7, 13
+    plays = pd.DataFrame(
+        [
+            dict(
+                season=2024,
+                game_id=999,
+                quarter=1,
+                down=down,
+                distance=distance,
+                yards_to_first=distance,
+                yards_to_goal=to_goal,
+                yards_gained=gained,
+                offense="Georgia",
+                defense="Clemson",
+                rush_attempt=1,
+                dropback=0,
+                play_type="Rush",
+                st=0,
+                penalty=0,
+                twopoint=0,
+                garbage=0,
+                ppa=0.0,
+                interception_turnover=0,
+                fumble_turnover=0,
+            )
+            for down, distance, to_goal, gained, _ in cases
+        ]
+    )
+    games = pd.DataFrame(
+        [dict(season=2024, game_id=999, home_team="Georgia", away_team="Clemson")]
+    )
+    events = pd.DataFrame(
+        [
+            dict(
+                season=2024,
+                game_id=999,
+                team="Georgia",
+                score_increment=0,
+                scoring_category="none",
+            )
+        ]
+    )
+    drives = pd.DataFrame(
+        [
+            dict(
+                season=2024,
+                game_id=999,
+                offense="Georgia",
+                eligible_drives=0,
+                opportunity_known_drives=0,
+                opportunities=0,
+                opportunities_with_known_points=0,
+                opportunity_points=0.0,
+                starts=0,
+                start_yards=0.0,
+            )
+        ]
+    )
+    row = (
+        runner.team_game_values(games, plays, events, drives)
+        .set_index(["game_id", "team"])
+        .loc[(999, "Georgia")]
+    )
+    runner_num, runner_den = row.success_rate_num, row.success_rate_den
+
+    class StubCorpus:
+        def games(self):
+            return [
+                Game(
+                    season=2024,
+                    week=1,
+                    game_id=999,
+                    kickoff_utc="2024-09-01T19:00:00+00:00",
+                    home_team="Georgia",
+                    away_team="Clemson",
+                    forecast_eligible=True,
+                )
+            ]
+
+        def read_byplay(self, season=None):
+            return plays.copy()
+
+    obs = build_individual(
+        StubCorpus(),
+        MeasurementRecipe(recipe_id="v6_4factor_game_v1", measurement_id="4factor"),
+    )
+    (lab,) = [
+        o
+        for o in obs
+        if o.measurement_id == "rush_success_rate"
+        and o.team == "Georgia"
+        and o.role == "offense"
+    ]
+    lab_num, lab_den = lab.value * lab.exposure, lab.exposure
+
+    assert sum(case[-1] for case in cases) == expected_successes
+    assert len(cases) == expected_plays
+    assert (runner_num, runner_den) == (expected_successes, expected_plays)
+    assert lab_num == pytest.approx(expected_successes)
+    assert lab_den == expected_plays
+    assert (runner_num, runner_den) == pytest.approx((lab_num, lab_den))
 
 
 def test_epa_drops_the_whole_game_when_any_scrimmage_ppa_is_missing(season):
