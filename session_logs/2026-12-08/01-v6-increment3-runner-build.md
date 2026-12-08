@@ -2,10 +2,10 @@
 
 ## TL;DR
 
-- **Worked On:** built and tested the Increment 3 runner, `scripts/research/repeatable_signals.py`, on a local branch while V6 scoring stays paused.
-- **Outcome:** the runner implements the receipt 1 mirror (`mirror-silver`), receipts 2–5 (`preflight`), the power proxy (`power`) and the single look (`score`). It is tested on synthetic data only. Nothing was fitted on real data, no ledger look exists, and nothing was pushed.
+- **Worked On:** built and tested the Increment 3 runner, `scripts/research/repeatable_signals.py`, ran preflight receipts 1–5 and the power proxy, and committed the pinned config, while V6 scoring stays paused.
+- **Outcome:** the runner implements the receipt 1 mirror (`mirror-silver`), receipts 2–5 (`preflight`), the power proxy (`power`) and the single look (`score`). Receipts 1–5 passed, and the power proxy (incumbent arm only) is declared. No challenger was fitted, no ledger look exists, and nothing was pushed.
 - **Plan Contract:** [`docs/plans/2026-12-02/repeatable-signals-brief.md`](../../docs/plans/2026-12-02/repeatable-signals-brief.md)
-- **Approval / Status:** ready for scoring approval. The owner approved building ahead of the close and holding scoring and pushes.
+- **Approval / Status:** ready for scoring approval; the contract stays in that state until the single look. The owner approved building and preflight ahead of the close while holding scoring and pushes.
 - **Blockers:** the December 13 close, owner confirmation of the interpretations, and owner scoring approval.
 - **Next:** after the verified close and approval, run `score` once.
 
@@ -20,7 +20,9 @@
 ## Work Completed
 
 - `scripts/research/repeatable_signals.py` and `tests/test_repeatable_signals.py` (35 tests), commit `609f25d3`.
-- Contract status, implementation log and interpretations section; roadmap next-action note.
+- Contract status, implementation log, interpretations and Preflight results sections; roadmap next-action note.
+- Pinned config `conf/research/offseason_2027/repeatable_signals.json`.
+- Removed the stale Increment 2 worktree and its branch (`816cfa5c`), whose commits were already on `dev`.
 
 ## Files Modified
 
@@ -28,6 +30,7 @@
 - `tests/test_repeatable_signals.py`: synthetic tests, including play-level input/target disjointness, season guards, close-over-nominate and the `score` refusals.
 - `docs/plans/2026-12-02/repeatable-signals-brief.md`: status, implementation log, interpretations.
 - `docs/planning/v6-roadmap.md`: December 8 note.
+- `conf/research/offseason_2027/repeatable_signals.json`: Silver mirror stage, preflight stage and runner SHA-256 for `score`.
 
 ## Validation
 
@@ -35,6 +38,7 @@
 - [x] `make check` (all checks passed)
 - [x] `uv run mkdocs build --strict`
 - [x] `git diff --check`
+- [x] Preflight receipts 1–5 and the power proxy on real data (see below)
 
 ## Preflight
 
