@@ -1,6 +1,6 @@
 # Repeatable scoring signals
 
-- **Status:** Scoring approved 2026-12-08. Preparation was authorized December 2. The runner is built and tested (December 8); nothing has been fitted or compared, and no ledger look exists for this family. The three design decisions were settled by the owner on December 3 (see Owner design decisions). Scoring approved 2026-12-08: the owner confirmed the implementation interpretations and lifted the V6 pause for local research on December 8, with every push held until the verified December 13 final close.
+- **Status:** Scored 2026-12-08 (ledger look 5): success rate (offense) nominated, four pairs closed, nine deferred; see [Results](#results). Scoring approved 2026-12-08. Preparation was authorized December 2. The runner was built and tested on December 8, and the single look was scored the same day from the declaration commit. The three design decisions were settled by the owner on December 3 (see Owner design decisions). Scoring approved 2026-12-08: the owner confirmed the implementation interpretations and lifted the V6 pause for local research on December 8, with every push held until the verified December 13 final close.
 - **Implementation log:** The runner `scripts/research/repeatable_signals.py` and its synthetic tests were built December 8 on a local branch, under the owner's plan to build ahead of the close while holding scoring and every push (`session_logs/2026-12-08/01-v6-increment3-runner-build.md`). Preflight receipts 1–5 passed and the power proxy is declared (see Preflight results). The pinned config `conf/research/offseason_2027/repeatable_signals.json` is prepared. The owner confirmed the interpretations below on December 8 without changes, so the runner, the preflight and the pinned config stand. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
 - **Decision this settles:** which team-level measurements carry enough repeatable, incremental information about future scoring to justify one controlled game-forecast comparison in Increment 4. Nothing here is adopted. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md) · [Research program, Phase 2](../../planning/v6-research-program.md)
 - **Supersedes:** Stage A of the [adjusted-YPP diagnostic](../2026-11-19/adjusted-ypp-predictive-diagnostic.md). Its question is the adjusted-YPP row below and is answered by this contract's single look. It registers no look of its own.
@@ -227,4 +227,84 @@ The owner settled these before any measurement was built or scored. They settle 
 
 ## Results
 
-Pending. Record the ranked measurements, matched samples, uncertainty, coverage exceptions and decision for each measurement × unit here. Link the detailed artifacts and the ledger entry. Follow the [checkpoint workflow](../../planning/v6-checkpoints.md) and record the decision link on the roadmap.
+Scored December 8, 2026, in one run from the declaration commit `3f8e8fcf` (runner SHA-256 `6cccd7bf…`, unchanged from preflight).
+
+- **Ledger:** look 5 of protocol `offseason_2027_v1`, family `v6_repeatable_signals`, run `repeatable-signals-3f8e8fcfe615`. The entry is `ratings-lab/v1/ledger/offseason_2027_v1/000005.json` (`83dfdeaf…`), and its commit equals the declaration commit.
+- **Outputs:** under `ratings-lab/v1/runs/repeatable-signals-3f8e8fcfe615/` in the local lab root: `rows.parquet`, `predictions.parquet`, `metrics.json` (`efa0198a…`) and the stage `scoring.json` (`1840a888…`).
+- **Numerical warnings:** NumPy raised `matmul` divide-by-zero, overflow and invalid-value RuntimeWarnings, 340 of each. This is the Apple Accelerate behavior recorded at preflight. Every one of the 40,396 prediction rows and every metric is finite.
+
+**Integrity first.** The negative controls were read before any result. No control meets the nomination rule, so there is no integrity failure. Controls clearing each condition, out of 14:
+
+| Condition | Controls clearing |
+| --- | ---: |
+| Coverage | 14 |
+| Holm-adjusted p < 0.05 (controls corrected among themselves) | 0 |
+| Primary 95% lower bound > 0 | 0 |
+| Conference-season sensitivity lower bound > 0 | 0 |
+| Positive in at least 2 of 3 nomination seasons | 8 |
+| Split-half reliability lower bound > 0 | 11 |
+
+Reliability is computed from the real input games, which the permutation does not touch, so controls clear it by construction. Eight of 14 positive in two of three seasons is what chance gives when each season's sign is a near coin flip.
+
+**Decisions.** The table below covers the nomination seasons 2018, 2019 and 2021. Partial R² is held-out and pooled. Intervals are 95% cluster bootstraps: primary over 390 team-season clusters, sensitivity over 49 conference-season clusters. Reliability is split-half at checkpoint 8, Spearman–Brown corrected.
+
+| Measurement × unit | Matched rows | Partial R² | Primary 95% | Sensitivity 95% | Holm p | Season signs 2018 / 2019 / 2021 | Reliability (95%) | Decision | Failed conditions |
+| --- | ---: | ---: | --- | --- | ---: | --- | --- | --- | --- |
+| **Success rate, offense** | 1,515 | **+0.039** | +0.020 to +0.057 | +0.023 to +0.055 | < 0.01 (0 of 2,000 replicates ≤ 0) | +0.032 / +0.032 / +0.053 | 0.68 (0.61–0.74) | **Nominate** | none |
+| Success rate, defense | 1,514 | +0.033 | +0.006 to +0.057 | +0.006 to +0.059 | 0.084 | +0.043 / −0.010 / +0.065 | 0.62 (0.53–0.69) | Defer | Holm p |
+| EPA per play, offense | 1,513 | +0.014 | +0.002 to +0.025 | +0.001 to +0.025 | 0.18 | +0.020 / +0.006 / +0.016 | 0.60 (0.50–0.68) | Defer | Holm p |
+| Finishing, offense | 1,510 | +0.013 | +0.002 to +0.023 | +0.002 to +0.024 | 0.11 | +0.017 / +0.001 / +0.022 | 0.39 (0.27–0.50) | Defer | Holm p |
+| Adjusted YPP, offense | 1,515 | +0.026 | −0.010 to +0.060 | −0.010 to +0.060 | 0.66 | +0.064 / +0.021 / −0.007 | 0.66 (0.56–0.73) | Defer | Holm p, both lower bounds |
+| Adjusted YPP, defense | 1,514 | +0.020 | −0.003 to +0.045 | −0.006 to +0.046 | 0.47 | +0.015 / +0.010 / +0.034 | 0.62 (0.52–0.69) | Defer | Holm p, both lower bounds |
+| Opportunity creation, offense | 1,515 | +0.009 | −0.003 to +0.019 | −0.002 to +0.018 | 0.63 | +0.002 / +0.011 / +0.013 | 0.41 (0.29–0.51) | Defer | Holm p, both lower bounds |
+| Opportunity creation, defense | 1,514 | +0.009 | −0.005 to +0.022 | −0.003 to +0.021 | 0.68 | −0.005 / +0.014 / +0.016 | 0.49 (0.38–0.57) | Defer | Holm p, both lower bounds |
+| Fumbles lost per play, offense | 1,515 | +0.005 | −0.003 to +0.014 | −0.003 to +0.013 | 0.68 | +0.004 / +0.013 / −0.001 | 0.21 (0.02–0.36) | Defer | Holm p, both lower bounds |
+| EPA per play, defense | 1,513 | +0.003 | −0.010 to +0.016 | −0.012 to +0.017 | 1.00 | −0.002 / −0.008 / +0.019 | 0.56 (0.45–0.65) | Defer | Holm p, both lower bounds, season signs |
+| Finishing, defense | 1,511 | +0.002 | −0.004 to +0.008 | −0.004 to +0.009 | 1.00 | +0.006 / +0.006 / −0.006 | 0.21 (0.01–0.36) | **Close** | upper bound < δ |
+| Fumbles lost per play, defense | 1,514 | +0.002 | −0.004 to +0.007 | −0.004 to +0.008 | 1.00 | −0.001 / +0.009 / −0.003 | 0.14 (−0.05–0.29) | **Close** | upper bound < δ |
+| Interceptions per dropback, offense | 1,515 | +0.001 | −0.001 to +0.003 | −0.000 to +0.002 | 0.68 | −0.001 / +0.000 / +0.004 | 0.11 (−0.13–0.30) | **Close** | upper bound < δ |
+| Interceptions per dropback, defense | 1,514 | −0.010 | −0.020 to −0.001 | −0.020 to −0.002 | 1.00 | −0.028 / −0.005 / +0.001 | 0.17 (−0.01–0.33) | **Close** | upper bound < δ (adding it hurts held-out fit) |
+
+**Summary:**
+- **Nominated for Increment 4:** success rate, offense only. Its predicted locus is checkpoint 4. By checkpoint, the partial R² is +0.047 / +0.055 / +0.037 / +0.017 at checkpoints 2 / 4 / 6 / 8, so the gain is largest early and fades as the incumbent accumulates games.
+- **Closed:** finishing (defense), fumbles lost (defense) and interceptions per dropback (both units). Each one's primary upper bound is below δ = 0.01.
+- **Deferred:** the other nine.
+  - Success rate (defense), EPA per play (offense) and finishing (offense) meet every condition except the Holm-adjusted p.
+  - Adjusted YPP (Stage A of the adjusted-YPP diagnostic) is deferred for both units. Its point estimates are positive, but both intervals span zero and δ.
+- **Descriptive results** (2016–2017 and checkpoint 4; these never move a decision):
+  - Success rate, offense, held-out partial R²: +0.022 in 2016 and −0.037 in 2017.
+  - Success rate, offense, checkpoint-4 reliability: 0.54 (0.43–0.62).
+  - Incumbent reliability at checkpoint 8: 0.63 (0.54–0.70) for offense and 0.55 (0.43–0.65) for defense.
+- **Context, never nominated:**
+  - Starting field position: −0.012 for offense (primary −0.023 to −0.002) and −0.001 for defense.
+  - Joint opportunity creation + finishing: +0.014 for offense (primary +0.001 to +0.026, sensitivity +0.003 to +0.024), driven by finishing. Defense: +0.006 (−0.009 to +0.019).
+
+**Coverage.** Coverage is met for every pair: pooled 97.5–97.9% of incumbent-eligible rows, and at least 91.8% at every checkpoint (the lowest is checkpoint 8). Of 1,548 offense and 1,546 defense incumbent-eligible rows, 33 and 32 leave for insufficient later games.
+
+| Measurement | Other missing causes |
+| --- | --- |
+| EPA per play | `missing_ppa`: 2 offense, 1 defense |
+| Finishing, offense | `failed_reconciliation`: 5 |
+| Finishing, defense | `failed_reconciliation`: 2; `zero_denominator`: 1 |
+| All others | none |
+
+**Exclusion check (owner decision 1; descriptive).** Team-games dropped for unresolved attribution or failed reconciliation score more than included ones:
+
+| Season | Excluded team-games | Excluded mean game total | Included mean game total |
+| --- | ---: | ---: | ---: |
+| 2015 | 20 | 65.1 | 56.5 |
+| 2016 | 26 | 72.0 | 57.9 |
+| 2017 | 26 | 66.7 | 55.6 |
+| 2018 | 36 | 65.8 | 56.5 |
+| 2019 | 22 | 59.0 | 55.8 |
+| 2021 | 189 | 56.8 | 54.7 |
+
+2021 excludes many more team-games (189) but with almost no scoring gap. Attribution failures before 2021 concentrate in high-scoring games, so finishing values there are slightly biased toward lower-scoring games. This informs interpretation only.
+
+**Handed to Increment 4** (offensive success rate):
+- the frozen definition (0.50 / 0.70 / 1.00 of needed yards with the goal-to-go rule, a ratings_lab parity test and the runner SHA-256 above)
+- the evidence above
+- predicted locus at checkpoint 4
+- the exposure disclosure: 2018, 2019 and 2021 were already evaluated by Increments 1 and 2, the November possession audit and Closed V6's four- and five-factor stages, so this result is not independent of those findings
+
+A nomination authorizes one controlled game-level comparison, not adoption.
