@@ -1,7 +1,7 @@
 # Repeatable scoring signals
 
-- **Status:** Ready for scoring approval, December 3, 2026. Preparation was authorized December 2. Nothing has been built, fitted or compared, and no ledger look exists for this family. The three design decisions were settled by the owner on December 3 (see Owner design decisions). Scoring approval remains pending until after the verified December 13 final close.
-- **Implementation log:** Pending. The runner, preflight receipts and the single look come after approval. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
+- **Status:** Ready for scoring approval, December 3, 2026. Preparation was authorized December 2. The runner is built and tested (December 8); nothing has been fitted or compared, and no ledger look exists for this family. The three design decisions were settled by the owner on December 3 (see Owner design decisions). Scoring approval remains pending until after the verified December 13 final close.
+- **Implementation log:** The runner `scripts/research/repeatable_signals.py` and its synthetic tests were built December 8 on a local branch, under the owner's plan to build ahead of the close while holding scoring and every push (`session_logs/2026-12-08/01-v6-increment3-runner-build.md`). Preflight receipts 1–5 are not yet run: receipt 1 needs Preview lake credentials, and receipts 2–5 and the power proxy need its mirror. The interpretations below need owner confirmation before the declaration commit. Contract preparation: `session_logs/2026-12-03/03-v6-increment3-contract.md`.
 - **Decision this settles:** which team-level measurements carry enough repeatable, incremental information about future scoring to justify one controlled game-forecast comparison in Increment 4. Nothing here is adopted. [Roadmap](../../planning/v6-roadmap.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md) · [Research program, Phase 2](../../planning/v6-research-program.md)
 - **Supersedes:** Stage A of the [adjusted-YPP diagnostic](../2026-11-19/adjusted-ypp-predictive-diagnostic.md). Its question is the adjusted-YPP row below and is answered by this contract's single look. It registers no look of its own.
 
@@ -167,6 +167,19 @@ Then come the power proxy and a dated declaration commit with the pinned config,
 - the exposure disclosure above
 
 A nomination authorizes one controlled game-level comparison. It is not adoption.
+
+## Implementation interpretations (December 8, 2026; pending owner confirmation)
+
+The runner resolves these points where the contract text is not exact. None changes a decision rule. They are frozen by the declaration commit only once the owner confirms them.
+
+1. **Outcome columns for reconciliation only.** The forecast-frame pin says no outcome columns, but owner decision 1 drops games that fail score reconciliation, and its exclusion check needs final scores. The runner reads `outcome_valid`, `home_points` and `away_points` only for the November sample's reconciliation and for the exclusion check. They never enter a measurement or target.
+2. **Season filter on single-row-group files.** The forecast frame, crosswalk, neutral table and drive audit each store 2015–2025 in one Parquet row group. The `season <= 2021` filter removes later rows before any frame is built, but pyarrow still decodes that row group to evaluate it. A surviving 2020 or 2022+ row raises.
+3. **Checkpoint counting.** "Usable" games for checkpoint *k* are FBS-vs-FBS games available at the cutoff, the schedule-only count, not games usable for a given measure. A row needs at least 3 later scheduled games; one with fewer than 3 usable target games is counted as `insufficient_later_games`.
+4. **Target opponent offset.** Target-game value = venue-neutral PPP − (opponent's adjusted level − role center), with the center the possession-weighted mean of adjusted values in the fit that excludes the focal team.
+5. **Ledger parity counts.** The drive audit has no event rows, so receipt 2 compares per-season sums of eligible drives, known-status drives, opportunities, opportunities with known points, drive starts, scoring drives and total points.
+6. **Negative-control condition.** "The family's negative control passes" is read family-wide: no control among the 14 meets the nomination rule. Controls get their own Holm correction across the 14.
+7. **Success thresholds.** `ratings_lab.measurements` exposes no threshold constants, so the runner repeats 0.50 / 0.70 / 1.00 and its goal-to-go rule, with `yards_to_first` as distance.
+8. **Interceptions per dropback** counts interceptions on dropback plays only. Silver `drives` is mirrored and hash-checked but no measurement reads its fields; drive measures come from the ledger and `byplay`, as defined above.
 
 ## Owner design decisions (December 3, 2026)
 
