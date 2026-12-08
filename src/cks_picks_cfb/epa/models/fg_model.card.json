@@ -1,0 +1,54 @@
+{
+  "model_type": "fg",
+  "xgboost_version": "3.2.0",
+  "objective": "binary:logistic",
+  "features": [
+    "yards_to_goal",
+    "era0",
+    "era1",
+    "era2",
+    "era3"
+  ],
+  "n_features": 5,
+  "label": "fg_made",
+  "training_seasons": [
+    2004,
+    2025
+  ],
+  "in_sample": true,
+  "in_sample_reason": "Fit by cfbfastR-cfb-data python/cfb_model_build/model_training/cli.py train-fg on the rows of the training_frame (artifacts/pbp_full_v2.parquet: 22 seasons, 2004-2025, 2,219,971 rows) that fg_matrix(era_onehot=True) (field-goal attempts, yards_to_goal 1-55) keeps; no season was withheld, so every 2004-2025 score this booster produces is in-sample. n_training_rows = 42,617 is computed: that filter applied to the frame (the card previously carried the frame height). Out-of-season error is measured by leave-one-season-out CV (model_training/validate.py loso_cv), not by a holdout of this artifact.",
+  "n_training_rows": 42617,
+  "hyperparameters": {
+    "objective": "binary:logistic",
+    "eval_metric": "logloss",
+    "max_depth": 3,
+    "eta": 0.1,
+    "subsample": 0.8,
+    "min_child_weight": 30
+  },
+  "source": "cfb_final_json",
+  "trained_date": "2026-08-02",
+  "era_contract": {
+    "encoding": "one_hot",
+    "cuts": [
+      2006,
+      2013,
+      2020
+    ],
+    "buckets": [
+      "<=2006",
+      "2007-2013",
+      "2014-2020",
+      ">=2021"
+    ],
+    "note": "season <= cuts[0] -> 0, <= cuts[1] -> 1, <= cuts[2] -> 2, else 3. Both encodings share these cuts; they differ only in SHAPE.",
+    "columns": [
+      "era0",
+      "era1",
+      "era2",
+      "era3"
+    ]
+  },
+  "num_boost_round": 60,
+  "training_frame": "artifacts/pbp_full_v2.parquet"
+}
