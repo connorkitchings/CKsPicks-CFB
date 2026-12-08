@@ -1,6 +1,6 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1 and 2 complete, Increment 3 in progress; amended 2026-12-08 for descriptive adoption, for the pinned booster and R source, and for the Increment 3 decisions, see Amendments 1–3)
+- **Status:** In Progress (approved 2026-12-08; Increments 1–3 complete; amended 2026-12-08 for descriptive adoption, for the pinned booster and R source, and for the Increment 3 decisions, see Amendments 1–3)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
@@ -144,6 +144,29 @@ Increment 2 is complete as of December 8, with no stop gate. The pin is `conf/re
 - **Acceptance.** Synthetic tests cover every transition rule, the end of each half, a non-monotonic running score, a stale period label and a missing clock. A changed input affects only states that depend on it. Compare complete play sequences to the R fixtures from Increment 2. Require EPA within absolute tolerance 1e-5 and identical eligibility and missingness.
 - **Validation.** `uv run pytest tests/test_epa_state.py -q`.
 
+### Increment 3 results
+
+Increment 3 is complete as of December 8, with no stop gate. State normalization is `src/cks_picks_cfb/epa/state.py` (`build_states`); sequence EPA is `src/cks_picks_cfb/epa/sequence.py` (`sequence_epa`), with `FGModel` added to `model.py` (Amendment 3). Both port cfbfastR `cd679d31`: `build_states` covers play ordering through `.pbp_prep_epa_df_after`, and `sequence_epa` covers `.pbp_create_epa` and `.pbp_epa_fg_probs`. The air-yards, player, pass-direction, participant, attribution and player-id stages are skipped; a grep of their files found no assignment to any column the ported stages read.
+
+- **Committed three games** (`uv run pytest tests/test_epa_state.py tests/test_epa_sequence.py -q`). All 485 rows join one-to-one. Every state, flag and `play_type` column equals the R fixture exactly. The one exception is `new_TimeSecsRem`: R writes 0 on the 136 scored rows of the null-clock game `401331241`, Python leaves it null, and 134 of those rows carry the difference into `TimeSecsRem_end`. Composing `build_states` → `sequence_epa`, the class probabilities, `fg_make_prob`, `ep_before`, `ep_after` and EPA agree with R within 9e-16 on 337 scored rows. Null masks are identical apart from 138 documented divergence rows: 136 `missing_input:clock` and 2 `unresolved_order`. R's 10 NA-EPA rows are 4 `overtime` and 6 `not_a_play` (period markers).
+- **2021 week 5** (local only; `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6 uv run pytest tests/test_epa_sequence.py -k week5`). The R reference covers all 61 v2 games and 10,415 rows. It is written create-once to `output/epa-r-reference/2021-week5/` in the lab root by the `--week 5` mode of the fixture scripts, ran in 21 s, and has a `receipt.json` of pins and SHA-256s. Every state, flag and `play_type` column matches exactly. EPA agrees within 1.8e-15 on 10,262 rows, and null masks are identical on every compared column, with zero unexplained mismatches. No week-5 game is missing its clock. The 153 NA-EPA rows are 125 `not_a_play`, 16 `missing_input:play_text` (cfbfastR also nulls `play_type` and `down` when the text is missing) and 12 `overtime`.
+- **Divergences from cfbfastR, all from contract rules.**
+  1. Next-play clock filled with 0 (`R/pbp_prep_epa_df_after.R:198`): Python keeps it null unless no play follows in the half.
+  2. Missing previous margin replaced by the post-play margin (`R/pbp_add_play_counts.R:270`): Python applies this only to a game's first row.
+  3. Missing clocks scored through xgboost's missing-value branch: Python gives `missing_input:clock` (decision 2).
+  4. Timeout EPA filled with 0 (`R/pbp_create_epa.R:295`): Python gives `not_a_play`. Timeouts are not fed (decision 3), so this never fires.
+  5. Plays flagged by `flag_unresolved_plays` get `unresolved_order`; R scores them. This is collision plays `-217` and `-218`.
+  6. Downs of 5 or more are refused instead of scored with an all-zero one-hot.
+  7. Two row-level operations keyed on upstream game IDs are not ported, so that each input row keeps one output row: the row drop for game `302610012` and the play-ID swap for game `400852742`.
+- **Field-goal wording.** The missed-kick state's probabilities are zero when its clock is 0 or less, so FG equals the make probability. Amendment 3 is worded to match `R/pbp_create_epa.R:459-464`.
+- **Reference regeneration.** Rerunning both scripts in default mode reproduces the four committed CSVs byte for byte; only the `session_info.txt` timestamp moves.
+- **PPA missingness among eligible scrimmage plays (carried from Increment 1).** Among the 110,979 eligible 2021 v2 scrimmage plays (`scrimmage_play_mask`; matches Increment 1), PPA is null on 270 (0.24%). Across all 150,828 v2 rows it is null on 20.67%.
+- **Carried to Increment 4 and later.**
+  - Missing-input rejection is tested only synthetically for a game with some clocks present and some missing, because no 2021 game has only part of its clocks missing.
+  - The look-ahead branches for timeouts and period markers are ported but unexercised, because those rows are not fed.
+  - The owner should confirm `unresolved_order` for the collision plays (R scores both).
+  - Reasons emitted: `overtime`, `not_a_play`, `unresolved_order`, `missing_input:{clock,play_text,play_type,down,distance,yards_to_goal,yards_gained,offense,score,...}` and `unresolved_transition`, the last assigned only when EPA itself is null.
+
 ### Increment 4: versioned play fields
 
 - **Components.** `src/cks_picks_cfb/data/silver/contracts.py` gains the additive contract `byplay_epa_v1`. New: `src/cks_picks_cfb/epa/fields.py`, `tests/test_epa_fields.py`.
@@ -232,7 +255,7 @@ V6 Increment 4 resumes afterward (decision 7).
   - **Reason:** Increment 2 left three choices open for Increment 3: the field-goal treatment, how a missing clock counts toward parity, and which rows feed the engine.
   - **Previous approach:** Increment 3 named only `state.py` and its tests; field-goal treatment was reserved as a material choice; the parity rule required identical missingness without saying how cfbfastR's scoring of a missing `TimeSecsRem` counts.
   - **Revised approach:**
-    1. **Field-goal and extra-point attempts.** Port cfbfastR's make/miss mixture (`epa_fg_probs()`) with the pinned `fg_model.ubj` and its era one-hot cut at 2006/2013/2020. On these plays FG = make probability + (1 − make probability) × the missed-kick state's Opp_FG. The missed-kick state is the opponent's ball at 100 − (yards to goal + 8), first and 10, 5.065401 seconds less, score difference negated. When 0 or fewer seconds remain, every probability is zero.
+    1. **Field-goal and extra-point attempts.** Port cfbfastR's make/miss mixture (`epa_fg_probs()`) with the pinned `fg_model.ubj` and its era one-hot cut at 2006/2013/2020. On these plays FG = make probability + (1 − make probability) × the missed-kick state's Opp_FG. The missed-kick state is the opponent's ball at 100 − (yards to goal + 8), first and 10, 5.065401 seconds less, score difference negated. When the missed-kick state has 0 or fewer seconds left, its probabilities are zero, so FG equals the make probability (cfbfastR `R/pbp_create_epa.R:459-464`; the owner's summary read "every probability is zero", and the port follows the R reference).
     2. **Missing clock.** EPA is null with reason `missing_input:clock`; the state is never scored through xgboost's missing-value branch. Parity treats "R had `TimeSecsRem` or `new_TimeSecsRem` NA" as the matching condition for these rows and counts them as a documented divergence.
     3. **Input rows.** Only `byplay_v2` rows, joined one-to-one to Silver `plays`, feed the engine in Python and in R alike. The committed fixtures stay as they are.
   - **Components added:** `src/cks_picks_cfb/epa/sequence.py` (sequence EPA, with tests in `tests/test_epa_sequence.py`) and an `FGModel` loader in `src/cks_picks_cfb/epa/model.py`, pinned by SHA-256 like `EPModel`. A local-only `--week` mode in the fixture scripts writes a create-once 2021 week-5 R reference under `CFB_LAB_LOCAL_ROOT`, never committed.

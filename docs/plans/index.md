@@ -10,7 +10,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
-| [cfbfastR EPA adoption: pilot contract](2026-12-08/cfbfastr-epa-pilot.md) | Independent per-play EPA alongside PPA, increments 1–5, toward replacing PPA in descriptive analytics (increments 6–10 outlined for a second contract). | In Progress. Increments 1 and 2 complete; amended 2026-12-08 for descriptive adoption and the pinned 2004–2025 booster. Next: Increment 3. |
+| [cfbfastR EPA adoption: pilot contract](2026-12-08/cfbfastr-epa-pilot.md) | Independent per-play EPA alongside PPA, increments 1–5, toward replacing PPA in descriptive analytics (increments 6–10 outlined for a second contract). | In Progress. Increments 1–3 complete; amended 2026-12-08 for descriptive adoption, the pinned 2004–2025 booster and the Increment 3 decisions (field-goal mixture, missing clock, v2 input rows). Next: Increment 4. |
 | [Simple benchmarks](2026-12-02/simple-benchmarks.md) | Increment 2 scores-only ridge and Elo reference forecasts. | Implemented. Scored December 3 (ledger looks 3 and 4); reference levels for increment 4. |
 | [Repeatable signals](2026-12-02/repeatable-signals-brief.md) | Increment 3 measurement screening and comparison windows. | Scored December 8 (ledger look 5): offensive success rate nominated for increment 4, four pairs closed, nine deferred, no integrity failure. |
 | [F5 predictive distributions](2026-11-29/f5-predictive-distributions.md) | Continuous scale, discrete margins and conditional posterior variance on a frozen mean | Approved. Requires the verified December 13 final close and the F1–F4 development winner freeze. |
