@@ -1,10 +1,10 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increment 1 complete; amended 2026-12-08 for descriptive adoption, see Amendment 1)
+- **Status:** In Progress (approved 2026-12-08; Increments 1 and 2 complete; amended 2026-12-08 for descriptive adoption and for the pinned booster and R source, see Amendments 1 and 2)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
-- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); later increments log their own sessions
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); later increments log their own sessions
 - **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
 
 ## Goal and acceptance
@@ -111,6 +111,25 @@ Increment 1 is complete as of December 8. The [local input audit](cfbfastr-epa-e
 - **Acceptance.** On the state grid, each class probability and EP must match the R reference within absolute tolerance 1e-5. Preserve the full sequence fixtures for Increment 3.
 - **Validation.** `uv run pytest tests/test_epa_model.py -q`. Negative tests cover a checksum mismatch, a missing feature and a blocked network.
 
+### Increment 2 results
+
+Increment 2 is complete as of December 8, with no stop gate. The pin is `conf/research/epa/cfbfastr_ep_model.json`.
+
+- **Pinned model.** The EP booster `ep_model.ubj` (SHA-256 `44516f56…`, 9,434,062 bytes, `multi:softprob`, 7 classes, 525 rounds) was trained on 2026-08-02 over 2004–2025 (2,219,971 rows). It is committed under `src/cks_picks_cfb/epa/models/` with its model card, an attribution notice and the sportsdataverse-py MIT text, and mirrored at `source/cfbfastr-models/<sha256>.ubj` in the lab root. It comes from sportsdataverse-py commit `05bfcb16`, which shipped it until 2026-12-01. The field-goal booster `fg_model.ubj` (SHA-256 `0da7e487…`, `yards_to_goal` plus four rule-era dummies cut at 2006/2013/2020) is pinned the same way.
+- **Live booster not pinned.** The `cfb_model_artifacts` release and sportsdataverse-py HEAD serve a booster retrained on 2026-12-01 over 2004–2026 (SHA-256 `88fb8cee…`, 2,336,419 rows), in-sample on the 2026 holdout season. The owner chose the 2004–2025 booster to keep decision 1 true (Amendment 2). Release assets are replaced in place on retrain, so the pin cites git history, not the release.
+- **Contract.** Features in order: `TimeSecsRem`, `yards_to_goal`, `distance`, `down_1`–`down_4`, `pos_score_diff_start`. Output class order `TD, Opp_TD, FG, Opp_FG, Safety, Opp_Safety, No_Score` with points `7, −7, 3, −3, 2, −2, 0`; EP is the probability-weighted sum. These were taken from the booster, the bundle manifest and the cfbfastR and sportsdataverse-py source.
+- **Field-goal model in EPA.** cfbfastR's `epa_fg_probs()` replaces the pre-play probabilities of field-goal and extra-point attempts with a make/miss mixture: the make probability, plus the missed-kick state (opponent ball at 100 − (yards to goal + 8), first and 10, 5.07 seconds less, score difference negated) weighted by the miss probability. The booster loads in xgboost 3.1.1, so no stop gate. How the project treats it is a material choice reserved for Increment 3.
+- **Rights.** cfbfastR and sportsdataverse-py are MIT (license hashes in the pin); the release repository `sportsdataverse-data` is CC-BY-4.0. The booster is a tracked, packaged file of the MIT sportsdataverse-py repository. Local use and redistribution with attribution are permitted.
+- **Claims.** Verified: multiclass XGBoost; sportsdataverse-py ships the same file as the bundle; both packages MIT; xgboost 3.1.1 loads both boosters without conversion. For the pinned booster the vignette's 2,219,971 rows over 2004–2025 is verified. The owner's 2,219,607 is refuted for this booster: it appears only in the sportsdataverse-py ledger and changelog for the earlier June booster. Reproducing training is unverified: the training code is public but its training frame is not.
+- **Adapter.** `src/cks_picks_cfb/epa/model.py` (`EPModel.load`, `predict`) reads the repository copy or falls back to `CFB_LAB_LOCAL_ROOT`, refuses a SHA-256 mismatch before parsing, checks feature names and class count, and refuses missing or non-finite inputs and downs outside 1–4 instead of filling them. It imports nothing that opens a socket; a test blocks sockets and still loads and scores.
+- **R reference.** R 4.6.2 (Homebrew) with cfbfastR 3.1.0 built from commit `cd679d31` and R xgboost 3.2.1.1, in a user library under the lab root. Generation ran offline behind a dead proxy and never called the CFBD API. Rerunning it reproduces every CSV byte for byte.
+- **Parity.** On 979 states (479 synthetic edge states, 500 seeded 2021 states) the maximum absolute difference is 1.1e-16 on class probabilities and 8.9e-16 on EP, against the 1e-5 tolerance.
+- **Fixtures for Increment 3** (`tests/fixtures/epa/`): `ep_model_layer{_input,}.csv`, `epa_sequences_{input,expected}.csv` and `session_info.txt`, produced by `scripts/research/epa/prepare_cfbfastr_fixture_inputs.py` and `generate_cfbfastr_fixtures.R`. The sequences are three complete 2021 games run through cfbfastR's engine from play ordering through `.pbp_create_epa()`: collision game `401310699` (provider plays `-217` and `-218` are scored as consecutive plays), `401331241` and `401309648` (overtime, six turnovers). Every input row is kept; EPA is missing on 10 rows (overtime and end-of-period markers).
+- **Carried to Increment 3.**
+  - No 2021 game has only some clocks missing: all 38 null-clock games are null on every row. In that game cfbfastR still scores with a missing `TimeSecsRem` (xgboost's missing-value branch), and the adapter refuses such a state. The parity rule must state which missingness counts as identical.
+  - The fixtures feed only `byplay_v2` rows. A CFBD response would also carry timeout and end-of-period rows, which cfbfastR's look-ahead logic reads.
+  - Field-goal treatment needs a decision (see above).
+
 ### Increment 3: state normalization
 
 - **Components.** New: `src/cks_picks_cfb/epa/state.py`, `tests/test_epa_state.py`.
@@ -204,3 +223,8 @@ V6 Increment 4 resumes afterward (decision 7).
   - **Previous approach:** a research pilot with an exit gate and an optional second contract for increments 6–10.
   - **Revised approach:** a pilot toward descriptive adoption. Increment 5 adds coverage, missingness, completeness, exclusion-policy and reconciliation reporting; the exit gate becomes a decision gate that also approves the missing-data policy; decisions 7 (priority) and 8 (holdout separation) are added; increments 6–10 are outlined.
   - **Impact:** no completed work is repeated; the Increment 2–4 technical design is unchanged apart from the carried missingness item in Increment 3 and the interface note in Increment 4; V6 Increment 4 is deferred until the public EPA migration is verified in production.
+- **Amendment 2 (December 8, 2026, owner).**
+  - **Reason:** three facts found while pinning. (1) The live cfbfastR booster was retrained on 2026-12-01 over 2004–2026, so the 2026 holdout is inside its window, contrary to decision 1. (2) XGBoost EP scoring exists only in unreleased cfbfastR 3.1.0 on GitHub; CRAN 3.0.0 still scores EP with the retired `nnet` model. (3) xgboost was installed locally but not declared.
+  - **Previous approach:** pin the published model; install cfbfastR from CRAN; the Components list did not name `pyproject.toml`.
+  - **Revised approach:** pin the 2004–2025 booster from sportsdataverse-py history (owner choice, decision 1 unchanged); install cfbfastR from commit `cd679d31` with its dependencies from CRAN, outside the repository (owner choice); declare `xgboost==3.1.1` in `pyproject.toml` and `uv.lock`, which on Linux x86_64 also pulls `nvidia-nccl-cu12`; exempt the pinned boosters from the 1,000 KB pre-commit size check.
+  - **Impact:** architecture, interfaces, scope and acceptance are unchanged. EP values differ from what today's live cfbfastR and sportsdataverse-py publish, by the difference between the two boosters.
