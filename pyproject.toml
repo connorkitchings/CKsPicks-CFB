@@ -17,6 +17,7 @@ dependencies = [
     "geopy>=2.4.1",
     "boto3>=1.35.0,<2.0.0", # AWS/R2 cloud storage; <2.0.0 guards against breaking SDK changes
     "psycopg[binary]>=3.2", # Neon Postgres access
+    "xgboost==3.1.1",
 ]
 
 [tool.ruff]
