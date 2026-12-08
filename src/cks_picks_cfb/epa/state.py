@@ -25,7 +25,8 @@ score or possession is missing. ``epa_missing_reason`` is set by the first match
 
 1. ``overtime``: period above 4;
 2. ``not_a_play``: a period marker, or down 0 (rows cfbfastR does not score);
-3. ``unresolved_order``: flagged by ``cks_picks_cfb.data.play_order.flag_unresolved_plays``;
+3. ``unresolved_order``: flagged by ``cks_picks_cfb.data.play_order.flag_unresolved_plays``
+   and not resolved by ``_resolve_ties`` (a missing period is never resolved);
 4. ``missing_input:clock``: ``TimeSecsRem`` or ``new_TimeSecsRem`` is null;
 5. ``missing_input:<field>``: a null ``play_text``, ``play_type``, ``down``, ``distance``,
    ``yards_to_goal``, ``yards_gained`` or ``offense``; ``missing_input:score`` for a null
@@ -39,11 +40,16 @@ fixed and needs none of it, so ``sequence_epa`` assigns ``unresolved_transition`
 from __future__ import annotations
 
 import re
+from itertools import pairwise, permutations
 
 import numpy as np
 import pandas as pd
 
-from cks_picks_cfb.data.play_order import FLAG_COLUMN, flag_unresolved_plays
+from cks_picks_cfb.data.play_order import (
+    FLAG_COLUMN,
+    flag_unresolved_plays,
+    tie_groups,
+)
 
 # Play-type vectors, R/pbp_taxonomy.R (.pbp_play_types()).
 KICKOFF = (
@@ -238,6 +244,7 @@ _REQUIRED_INPUTS = (
     "offense",
 )
 _KEYS = ("game_id", "source_play_id", "play_id")
+_MAX_TIE_GROUP = 4
 FLAG_COLUMNS = (
     "turnover",
     "turnover_vec",
@@ -309,6 +316,7 @@ def _game_states(game: pd.DataFrame, season: int) -> pd.DataFrame:
     d = game.copy()
     d["distance"] = _goal_to_go_distance(d)
     d["play_order"] = _play_order(d["play_id"])
+    _resolve_ties(d)
     d = _penalty_detection(d)
     d = _add_play_counts(d.sort_values("play_order"))
     d = _clean_pbp_dat(d, season)
@@ -402,6 +410,75 @@ def _play_order(play_id: pd.Series) -> pd.Series:
     order = pd.Series(0, index=play_id.index, dtype="int64")
     order.iloc[ranked] = range(1, len(play_id) + 1)
     return order
+
+
+def _resolve_ties(d: pd.DataFrame) -> None:
+    """Order tied plays by state chaining, in place; EPA contract Amendment 4.
+
+    See ``docs/plans/2026-12-08/cfbfastr-epa-pilot.md``. A tie group (plays sharing period,
+    drive and play number; ``play_order.tie_groups``) of at most ``_MAX_TIE_GROUP`` plays is
+    resolved when exactly one permutation passes ``_links`` on every consecutive pair of
+    [play before] + permutation + [play after]. The neighbors are the rows on either side of
+    the group in ``play_order`` (every row of the game, scrimmage or not), and a neighbor
+    absent at the game's edge is left out of the chain. The group must hold consecutive
+    ``play_order`` slots, or it has no single before/after play and stays unresolved. A
+    resolved group's plays take those slots in the chained order, which may differ from
+    cfbfastR's play-id order, and lose ``unresolved_order``. ``play_order.py`` is unchanged.
+    """
+    keyed = d.rename(columns={"period": "quarter"})[
+        ["game_id", "quarter", "drive_number", "play_number", "source_play_id"]
+    ]
+    labels = list(d["play_order"].sort_values().index)
+    slot = {label: i for i, label in enumerate(labels)}
+    for group in tie_groups(keyed):
+        if len(group) > _MAX_TIE_GROUP:
+            continue
+        slots = sorted(slot[label] for label in group)
+        if slots[-1] - slots[0] != len(slots) - 1:
+            continue
+        before = labels[max(slots[0] - 1, 0) : slots[0]]
+        after = labels[slots[-1] + 1 : slots[-1] + 2]
+        chained = [
+            order
+            for order in permutations(group)
+            if all(
+                _links(d.loc[prev], d.loc[nxt])
+                for prev, nxt in pairwise([*before, *order, *after])
+            )
+        ]
+        if len(chained) != 1:
+            continue
+        play_orders = sorted(d.loc[group, "play_order"])
+        d.loc[list(chained[0]), "play_order"] = play_orders
+        d.loc[group, "unresolved_order"] = False
+        labels[slots[0] : slots[-1] + 1] = chained[0]
+
+
+def _links(prev: pd.Series, nxt: pd.Series) -> bool:
+    """Whether ``nxt`` can directly follow ``prev``: same offense, ``nxt`` starts where
+    ``prev`` ended, and the clock does not run up.
+
+    A null offense, yards to goal or yards gained fails the link. The clock is compared only
+    when both plays have a clock and the same non-null period, since it resets each period.
+    """
+    needed = (
+        prev["offense"],
+        nxt["offense"],
+        prev["yards_to_goal"],
+        prev["yards_gained"],
+        nxt["yards_to_goal"],
+    )
+    if any(pd.isna(v) for v in needed):
+        return False
+    if prev["offense"] != nxt["offense"]:
+        return False
+    if nxt["yards_to_goal"] != prev["yards_to_goal"] - prev["yards_gained"]:
+        return False
+    clocks = [p["clock_minutes"] * 60 + p["clock_seconds"] for p in (prev, nxt)]
+    periods = (prev["period"], nxt["period"])
+    if any(pd.isna(v) for v in (*clocks, *periods)) or periods[0] != periods[1]:
+        return True
+    return bool(clocks[1] <= clocks[0])
 
 
 def _penalty_detection(d: pd.DataFrame) -> pd.DataFrame:

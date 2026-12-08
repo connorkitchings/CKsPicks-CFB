@@ -106,9 +106,15 @@ def test_fixture_missing_clock_rows_get_clock_reason(parity: pd.DataFrame) -> No
 def test_fixture_reasons_appear_only_where_documented(parity: pd.DataFrame) -> None:
     documented = parity["EPA"].isna() | parity["TimeSecsRem_r"].isna()
     extra = parity.loc[parity["epa_missing_reason"].notna() & ~documented]
-    # The provider-id collision at drive 5 play 6 of 401310699 (play_order's tied sequence).
-    assert sorted(extra["source_play_id"]) == ["-217", "-218"]
-    assert (extra["epa_missing_reason"] == "unresolved_order").all()
+    assert extra.empty, extra.to_string()
+
+
+def test_fixture_tied_collision_resolves_in_chained_order(parity: pd.DataFrame) -> None:
+    # Drive 5 play 6 of 401310699 is shared by -217 and -218; only -217 first chains.
+    tied = parity.loc[parity["game_id"] == "401310699"].set_index("source_play_id")
+    tied = tied.loc[["-216", "-217", "-218", "-219"]]
+    assert tied["play_order"].is_monotonic_increasing
+    assert tied.loc[["-217", "-218"], "epa_missing_reason"].isna().all()
 
 
 # --- Synthetic games ----------------------------------------------------------------
@@ -458,9 +464,76 @@ def test_period_marker_is_not_a_play() -> None:
     assert states.loc["1002", "epa_missing_reason"] == "not_a_play"
 
 
-def test_tied_play_sequence_is_unresolved_order() -> None:
-    states = _states({"play_number": 1}, {"play_number": 1, "clock_minutes": 9})
+def _order(states: pd.DataFrame) -> list[str]:
+    return list(states["play_order"].sort_values().index)
+
+
+def test_tied_pair_resolves_to_the_only_chaining_order() -> None:
+    # Provider ids put the 3rd-down snap (1002) before the 2nd-down snap (1003).
+    states = _states(
+        {"play_number": 1, "yards_to_goal": 75, "yards_gained": 5},
+        {"play_number": 2, "down": 3, "distance": 2, "yards_to_goal": 67},
+        {"play_number": 2, "down": 2, "yards_to_goal": 70, "yards_gained": 3},
+        {"play_number": 3, "yards_to_goal": 67},
+    )
+    assert _order(states) == ["1001", "1003", "1002", "1004"]
+    assert states["epa_missing_reason"].isna().all()
+    assert states.loc["1003", "new_yardline"] == 67
+
+
+def test_tied_pair_both_orders_chain_stays_unresolved() -> None:
+    states = _states({"play_number": 1}, {"play_number": 1})
     assert (states["epa_missing_reason"] == "unresolved_order").all()
+
+
+def test_tied_pair_ordered_by_clock_when_yardage_does_not_decide() -> None:
+    states = _states({"play_number": 1, "clock_minutes": 9}, {"play_number": 1})
+    assert _order(states) == ["1002", "1001"]
+    assert states["epa_missing_reason"].isna().all()
+
+
+def test_tied_pair_whose_only_yardage_chain_runs_the_clock_up_stays_unresolved() -> (
+    None
+):
+    states = _states(
+        {"play_number": 1, "yards_to_goal": 75, "yards_gained": 5},
+        {"play_number": 2, "yards_to_goal": 70, "yards_gained": 3, "clock_minutes": 8},
+        {"play_number": 2, "yards_to_goal": 67, "clock_minutes": 9},
+    )
+    tied = states.loc[["1002", "1003"], "epa_missing_reason"]
+    assert (tied == "unresolved_order").all()
+
+
+def test_tied_play_with_another_offense_neighbor_stays_unresolved() -> None:
+    states = _states(
+        _away(play_number=1),
+        {"play_number": 2, "clock_minutes": 9},
+        {"play_number": 2},
+    )
+    assert (
+        states.loc[["1002", "1003"], "epa_missing_reason"] == "unresolved_order"
+    ).all()
+
+
+@pytest.mark.parametrize(("size", "resolved"), [(4, True), (5, False)])
+def test_tie_group_resolves_only_up_to_four_plays(size: int, resolved: bool) -> None:
+    rows = [
+        {"play_number": 1, "yards_to_goal": 75 - n, "yards_gained": 1}
+        for n in range(size)
+    ]
+    states = _states(*reversed(rows))  # ids run against the chain
+    reasons = states["epa_missing_reason"]
+    if resolved:
+        assert reasons.isna().all()
+        assert _order(states) == [str(1000 + n) for n in range(size, 0, -1)]
+    else:
+        assert (reasons == "unresolved_order").all()
+
+
+def test_missing_period_play_stays_unresolved() -> None:
+    states = _states({}, {"period": None})
+    assert states.loc["1002", "epa_missing_reason"] == "unresolved_order"
+    assert pd.isna(states.loc["1001", "epa_missing_reason"])
 
 
 def test_missing_down_is_null_with_reason() -> None:
