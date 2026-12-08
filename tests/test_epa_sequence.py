@@ -333,6 +333,7 @@ def test_missing_required_column_raises(ep: EPModel, fg: FGModel) -> None:
 # End to end: build_states -> sequence_epa against cfbfastR's own engine.
 
 WEEK5_REFERENCE = "output/epa-r-reference/2021-week5"
+POSTSEASON_REFERENCE = "output/epa-r-reference/2021-postseason"
 # Contract rules cfbfastR does not follow: R scores these rows, Python nulls them.
 DOCUMENTED_DIVERGENCES = {"missing_input:clock", "unresolved_order"}
 _RAW_DTYPES = {
@@ -349,16 +350,18 @@ _RAW_DTYPES = {
 }
 
 
-def _end_to_end(directory: Path, ep: EPModel, fg: FGModel) -> pd.DataFrame:
-    """Compose the pipeline on an R reference directory and flag each row's mismatch."""
+def _end_to_end(
+    directory: Path, ep: EPModel, fg: FGModel, stem: str = "epa_sequences"
+) -> pd.DataFrame:
+    """Compose the pipeline on an R reference pair and flag each row's mismatch."""
     raw = pd.read_csv(
-        directory / "epa_sequences_input.csv",
+        directory / f"{stem}_input.csv",
         dtype=_RAW_DTYPES,
         keep_default_na=False,
         na_values=[""],
     )
     expected = pd.read_csv(
-        directory / "epa_sequences_expected.csv",
+        directory / f"{stem}_expected.csv",
         dtype={"game_id": str, "source_play_id": str},
     ).rename(columns={"EPA": "epa"})
     result = sequence_epa(build_states(raw, SEASON), ep, fg, SEASON)
@@ -386,26 +389,52 @@ def test_end_to_end_matches_cfbfastr_on_fixture_games(ep: EPModel, fg: FGModel) 
     assert len(joined) == len(_load_expected())
     assert _unexplained(joined).empty
     divergent = joined.loc[joined["divergence"], "epa_missing_reason"]
+    # Tied plays -217 and -218 of game 401310699 now resolve by state chain.
     assert divergent.value_counts().to_dict() == {
-        "missing_input:clock": EXPECTED_CLOCK_DIVERGENCE_ROWS,
-        "unresolved_order": 2,  # provider plays -217 and -218 of game 401310699
+        "missing_input:clock": EXPECTED_CLOCK_DIVERGENCE_ROWS
     }
     assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()
 
 
-def _week5_reference() -> Path:
+def test_end_to_end_matches_cfbfastr_with_recovered_clock(
+    ep: EPModel, fg: FGModel
+) -> None:
+    """Game 401331241 with its postseason clocks recovered from the raw capture."""
+    joined = _end_to_end(FIXTURES, ep, fg, stem="epa_clock_recovered")
+
+    assert not joined.empty
+    assert not joined["mismatch"].any()
+    assert (joined["epa_missing_reason"] != "missing_input:clock").all()
+    assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()
+
+
+def _lab_reference(relative: str) -> Path:
     root = os.environ.get("CFB_LAB_LOCAL_ROOT")
-    directory = Path(root).expanduser() / WEEK5_REFERENCE if root else None
+    directory = Path(root).expanduser() / relative if root else None
     if directory is None or not (directory / "epa_sequences_expected.csv").is_file():
-        pytest.skip("local 2021 week-5 cfbfastR reference not available")
+        pytest.skip(f"local cfbfastR reference {relative} not available")
     return directory
 
 
 def test_end_to_end_matches_cfbfastr_on_2021_week5(ep: EPModel, fg: FGModel) -> None:
     """Local only: every 2021 week-5 v2 game, from the create-once lab reference."""
-    joined = _end_to_end(_week5_reference(), ep, fg)
+    joined = _end_to_end(_lab_reference(WEEK5_REFERENCE), ep, fg)
 
     unexplained = _unexplained(joined)
     by_play_type = unexplained.groupby("play_type", dropna=False).size()
     assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"
+    assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()
+
+
+def test_end_to_end_matches_cfbfastr_on_2021_postseason(
+    ep: EPModel, fg: FGModel
+) -> None:
+    """Local only: every 2021 postseason v2 game, with recovered clocks."""
+    joined = _end_to_end(_lab_reference(POSTSEASON_REFERENCE), ep, fg)
+
+    assert joined["game_id"].nunique() == 38
+    unexplained = _unexplained(joined)
+    by_play_type = unexplained.groupby("play_type", dropna=False).size()
+    assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"
+    assert (joined["epa_missing_reason"] != "missing_input:clock").all()
     assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()

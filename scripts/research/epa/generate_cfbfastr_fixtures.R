@@ -6,14 +6,17 @@
 # Inputs (committed, written by prepare_cfbfastr_fixture_inputs.py):
 #   tests/fixtures/epa/ep_model_layer_input.csv
 #   tests/fixtures/epa/epa_sequences_input.csv
+#   tests/fixtures/epa/epa_clock_recovered_input.csv
 # Outputs:
 #   tests/fixtures/epa/ep_model_layer.csv
 #   tests/fixtures/epa/epa_sequences_expected.csv
+#   tests/fixtures/epa/epa_clock_recovered_expected.csv
 #   tests/fixtures/epa/session_info.txt
 #
-# Week mode, `Rscript ... --week N`: reads epa_sequences_input.csv and
-# receipt.json from $CFB_LAB_LOCAL_ROOT/output/epa-r-reference/2021-weekN/
-# (written by prepare_cfbfastr_fixture_inputs.py --week N), runs only layer 2
+# Lab mode, `Rscript ... --week N` or `Rscript ... --postseason`: reads
+# epa_sequences_input.csv and receipt.json from
+# $CFB_LAB_LOCAL_ROOT/output/epa-r-reference/2021-weekN/ or 2021-postseason/
+# (written by prepare_cfbfastr_fixture_inputs.py with the same flag), runs only layer 2
 # and writes epa_sequences_expected.csv and session_info.txt there, adding their
 # SHA-256s to receipt.json. Create-once: refuses if either output exists.
 # Outputs are written under .tmp names and renamed only after every game ran.
@@ -46,6 +49,8 @@
 #              games are null on every row, so this one is null throughout.
 #   401309648  South Alabama at Coastal Carolina: overtime (period 5) and six
 #              v2 turnovers.
+# epa_clock_recovered_expected.csv is layer 2 on game 401331241 alone, with
+# its clocks recovered from the raw capture (see the Python script).
 #
 # Input mapping, Silver plays column -> cfbfastR raw frame column (the frame
 # cfbd_pbp_data_v2() hands to .run_epa_wpa_by_game() after clean_names(), the
@@ -92,16 +97,19 @@ EP_CLASSES <- c("No_Score", "FG", "Opp_FG", "Opp_Safety", "Opp_TD", "Safety", "T
 FIXTURES <- "tests/fixtures/epa"
 
 args <- commandArgs(trailingOnly = TRUE)
-WEEK <- NULL
+LAB <- NULL  # lab-mode directory label: "weekN" or "postseason"
 if (length(args)) {
-  if (length(args) != 2 || args[[1]] != "--week" || !grepl("^[0-9]+$", args[[2]])) {
-    stop("Usage: generate_cfbfastr_fixtures.R [--week N]")
+  if (identical(args, "--postseason")) {
+    LAB <- "postseason"
+  } else if (length(args) == 2 && args[[1]] == "--week" && grepl("^[0-9]+$", args[[2]])) {
+    LAB <- sprintf("week%d", as.integer(args[[2]]))
+  } else {
+    stop("Usage: generate_cfbfastr_fixtures.R [--week N | --postseason]")
   }
-  WEEK <- as.integer(args[[2]])
   lab_root <- Sys.getenv("CFB_LAB_LOCAL_ROOT")
   if (!nzchar(lab_root)) stop("Set CFB_LAB_LOCAL_ROOT to the local lab root.")
   FIXTURES <- file.path(path.expand(lab_root), "output/epa-r-reference",
-                        sprintf("%d-week%d", SEASON, WEEK))
+                        sprintf("%d-%s", SEASON, LAB))
   existing <- file.exists(file.path(FIXTURES, c("epa_sequences_expected.csv", "session_info.txt")))
   if (any(existing)) stop(sprintf("Refusing to overwrite existing outputs in %s", FIXTURES))
 }
@@ -168,7 +176,7 @@ read_fixture <- function(name, character_columns) {
 }
 
 # Layer 1: the EP model on synthetic and sampled states (default mode only).
-if (is.null(WEEK)) {
+if (is.null(LAB)) {
   states <- read_fixture("ep_model_layer_input.csv", c("source", "game_id", "source_play_id"))
   probs <- cfbfastR:::.ep_predict(ep_model, data.frame(
     TimeSecsRem = states$seconds_left_in_half,
@@ -193,60 +201,64 @@ if (is.null(WEEK)) {
 }
 
 # Layer 2: full sequences through cfbfastR's EPA path.
-plays <- read_fixture(
-  "epa_sequences_input.csv",
-  c("source_play_id", "play_id", "drive_id", "play_type", "play_text", "wallclock")
-)
-plays$game_id <- as.integer(plays$game_id)
-raw <- data.frame(
-  id_play = plays$play_id,
-  game_id = plays$game_id,
-  drive_id = as.numeric(plays$drive_id),
-  drive_number = plays$drive_number,
-  play_number = plays$play_number,
-  offense_play = plays$offense,
-  offense_conference = plays$offense_conference,
-  defense_play = plays$defense,
-  defense_conference = plays$defense_conference,
-  home = plays$home,
-  away = plays$away,
-  offense_score = plays$offense_score,
-  defense_score = plays$defense_score,
-  period = plays$period,
-  clock_minutes = plays$clock_minutes,
-  clock_seconds = plays$clock_seconds,
-  offense_timeouts = plays$offense_timeouts,
-  defense_timeouts = plays$defense_timeouts,
-  yard_line = plays$yardline,
-  yards_to_goal = plays$yards_to_goal,
-  down = plays$down,
-  distance = plays$distance,
-  yards_gained = plays$yards_gained,
-  scoring = as.logical(plays$scoring),
-  play_type = plays$play_type,
-  play_text = plays$play_text,
-  ppa = plays$ppa,
-  wallclock = plays$wallclock,
-  spread = NA_real_,
-  formatted_spread = NA_character_,
-  over_under = NA_real_,
-  drive_start_yards_to_goal = NA_real_,
-  drive_end_yards_to_goal = NA_real_,
-  drive_yards = NA_real_,
-  drive_result = NA_character_,
-  drive_pts = NA_real_,
-  orig_drive_number = NA_real_,
-  season = SEASON,
-  wk = plays$week,
-  home_team_id = NA_character_,
-  away_team_id = NA_character_,
-  home_team_abbreviation = NA_character_,
-  away_team_abbreviation = NA_character_,
-  offense_play_id = NA_character_,
-  defense_play_id = NA_character_,
-  stringsAsFactors = FALSE
-)
-raw$distance <- cfbfastR:::.goal_to_go_distance(raw$distance, raw$down, raw$yards_to_goal)
+# The cfbfastR raw frame for one sequence input CSV.
+raw_frame <- function(input_name) {
+  plays <- read_fixture(
+    input_name,
+    c("source_play_id", "play_id", "drive_id", "play_type", "play_text", "wallclock")
+  )
+  plays$game_id <- as.integer(plays$game_id)
+  raw <- data.frame(
+    id_play = plays$play_id,
+    game_id = plays$game_id,
+    drive_id = as.numeric(plays$drive_id),
+    drive_number = plays$drive_number,
+    play_number = plays$play_number,
+    offense_play = plays$offense,
+    offense_conference = plays$offense_conference,
+    defense_play = plays$defense,
+    defense_conference = plays$defense_conference,
+    home = plays$home,
+    away = plays$away,
+    offense_score = plays$offense_score,
+    defense_score = plays$defense_score,
+    period = plays$period,
+    clock_minutes = plays$clock_minutes,
+    clock_seconds = plays$clock_seconds,
+    offense_timeouts = plays$offense_timeouts,
+    defense_timeouts = plays$defense_timeouts,
+    yard_line = plays$yardline,
+    yards_to_goal = plays$yards_to_goal,
+    down = plays$down,
+    distance = plays$distance,
+    yards_gained = plays$yards_gained,
+    scoring = as.logical(plays$scoring),
+    play_type = plays$play_type,
+    play_text = plays$play_text,
+    ppa = plays$ppa,
+    wallclock = plays$wallclock,
+    spread = NA_real_,
+    formatted_spread = NA_character_,
+    over_under = NA_real_,
+    drive_start_yards_to_goal = NA_real_,
+    drive_end_yards_to_goal = NA_real_,
+    drive_yards = NA_real_,
+    drive_result = NA_character_,
+    drive_pts = NA_real_,
+    orig_drive_number = NA_real_,
+    season = SEASON,
+    wk = plays$week,
+    home_team_id = NA_character_,
+    away_team_id = NA_character_,
+    home_team_abbreviation = NA_character_,
+    away_team_abbreviation = NA_character_,
+    offense_play_id = NA_character_,
+    defense_play_id = NA_character_,
+    stringsAsFactors = FALSE
+  )
+  raw$distance <- cfbfastR:::.goal_to_go_distance(raw$distance, raw$down, raw$yards_to_goal)
+  raw
+}
 
 # The .run_epa_wpa() chain (clean_text = TRUE), stopped after .pbp_create_epa().
 # Returns the frame entering .pbp_create_epa() and its output.
@@ -276,60 +288,70 @@ AFTER_STATE <- c("new_TimeSecsRem", "new_down", "new_distance", "new_yardline",
                  "new_pos_score_diff_start")
 FLAGS <- c("turnover", "turnover_vec", "downs_turnover", "change_of_pos_team",
            "end_of_half", "scoring_play", "kickoff_play", "kickoff_tb", "punt")
-expected <- do.call(rbind, lapply(sort(unique(raw$game_id)), function(gid) {
-  game <- raw[raw$game_id == gid, , drop = FALSE]
-  out <- tryCatch(run_epa_stages(game), error = function(e) {
-    stop(sprintf("cfbfastR failed on game %s: %s", gid, conditionMessage(e)), call. = FALSE)
-  })
-  prepared <- out$prepared
-  scored <- out$scored
-  if (anyDuplicated(scored$id_play) || anyDuplicated(prepared$id_play)) {
-    stop(sprintf("Duplicate id_play in game %s", gid))
+# Scores every game of one sequence input CSV; stops if cfbfastR drops a row.
+sequence_expected <- function(input_name) {
+  raw <- raw_frame(input_name)
+  expected <- do.call(rbind, lapply(sort(unique(raw$game_id)), function(gid) {
+    game <- raw[raw$game_id == gid, , drop = FALSE]
+    out <- tryCatch(run_epa_stages(game), error = function(e) {
+      stop(sprintf("cfbfastR failed on game %s: %s", gid, conditionMessage(e)), call. = FALSE)
+    })
+    prepared <- out$prepared
+    scored <- out$scored
+    if (anyDuplicated(scored$id_play) || anyDuplicated(prepared$id_play)) {
+      stop(sprintf("Duplicate id_play in game %s", gid))
+    }
+    after <- prepared[match(scored$id_play, prepared$id_play), AFTER_STATE]
+    before_eligible <- (as.numeric(scored$down) > 0 & scored$period <= 4) %in% TRUE
+    data.frame(
+      game_id = as.character(scored$game_id),
+      source_play_id = scored$id_play,
+      play_order = scored$play_order,
+      period = scored$period,
+      input_play_type = game$play_type[match(scored$id_play, game$id_play)],
+      play_type = scored$play_type,
+      TimeSecsRem = scored$TimeSecsRem,
+      down = as.numeric(scored$down),
+      distance = scored$distance,
+      yards_to_goal = scored$yards_to_goal,
+      pos_score_diff_start = scored$pos_score_diff_start,
+      after,
+      TimeSecsRem_end = scored$TimeSecsRem_end,
+      down_end = as.numeric(as.character(scored$down_end)),
+      distance_end = scored$distance_end,
+      yards_to_goal_end = scored$yards_to_goal_end,
+      pos_score_diff_start_end = scored$pos_score_diff_start_end,
+      scored[FLAGS],
+      epa_before_eligible = before_eligible,
+      epa_after_eligible = before_eligible & (as.numeric(after$new_down) > 0) %in% TRUE,
+      TD_before = scored$TD_before,
+      Opp_TD_before = scored$Opp_TD_before,
+      FG_before = scored$FG_before,
+      Opp_FG_before = scored$Opp_FG_before,
+      Safety_before = scored$Safety_before,
+      Opp_Safety_before = scored$Opp_Safety_before,
+      No_Score_before = scored$No_Score_before,
+      fg_make_prob = scored$fg_make_prob,
+      ep_before = scored$ep_before,
+      ep_after = scored$ep_after,
+      EPA = scored$EPA,
+      epa_missing = is.na(scored$EPA),
+      stringsAsFactors = FALSE
+    )
+  }))
+  missing_rows <- setdiff(paste(raw$game_id, raw$id_play), paste(expected$game_id, expected$source_play_id))
+  if (length(missing_rows)) {
+    stop(sprintf("cfbfastR dropped %d input rows: %s", length(missing_rows),
+                 paste(utils::head(missing_rows), collapse = ", ")))
   }
-  after <- prepared[match(scored$id_play, prepared$id_play), AFTER_STATE]
-  before_eligible <- (as.numeric(scored$down) > 0 & scored$period <= 4) %in% TRUE
-  data.frame(
-    game_id = as.character(scored$game_id),
-    source_play_id = scored$id_play,
-    play_order = scored$play_order,
-    period = scored$period,
-    input_play_type = game$play_type[match(scored$id_play, game$id_play)],
-    play_type = scored$play_type,
-    TimeSecsRem = scored$TimeSecsRem,
-    down = as.numeric(scored$down),
-    distance = scored$distance,
-    yards_to_goal = scored$yards_to_goal,
-    pos_score_diff_start = scored$pos_score_diff_start,
-    after,
-    TimeSecsRem_end = scored$TimeSecsRem_end,
-    down_end = as.numeric(as.character(scored$down_end)),
-    distance_end = scored$distance_end,
-    yards_to_goal_end = scored$yards_to_goal_end,
-    pos_score_diff_start_end = scored$pos_score_diff_start_end,
-    scored[FLAGS],
-    epa_before_eligible = before_eligible,
-    epa_after_eligible = before_eligible & (as.numeric(after$new_down) > 0) %in% TRUE,
-    TD_before = scored$TD_before,
-    Opp_TD_before = scored$Opp_TD_before,
-    FG_before = scored$FG_before,
-    Opp_FG_before = scored$Opp_FG_before,
-    Safety_before = scored$Safety_before,
-    Opp_Safety_before = scored$Opp_Safety_before,
-    No_Score_before = scored$No_Score_before,
-    fg_make_prob = scored$fg_make_prob,
-    ep_before = scored$ep_before,
-    ep_after = scored$ep_after,
-    EPA = scored$EPA,
-    epa_missing = is.na(scored$EPA),
-    stringsAsFactors = FALSE
-  )
-}))
-missing_rows <- setdiff(paste(raw$game_id, raw$id_play), paste(expected$game_id, expected$source_play_id))
-if (length(missing_rows)) {
-  stop(sprintf("cfbfastR dropped %d input rows: %s", length(missing_rows),
-               paste(utils::head(missing_rows), collapse = ", ")))
+  expected
 }
+expected <- sequence_expected("epa_sequences_input.csv")
 write_fixture(expected, "epa_sequences_expected.csv")
+if (is.null(LAB)) {
+  write_fixture(sequence_expected("epa_clock_recovered_input.csv"),
+                "epa_clock_recovered_expected.csv")
+}
 
 session_lines <- c(
   sprintf("generated_utc: %s", format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")),
@@ -345,9 +367,12 @@ session_lines <- c(
 )
 writeLines(sub("[[:space:]]+$", "", session_lines), tmp_path("session_info.txt"))
 
-outputs <- c(if (is.null(WEEK)) "ep_model_layer.csv", "epa_sequences_expected.csv", "session_info.txt")
+outputs <- c(
+  if (is.null(LAB)) c("ep_model_layer.csv", "epa_clock_recovered_expected.csv"),
+  "epa_sequences_expected.csv", "session_info.txt"
+)
 publish_outputs(outputs)
-if (!is.null(WEEK)) {
+if (!is.null(LAB)) {
   receipt$cfbfastR_commit <- CFBFASTR_COMMIT
   receipt$ep_model.ubj <- list(sha256 = EP_SHA256)
   receipt$fg_model.ubj <- list(sha256 = FG_SHA256)

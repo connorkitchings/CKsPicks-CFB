@@ -1,20 +1,28 @@
 """Write the input CSVs for the cfbfastR EP/EPA reference fixtures.
 
 Reads the pinned 2021 lab files read-only, verifies their SHA-256s and writes
-two committed inputs that `generate_cfbfastr_fixtures.R` scores:
+three committed inputs that `generate_cfbfastr_fixtures.R` scores:
 
 - `tests/fixtures/epa/ep_model_layer_input.csv`: a structured grid of edge
   states plus a seeded sample of eligible 2021 scrimmage states.
 - `tests/fixtures/epa/epa_sequences_input.csv`: every byplay_v2 row of three
   hand-picked games joined one-to-one to Silver plays.
+- `tests/fixtures/epa/epa_clock_recovered_input.csv`: the same rows of
+  postseason game 401331241, whose Silver clocks are all null, with the clocks
+  recovered from the raw capture (`cks_picks_cfb.epa.clock`) filled in.
 
-With `--week N` it instead writes `epa_sequences_input.csv` for every byplay_v2
-game of 2021 week N, plus a `receipt.json` of its pins, to
-`$CFB_LAB_LOCAL_ROOT/output/epa-r-reference/2021-weekN/` (create-once: refuses
-if the input is already there). Nothing under `tests/` is touched.
+With `--week N` or `--postseason` it instead writes `epa_sequences_input.csv`
+for every byplay_v2 game of 2021 week N, or of the 2021 postseason with
+recovered clocks, plus a `receipt.json` of its pins, to
+`$CFB_LAB_LOCAL_ROOT/output/epa-r-reference/2021-weekN/` or `2021-postseason/`
+(create-once: refuses if the input is already there). Nothing under `tests/`
+is touched. Postseason games are the Silver plays rows of the 2021 postseason
+capture named in the clock-recovery pin; they must equal the recovered table's
+games.
 
 The lab root comes from `CFB_LAB_LOCAL_ROOT`. Run from the repository root:
-`uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py [--week N]`.
+`uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py
+[--week N | --postseason]`.
 """
 
 from __future__ import annotations
@@ -27,6 +35,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from cks_picks_cfb.epa.clock import (
+    CLOCK_PIN_PATH,
+    apply_recovered_clock,
+    load_recovered_clock,
+)
 
 REPO = Path(__file__).resolve().parents[3]
 OUT = REPO / "tests/fixtures/epa"
@@ -41,6 +55,7 @@ PLAYS = (f"source/silver-mirror/plays/{PLAYS_SHA}.parquet", PLAYS_SHA)
 KEYS = ["season", "game_id", "source_play_id"]
 # Why each game is in the EPA layer is recorded in generate_cfbfastr_fixtures.R.
 SEQUENCE_GAMES = (401310699, 401331241, 401309648)
+CLOCK_RECOVERED_GAME = 401331241
 PLAY_COLUMNS = [
     "play_id",
     "game_id",
@@ -184,14 +199,37 @@ def write_csv(frame: pd.DataFrame, name: str) -> None:
     print(f"wrote {path.relative_to(REPO)}: {len(frame)} rows")
 
 
-def write_week_inputs(
-    root: Path, week: int, v2: pd.DataFrame, joined: pd.DataFrame
+def with_recovered_clock(joined: pd.DataFrame, recovered: pd.DataFrame) -> pd.DataFrame:
+    """`joined` with null Silver clocks filled from the recovered table."""
+    return apply_recovered_clock(joined, recovered).drop(columns="clock_source")
+
+
+def clock_recovery_pin() -> dict:
+    return json.loads(CLOCK_PIN_PATH.read_text())["seasons"]["2021"]
+
+
+def postseason_games(plays: pd.DataFrame, recovered: pd.DataFrame) -> tuple[int, ...]:
+    """Games of the 2021 postseason capture; must equal the recovered table's."""
+    capture_id = clock_recovery_pin()["capture"]["capture_id"]
+    captured = plays.loc[plays["__capture_id"] == capture_id, "game_id"]
+    if set(captured) != set(recovered["game_id"]):
+        raise SystemExit("Postseason capture games differ from the recovered clocks")
+    return tuple(sorted(captured.unique()))
+
+
+def write_lab_inputs(
+    root: Path,
+    label: str,
+    selection: dict,
+    games: tuple[int, ...],
+    v2: pd.DataFrame,
+    joined: pd.DataFrame,
+    extra_pins: dict | None = None,
 ) -> None:
-    """Write one week's sequence input and receipt to the lab, create-once."""
-    games = tuple(sorted(v2.loc[v2["week"] == week, "game_id"].unique()))
+    """Write one selection's sequence input and receipt to the lab, create-once."""
     if not games:
-        raise SystemExit(f"No byplay_v2 games in 2021 week {week}")
-    out_dir = root / f"output/epa-r-reference/2021-week{week}"
+        raise SystemExit(f"No byplay_v2 games in 2021 {label}")
+    out_dir = root / f"output/epa-r-reference/2021-{label}"
     target = out_dir / "epa_sequences_input.csv"
     receipt = out_dir / "receipt.json"
     if target.exists() or receipt.exists():
@@ -205,10 +243,11 @@ def write_week_inputs(
         json.dumps(
             {
                 "season": 2021,
-                "week": week,
+                **selection,
                 "games": len(games),
                 "byplay_v2": {"path": V2[0], "sha256": V2[1]},
                 "plays": {"path": PLAYS[0], "sha256": PLAYS[1]},
+                **(extra_pins or {}),
                 "epa_sequences_input.csv": {
                     "rows": len(rows),
                     "sha256": sha256_file(target),
@@ -223,7 +262,13 @@ def write_week_inputs(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--week", type=int, help="write one 2021 week to the lab")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--week", type=int, help="write one 2021 week to the lab")
+    mode.add_argument(
+        "--postseason",
+        action="store_true",
+        help="write the 2021 postseason, with recovered clocks, to the lab",
+    )
     args = parser.parse_args()
     if not (root := os.environ.get("CFB_LAB_LOCAL_ROOT")):
         raise SystemExit("Set CFB_LAB_LOCAL_ROOT to the local lab root")
@@ -246,7 +291,28 @@ def main() -> None:
     if len(joined) != len(v2):
         raise SystemExit(f"v2 to plays join matched {len(joined)} of {len(v2)} rows")
     if args.week is not None:
-        write_week_inputs(root, args.week, v2, joined)
+        games = tuple(sorted(v2.loc[v2["week"] == args.week, "game_id"].unique()))
+        write_lab_inputs(
+            root, f"week{args.week}", {"week": args.week}, games, v2, joined
+        )
+        return
+    recovered = load_recovered_clock(2021, root)
+    if args.postseason:
+        games = postseason_games(plays, recovered)
+        filled = with_recovered_clock(joined, recovered)
+        if filled.loc[filled["game_id"].isin(games), "clock_minutes"].isna().any():
+            raise SystemExit("Postseason rows remain without a clock after recovery")
+        output = clock_recovery_pin()["output"]
+        recovery = {k: output[k] for k in ("path", "sha256", "rows")}
+        write_lab_inputs(
+            root,
+            "postseason",
+            {"season_type": "postseason"},
+            games,
+            v2,
+            filled,
+            {"clock_recovery": recovery},
+        )
         return
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -263,6 +329,12 @@ def main() -> None:
     states["season"] = states["season"].astype("Int64")
     write_csv(states[columns], "ep_model_layer_input.csv")
     write_csv(sequence_rows(v2, joined, SEQUENCE_GAMES), "epa_sequences_input.csv")
+    write_csv(
+        sequence_rows(
+            v2, with_recovered_clock(joined, recovered), (CLOCK_RECOVERED_GAME,)
+        ),
+        "epa_clock_recovered_input.csv",
+    )
 
 
 if __name__ == "__main__":
