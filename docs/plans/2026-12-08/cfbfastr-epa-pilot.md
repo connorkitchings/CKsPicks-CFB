@@ -1,6 +1,6 @@
-# cfbfastR EPA pilot (EPA increments 1–5)
+# cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08, Increment 1 complete)
+- **Status:** In Progress (approved 2026-12-08; Increment 1 complete; amended 2026-12-08 for descriptive adoption, see Amendment 1)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
@@ -11,7 +11,9 @@
 
 **Problem.** Every EPA-style measurement in the project is CFBD PPA. `epa_per_play` is an alias of `ppa_per_play` (`src/cks_picks_cfb/metrics/registry.py`). PPA comes from an expected-points model whose training window and inputs are undocumented. Its nulls are systematic by situation ([known issue 3](../../data/known_issues.md#3-zero-ppa-plays-that-may-be-missing-values)), and CFBD revises turnover values after the fact. The project has no independent per-play expected-points value whose model, inputs and version it controls.
 
-**Outcome.** A pinned, offline Python implementation of the published cfbfastR expected-points model, with values carried next to PPA in a new versioned play dataset. Its parity with the R reference is proven on committed fixtures. A pilot through the 2021 regular season, written only to the local lab root, shows where the two measures agree and disagree, and why.
+**Outcome.** A pinned, offline Python implementation of the published cfbfastR expected-points model, with values carried next to PPA in a new versioned play dataset. Its parity with the R reference is proven on committed fixtures. A pilot through the 2021 regular season, written only to the local lab root, shows where the two measures agree and disagree, and why, and supplies the coverage evidence needed to choose a missing-data policy for aggregation.
+
+**Destination.** Independent cfbfastR EPA becomes the standard descriptive measurement across Stratum CFB, whether or not it improves predictions. It replaces PPA in every newly published descriptive surface, including the 2026 website. Unchanged: original CFBD PPA (kept for lineage and diagnostics), historical releases and their labels, frozen research, V5 predictions and the official 2026 record. This contract delivers the first five increments of that program; the rest is outlined in [Adoption roadmap](#adoption-roadmap-increments-610-outline-only) and needs a second contract.
 
 **Acceptance (all required):**
 1. An input audit records the source and transformation of every model input, and coverage by season and play type. The source partitions are pinned.
@@ -20,7 +22,7 @@
 4. State normalization produces seconds left in the half, possession-relative state and pre-play score. Overtime and unresolvable states are quarantined with a reason, and no missing value is filled.
 5. A new dataset contract `byplay_epa_v1` exists. Existing contracts are byte-unchanged.
 6. Pilot reconciliation reports exist for the hand-picked games, one week and the 2021 regular season. In each, identity is preserved and PPA matches the pinned source exactly.
-7. The owner records a go or no-go decision. Only after that is a contract written for increments 6–10.
+7. The owner approves a missing-data policy for aggregation and records a go or no-go decision at the [decision gate](#decision-gate). Only after a go is a contract written for increments 6–10.
 
 ## Baseline and constraints
 
@@ -36,7 +38,7 @@
 **Owner decisions (December 8, 2026).**
 1. **Look-ahead exposure.** cfbfastR's expected-points model is reported as fitted on 2004–2025. This window covers every development season (2015–2019 and 2021–2025), including 2022–2025 reserved for Increment 4 comparisons. This contract builds it as data infrastructure only. Any later predictive use must declare this exposure the way CFBD PPA's unknown window is declared. The registered 2026 holdout is outside the reported window.
 2. **Parity reference.** Install a pinned R and cfbfastR only to generate committed fixture CSVs. The pipeline stays pure Python, and no R runs in CI or at runtime.
-3. **Scope.** This contract covers increments 1–5 only. Pilot outputs go to the local lab root, with no R2 Silver writes. Aggregation, backfill and pipeline integration (increments 6–10) need a second contract after the exit gate. Increment 10 also needs a Preview rehearsal and comes after the close.
+3. **Scope.** This contract covers increments 1–5 only. Pilot outputs go to the local lab root, with no R2 Silver writes. Increments 6–8 are aggregation and opponent adjustment; Increment 9 is the full 2026 pipeline with a Preview rehearsal, after the December 13 close; Increment 10 is the public website migration. All of them need a second contract, written after the decision gate.
 4. **Claims to verify, not assume.** The following upstream claims are checked against upstream sources in Increment 2:
    - the model is "multiclass XGBoost, 2,219,607 plays, 2004–2025"
    - sportsdataverse-py ships the same model file
@@ -44,11 +46,15 @@
    - xgboost 3.1.1, already installed, loads the file
 5. **Reuse existing evidence.** Build on the play-identity census, `play_order.py` and the nullable-PPA 6A Silver build. Do not re-derive them. The historical EPA database cleanup stays a separate backlog item.
 6. **Increment 4 nominations stay on PPA.** Increment 3 nominations carry frozen CFBD PPA definitions. Moving any of them to cfbfastR EPA needs a dated amendment and a new ledger look.
+7. **Priority (added by Amendment 1).** Descriptive EPA adoption is the primary initiative. V6 Increment 4 resumes after production verification of the public EPA migration, with offensive success rate still its nominated measurement. Any predictive use of cfbfastR EPA needs a separately approved research amendment.
+8. **Separation from the holdout (added by Amendment 1).** Generating historical and 2026 descriptive EPA stays separate from predictive holdout evaluation. No 2026 forecast residual is inspected to choose an EPA methodology.
 
 **Out of scope.**
 - Production and Preview releases, Neon, R2 Silver writes, `contracts/`, weekly automation and pushes.
 - Any change to `byplay_v1`, `byplay_v2`, `drives_*` or the V5 measurement lineage.
 - Team aggregation and any forecast, rating or ledger look.
+
+The exclusions on team aggregation and releases apply to this contract only. The second contract carries the adoption work in increments 6–10.
 
 **Stop gates.** Stop and return to Sol if any of these occurs:
 - A package license fails verification, local model use is unauthorized or fixture redistribution is prohibited. Verify model artifact rights separately from package licenses.
@@ -114,6 +120,7 @@ Increment 1 is complete as of December 8. The [local input audit](cfbfastr-epa-e
   - pre-play score difference for the possession team
   - the next state, with possession changes and scoring events (touchdown, field goal, safety, turnover, turnover on downs, end of half) handled by explicit rules
 - **Fills.** Inputs that the audit showed were zero-filled are re-read from a nullable source. A state with a missing input is missing, never zero.
+- **Missingness (carried from Increment 1).** Measure PPA missingness among eligible scrimmage plays, not all rows, and record a reason for every missing or invalid EPA state.
 - **Quarantine.** Overtime plays, plays whose order the audit flagged (`play_order.flag_unresolved_plays`) and transitions the rules cannot resolve are quarantined with an explicit reason.
 - **Acceptance.** Synthetic tests cover every transition rule, the end of each half, a non-monotonic running score, a stale period label and a missing clock. A changed input affects only states that depend on it. Compare complete play sequences to the R fixtures from Increment 2. Require EPA within absolute tolerance 1e-5 and identical eligibility and missingness.
 - **Validation.** `uv run pytest tests/test_epa_state.py -q`.
@@ -128,10 +135,11 @@ Increment 1 is complete as of December 8. The [local input audit](cfbfastr-epa-e
   - `epa_missing_reason`, null when EPA is present; otherwise a closed vocabulary (`overtime`, `missing_input:<field>`, `unresolved_transition`, `unresolved_order`, `not_a_play`, `model_ineligible`)
   - `epa_model_version`, formatted `cfbfastr-ep-<cfbfastR version>-<model sha12>`
 - **Rules.** Missing EPA is never zero and never replaced by `ppa`. `byplay_v1`, `byplay_v2` and every other contract stay byte-unchanged.
+- **Interface.** `byplay_epa_v1` is exposed through the enriched play interface for downstream consumers.
 - **Acceptance.** Schema tests check column types, the closed reason vocabulary, the rule that `epa` is null exactly when `epa_missing_reason` is set, and the unchanged hashes of existing contract definitions.
 - **Validation.** `uv run pytest tests/test_epa_fields.py -q`; `make contracts-check`.
 
-### Increment 5: pilot (local lab root only)
+### Increment 5: pilot and aggregation readiness (local lab root only)
 
 - **Components.** New: `scripts/research/cfbfastr_epa_pilot.py`, `tests/test_cfbfastr_epa_pilot.py`. Outputs go under `CFB_LAB_LOCAL_ROOT` as create-once stages with receipts.
 - **Stages.** The pilot runs in three stages, in order, and each must pass before the next:
@@ -144,12 +152,42 @@ Increment 1 is complete as of December 8. The [local input audit](cfbfastr-epa-e
   - Counts of plays with both measures, PPA only, EPA only and neither, each with its reasons.
   - Disagreement (EPA − PPA) by down, distance bucket, field-position bucket, clock bucket and turnover type.
   - The 25 largest disagreements, each traced to its game-state evidence (state before, state after, the play text and the PPA source).
+  - EPA and PPA coverage by situation, team and game.
+  - Where missing EPA concentrates: by team, conference, field position, down and game situation.
+  - The percentage of complete possessions and of complete team-games.
+  - A comparison of two exclusion policies: excluding incomplete possessions versus excluding incomplete team-games.
+  - What each exclusion policy does to team rankings and sample sizes.
+  - A reconciliation of scoring plays, turnovers and possession changes.
+- **Why the coverage reporting.** Increment 1 found no clock on 5,009 of 110,979 eligible 2021 plays (4.5%). Charts average whatever values exist, while possession measurements void a team-game when one eligible value is missing. Replacing PPA with EPA without a deliberate policy could remove a large share of possession statistics. The policy is chosen from this evidence at the decision gate, not assumed.
 - **Acceptance.** All three stage reports exist, identity and PPA are exact, and no write goes outside the lab root. The runner refuses any season other than 2021 and any non-local storage.
 - **Validation.** `uv run pytest tests/test_cfbfastr_epa_pilot.py -q`. A negative test checks that the runner refuses R2 storage.
 
-### Exit gate
+### Decision gate
 
-The owner reviews the three stage reports and records a go or no-go decision here. A go authorizes Sol to write the contract for increments 6–10. A no-go records the reasons and closes the pilot.
+The owner reviews the three stage reports, approves the missing-data policy for aggregation and records a go or no-go decision here. A go is judged on the pilot's quality (parity, identity, coverage and the reconciliations), not on predictive value. A go authorizes Sol to write the second contract, for increments 6–10. A no-go records the reasons and closes the pilot.
+
+## Adoption roadmap (increments 6–10, outline only)
+
+This summarizes the owner's December 8 plan so the second contract starts from it. It is not approved for implementation; authorization comes only from that second contract, after a go at the decision gate.
+
+| Increment | Work |
+|---|---|
+| 6 | Drive and possession EPA components on the existing possession ledger: EPA sum, eligible and valued play counts, missing counts and coverage, EPA per play and per possession, complete and incomplete possession counts. Apply the approved missing-data policy; existing scoring attribution and points per possession stay unchanged. |
+| 7 | Team-game and team-season aggregation (EPA per play and per possession, plus passing, rushing and early-down EPA per play, offense and defense). Register independent EPA definitions in the metric registry and retire the PPA alias for new descriptive datasets. Build cumulative values from pooled numerators and denominators; offense reconciles with opposing defense; future games cannot change earlier weekly snapshots. |
+| 8 | Opponent adjustment reusing `src/cks_picks_cfb/charts/adjusted_epa.py` and the existing iterative adjuster, applied exactly once at the measurement layer, with raw, venue-neutral, adjusted and ranked values kept separately and kept apart from V5 rating inputs. |
+| 9 | After the verified December 13 close: 2026 rebuild from pinned sources and integration into preparation and incremental updates, a versioned serving projection with EPA provenance, a Neon storage estimate before staging and a Preview rehearsal. Any unexpected change to V5 predictions, grades, ratings, results or unrelated measures blocks the release. |
+| 10 | Website migration (teams, matchups, graphs, exports, methodology) with release-aware metric labels so archived PPA releases stay accurately labeled. Validated with fixture tests, real Preview queries, browser tests and `make web-e2e`. Production activation needs separate owner approval, the existing release gates and a verified rollback target. |
+
+**Program completion criteria (as the owner listed them).** The program is complete when:
+- independent EPA is generated automatically from enriched plays
+- drive, game and season measurements reconcile
+- raw and opponent-adjusted EPA are available
+- the entire 2026 public website uses the new descriptive EPA
+- original PPA remains available for lineage and diagnostics
+- accepted V5 forecasts and the official 2026 record are unchanged
+- the production release and rollback path are verified
+
+V6 Increment 4 resumes afterward (decision 7).
 
 ## Validation
 
@@ -161,3 +199,8 @@ The owner reviews the three stage reports and records a go or no-go decision her
 
 - **Resume gate.** Owner approval received. Commit the corrected plan separately before starting the local audit. Unavailable source pins block completion of Increment 1. Record partial findings while access is pending. Increments 2–5 each run in their own implementation session with `.agent/skills/implement-plan/`.
 - **Amendments.** A mechanical amendment may proceed when architecture, interfaces, scope and acceptance stay unchanged. Any stop gate, a change to the model file location or a field-goal model treatment is material and returns to Sol. Record each amendment's reason, previous approach, revised approach and impact here.
+- **Amendment 1 (December 8, 2026, owner).**
+  - **Reason:** the owner redefined the destination. Independent EPA becomes the standard descriptive measurement, replacing PPA in newly published descriptive surfaces, whether or not it improves predictions.
+  - **Previous approach:** a research pilot with an exit gate and an optional second contract for increments 6–10.
+  - **Revised approach:** a pilot toward descriptive adoption. Increment 5 adds coverage, missingness, completeness, exclusion-policy and reconciliation reporting; the exit gate becomes a decision gate that also approves the missing-data policy; decisions 7 (priority) and 8 (holdout separation) are added; increments 6–10 are outlined.
+  - **Impact:** no completed work is repeated; the Increment 2–4 technical design is unchanged apart from the carried missingness item in Increment 3 and the interface note in Increment 4; V6 Increment 4 is deferred until the public EPA migration is verified in production.
