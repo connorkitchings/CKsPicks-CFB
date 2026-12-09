@@ -1,6 +1,6 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1–4 and the Increment 3 follow-up complete; amended for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, for clock recovery and tie resolution, and on 2026-12-09 for the Increment 4 interface, see Amendments 1–5)
+- **Status:** In Progress (approved 2026-12-08; Increments 1–5 and the Increment 3 follow-up complete, awaiting the decision gate; amended for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, for clock recovery and tie resolution, and on 2026-12-09 for the Increment 4 interface and the Increment 5 pilot mechanics, see Amendments 1–6)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
@@ -237,6 +237,27 @@ The follow-up under Amendment 4 is complete as of December 8, with no stop gate.
 - **Acceptance.** All three stage reports exist, identity and PPA are exact, and no write goes outside the lab root. The runner refuses any season other than 2021 and any non-local storage.
 - **Validation.** `uv run pytest tests/test_cfbfastr_epa_pilot.py -q`. A negative test checks that the runner refuses R2 storage.
 
+### Increment 5 results
+
+Run 2026-12-09 from commit `feat(epa): add 2021 epa pilot runner`, clean tree, local lab root only. All three stages passed every hard check (companion keys, identity, exact PPA, R parity); the fixtures rerun returned the existing stage unchanged. Reports are copied byte-identical to [`cfbfastr-epa-evidence/pilot/`](cfbfastr-epa-evidence/pilot/) and verified against the receipt SHAs.
+
+| Stage | Identity | Games | Plays | Passed |
+|---|---|---|---|---|
+| fixtures | `epa-pilot-2021-fixtures-bafc419a710a` | 3 | 485 | yes |
+| week5 | `epa-pilot-2021-week5-5ed2411d7afe` | 61 | 10,415 | yes |
+| regular-season | `epa-pilot-2021-regular-season-e85d3252d4b0` | 849 | 144,296 | yes |
+
+Headline figures, regular season:
+- **Coverage.** Of 105,970 eligible plays, 105,601 have both EPA and PPA, 257 EPA only, 104 PPA only and 8 neither. Missing eligible EPA is 112 plays (0.11%): 103 `missing_input:play_text`, 3 `missing_input:new_yardline`, 6 `not_a_play`.
+- **Completeness.** 99.47% of possessions and 96.76% of team-games are complete.
+- **Exclusion policies** (rank correlation against all-available-plays, over surviving teams): excluding incomplete possessions keeps 105,148 eligible plays, loses no team, rho 0.9958 (227 teams); excluding incomplete team-games keeps 102,077, loses Montana State, 24 teams lose more than 10% of eligible plays, rho 0.9938 (226 teams).
+- **Disagreement (EPA minus PPA).** Mean −0.128, mean absolute 0.430 over 105,601 plays; interceptions −1.50 and fumbles −2.06 on average; the 25 largest are scoring returns and fumbles where PPA and EPA score the after-state differently.
+- **Reconciliation findings.** 130 scoring-flag mismatches (kickoff-return touchdowns and two-point plays counted by v2 only; some penalty-nullified touchdowns and field-goal text by the engine only), 2,171 turnover mismatches (all engine-only), and 18,476 possession-change mismatches (definitions differ by design).
+
+Open finding for the owner: v2 `field_position_bin` is `unknown` on every regular-season eligible play, so the field-position tables carry no information. The report does not fabricate a substitute; fixing it is a v2 enrichment question, not part of this pilot.
+
+The first fixtures receipt (`epa-pilot-2021-fixtures-e30d0de1ca95`) predates a one-line dtype fix in the runner (week 5 failed on nullable integer columns before any week 5 write). It stays in the lab root unreferenced; the stages above chain from the fixed code.
+
 ### Decision gate
 
 The owner reviews the three stage reports, approves the missing-data policy for aggregation and records a go or no-go decision here. A go is judged on the pilot's quality (parity, identity, coverage and the reconciliations), not on predictive value. A go authorizes Sol to write the second contract, for increments 6–10. A no-go records the reasons and closes the pilot.
@@ -316,3 +337,11 @@ V6 Increment 4 resumes afterward (decision 7).
     5. **Clock recovery.** The caller loads the table with `load_recovered_clock` (SHA-256 and row count verified); the builder independently identifies plays needing recovery by `__capture_id` and raises if any remains null.
     6. **Input scope.** Complete v2 game sequences only; pre-filtering to eligible plays would change EPA.
   - **Impact:** architecture and acceptance unchanged; the schema hash of the not-yet-published `byplay_epa_v1` reflects the revised vocabulary.
+- **Amendment 6 (December 9, 2026, owner).**
+  - **Reason:** Increment 5 planning left four mechanics open.
+  - **Revised approach:**
+    1. **Stage 2 week.** 2021 week 5: 61 regular-season games and 10,415 plays, with an existing local R reference.
+    2. **Report copies.** Reports are written in the lab and committed as byte-identical copies under `cfbfastr-epa-evidence/pilot/`, verified against the receipt SHAs.
+    3. **Completeness.** A possession or team-game is complete when every `epa_eligible` play in it has non-null EPA.
+    4. **`score_v2_plays`.** `fields.py` exposes the engine call (join, clock recovery, coverage guards, sequence EPA) separately from `build_byplay_epa`, whose output and schema hash are unchanged. `sequence_epa_trace` adds `ep_after_rule` and `ep_after_next_key` so each top-25 entry traces to the rule that produced its `ep_after`.
+  - **Impact:** architecture, interfaces, scope and acceptance unchanged.
