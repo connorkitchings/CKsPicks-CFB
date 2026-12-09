@@ -295,6 +295,29 @@ Deviations:
 
 Next gate: Increment 8.
 
+## Increment 8 results
+
+Completed 2026-12-09 with no stop gate.
+
+- **Stage:** `epa-adjusted-2021-dcad36ba5be4` (`epa-adjusted.json` SHA-256 `353c36b6f7f50e929d791ac59e1342de4ec375d53edb6d06ea55d1abd3d4951a`), `passed: true`. Predecessor `epa-team-2021-55f6aebb8c57`, receipt SHA-256 `f91c714795b8bb9e5d6d1ba95c3432ebdf45c392fc9a9126fa269430f089f541`, checked against the committed value before any write. A rerun returned the same identity with byte-identical children. Code: `scripts/research/cfbfastr_epa_adjusted.py`, `adjusted_epa_metric` in `src/cks_picks_cfb/charts/adjusted_epa.py`.
+- **Pins verified by SHA-256 before use:** classification `game_population.parquet` (`6ec3c3ec…`), neutral-site stage `simple-benchmarks-neutral-site-773ee2b62d74694a` (`0c926e5f…`), teams `teams_2021.json` (`c7a9c031…`), schedule `feature_frame.parquet` (`7cdfcfeb…`) and the postseason game-ID file (`99f1c2a7…`).
+- **Population:** 849 games joined on `(season, week, game_id)`; 732 included (FBS vs FBS) and 117 excluded (all `fbs_fcs`). Neutral status was `neutral` or `non_neutral` for every game. Home/away identity from classification IDs matched the schedule's ordered names for every game.
+- **Outputs:** 18,200 snapshot rows for as-of weeks 3 to 16, all five metrics. EPA/play and EPA/poss are venue-neutralized and opponent-adjusted through one call of `adjust_team_game_values` per window and metric; pass, rush and early-down stay raw with null adjustment columns.
+- **Cohort size:** 130 teams for every as-of week, role and adjusted metric.
+- **Venue coefficient:** unidentified (0) at as-of week 3, identified from week 4 on for both metrics; the correction is zero while unidentified and opponent adjustment still runs.
+- **Hard checks, all passed:** pins, key sets, neutral status, ordered identity, 732/117 counts, roster membership, raw equals a direct pool of Increment 7 components (1e-9), offense/defense mirror, venue signs, decomposition closure (1e-9) and ranks.
+- **Isolation:** tests show rating-state hashes of the V5 intended update are unchanged by adding or perturbing the new metrics, and the rating path imports neither `charts.adjusted_epa` nor the stage.
+- **Evidence:** [`report.md` and `report.json`](cfbfastr-epa-adoption-evidence/adjusted/), byte-identical to the stage children.
+
+Deviations:
+
+- The neutral-site table has no `week` column, so it joins on `(season, game_id)`; the `(season, week, game_id)` equality is enforced across classification, schedule and Increment 7.
+- The postseason game-ID file is an additional pin, because that is how the regular-season schedule is derived.
+- The raw-equals-direct-pool check is non-trivial only for the two adjusted metrics; the raw-only metrics are built from the same pool.
+- Army–Navy 2021 (401301056) is flagged non-neutral by the provider and kept as recorded.
+
+Next gate: Increment 9.
+
 ## Validation
 
 - **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.
