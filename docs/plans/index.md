@@ -10,7 +10,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
-| [cfbfastR EPA adoption: descriptive contract](2026-12-09/cfbfastr-epa-adoption.md) | Increments 6–10: complete-possession EPA aggregation, opponent adjustment, a frozen `resume_v2` serving set, the 2026 Preview rehearsal and the website migration from PPA. | Approved. Increment 6 done 2026-12-09. Next gate: EPA Increment 7. |
+| [cfbfastR EPA adoption: descriptive contract](2026-12-09/cfbfastr-epa-adoption.md) | Increments 6–10: complete-possession EPA aggregation, opponent adjustment, a frozen `resume_v2` serving set, the 2026 Preview rehearsal and the website migration from PPA. | Approved. Increments 6 and 7 done 2026-12-09. Next gate: EPA Increment 8. |
 | [cfbfastR EPA adoption: pilot contract](2026-12-08/cfbfastr-epa-pilot.md) | Independent per-play EPA alongside PPA, increments 1–5, toward replacing PPA in descriptive analytics (increments 6–10 are in the [descriptive contract](2026-12-09/cfbfastr-epa-adoption.md)). | Implemented locally. December 9 gate approved complete-possession aggregation and drafting the second contract for Increments 6–10. |
 | [Simple benchmarks](2026-12-02/simple-benchmarks.md) | Increment 2 scores-only ridge and Elo reference forecasts. | Implemented. Scored December 3 (ledger looks 3 and 4); reference levels for increment 4. |
 | [Repeatable signals](2026-12-02/repeatable-signals-brief.md) | Increment 3 measurement screening and comparison windows. | Scored December 8 (ledger look 5): offensive success rate nominated for increment 4, four pairs closed, nine deferred, no integrity failure. |

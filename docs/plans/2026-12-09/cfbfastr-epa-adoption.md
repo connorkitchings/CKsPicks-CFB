@@ -270,6 +270,31 @@ Deviations:
 
 Next gate: Increment 7.
 
+## Increment 7 results
+
+Completed 2026-12-09 with no stop gate.
+
+- **Stage:** `epa-team-2021-55f6aebb8c57` (`epa-team.json` SHA-256 `f91c714795b8bb9e5d6d1ba95c3432ebdf45c392fc9a9126fa269430f089f541`), `passed: true`. Predecessor: `epa-possession-2021-2337324d6b32`, receipt SHA-256 `4c3430d2a2b9c5dd32df87e52f496081b8e7f18e4fa75e91868226b33d6f4aa0`, checked against the committed value before any write. A rerun returned the same identity with byte-identical children. Code: `scripts/research/cfbfastr_epa_team.py`, `src/cks_picks_cfb/epa/team_metrics.py`.
+- **Outputs:** 16,980 team-game metric rows (1,698 team-games, two roles, five metrics) and 32,500 season-snapshot rows for as-of weeks 2 to 16, where the last snapshot is the full season.
+- **Hard checks, all passed:**
+  - Per-team-game keys, retained plays, retained EPA sum (tolerance 1e-9), complete possessions and coverage counts equal Increment 6.
+  - Offense season totals are 105,148 retained plays, 18,943 complete possessions, 1,698 team-games and 227 teams.
+  - The offense/defense mirror holds for every metric.
+  - Season pools equal summed game components, and the last snapshot equals the all-games pool.
+  - Every row passes `team_game_epa_problems`.
+- **Null denominators** (team-games with no retained plays in the subset): 2 for `cfbfastr_epa_pass`, 1 for `cfbfastr_epa_rush`, 0 for the others.
+- **Registry and contract:** `cfbfastr_registry_checksum()` is `4079128c8da5f9119bd35f8429ebc9f1b942c077cbb6deb84648d754d7744830`, source `byplay_epa_v1`, and `team_game_epa_v1` SHA-256 is `c2ddf0c371da5954e8b335498b9f1b1fa021220e01c9325b1377dffb24e6f9f8`; both are recorded in the receipt. `registry_checksum()` stays `b14cd9ad64dd702b52fc5d4f2a4219ee374624d9651ae4f7f2c5a457b6dca251` and is pinned by a test. Mapping to the names reserved for serving: `cfbfastr_epa_per_play` to `epa_per_play`, `cfbfastr_epa_per_possession` to `epa_per_possession`, `cfbfastr_epa_pass` to `epa_pass`, `cfbfastr_epa_rush` to `epa_rush`, `cfbfastr_early_down_epa` to `early_down_epa` (`CFBFASTR_SERVING_NAMES`).
+- **Evidence:** [`report.md` and `report.json`](cfbfastr-epa-adoption-evidence/team/), byte-identical to the stage children.
+
+Deviations:
+
+- "Existing hashes stay unchanged" is read as: the new metrics live in a separate tuple `CFBFASTR_METRICS`, not in `METRICS`, so `registry_checksum()` and every manifest bound to it stay frozen. The legacy PPA alias `epa_per_play` is rejected by the new validator.
+- `DatasetSchema` declares only integer, boolean and timestamp columns, so the float columns (`numerator`, `denominator`, `value`) are checked by the validator, not by the schema. The dataset key is `team_game_epa`, version `team_game_epa_v1`.
+- The stage identity hashes the code SHA; the registry checksum and schema SHA are recorded in the receipt metadata, not hashed separately.
+- Leaders and trailers include one-game teams (for example FCS opponents); the report is descriptive and applies no minimum-games filter.
+
+Next gate: Increment 8.
+
 ## Validation
 
 - **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.
