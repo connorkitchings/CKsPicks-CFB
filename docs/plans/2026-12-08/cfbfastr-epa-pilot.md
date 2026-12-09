@@ -1,10 +1,10 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1–3 and the Increment 3 follow-up complete; amended 2026-12-08 for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, and for clock recovery and tie resolution, see Amendments 1–4)
+- **Status:** In Progress (approved 2026-12-08; Increments 1–3 and the Increment 3 follow-up complete; amended for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, for clock recovery and tie resolution, and on 2026-12-09 for the Increment 4 interface, see Amendments 1–5)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
-- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); `session_logs/2026-12-08/07-epa-increment3-recovery.md` (Increment 3 follow-up); later increments log their own sessions
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); `session_logs/2026-12-08/07-epa-increment3-recovery.md` (Increment 3 follow-up); `session_logs/2026-12-09/01-epa-increment4-fields.md` (Increment 4); later increments log their own sessions
 - **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
 
 ## Goal and acceptance
@@ -197,17 +197,17 @@ The follow-up under Amendment 4 is complete as of December 8, with no stop gate.
 
 ### Increment 4: versioned play fields
 
-- **Components.** `src/cks_picks_cfb/data/silver/contracts.py` gains the additive contract `byplay_epa_v1`. New: `src/cks_picks_cfb/epa/fields.py`, `tests/test_epa_fields.py`.
+- **Components.** `src/cks_picks_cfb/data/schema_contracts.py` and `src/cks_picks_cfb/data/silver/contracts.py` gain `byplay_epa` as a new base dataset with the additive contract `byplay_epa_v1`; `src/cks_picks_cfb/data/play_identity.py` lists it as requiring v2 play identity. New: `src/cks_picks_cfb/epa/fields.py`, `tests/test_epa_fields.py`.
 - **Contract.** A companion dataset keyed by `(season, game_id, source_play_id)` from `byplay_v2`, with these columns:
   - `ppa`, copied unchanged
   - `ep_before`, `ep_after`, `epa`
-  - `epa_eligible` (bool)
-  - `epa_missing_reason`, null when EPA is present; otherwise a closed vocabulary (`overtime`, `missing_input:<field>`, `unresolved_transition`, `unresolved_order`, `not_a_play`, `model_ineligible`)
+  - `epa_eligible` (bool): `scrimmage_play_mask(byplay_v2)`, independent of whether EPA is present (a kick may carry EPA with `epa_eligible=False`)
+  - `epa_missing_reason`, null when EPA is present; otherwise the closed vocabulary `overtime`, `not_a_play`, `unresolved_order`, `unresolved_transition` or `missing_input:{clock, play_text, play_type, down, distance, yards_to_goal, yards_gained, offense, score, pos_score_diff_start, new_distance, new_yardline, new_pos_score_diff_start}`
   - `epa_model_version`, formatted `cfbfastr-ep-<cfbfastR version>-<model sha12>`
 - **Rules.** Missing EPA is never zero and never replaced by `ppa`. `byplay_v1`, `byplay_v2` and every other contract stay byte-unchanged.
-- **Interface.** `byplay_epa_v1` is exposed through the enriched play interface for downstream consumers.
+- **Interface.** `attach_epa_fields(byplay_v2, epa_fields)` is the enriched play interface: it keeps every v2 column, value, dtype, index and row order, and adds only the six EPA fields. `build_byplay_epa(v2, plays, ...)` takes complete v2 game sequences (the engine reads neighbouring plays) and requires the caller to load recovery rows with `load_recovered_clock`; it finds the plays needing recovery by comparing Silver `__capture_id` with the season pin's postseason `capture_id`, and raises if any such play still lacks a clock.
 - **Acceptance.** Schema tests check column types, the closed reason vocabulary, the rule that `epa` is null exactly when `epa_missing_reason` is set, and the unchanged hashes of existing contract definitions.
-- **Validation.** `uv run pytest tests/test_epa_fields.py -q`; `make contracts-check`.
+- **Validation.** `uv run pytest tests/test_epa_fields.py -q`; `make contracts-check` (it reads neither registry, so pytest guards the unchanged hashes).
 
 ### Increment 5: pilot and aggregation readiness (local lab root only)
 
@@ -300,3 +300,14 @@ V6 Increment 4 resumes afterward (decision 7).
   - **Components added:** `src/cks_picks_cfb/epa/clock.py` (`apply_recovered_clock`, tests in `tests/test_epa_clock.py`); `scripts/research/epa/recover_postseason_clock.py` with its pin `conf/research/epa/postseason_clock_recovery.json` and evidence `cfbfastr-epa-evidence/clock-recovery.{md,json}`; a local-only `--postseason` mode in the fixture scripts writing a create-once 2021 postseason R reference to `output/epa-r-reference/2021-postseason/`; a committed recovered-clock fixture pair `tests/fixtures/epa/epa_clock_recovered_{input,expected}.csv` for game `401331241`. The four existing fixture CSVs stay byte-identical, and the null-clock fixture remains the missing-clock test case.
   - **Changed quarantine rule:** `unresolved_order` now applies only to tie groups that state-chain evidence cannot resolve to a single order.
   - **Impact:** architecture and acceptance are unchanged. Missing-clock rows shrink to genuine provider gaps; the collision plays are scored in cfbfastR's order.
+- **Amendment 5 (December 9, 2026, owner).**
+  - **Reason:** Increment 4 planning found that the contract's reason vocabulary named a value the code never emits (`model_ineligible`), omitted `missing_input` fields it does emit, did not name the schema registry `schema_for` consults, and left eligibility, clock-recovery ownership and input scope open.
+  - **Previous approach:** the vocabulary above; only `silver/contracts.py` named; "enriched play interface" undefined.
+  - **Revised approach:**
+    1. **Eligibility.** `epa_eligible = scrimmage_play_mask(byplay_v2)` (`keep_overtime=False`), independent of EPA presence.
+    2. **Reason vocabulary.** As emitted by the code: `overtime`, `not_a_play`, `unresolved_order`, `unresolved_transition`, `missing_input:<field>` for the fields listed in Increment 4; `model_ineligible` is dropped. This changes the new schema's hash only; nothing is published yet.
+    3. **Registries.** `byplay_epa` is a new base dataset in both `schema_contracts.py` and `silver/contracts.py`. `make contracts-check` reads neither, so pytest guards the unchanged hashes.
+    4. **Interface.** `attach_epa_fields` as described in Increment 4.
+    5. **Clock recovery.** The caller loads the table with `load_recovered_clock` (SHA-256 and row count verified); the builder independently identifies plays needing recovery by `__capture_id` and raises if any remains null.
+    6. **Input scope.** Complete v2 game sequences only; pre-filtering to eligible plays would change EPA.
+  - **Impact:** architecture and acceptance unchanged; the schema hash of the not-yet-published `byplay_epa_v1` reflects the revised vocabulary.
