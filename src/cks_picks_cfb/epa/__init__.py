@@ -20,7 +20,7 @@ from cks_picks_cfb.epa.model import (
     MissingStateError,
     ModelChecksumError,
 )
-from cks_picks_cfb.epa.sequence import sequence_epa
+from cks_picks_cfb.epa.sequence import sequence_epa, sequence_epa_trace
 
 __all__ = [
     "CLASS_COLUMNS",
@@ -33,5 +33,6 @@ __all__ = [
     "attach_epa_fields",
     "build_byplay_epa",
     "sequence_epa",
+    "sequence_epa_trace",
     "validate_byplay_epa",
 ]

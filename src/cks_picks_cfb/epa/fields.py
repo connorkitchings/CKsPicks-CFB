@@ -23,7 +23,12 @@ from cks_picks_cfb.data.schema_contracts import (
 )
 from cks_picks_cfb.epa.clock import CLOCK, CLOCK_PIN_PATH, apply_recovered_clock
 from cks_picks_cfb.epa.model import EPModel, FGModel
-from cks_picks_cfb.epa.sequence import sequence_epa
+from cks_picks_cfb.epa.sequence import (
+    AFTER_STATE,
+    BEFORE_STATE,
+    FLAG_COLUMNS,
+    sequence_epa_trace,
+)
 from cks_picks_cfb.epa.state import build_states
 
 __all__ = [
@@ -31,6 +36,8 @@ __all__ = [
     "EPA_MISSING_REASONS",
     "attach_epa_fields",
     "build_byplay_epa",
+    "companion_from_scored",
+    "score_v2_plays",
     "validate_byplay_epa",
 ]
 
@@ -44,6 +51,7 @@ EPA_FIELDS = [
     "epa_model_version",
 ]
 _FLOATS = ("ppa", "ep_before", "ep_after", "epa")
+_ENGINE_STATE = ("period", "play_type", "play_text", *BEFORE_STATE, *AFTER_STATE)
 _VERSION = r"cfbfastr-ep-\d+\.\d+\.\d+-[0-9a-f]{12}"
 
 
@@ -80,16 +88,16 @@ def build_byplay_epa(
     pin, ``plays`` must carry ``__capture_id`` and ``recovered_clock`` (from
     ``load_recovered_clock``) must restore every clock of that capture; otherwise this raises.
     """
-    require_v2_byplay(v2, consumer="build_byplay_epa")
-    if (v2["season"] != season).any():
-        raise ValueError(f"v2 holds rows outside season {season}")
-    joined = _join_plays(v2, plays)
-    joined = _with_recovered_clock(joined, season, recovered_clock)
+    scored = score_v2_plays(
+        v2, plays, season=season, ep=ep, fg=fg, recovered_clock=recovered_clock
+    )
+    return companion_from_scored(v2, scored, ep)
 
-    scored = sequence_epa(build_states(joined, season), ep, fg, season)
-    if len(scored) != len(v2):
-        raise ValueError(f"{len(scored)} play states for {len(v2)} v2 plays")
-    scored = scored.assign(game_id=scored["game_id"].astype("int64"), season=season)
+
+def companion_from_scored(
+    v2: pd.DataFrame, scored: pd.DataFrame, ep: EPModel
+) -> pd.DataFrame:
+    """``byplay_epa_v1`` rows from ``score_v2_plays`` output for the same ``v2`` rows."""
     out = v2[KEYS].merge(scored, on=KEYS, how="left", validate="one_to_one")
     result = pd.DataFrame(
         {
@@ -110,6 +118,42 @@ def build_byplay_epa(
     )
     validate_byplay_epa(result)
     return result
+
+
+def score_v2_plays(
+    v2: pd.DataFrame,
+    plays: pd.DataFrame,
+    *,
+    season: int,
+    ep: EPModel,
+    fg: FGModel,
+    recovered_clock: pd.DataFrame | None,
+) -> pd.DataFrame:
+    """Engine output for one season of ``byplay_v2``, keyed by ``KEYS``.
+
+    Runs the ``plays`` join, clock recovery and coverage guards, then ``build_states`` and
+    ``sequence_epa_trace``. Besides the sequence columns it returns the engine flags
+    (``scoring_play``, ``turnover``, ``turnover_vec``, ``downs_turnover``,
+    ``change_of_pos_team``, ``end_of_half``, ``kickoff_safety``), the normalized before and
+    after state (``TimeSecsRem``, ``down``, ``distance``, ``yards_to_goal``,
+    ``pos_score_diff_start`` and their ``new_*`` counterparts), ``period``, ``play_type``,
+    ``play_text`` and the trace columns ``ep_after_rule`` and ``ep_after_next_key``.
+    Inputs are as for ``build_byplay_epa``.
+    """
+    require_v2_byplay(v2, consumer="score_v2_plays")
+    if (v2["season"] != season).any():
+        raise ValueError(f"v2 holds rows outside season {season}")
+    joined = _join_plays(v2, plays)
+    joined = _with_recovered_clock(joined, season, recovered_clock)
+
+    states = build_states(joined, season)
+    scored = sequence_epa_trace(states, ep, fg, season)
+    if len(scored) != len(v2):
+        raise ValueError(f"{len(scored)} play states for {len(v2)} v2 plays")
+    extra = states[[*FLAG_COLUMNS, *_ENGINE_STATE]]
+    return scored.join(extra).assign(
+        game_id=scored["game_id"].astype("int64"), season=season
+    )
 
 
 def attach_epa_fields(

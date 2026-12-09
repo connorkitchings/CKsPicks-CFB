@@ -196,6 +196,10 @@ def kickoff_touchback_yards_to_goal(season: int) -> int:
     return 75 if season >= 2012 else 80
 
 
+TRACE_COLUMNS = ("ep_after_rule", "ep_after_next_key")
+NEXT_PLAY_RULES = ("downs_turnover_next_play", "turnover_next_play")
+
+
 def sequence_epa(
     states: pd.DataFrame, ep: EPModel, fg: FGModel, season: int
 ) -> pd.DataFrame:
@@ -203,6 +207,28 @@ def sequence_epa(
 
     See the module docstring for the required columns and missing-data rules.
     """
+    return _sequence_epa(states, ep, fg, season).loc[:, list(OUTPUT_COLUMNS)]
+
+
+def sequence_epa_trace(
+    states: pd.DataFrame, ep: EPModel, fg: FGModel, season: int
+) -> pd.DataFrame:
+    """``sequence_epa`` plus the rule behind each ``ep_after``.
+
+    ``ep_after_rule`` is the last rule applied to the row's ``ep_after`` (null when
+    ``ep_after`` is null): ``model_after_state``, ``model_after_state_sign_flipped``,
+    ``fixed_offense_score`` (7), ``fixed_defense_score`` (-7), ``fixed_safety`` (-2),
+    ``fixed_field_goal_good`` (3), ``downs_turnover_next_play`` and
+    ``turnover_next_play`` (minus the next play's ``ep_before``), ``text_safety`` and
+    ``kickoff_safety`` (-2), ``half_end`` (0). ``ep_after_next_key`` is the next play's
+    ``source_play_id``, set only for the two ``*_next_play`` rules.
+    """
+    return _sequence_epa(states, ep, fg, season)
+
+
+def _sequence_epa(
+    states: pd.DataFrame, ep: EPModel, fg: FGModel, season: int
+) -> pd.DataFrame:
     frame = _validated(states)
     period = frame["period"]
     down = frame["down"]
@@ -241,19 +267,27 @@ def sequence_epa(
     )["ep"]
     ep_before[in_engine & (play_type == "Defensive 2pt Conversion")] = 0.0
 
-    ep_after = _ep_after(frame, ep, in_engine, kickoff)
+    ep_after, rule = _ep_after(frame, ep, in_engine, kickoff)
     lead_ep_before = _lead_within_game(frame, ep_before, in_engine)
+    next_key = _lead_within_game(frame, frame["source_play_id"], in_engine)
     play_text = frame["play_text"].fillna("")
-    ep_after = ep_after.mask(frame["downs_turnover"] == 1, -lead_ep_before)
-    ep_after = ep_after.mask(
+    ep_after, rule = _set(
+        ep_after, rule, frame["downs_turnover"] == 1, -lead_ep_before,
+        "downs_turnover_next_play",
+    )  # fmt: skip
+    ep_after, rule = _set(
+        ep_after, rule,
         play_type.isin(TEXT_SAFETY)
         & play_text.str.contains("safety", case=False, regex=False),
-        -2.0,
+        -2.0, "text_safety",
+    )  # fmt: skip
+    ep_after, rule = _set(
+        ep_after, rule, frame["kickoff_safety"] == 1, -2.0, "kickoff_safety"
     )
-    ep_after = ep_after.mask(frame["kickoff_safety"] == 1, -2.0)
-    ep_after = ep_after.mask(
-        (frame["turnover_vec"] == 1) & ep_after.isna(), -lead_ep_before
-    )
+    ep_after, rule = _set(
+        ep_after, rule, (frame["turnover_vec"] == 1) & ep_after.isna(),
+        -lead_ep_before, "turnover_next_play",
+    )  # fmt: skip
 
     # The half ends after a non-scoring play: the possession is worth nothing.
     half_over = (
@@ -261,7 +295,9 @@ def sequence_epa(
         & (frame["end_of_half"] == 1)
         & ~play_type.isin(OFFENSE_SCORE | DEFENSE_SCORE)
     )
-    ep_after = ep_after.mask(half_over, 0.0)
+    ep_after, rule = _set(ep_after, rule, half_over, 0.0, "half_end")
+    rule = rule.where(ep_after.notna(), None)
+    next_key = next_key.astype(object).where(rule.isin(NEXT_PLAY_RULES), None)
     epa = (ep_after - ep_before).mask(half_over, -ep_before)
 
     after_reason = _state_reason(frame, AFTER_STATE, "new_down").fillna(
@@ -279,8 +315,10 @@ def sequence_epa(
         ep_after=ep_after,
         epa=epa,
         epa_missing_reason=reason,
+        ep_after_rule=rule,
+        ep_after_next_key=next_key,
     )
-    return out.set_index(states.index)[list(OUTPUT_COLUMNS)]
+    return out.set_index(states.index)[[*OUTPUT_COLUMNS, *TRACE_COLUMNS]]
 
 
 def _validated(states: pd.DataFrame) -> pd.DataFrame:
@@ -360,9 +398,16 @@ def _fg_mixture(ep: EPModel, kicks: pd.DataFrame, make_prob: pd.Series) -> np.nd
     )
 
 
+def _set(
+    ep_after: pd.Series, rule: pd.Series, rows: pd.Series, value, name: str
+) -> tuple[pd.Series, pd.Series]:
+    """Apply one mask to ``ep_after`` and record its rule where it applied."""
+    return ep_after.mask(rows, value), rule.mask(rows, name)
+
+
 def _ep_after(
     frame: pd.DataFrame, ep: EPModel, in_engine: pd.Series, kickoff: pd.Series
-) -> pd.Series:
+) -> tuple[pd.Series, pd.Series]:
     """EP after the play from the next state, with cfbfastR's sign and scoring rules.
 
     Only rows with ``new_down > 0`` get a value, as in ``.pbp_create_epa()``;
@@ -383,6 +428,8 @@ def _ep_after(
     ep_after[scored] = _predict(
         ep, after, "new_TimeSecsRem", "new_pos_score_diff_start"
     )["ep"]
+    rule = pd.Series(None, index=frame.index, dtype=object)
+    rule[scored] = "model_after_state"
 
     # The next state belongs to the other team. Applied in R's order: a punt
     # flagged as a turnover is flipped twice.
@@ -395,17 +442,20 @@ def _ep_after(
         & ~play_type.isin(KICKOFF_TEAM_RECOVERY),
     ]
     for flip in flips:
-        ep_after = ep_after.mask(after_rows & flip, -ep_after)
+        ep_after, rule = _set(
+            ep_after, rule, after_rows & flip, -ep_after,
+            "model_after_state_sign_flipped",
+        )  # fmt: skip
 
     fixed = [
-        (play_type.isin(OFFENSE_SCORE), 7.0),
-        (play_type.isin(DEFENSE_SCORE), -7.0),
-        (play_type.isin(SAFETY_EP_AFTER), -2.0),
-        (play_type == "Field Goal Good", 3.0),
+        (play_type.isin(OFFENSE_SCORE), 7.0, "fixed_offense_score"),
+        (play_type.isin(DEFENSE_SCORE), -7.0, "fixed_defense_score"),
+        (play_type.isin(SAFETY_EP_AFTER), -2.0, "fixed_safety"),
+        (play_type == "Field Goal Good", 3.0, "fixed_field_goal_good"),
     ]
-    for rows, value in fixed:
-        ep_after = ep_after.mask(after_rows & rows, value)
-    return ep_after
+    for rows, value, name in fixed:
+        ep_after, rule = _set(ep_after, rule, after_rows & rows, value, name)
+    return ep_after, rule
 
 
 def _lead_within_game(

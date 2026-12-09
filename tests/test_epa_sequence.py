@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cks_picks_cfb.epa import EPModel, FGModel, sequence_epa
+from cks_picks_cfb.epa import EPModel, FGModel, sequence_epa, sequence_epa_trace
 from cks_picks_cfb.epa.model import REPO_ROOT
 from cks_picks_cfb.epa.sequence import (
     FG_ATTEMPT_SECONDS,
@@ -438,3 +438,70 @@ def test_end_to_end_matches_cfbfastr_on_2021_postseason(
     assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"
     assert (joined["epa_missing_reason"] != "missing_input:clock").all()
     assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()
+
+
+# sequence_epa_trace: the rule behind each ep_after.
+
+FIXED_RULE_VALUE = {
+    "fixed_offense_score": 7.0,
+    "fixed_defense_score": -7.0,
+    "fixed_safety": -2.0,
+    "fixed_field_goal_good": 3.0,
+    "text_safety": -2.0,
+    "kickoff_safety": -2.0,
+    "half_end": 0.0,
+}
+NEXT_PLAY_RULES = {"downs_turnover_next_play", "turnover_next_play"}
+
+
+def _trace_states(stem: str) -> pd.DataFrame:
+    raw = pd.read_csv(
+        FIXTURES / f"{stem}_input.csv",
+        dtype=_RAW_DTYPES,
+        keep_default_na=False,
+        na_values=[""],
+    )
+    return build_states(raw, SEASON)
+
+
+@pytest.fixture(scope="module", params=["epa_sequences", "epa_clock_recovered"])
+def traced(request, ep: EPModel, fg: FGModel) -> tuple[pd.DataFrame, pd.DataFrame]:
+    states = _trace_states(request.param)
+    return sequence_epa(states, ep, fg, SEASON), sequence_epa_trace(
+        states, ep, fg, SEASON
+    )
+
+
+def test_trace_equals_sequence_epa_on_shared_columns(traced) -> None:
+    plain, trace = traced
+    pd.testing.assert_frame_equal(trace[list(plain.columns)], plain)
+    assert list(trace.columns[-2:]) == ["ep_after_rule", "ep_after_next_key"]
+
+
+def test_trace_rule_is_null_exactly_when_ep_after_is_null(traced) -> None:
+    _, trace = traced
+    assert trace["ep_after_rule"].isna().eq(trace["ep_after"].isna()).all()
+    assert trace["ep_after_rule"].notna().any()
+
+
+def test_trace_rule_values_match_what_the_rule_implies(traced) -> None:
+    _, trace = traced
+    for rule, value in FIXED_RULE_VALUE.items():
+        rows = trace[trace["ep_after_rule"] == rule]
+        assert (rows["ep_after"] == value).all(), rule
+    by_key = trace.set_index(KEYS)["ep_before"]
+    nxt = trace[trace["ep_after_rule"].isin(NEXT_PLAY_RULES)]
+    assert not nxt.empty
+    for row in nxt.itertuples():
+        expected = -by_key[(row.game_id, row.ep_after_next_key)]
+        assert row.ep_after == pytest.approx(expected)
+
+
+def test_trace_next_key_is_set_exactly_for_next_play_rules(traced) -> None:
+    _, trace = traced
+    assert (
+        trace["ep_after_next_key"]
+        .notna()
+        .eq(trace["ep_after_rule"].isin(NEXT_PLAY_RULES))
+        .all()
+    )
