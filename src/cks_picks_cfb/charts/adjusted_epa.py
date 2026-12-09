@@ -261,3 +261,101 @@ def build_team_adjusted_epa(
     for as_of_week in range(FIRST_ADJUSTED_WEEK, active_week + 1):
         rows += adjusted_epa_window(frame, roster, season=season, as_of_week=as_of_week)
     return rows
+
+
+CFBFASTR_METRICS = ("cfbfastr_epa_per_play", "cfbfastr_epa_per_possession")
+_METRIC_COLUMNS = frozenset(
+    {
+        "season",
+        "game_id",
+        "week",
+        "team",
+        "opponent",
+        "role",
+        "site",
+        "metric",
+        "numerator",
+        "denominator",
+    }
+)
+
+
+def adjusted_epa_metric(
+    rows: pd.DataFrame | Sequence[Mapping[str, Any]],
+    *,
+    metric: str,
+    season: int,
+    active_week: int,
+) -> list[dict[str, Any]]:
+    """Venue-neutral, opponent-adjusted rows of one cfbfastR metric per ``as_of_week``.
+
+    ``rows`` are team-game rows of a single metric (numerator over denominator, per
+    role). Each window (weeks ``< as_of_week``, from week 3 through ``active_week``)
+    is adjusted by one ``adjust_team_game_values`` call; ranks and ``cohort_size``
+    cover the teams with positive exposure in the window.
+    """
+    if metric not in CFBFASTR_METRICS:
+        raise ValueError(f"unsupported metric: {metric}")
+    frame = pd.DataFrame(rows)
+    missing = _METRIC_COLUMNS - set(frame.columns)
+    if missing:
+        raise ValueError(f"missing columns: {sorted(missing)}")
+    if (frame["season"] != season).any():
+        raise ValueError(f"rows outside season {season}")
+    if (frame["metric"] != metric).any():
+        raise ValueError(f"rows of a metric other than {metric}")
+    key = ["season", "game_id", "team", "role", "metric"]
+    if frame.duplicated(key).any():
+        raise ValueError("duplicate (season, game_id, team, role, metric) rows")
+
+    output: list[dict[str, Any]] = []
+    for as_of_week in range(FIRST_ADJUSTED_WEEK, active_week + 1):
+        window = _window_rows(frame, as_of_week)
+        window = window[window["denominator"] > 0]
+        observations = [
+            TeamGameValue(
+                row.team,
+                row.opponent,
+                row.site,
+                row.role,
+                float(row.numerator),
+                float(row.denominator),
+            )
+            for row in window.itertuples(index=False)
+        ]
+        if not observations:
+            continue
+        fit, values = adjust_team_game_values(observations, measurement=metric)
+        pooled = window.groupby(["team", "role"])[["numerator", "denominator"]].sum()
+        ranks: dict[str, pd.Series] = {}
+        for role, ascending in (("offense", False), ("defense", True)):
+            adjusted = pd.Series(
+                {team: v.adjusted for (team, r), v in values.items() if r == role}
+            )
+            ranks[role] = adjusted.rank(method="min", ascending=ascending)
+        for (team, role), value in sorted(
+            values.items(), key=lambda item: (item[0][1], item[0][0])
+        ):
+            output.append(
+                {
+                    "season": season,
+                    "as_of_week": as_of_week,
+                    "team": team,
+                    "role": role,
+                    "metric": metric,
+                    "numerator": float(pooled.loc[(team, role), "numerator"]),
+                    "denominator": float(pooled.loc[(team, role), "denominator"]),
+                    "games": value.games,
+                    "raw": value.raw,
+                    "venue_correction": value.raw - value.neutral,
+                    "neutral": value.neutral,
+                    "opponent_adjustment": value.neutral - value.adjusted,
+                    "adjusted": value.adjusted,
+                    "adjusted_rank": int(ranks[role][team]),
+                    "cohort_size": len(ranks[role]),
+                    "venue_coefficient": fit.coefficient,
+                    "venue_identified": fit.identified,
+                    "adjustment_method": ADJUSTMENT_METHOD,
+                }
+            )
+    return output
