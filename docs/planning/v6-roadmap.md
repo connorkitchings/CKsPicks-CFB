@@ -19,14 +19,14 @@ On December 8 the owner made independent cfbfastR EPA the standard descriptive m
 2. EPA Increment 2: model pinning and Python adapter (complete)
 3. EPA Increment 3: state normalization (complete)
 4. EPA Increment 4: per-play EPA fields (done December 9)
-5. EPA Increment 5 and the [decision gate](../plans/2026-12-08/cfbfastr-epa-pilot.md#decision-gate) completed December 9. Draft the contract for Increments 6–10 using the approved complete-possession policy.
+5. EPA Increment 5 and the [decision gate](../plans/2026-12-08/cfbfastr-epa-pilot.md#decision-gate) completed December 9. The [contract for Increments 6–10](../plans/2026-12-09/cfbfastr-epa-adoption.md) is approved (December 9); next is EPA Increment 6, possession EPA components.
 6. EPA Increment 6: drive and possession aggregation
 7. EPA Increment 7: team-game and team-season aggregation
 8. EPA Increment 8: opponent adjustment
 9. EPA Increment 9: full 2026 pipeline and Preview rehearsal, after the December 13 close
 10. EPA Increment 10: public website migration, then **production verification**, after which V6 Increment 4 resumes
 
-Increments 1–5 are approved under the [pilot contract](../plans/2026-12-08/cfbfastr-epa-pilot.md); increments 6–10 need a second contract after the coverage decision. Any predictive use of cfbfastR EPA needs a separately approved research amendment.
+Increments 1–5 are approved under the [pilot contract](../plans/2026-12-08/cfbfastr-epa-pilot.md); increments 6–10 are approved under the [descriptive adoption contract](../plans/2026-12-09/cfbfastr-epa-adoption.md). Any predictive use of cfbfastR EPA needs a separately approved research amendment.
 
 ## What we know
 

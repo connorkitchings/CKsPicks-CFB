@@ -1,0 +1,263 @@
+# cfbfastR EPA adoption: descriptive aggregation, serving and migration (EPA increments 6–10)
+
+- **Status:** Approved. Next gate: EPA Increment 6.
+- **Created:** 2026-12-09
+- **Planner:** Sol
+- **Approval source:** Owner, 2026-12-09, acceptance of revision 2 of this plan
+- **Predecessor:** [pilot contract](../2026-12-08/cfbfastr-epa-pilot.md) (Increments 1–5 and the [decision gate](../2026-12-08/cfbfastr-epa-pilot.md#decision-gate), commit `0a070375`)
+- **Implementation log:** `session_logs/2026-12-09/04-epa-adoption-plan.md` (this plan); one log per increment
+- **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed before the verified December 13 final close and the owner's push instruction.
+
+## Goal and acceptance
+
+**Problem.** The pilot proved a pure-Python cfbfastR EPA per play (`byplay_epa_v1`) and approved the complete-possession policy: a possession's plays count only when every eligible play in it has a value. Nothing yet turns those play values into possession, team-game or team-season measures, adjusts them for opponent and venue, or serves them. The website and releases still show CFBD PPA.
+
+**Outcome.** Descriptive EPA replaces PPA in newly published surfaces through a new frozen projection set. PPA stays in the lake for lineage, and older releases keep PPA labels.
+
+**Owner choices.**
+- **Serving:** a new frozen projection set in which EPA replaces PPA.
+- **Seasons:** 2021 in the lab for Increments 6–8; the 2026 rebuild for serving.
+- **Labels:** "EPA/play" and "EPA/poss".
+- **Approved policy:** complete possessions. Carried forward from the decision gate: offense-relative field-position validation, and keyed scoring, fumble and possession reconciliation against the possession ledger.
+
+**Acceptance (all required).** The program completion criteria from the [pilot roadmap](../2026-12-08/cfbfastr-epa-pilot.md#adoption-roadmap-increments-610-outline-only), plus:
+1. Possession, team-game and team-season EPA under the approved policy, with eligible, valued and retained play counts and complete, incomplete and zero-eligible possession counts.
+2. A validated offense-relative field-position bin.
+3. Keyed reconciliation fixtures pass.
+4. Raw, venue-neutral, adjusted and ranked EPA/play and EPA/poss.
+5. A post-close Preview rehearsal of an EPA candidate that changes no V5 prediction, grade, rating, result or unrelated measure.
+6. A website migration with release-aware labels.
+7. Production activation only on a separate owner approval, with a verified rollback target.
+
+## Scope and constraints
+
+**Out of scope.**
+- Seasons other than 2021 (lab) and 2026 (serving).
+- Postseason, which is not in the release universe. An absent postseason capture is expected.
+- Predictive use of EPA.
+- Changes to `byplay_v1`, `byplay_v2` enrichment, V5 lineage, ratings and forecasts.
+- Pushes before the verified December 13 close and the owner's push instruction.
+
+**Timing.**
+- Increments 6–8: local code plus lab-root runs (create-once, receipts, R2 refusal, as in Increment 5).
+- Increments 9–10: code may land before the close. Migration, lake writes, staging and activation happen only after the verified December 13 close.
+
+**Stop gates (return to Sol).**
+- The pilot's complete-possession figures do not reproduce.
+- Any companion play maps to zero or several possessions.
+- Field-position boundary or direction fixtures fail (splits are withheld).
+- A reconciliation fixture's owner, category or contribution is wrong.
+- 2026 R parity fails.
+- An in-scope 2026 capture has all-null clocks without a recovery pin.
+- An unexplained `byplay_v1`/`byplay_v2` identity difference in 2026.
+- Any unexpected-field difference in the parity proof.
+- The storage threshold is exceeded.
+- The new reader fails to serve the active PPA release or the rollback target.
+
+## Ordered changes
+
+### Increment 6: possession EPA components (lab, 2021)
+
+New `src/cks_picks_cfb/epa/aggregate.py`.
+
+**Population and join**
+- The game population is exactly the pilot regular-season receipt's game list (`epa-pilot-2021-regular-season-e85d3252d4b0`, 849 games). The new stage's identity binds to that receipt.
+- Run `build_possession_ledger(byplay_v2_subset, population, play_identity="byplay_v2")`.
+- Expand each possession's `source_play_ids` JSON list. Entries are `season:game_id:source_play_id` strings (`possession_measurements.py:96`, `:342`). Parse them into keys.
+- Every one of the 144,296 companion rows must map to exactly one possession. Zero or duplicate mappings are a stop gate.
+
+**Possession components**
+- Eligibility is the companion's `epa_eligible` (`scrimmage_play_mask`, the basis of the pilot evidence and of the current descriptive stats). The ledger's `play_filters.eligible_play` decides nothing here.
+- Per possession: `epa_sum`, `eligible_plays`, `valued_plays`, `missing_plays`, and `status ∈ {complete, incomplete, zero_eligible}`.
+- Each play also carries an explicit `retained` flag (eligible and its possession complete) and a `contribution` (its EPA if retained, else 0).
+- **Attribution and inclusion are separate.** The possession owner is the ledger possession's offense. Inclusion is the `retained` flag. A kick-return TD has a valid owner and non-null EPA, yet contributes 0 retained plays and 0 EPA.
+
+**Team-game components**
+- Offense rows sum retained contributions over the team's possessions. Defense rows mirror the opponent's offense over the same retained plays.
+- Counts carried: eligible, valued and retained plays; complete, incomplete and zero-eligible possessions.
+- Points per possession and scoring attribution are untouched: `build_measurements` outputs must be byte-identical (test).
+
+**Field position (source of truth: Silver `plays.yards_to_goal` by provider play ID)**
+- New `epa_field_position_bin`, computed from Silver `yards_to_goal`, joined on `(season, game_id, source_play_id)`. Never from enrichment output, which zero-fills missing values (`enrichment.py:335`).
+- Bins, offense-relative:
+
+  | `yards_to_goal` | Bin |
+  |---|---|
+  | 1–20 | opponent red zone (matches v2 `red_zone`, `yards_to_goal <= 20`, `enrichment.py:483`) |
+  | 21–49 | opponent territory |
+  | 50–79 | own territory (midfield, 50, counts as own territory) |
+  | 80–99 | own deep |
+  | 0, 100, <0, >100, non-integer | `invalid` |
+  | null | `unknown` |
+
+  `invalid` and `unknown` are reported separately and never imputed.
+- v2 `field_position_bin` is left as is and recorded as a known issue.
+- **Gating tests:**
+  - boundary fixtures at 1, 20, 21, 49, 50, 79, 80 and 99, plus 0, 100, −1, 101, 50.5 and null
+  - red-zone concordance with v2 `red_zone` on rows with valid Silver `yards_to_goal`
+  - committed direction fixtures: real 2021 plays whose text names a yard line on the offense's own side and on the opponent's side, asserting the bin
+- **Diagnostic only, not gated:** mean `ep_before` by bin, because down, distance and time also move EP.
+- The pilot's coverage comparison is repeated by the new bin.
+
+**Keyed reconciliation fixtures** (`tests/fixtures/epa/aggregation/`, real 2021 plays)
+- Cases: pick-six, fumble-return TD, kick-return TD, punt-return TD, blocked kick, safety; own and opponent fumble recovery, interception without a score, turnover on downs, punt; an offensive TD whose play type contains "Fumble".
+- Each fixture asserts: the possession owner (possession ID and offense), the ledger scoring category, `epa_eligible`, `retained`, and the exact contribution to the team-game retained play count and EPA sum.
+- Plus offense/defense mirror sums, and categorized engine-versus-v2 flag differences.
+
+**Lab stage** `epa-possession-2021-<sha12>` must reproduce the pilot exactly: 100 incomplete possessions, 105,148 retained plays, 1,698 team-games, 227 teams.
+
+### Increment 7: team-game and team-season aggregation (lab, 2021)
+
+**Metrics and denominators** (one definition each):
+
+| Metric | Numerator | Denominator |
+|---|---|---|
+| `epa_per_play` | retained EPA sum | retained plays |
+| `epa_per_possession` | retained EPA sum | retained complete possessions |
+| `epa_pass`, `epa_rush`, `early_down_epa` | retained EPA sum of the subset | retained plays of the subset |
+
+- Subsets use the `data/team_stats.py` `_role_rows` definitions (dropback; rush and not dropback; down 1–2), restricted to retained plays.
+- A zero denominator gives null.
+
+**Registry and contracts**
+- Additive `cfbfastr_*` ids in `metrics/registry.py`, with source `byplay_epa_v1`. The PPA alias `epa_per_play` stays for frozen research and is unused by new datasets.
+- New contract `team_game_epa_v1`. Existing hashes stay unchanged.
+
+**Cumulative snapshots** pool numerators and denominators over `week < as_of_week`. Tests:
+- appending future games leaves earlier snapshots byte-identical
+- defense allowed equals the opposing offense on the same retained plays
+- season pools equal the summed game components
+
+Lab stage for 2021.
+
+### Increment 8: opponent adjustment (lab, 2021)
+
+- **One path:** a new `adjusted_epa_metric(rows, *, metric, season, active_week)` generalizes `build_team_adjusted_epa`. It builds `TeamGameValue` observations from the metric's numerator and denominator and calls `adjust_team_game_values` (`charts/adjusted_epa.py:132`) exactly once per window.
+  - That function fits venue by WLS, then calls `adjust_possession_history` once.
+  - Nothing calls `adjust_possession_history` directly for EPA.
+- **Adjusted metrics:** `epa_per_play` (denominator: retained plays) and `epa_per_possession` (denominator: retained complete possessions). These are the two adjusted measures served today.
+- **Raw only:** `epa_pass`, `epa_rush` and `early_down_epa`, as today.
+- **Output columns** per (as_of_week ≥ 3, team, role, metric): raw, venue_correction, neutral, opponent_adjustment, adjusted, adjusted_rank, cohort_size, venue_coefficient, venue_identified, adjustment_method.
+- **Tests:**
+  - a spy proves exactly one `adjust_possession_history` call per (window, metric)
+  - venue is applied to both metrics
+  - defense allowed mirrors the opposing offense's retained plays
+  - defense ranks lower-is-better and offense higher-is-better
+  - the raw → adjusted decomposition closes to 1e-9
+  - V5 `IntendedUpdate` inputs are digest-identical
+
+Lab stage for 2021.
+
+### Increment 9: serving contract, 2026 EPA candidate and Preview rehearsal
+
+**Frozen serving contract**
+- **New sets** in `contracts/projection_sets.json` (and its web copy):
+  - chart set `charts_v3`
+  - projection set `resume_v2` = `resume_v1` tables − `team_adjusted_epa` + `team_game_epa` + `team_epa_snapshots`, with `chart_set: charts_v3`
+  - `staging_set` becomes `resume_v2`
+  - `resume_v1` and earlier sets are unchanged
+- **New tables** (live tables plus `season_release_*` copies, immutable trigger and grants, as in migrations 0026 and 0027):
+  - `team_game_epa`, keyed `(season, game_id, team)`. Columns: week, opponent, site, and `off_`/`def_` × {retained_plays, epa_sum, pass_retained_plays, pass_epa_sum, rush_retained_plays, rush_epa_sum, early_retained_plays, early_epa_sum, eligible_plays, valued_plays, complete_possessions, incomplete_possessions, zero_eligible_possessions}.
+  - `team_epa_snapshots`, keyed `(season, as_of_week, team, role, metric)` with metric ∈ {epa_per_play, epa_per_possession, epa_pass, epa_rush, early_down_epa}. Columns: numerator, denominator, raw, plus the Increment 8 adjustment columns (null for raw-only metrics and before week 3), and coverage counts (games, eligible_plays, retained_plays, complete, incomplete and zero-eligible possessions).
+- **PPA rows not written under `resume_v2`:**
+  - `team_season_stats` metrics `ppa_per_play`, `epa_pass`, `epa_rush`, `early_down_epa`
+  - `team_game_measurements` `eligible_epa`, `epa_per_possession`
+  - `team_possession_stats` `epa_per_play`, `epa_per_possession`
+  - `team_possession_adjusted` `epa_per_possession`
+  - `team_game_stats` `off_/def_epa_n/_sum`, written NULL
+- **Migration 0030:** creates the two table pairs and drops NOT NULL on those four `team_game_stats` columns in the live and release tables. It adds no CHECK changes, because the EPA ids live only in the new tables.
+- The matchup publication gate at `matchup_publish.py:596` switches its per-team game count from `epa_per_play` rows to `ppp` rows.
+- **Set-aware validation:**
+  - `release.py` `_require_staging_set` and the `PROJECTION_KEYS` loop (:442) iterate the recorded set's tables.
+  - `PROJECTION_KEYS` gains the new keys.
+  - The week-3 adjusted requirement (:529) is per set (`team_adjusted_epa` for older sets, `team_epa_snapshots` for `resume_v2`).
+  - Under `resume_v2`, the PPA rows listed above must be absent and the `team_game_stats` EPA columns null.
+  - Also updated: `REQUIRED_CHECK_SETS`, the `projection_charts` keys and columns, `contracts/schema.sql`/`schema.ts` and `web/src/lib/schema.ts`.
+
+**Source mapping** (old PPA source → `resume_v2` source)
+
+| Surface | Old PPA source | `resume_v2` source |
+|---|---|---|
+| Team profile headline "PPA/poss"; `UNIT_METRICS` `epa_per_possession` | `team_possession_stats` | `team_epa_snapshots` `epa_per_possession` raw |
+| `UNIT_METRICS` `ppa_per_play`, `epa_pass`, `epa_rush`, `early_down_epa` (team page, matchup unit table, share card) | `team_season_stats` | matching `team_epa_snapshots` metric, raw |
+| Efficiency graph | `team_game_stats` `epa_sum/epa_n` | `team_game_epa` `epa_sum/retained_plays` |
+| Adjusted EPA/play tab | `team_adjusted_epa` | `team_epa_snapshots` `epa_per_play` adjusted |
+| Possession graph, raw and adjusted | `team_possession_stats` / `team_possession_adjusted` `epa_per_possession` | `team_epa_snapshots` `epa_per_possession` |
+| Game log EPA | `team_game_stats` / `team_game_measurements` | `team_game_epa` |
+| Downs graph early-down | — | `team_game_epa` early columns; season values from `team_epa_snapshots` `early_down_epa` |
+| PNG export slugs | `…-ppa-per-play`, `…-ppa-per-possession` (kept for PPA releases) | `…-epa-per-play`, `…-epa-per-possession` |
+
+**2026 EPA candidate (after the verified close)**
+- **R reference generator:**
+  - Parameterize `scripts/research/epa/generate_cfbfastr_fixtures.R` (`SEASON <- 2021`, :91) with `--season`, defaulting to 2021.
+  - Regenerating the committed 2021 fixtures and the 2021 week 5 lab reference must be byte-identical to the committed files and receipt SHAs.
+  - Then generate a 2026 week 5 reference. Parity is hard, within 1e-5, under the pilot's rules.
+- **New `scripts/pipeline/build_epa_candidate.py --season 2026 --base-manifest conf/season/2026/revision_manifest_w16_v1.json`:**
+  - It requires the base manifest's SHA-256 to equal the active Production release's `revision_manifest_sha256` (the certified final close).
+  - It reads the `plays`, `games` and `teams` Silver parents from that manifest's refs.
+  - It builds `byplay_v2` (`play_identity="byplay_v2"`, `nullable_ppa`) and `byplay_epa_v1` for regular-season games through week 15. No postseason capture is expected. The clock-recovery check runs only on in-scope captures; an in-scope capture with all-null clocks is a stop gate.
+  - v2-to-v1 identity is checked against the base manifest's `byplay`, as in the pilot.
+  - It writes the two datasets to the Preview lake as content-addressed refs.
+  - It writes a new `conf/season/2026/revision_manifest_w16_epa_v1.json` containing the base inputs verbatim, plus `byplay_v2` and `byplay_epa` refs, `derived_from {path, sha256}` and the code SHA.
+  - The base manifest stays byte-unchanged (test).
+  - The new filename must not match the `manifest_versions` `w16_v<N>` pattern (test).
+- **Automation guard.** The final-close guard `final_released` in `scripts/ops/weekly_automation.py:707` recognizes only the committed `revision_manifest_w16_v*` file, so an active EPA release would make later scheduled runs re-run the final close.
+  - `final_released` also accepts an active manifest whose `derived_from.sha256` equals the committed final manifest (unit test).
+  - Owner action: set `CFB_WEEKLY_AUTOMATION_ENABLED=false` for the rehearsal window.
+  - A `plan-only` dispatch after each activation must skip with "the final regular-season close (week 15) is already live".
+- **Prepare and stage:**
+  - `run_season.py prepare --revision-manifest <derived> --through-week 15 --as-of <base as_of>`, with no `--next-week`, writing to `artifacts/season/2026/epa-candidate`.
+  - Then a manual Preview `release` per `weekly_runbook.md` (manual procedure). This does not go through the weekly automation, which skips after the close.
+
+**Parity proof** (base: the certified final-close PPA release; candidate: the EPA release)
+- **Expected to change**, and only these: `revision_manifest_sha256`, `run_id`, `rating_identity`, every `source_ref`, `release_id`, projection set name, `projection_checks`, `prediction_runs` row identity, `created_at`/`updated_at`.
+- `measurement_identity` must be unchanged.
+- **Compared on stable keys** (exact for text and integers, 1e-9 for floats):
+  - predictions and prediction_grades: `(game_id, target)`
+  - `v5_rating_snapshots`: `(team, as_of_week)`
+  - `team_rating_components`: `(team, as_of_week, component)`
+  - games, venues, results and markets by their natural keys
+  - `team_season_stats` and `team_possession_*` by `(season, as_of_week, team, role, metric|measurement_id)`, for non-PPA ids
+  - `team_game_measurements` `ppp`
+  - `team_game_stats` non-EPA columns, `team_game_yardage` and `team_resume` by their keys
+- **Expected absent** in the candidate: the PPA rows listed above.
+- **Expected new:** `team_game_epa` and `team_epa_snapshots`.
+
+**Storage** (measured at rehearsal time on each branch; the December 7 figures are not reused)
+- Measure the Preview branch's logical size before and after staging. Production = its measured current size + the Preview delta.
+- **Gates:** candidate release footprint ≤ final-close footprint + 10%; each branch's projected size < 70% of the 1024 MB cap.
+
+**Preview verification**
+- The active Preview release ID equals the candidate's.
+- The recorded projection set is `resume_v2`.
+- Coverage counts read back from `season_release_team_game_epa` and `team_epa_snapshots` equal the candidate payload.
+- `/api/health` reports week 15.
+
+### Increment 10: website migration and deployment order
+
+- **Reader:**
+  - `metricSource(chartSet)` gives `"cfbfastr"` for `charts_v3`, otherwise `"ppa"`. It follows `explosivenessAvailable`.
+  - `UNIT_METRICS`, the chart-config labels, the queries and the export slugs become functions of it, implementing the source mapping above.
+  - Labels: "EPA/play" and "EPA/poss" for cfbfastr; "PPA" otherwise.
+  - Coverage counts appear in the sample-size wording.
+  - Field-position splits are published only if the Increment 6 gating tests passed.
+  - A new methodology section covers the model, its 2004–2025 window, complete possessions and the relationship to PPA.
+- **Tests:** fixtures for both sources (`?fixture=` switch); PPA-string specs per source; `make web-e2e`.
+- **Deployment order** (each step verified before the next):
+  1. Migration 0030 on Preview.
+  2. Deploy the new reader to Preview while the PPA final-close release is still active. It must serve that release correctly, with PPA labels, verified by real Preview queries and browser checks.
+  3. Stage and activate the EPA candidate on Preview. Run the Increment 9 Preview verification and check EPA labels.
+  4. Roll Preview back to the final-close PPA release (the retained rollback target). The reader serves it correctly. Then re-activate the EPA candidate.
+  5. Production, only on separate owner approval: migration 0030; the `dev` → `main` web release; confirm Production serves the active PPA release with the new reader; release the EPA candidate (`_preview_proof`); verify release ID, set, coverage and labels; confirm the rollback target stays retained; run a `plan-only` dispatch to confirm the skip.
+
+## Validation
+
+- **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.
+- **Increments 9 and 10:** additionally `make web-e2e`, the release gates, and the readbacks above.
+- **Lab stages:** create-once, with rerun idempotence.
+
+## Handoff and amendments
+
+- Each increment runs in its own `implement-plan` session.
+- The pilot's amendment rule applies: mechanical changes are recorded; material ones go back to Sol.
+- Production database changes, releases and rollback need the owner's explicit go-ahead.

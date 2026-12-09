@@ -1,6 +1,6 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** Implemented locally. Increments 1–5 are complete. The December 9 decision gate approved planning the descriptive adoption contract for Increments 6–10.
+- **Status:** Implemented locally. Increments 1–5 are complete. The December 9 decision gate approved planning the descriptive adoption contract for Increments 6–10, now written as the [descriptive adoption contract](../2026-12-09/cfbfastr-epa-adoption.md).
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
@@ -270,7 +270,7 @@ The first fixtures receipt (`epa-pilot-2021-fixtures-e30d0de1ca95`) predates a o
 
 ## Adoption roadmap (increments 6–10, outline only)
 
-This summarizes the owner's December 8 plan so the second contract starts from it. It is not approved for implementation; authorization comes only from that second contract, after a go at the decision gate.
+This summarizes the owner's December 8 plan so the second contract starts from it. It is not approved for implementation; authorization comes only from that second contract, after a go at the decision gate. That contract is now [cfbfastR EPA adoption: descriptive contract](../2026-12-09/cfbfastr-epa-adoption.md) (approved December 9) and supersedes this outline.
 
 | Increment | Work |
 |---|---|
