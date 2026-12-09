@@ -250,6 +250,26 @@ Lab stage for 2021.
   4. Roll Preview back to the final-close PPA release (the retained rollback target). The reader serves it correctly. Then re-activate the EPA candidate.
   5. Production, only on separate owner approval: migration 0030; the `dev` → `main` web release; confirm Production serves the active PPA release with the new reader; release the EPA candidate (`_preview_proof`); verify release ID, set, coverage and labels; confirm the rollback target stays retained; run a `plan-only` dispatch to confirm the skip.
 
+## Increment 6 results
+
+Completed 2026-12-09 with no stop gate.
+
+- **Stage:** `epa-possession-2021-2337324d6b32` (`epa-possession.json` SHA-256 `4c3430d2a2b9c5dd32df87e52f496081b8e7f18e4fa75e91868226b33d6f4aa0`), `passed: true`. Predecessor: `epa-pilot-2021-regular-season-e85d3252d4b0` (receipt SHA-256 `735e28feb0c04a705ec4244688343a6302a6eaf2dce820cafec79202255d327e`). A rerun returned the same identity with byte-identical children. Code: `scripts/research/cfbfastr_epa_possession.py`, `src/cks_picks_cfb/epa/aggregate.py`.
+- **Reproduction of the pilot, through `build_possession_ledger`:** 100 incomplete possessions, 18,943 complete, 10,189 with no eligible play, 105,148 retained plays, 1,698 offense team-games and 227 teams. Each matches the pilot's own recount and the pilot receipt's report.
+- **Validation:** every one of the 144,296 companion plays maps to exactly one possession, and the companion, `byplay_v2` and ledger play-key sets are unique and equal. Offense and defense mirror sums are equal (retained plays 105,148, EPA sum 7,504.164). Red-zone concordance: 0 disagreements on 144,096 valid rows; 200 `invalid` rows (`yards_to_goal` 0 or 100) are reported separately and not compared. No `unknown` rows.
+- **Fixtures:** six complete 2021 games cover all twelve contract cases, plus eight direction plays, with expected values derived from each rule and the play text. No fixture was edited to match module output. Engine-versus-v2 flag differences are recorded in `tests/fixtures/epa/aggregation/engine_v2_flag_differences.json`.
+- **`build_measurements` regression:** digests of all four frames and the canonical `final_reconciliation` equal a baseline captured from commit `825ff70f`.
+- **Evidence:** [`report.md` and `report.json`](cfbfastr-epa-adoption-evidence/possession/), byte-identical to the stage children.
+
+Deviations:
+
+- The final-score cap is inactive: the lab population carries no outcomes, as in the pilot, and no pinned 2021 finals source exists in the lab mirror (`final_score_cap_exercised: false`). The regression test likewise does not exercise the cap.
+- The ledger classifies any play type containing "fumble" as non-offense, so the fixture offensive touchdown on a "Fumble Recovery (Own)" play expects `regulation_non_offense`. This pins existing ledger behaviour.
+- A failed hard check raises and publishes nothing, instead of publishing `passed: false` as the pilot does.
+- The field-position bin is Silver-derived because v2 `field_position_bin` is unusable ([known issue 20](../../data/known_issues.md#20-v2-field_position_bin-is-unknown-on-every-eligible-play-opened-2026-12-09)). Concordance passed, so field-position splits are not withheld.
+
+Next gate: Increment 7.
+
 ## Validation
 
 - **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.

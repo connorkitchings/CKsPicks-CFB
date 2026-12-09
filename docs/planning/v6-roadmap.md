@@ -19,7 +19,7 @@ On December 8 the owner made independent cfbfastR EPA the standard descriptive m
 2. EPA Increment 2: model pinning and Python adapter (complete)
 3. EPA Increment 3: state normalization (complete)
 4. EPA Increment 4: per-play EPA fields (done December 9)
-5. EPA Increment 5 and the [decision gate](../plans/2026-12-08/cfbfastr-epa-pilot.md#decision-gate) completed December 9. The [contract for Increments 6–10](../plans/2026-12-09/cfbfastr-epa-adoption.md) is approved (December 9); next is EPA Increment 6, possession EPA components.
+5. EPA Increment 5 and the [decision gate](../plans/2026-12-08/cfbfastr-epa-pilot.md#decision-gate) completed December 9. The [contract for Increments 6–10](../plans/2026-12-09/cfbfastr-epa-adoption.md) is approved (December 9); EPA Increment 6 (possession EPA components, 2021 lab stage `epa-possession-2021-2337324d6b32`) completed December 9 and reproduced the pilot figures; next is EPA Increment 7.
 6. EPA Increment 6: drive and possession aggregation
 7. EPA Increment 7: team-game and team-season aggregation
 8. EPA Increment 8: opponent adjustment
