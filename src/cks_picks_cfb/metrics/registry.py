@@ -305,3 +305,72 @@ def registry_problems() -> list[str]:
         if m.population_id not in {"P", "D", "O", "Q", "E", "N", "G"}:
             problems.append(f"{m.metric}: unknown population {m.population_id}")
     return problems
+
+
+# ---------------------------------------------------------------------------
+# cfbfastr-sourced EPA metrics (``team_game_epa_v1``). Kept apart from ``METRICS`` so the
+# frozen ``registry_checksum()`` and ``team_game_metrics_v1`` are unaffected.
+# ---------------------------------------------------------------------------
+
+CFBFASTR_SOURCE = "byplay_epa_v1"
+CFBFASTR_REGISTRY_VERSION = "team_game_epa_registry_v1"
+
+
+def _c(metric, pop, unit, num, den) -> MetricDef:
+    return _m(metric, pop, unit, "ratio", num, den, "weighted_ratio", _UP)
+
+
+CFBFASTR_METRICS: tuple[MetricDef, ...] = (
+    _c(
+        "cfbfastr_epa_per_play",
+        "retained plays",
+        "plays",
+        "retained EPA sum",
+        "retained plays",
+    ),
+    _c(
+        "cfbfastr_epa_per_possession",
+        "retained complete possessions",
+        "possessions",
+        "retained EPA sum",
+        "complete possessions",
+    ),
+    _c(
+        "cfbfastr_epa_pass",
+        "retained dropback plays",
+        "plays",
+        "retained EPA sum of dropbacks",
+        "retained dropbacks",
+    ),
+    _c(
+        "cfbfastr_epa_rush",
+        "retained rush plays that are not dropbacks",
+        "plays",
+        "retained EPA sum of rushes",
+        "retained rushes",
+    ),
+    _c(
+        "cfbfastr_early_down_epa",
+        "retained plays on downs 1 and 2",
+        "plays",
+        "retained EPA sum of downs 1-2",
+        "retained plays on downs 1-2",
+    ),
+)
+
+CFBFASTR_BY_NAME: dict[str, MetricDef] = {m.metric: m for m in CFBFASTR_METRICS}
+CFBFASTR_SERVING_NAMES: dict[str, str] = {
+    m.metric: m.metric.removeprefix("cfbfastr_") for m in CFBFASTR_METRICS
+}
+
+
+def cfbfastr_registry_checksum() -> str:
+    """SHA-256 of the canonical cfbfastr registry."""
+    payload = {
+        "version": CFBFASTR_REGISTRY_VERSION,
+        "source": CFBFASTR_SOURCE,
+        "metrics": [asdict(m) for m in CFBFASTR_METRICS],
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
