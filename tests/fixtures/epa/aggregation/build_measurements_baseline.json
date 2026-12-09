@@ -1,0 +1,90 @@
+{
+  "captured_from": {
+    "commit": "825ff70f",
+    "note": "digests of tests/fixtures/epa/aggregation/harness.py run against src at this commit (before cks_picks_cfb.epa.aggregate existed); only 'digests' and 'final_reconciliation_json' are compared"
+  },
+  "digests": {
+    "coverage": {
+      "columns": [
+        "season",
+        "slice",
+        "measurement_id",
+        "schedule_games",
+        "scoreable_games",
+        "usable_team_games",
+        "quarantined_team_games",
+        "reason_counts",
+        "timing_class"
+      ],
+      "rows": 16,
+      "sha256": "539f6d757c963607bfea9448bccd0a79e00b64a2047dd6ea22fc680c4138254d"
+    },
+    "observations": {
+      "columns": [
+        "season",
+        "week",
+        "game_id",
+        "kickoff_utc",
+        "team",
+        "opponent",
+        "side",
+        "measurement_id",
+        "unit_role",
+        "numerator",
+        "denominator",
+        "raw_value",
+        "usable_exposure",
+        "exposure_unit",
+        "coverage_status",
+        "missing_reason",
+        "quality_flags",
+        "timing_class"
+      ],
+      "rows": 192,
+      "sha256": "92f98e26b5f3f3c0b68c1cf5821ba164d117b9fca6e440b5bffb433b65e9cf75"
+    },
+    "possessions": {
+      "columns": [
+        "season",
+        "week",
+        "game_id",
+        "drive_number",
+        "drive_id",
+        "offense",
+        "defense",
+        "period_class",
+        "eligible_play_count",
+        "ineligible_play_count",
+        "mixed_eligibility",
+        "possession_eligible",
+        "source_play_ids",
+        "quality_reason",
+        "timing_class"
+      ],
+      "rows": 192,
+      "sha256": "4097c0cdd2af4abaa09fd04323f25ee70fb2b1351a9ffe8084b53fc4fb42abe3"
+    },
+    "scoring_events": {
+      "columns": [
+        "season",
+        "game_id",
+        "source_event_id",
+        "source_play_id",
+        "team",
+        "drive_number",
+        "period_class",
+        "score_increment",
+        "scoring_category",
+        "unit_category",
+        "associated_possession_id",
+        "conversion_for_event_id",
+        "quality_reason",
+        "timing_class",
+        "drive_id"
+      ],
+      "rows": 60,
+      "sha256": "6f4379bdd870889725b27a50c38fd2aad0f9d811a7d3de1a92ffe9b10a34f0e1"
+    }
+  },
+  "final_reconciliation_json": "{\"401282081\":{\"event_count\":11.0,\"score_stream_points\":77.0},\"401282111\":{\"event_count\":12.0,\"score_stream_points\":76.0},\"401282192\":{\"event_count\":11.0,\"score_stream_points\":61.0},\"401282227\":{\"event_count\":7.0,\"score_stream_points\":39.0},\"401309601\":{\"event_count\":9.0,\"score_stream_points\":53.0},\"401310693\":{\"event_count\":10.0,\"score_stream_points\":59.0}}"
+}
