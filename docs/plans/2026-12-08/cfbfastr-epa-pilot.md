@@ -1,10 +1,10 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1–5 and the Increment 3 follow-up complete, awaiting the decision gate; amended for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, for clock recovery and tie resolution, and on 2026-12-09 for the Increment 4 interface and the Increment 5 pilot mechanics, see Amendments 1–6)
+- **Status:** Implemented locally. Increments 1–5 are complete. The December 9 decision gate approved planning the descriptive adoption contract for Increments 6–10.
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
-- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); `session_logs/2026-12-08/07-epa-increment3-recovery.md` (Increment 3 follow-up); `session_logs/2026-12-09/01-epa-increment4-fields.md` (Increment 4); later increments log their own sessions
+- **Implementation log:** `session_logs/2026-12-08/02-v6-increment3-score-and-epa-pilot.md` and `session_logs/2026-12-08/03-epa-increment1-preview-completion.md` (Increment 1); `session_logs/2026-12-08/05-epa-increment2-model-adapter.md` (Increment 2); `session_logs/2026-12-08/06-epa-increment3-state.md` (Increment 3); `session_logs/2026-12-08/07-epa-increment3-recovery.md` (Increment 3 follow-up); `session_logs/2026-12-09/01-epa-increment4-fields.md` (Increment 4); `session_logs/2026-12-09/02-epa-increment5-pilot.md` (Increment 5) and `session_logs/2026-12-09/03-epa-pilot-decision.md` (decision gate)
 - **Commit policy:** Separate plan commit before implementation; each increment commits on local `dev` as its tasks complete. Nothing is pushed until the verified December 13 final close and the owner's push instruction.
 
 ## Goal and acceptance
@@ -260,7 +260,13 @@ The first fixtures receipt (`epa-pilot-2021-fixtures-e30d0de1ca95`) predates a o
 
 ### Decision gate
 
-The owner reviews the three stage reports, approves the missing-data policy for aggregation and records a go or no-go decision here. A go is judged on the pilot's quality (parity, identity, coverage and the reconciliations), not on predictive value. A go authorizes Sol to write the second contract, for increments 6–10. A no-go records the reasons and closes the pilot.
+**2026-12-09 — Go to planning.** The owner delegated the gate decision in this review. Sol may draft the second contract for descriptive adoption, Increments 6–10. Implementation requires approval of that contract.
+
+**Approved missing-data policy.** Use complete possessions for descriptive EPA aggregates. A possession enters when it has at least one eligible play and every eligible play has EPA. One missing eligible EPA excludes that possession from both numerator and denominator. Retain the other complete possessions in the team-game. Compute EPA per play from summed eligible EPA divided by retained eligible plays, and EPA per possession using the retained possession count. Pool those components at higher levels. A zero denominator yields null. Keep all original play rows and missing reasons, and report eligible, valued and retained play counts plus complete, incomplete and zero-eligible possession counts so readers can see the exclusions.
+
+**Evidence.** All 357 eligible fixture plays were retained under either policy. In Week 5 the possession policy kept all 122 team-games, while whole-team-game exclusion removed five. Across the regular season, 112 of 105,970 eligible plays lacked EPA. Excluding 100 incomplete possessions retained 105,148 plays, all 1,698 eligible team-games and all 227 teams. Whole-team-game exclusion retained 102,077 plays and removed Montana State. Two teams lost over 10% of eligible plays under the selected policy, compared with 24 under whole-team-game exclusion. Rank correlation with all available plays was 0.9958 under the selected policy. Keys and PPA agreed on the declared populations. R parity was verified on fixtures and Week 5. [Fixtures](cfbfastr-epa-evidence/pilot/fixtures.md) · [Week 5](cfbfastr-epa-evidence/pilot/week5.md) · [Regular season](cfbfastr-epa-evidence/pilot/regular-season.md)
+
+**Carry into the second contract.** Field-position coverage and bias remain unknown because every eligible regular-season row has an unknown bin. The possession rule can be selected from observed coverage and retention. Before interpreting or publishing field-position splits, validate a documented offense-relative bin against source yards to goal, including direction, boundary cases and unknowns, and repeat the coverage comparison. Keep the pinned pilot evidence intact. Use the existing possession ledger for grouping and scoring attribution. The 130 scoring, 2,171 turnover and 18,476 possession-change flag differences measure disagreement between definitions. Require keyed aggregation fixtures for scoring returns, fumbles and changes of possession, including offense/defense reconciliation, in the second contract.
 
 ## Adoption roadmap (increments 6–10, outline only)
 
