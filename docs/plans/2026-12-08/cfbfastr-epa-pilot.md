@@ -1,6 +1,6 @@
 # cfbfastR EPA adoption: pilot contract (EPA increments 1–5)
 
-- **Status:** In Progress (approved 2026-12-08; Increments 1–3 and the Increment 3 follow-up complete; amended for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, for clock recovery and tie resolution, and on 2026-12-09 for the Increment 4 interface, see Amendments 1–5)
+- **Status:** In Progress (approved 2026-12-08; Increments 1–4 and the Increment 3 follow-up complete; amended for descriptive adoption, for the pinned booster and R source, for the Increment 3 decisions, for clock recovery and tie resolution, and on 2026-12-09 for the Increment 4 interface, see Amendments 1–5)
 - **Created:** 2026-12-08
 - **Planner:** Sol
 - **Approval source:** Owner, 2026-12-08, with corrections to the holdout year, provider identity and parity stages
@@ -208,6 +208,11 @@ The follow-up under Amendment 4 is complete as of December 8, with no stop gate.
 - **Interface.** `attach_epa_fields(byplay_v2, epa_fields)` is the enriched play interface: it keeps every v2 column, value, dtype, index and row order, and adds only the six EPA fields. `build_byplay_epa(v2, plays, ...)` takes complete v2 game sequences (the engine reads neighbouring plays) and requires the caller to load recovery rows with `load_recovered_clock`; it finds the plays needing recovery by comparing Silver `__capture_id` with the season pin's postseason `capture_id`, and raises if any such play still lacks a clock.
 - **Acceptance.** Schema tests check column types, the closed reason vocabulary, the rule that `epa` is null exactly when `epa_missing_reason` is set, and the unchanged hashes of existing contract definitions.
 - **Validation.** `uv run pytest tests/test_epa_fields.py -q`; `make contracts-check` (it reads neither registry, so pytest guards the unchanged hashes).
+- **Results (December 9, 2026).** Complete.
+  - `byplay_epa_v1` is registered in `schema_contracts.py`, `silver/contracts.py` and `play_identity.py`; its schema SHA-256 is `eaedd5b23fded6bba332e7e5057d55dfd8debe8b1cf1c9520af3d42354c6e5c1`, pinned in `tests/test_epa_fields.py`. `EPA_MISSING_REASONS` (17 values) is defined in `schema_contracts.py` and re-exported by `epa/fields.py`, because importing `cks_picks_cfb.epa` from the schema module would pull in xgboost and cycle.
+  - `build_byplay_epa`, `attach_epa_fields` and `validate_byplay_epa` are in `src/cks_picks_cfb/epa/fields.py`. `plays` is Silver-shaped (`play_id`, renamed to `source_play_id` in the join).
+  - R parity with recovered clocks holds within 1e-5 on all three fixture games with identical null masks; clock-recovery guards, reason labels, eligibility, validation and attachment tests pass. Existing `byplay`/`drives` hashes and `SCHEMA_SHAS` are unchanged.
+  - 235 passed, 2 skipped (lab-root-only tests) across the focused suites; `make contracts-check` passes.
 
 ### Increment 5: pilot and aggregation readiness (local lab root only)
 

@@ -18,6 +18,7 @@ import pandas as pd
 
 BYPLAY_V1 = "byplay_v1"
 BYPLAY_V2 = "byplay_v2"
+BYPLAY_EPA_V1 = "byplay_epa_v1"
 DRIVES_V1 = "drives_v1"
 DRIVES_V2 = "drives_v2"
 
@@ -28,6 +29,7 @@ REQUIRES_V2_PLAY_IDENTITY = frozenset(
     {
         BYPLAY_V2,
         DRIVES_V2,
+        BYPLAY_EPA_V1,
         "data_first_possession_possession_v2",
         "data_first_possession_scoring_event_v2",
         "data_first_possession_observation_v2",
