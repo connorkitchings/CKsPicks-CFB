@@ -350,6 +350,17 @@ Verify the local web app on Preview (`make web-local ENV=preview`, then `http://
 
 ---
 
+### EPA candidate parity (post-close)
+
+Before releasing a `resume_v2` EPA candidate to Preview, while the PPA final close is still active, compare the two. Migration `0030` must already be applied. See the [adoption contract](../plans/2026-12-09/cfbfastr-epa-adoption.md).
+
+```bash
+DATABASE_URL=<preview url> uv run python -m scripts.pipeline.check_epa_parity \
+  --candidate-dir artifacts/season/2026/epa-candidate/<run id> --report <path>.json
+```
+
+---
+
 ### 3. Production Release
 
 Once the Preview release is verified, still with no new commits:

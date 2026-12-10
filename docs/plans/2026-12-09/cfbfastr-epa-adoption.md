@@ -318,6 +318,26 @@ Deviations:
 
 Next gate: Increment 9.
 
+## Increment 9 pre-close implementation
+
+Local code landed 2026-12-10 on branch `connorkitchings/epa-increment9-serving`. Nothing is pushed; no migration, lake write, staging or activation has run. Increment 9 is not complete: the 2026 candidate and the Preview rehearsal wait for the verified close.
+
+- **Landed:** migration `0030_team_epa_serving.sql` and schema copies; `charts_v3` and `resume_v2`; set-aware validation with a `team_epa_reconciliation` check; the `ppp` matchup gate; `build_epa_candidate.py`; EPA input loading in `prepare`; `check_epa_parity.py`; the automation guard; the Increment 10 reader.
+- **Held:** `staging_set` stays `resume_v1` until the close is verified, because the weekly controller stages whatever it names.
+- **Verified:** `make check`, `git diff --check` and `mkdocs build --strict` pass. Web lint, typecheck and unit tests pass.
+- **Not verified:** `make web-e2e`; the R generator's `--season` change and 2021 byte-identity (`cfbfastR` not installed); anything against real 2026 data, R2 or Neon.
+
+Deviations:
+
+- The revision manifest has no `plays` ref; the builder resolves it from the base `byplay` version's sealed parents.
+- `derived_from.path` is matched by filename.
+- After the `staging_set` flip, a manifest without EPA inputs cannot be prepared. A late correction re-close needs its own derived EPA manifest, or the flip reverted.
+
+Open decisions (not yet approved):
+
+- **`measurement_identity`:** the parity proof says it must be unchanged, but it hashes the revision manifest SHA, which differs for the derived manifest. `check_epa_parity.py` recomputes it with the base SHA and requires equality.
+- **Increment 10 step 4:** Preview rollback is unsupported by the tooling. Proposed replacement: serve the PPA release with the new reader before activation, read the retained release by ID afterwards, and prove rollback mechanics in the disposable-database test.
+
 ## Validation
 
 - **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.
