@@ -33,9 +33,13 @@
 
 ## Validation
 
-Results of the gates on the final commit are reported with the handoff.
+Run on commit `99c16ecb` (only this log changed afterwards):
 
 - [x] `uv run pytest tests/test_season_release_postgres.py`: 147 passed, 0 skipped.
+- [x] `make check`: 3327 Python tests passed, 17 skipped; web unit tests 571 passed, 1 skipped; lint, typecheck and build passed.
+- [x] `make web-e2e`: 558 passed, 10 skipped.
+- [x] `uv run mkdocs build --strict` and `git diff --check`.
+- [x] `staging_set` is `resume_v1` in both projection-set files.
 
 ## Amendments and Blockers
 
