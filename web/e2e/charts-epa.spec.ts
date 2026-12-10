@@ -80,6 +80,7 @@ test.describe("team and matchup pages of a charts_v3 release", () => {
       await expect(table.locator("td").filter({ hasText: new RegExp(`^${escaped}`) }).first()).toBeVisible();
     }
     await expect(table.locator("tbody tr").filter({ has: page.locator("td") })).toHaveCount(14);
-    await expect(unitStats(page)).not.toContainText("PPA");
+    // Not a bare "PPA": the "APP" abbreviation runs into "Appalachian" in textContent.
+    await expect(unitStats(page)).not.toContainText(/PPA(?![a-z])/);
   });
 });
