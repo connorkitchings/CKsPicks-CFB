@@ -227,8 +227,9 @@ Lab stage for 2021.
 - **Expected new:** `team_game_epa` and `team_epa_snapshots`.
 
 **Storage** (measured at rehearsal time on each branch; the December 7 figures are not reused)
-- Measure the Preview branch's logical size before and after staging. Production = its measured current size + the Preview delta.
-- **Gates:** candidate release footprint ≤ final-close footprint + 10%; each branch's projected size < 70% of the 1024 MB cap.
+- Logical size is Neon's branch measurement; `pg_database_size` is a diagnostic only. Measure the Preview branch before the first staging attempt and again after staging; the delta is always against that first baseline, including on retries. Production = its measured current logical size + the Preview delta.
+- **Gates:** candidate release footprint ≤ final-close footprint + 10%; each branch's projected logical size strictly < 70% of the 1024 MB cap.
+- A missing measurement pauses activation; the PPA release stays active.
 - Both gates are applied between staging and activation, using the measurements and queries in the [Preview sequence](../../ops/weekly_runbook.md#preview-sequence-stage-check-storage-then-activate).
 
 **Preview verification**

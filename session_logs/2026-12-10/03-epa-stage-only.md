@@ -7,7 +7,7 @@
 - **Plan Contract:** [`docs/plans/2026-12-09/cfbfastr-epa-adoption.md`](../../docs/plans/2026-12-09/cfbfastr-epa-adoption.md)
 - **Approval / Status:** owner-approved plan; Increments 9 and 10 stay open.
 - **Blockers:** none. The live run waits for the verified final close.
-- **Next:** after the close, run the runbook's "Preview sequence: stage, check storage, then activate".
+- **Next:** verify the December 13 final close, then run the runbook's "Preview sequence: stage, check storage, then activate".
 
 **tags:** ["epa", "release", "ops"]
 
@@ -42,9 +42,9 @@
 
 - Mechanical amendment: `release --stage-only`. The storage limits are unchanged.
 - The footprint query has not been run on Neon; it needs XML support (`query_to_xml`).
-- The runbook adds 28 MB to each branch's `pg_database_size` before applying the 70% limit, the gap to Neon's logical size measured on 2026-12-07.
+- Correction: the fixed surcharge on `pg_database_size` is removed. The branch capacity gate uses Neon's measured logical size, `pg_database_size` is a diagnostic only, and a missing measurement pauses activation.
 
 ## Handoff Notes
 
-- **Resume at:** post-close Preview rehearsal.
+- **Resume at:** verification of the December 13 final close, then the Preview rehearsal.
 - **Watch out for:** record the storage baseline before the first staging attempt; a staged candidate cannot be discarded. `staging_set` stays `resume_v1` until the close is verified.
