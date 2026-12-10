@@ -67,6 +67,7 @@ from tests.season_candidates import (
     run_id,
     seal,
 )
+from tests.season_candidates_week3 import candidate_week3
 from tests.season_fixtures import build_season
 from tests.test_season_verification import IDENTITY, OUTPUT_REFS
 
@@ -99,6 +100,7 @@ WEB_LOGIN = "cks_web_reader"
 PIPELINE = {"preview": "cks_preview_pipeline", "production": "cks_prod_pipeline"}
 SEASON = 2026
 ACTIVE_WEEK = 2  # tests.season_candidates identities: through Week 1, active Week 2
+ACTIVE_WEEK_3 = 3  # tests.season_candidates_week3 identities
 CONTROL_TABLES = {
     "season_release_policies",
     "season_releases",
@@ -2814,9 +2816,10 @@ const run = (execute, spec) => readRelease(execute, spec.releaseId, spec.environ
 """
 
 _WEB_COMPARE = """
-import { compareReadbacks } from "./src/lib/release-readback.ts";
-const { pre, post, expect } = JSON.parse(process.env.WEB_SPEC);
-console.log(JSON.stringify(compareReadbacks(pre, post, expect)));
+import { compareReadbacks, FINAL_CLOSE_EXPECTATION } from "./src/lib/release-readback.ts";
+const spec = JSON.parse(process.env.WEB_SPEC);
+const expect = { ...FINAL_CLOSE_EXPECTATION, activeWeek: spec.activeWeek, successorReleaseId: spec.successor };
+console.log(JSON.stringify(compareReadbacks(spec.pre, spec.post, expect)));
 """
 
 PPA_LABELS = {
@@ -2872,24 +2875,47 @@ def _more_plays(payload):
         row["def_plays"] += 100
 
 
+def read_across_epa_activation(cluster, db, **ppa_options) -> dict:
+    """Reads a Week 3 PPA release before and after an EPA successor replaces it.
+
+    ``compared`` is the web's comparison under the final-close expectation, moved to
+    Week 3. ``control`` is the successor's own readback.
+    """
+    ppa = candidate_week3("w3-ppa", **ppa_options)
+    epa = candidate_week3(
+        "w3-epa", projection_set="resume_v2", edit_payload=_more_plays
+    )
+    first = stage(cluster, db, "w3-ppa", payload=ppa)
+    activate(cluster, db, first, None)
+    with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
+        pre = web_readback(conn, first)
+
+    second = stage(cluster, db, "w3-epa", payload=epa, projection_set="resume_v2")
+    activate(cluster, db, second, first)
+    with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
+        post = web_readback(conn, first)
+        control = web_readback(conn, second)
+
+    spec = {"pre": pre, "post": post, "activeWeek": ACTIVE_WEEK_3, "successor": second}
+    return {
+        "first": first,
+        "second": second,
+        "ppa_payload": json.loads(ppa["projection_raw"]),
+        "epa_payload": json.loads(epa["projection_raw"]),
+        "pre": pre,
+        "post": post,
+        "control": control,
+        "compared": _web_script(_WEB_COMPARE, spec),
+    }
+
+
 class TestReleaseReadback:
     def test_retained_ppa_release_reads_back_by_id_after_epa_activation(
         self, cluster, db
     ):
-        ppa = candidate("r1")
-        epa = candidate("r2", projection_set="resume_v2", edit_payload=_more_plays)
-        ppa_payload = json.loads(ppa["projection_raw"])
-        epa_payload = json.loads(epa["projection_raw"])
-        first = stage(cluster, db, "r1", payload=ppa)
-        activate(cluster, db, first, None)
-        with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
-            pre = web_readback(conn, first)
-
-        second = stage(cluster, db, "r2", payload=epa, projection_set="resume_v2")
-        activate(cluster, db, second, first)
-        with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
-            post = web_readback(conn, first)
-            control = web_readback(conn, second)
+        read = read_across_epa_activation(cluster, db)
+        first, second = read["first"], read["second"]
+        pre, post, control = read["pre"], read["post"], read["control"]
 
         for evidence, status, active in (
             (pre, "active", first),
@@ -2902,34 +2928,43 @@ class TestReleaseReadback:
                 "status": status,
                 "environment": "preview",
                 "season": SEASON,
-                "active_week": ACTIVE_WEEK,
+                "active_week": ACTIVE_WEEK_3,
                 "chart_set": "charts_v2",
                 "metric_source": "ppa",
             }
             assert PPA_LABELS.items() <= evidence["labels"].items()
             assert "PPA/play" in evidence["labels"]["unit_metrics"]
-            assert_sampled_from(evidence, ppa_payload)
-        games = post["tables"]["team_game_stats"]["sample"]
-        assert games
-        assert all(value is not None for row in games for value in row.values())
+            assert_sampled_from(evidence, read["ppa_payload"])
+        # Every row of all four PPA tables holds a value: 8 team games, 4 teams.
+        tables = post["tables"]
+        assert {
+            name: (table["count"], table["non_null"]) for name, table in tables.items()
+        } == {
+            "team_game_stats": (
+                8,
+                dict.fromkeys(
+                    ("off_epa_n", "off_epa_sum", "def_epa_n", "def_epa_sum"), 8
+                ),
+            ),
+            "team_season_stats": (16, {"value": 16}),
+            "team_possession_stats": (8, {"value": 8}),
+            "team_adjusted_epa": (
+                8,
+                {"raw_epa_per_play": 8, "adjusted_epa_per_play": 8},
+            ),
+        }
+        assert tables["team_possession_stats"]["non_null_by_metric"] == {
+            "epa_per_play": {"value": 4},
+            "epa_per_possession": {"value": 4},
+        }
         successor_plays = {
             (row["game_id"], row["team"]): row["off_plays"]
-            for row in epa_payload["team_game_stats"]
+            for row in read["epa_payload"]["team_game_stats"]
         }
-        for row in games:
+        for row in tables["team_game_stats"]["sample"]:
             assert row["off_plays"] != successor_plays[row["game_id"], row["team"]]
 
-        expect = {
-            "environment": "preview",
-            "season": SEASON,
-            "activeWeek": ACTIVE_WEEK,
-            "requiredTables": ["team_game_stats"],
-            "successorReleaseId": second,
-        }
-        compared = _web_script(
-            _WEB_COMPARE, {"pre": pre, "post": post, "expect": expect}
-        )
-        assert compared == {"passed": True, "failures": []}
+        assert read["compared"] == {"passed": True, "failures": []}
 
         # Control: the successor reads back as EPA, with its own values.
         assert control["active_release_id"] == second
@@ -2947,9 +2982,26 @@ class TestReleaseReadback:
             "team_game_epa",
             "team_epa_snapshots",
         }
-        assert_sampled_from(control, epa_payload)
+        assert_sampled_from(control, read["epa_payload"])
         assert control["tables"]["team_game_epa"]["sample"][0]["off_epa_sum"]
         assert control["tables"]["team_epa_snapshots"]["sample"][0]["raw"]
+
+    def test_readback_without_ppa_possession_metric_fails_final_close(
+        self, cluster, db
+    ):
+        read = read_across_epa_activation(
+            cluster, db, possession_metrics=("ppp", "epa_per_play")
+        )
+
+        for evidence in (read["pre"], read["post"]):
+            assert evidence["labels"]["per_possession"] == "PPA/poss"
+            possession = evidence["tables"]["team_possession_stats"]
+            assert possession["non_null_by_metric"] == {"epa_per_play": {"value": 4}}
+        missing = "team_possession_stats.epa_per_possession has no PPA values"
+        assert read["compared"] == {
+            "passed": False,
+            "failures": [f"pre: {missing}", f"post: {missing}"],
+        }
 
     def test_unknown_release_id_is_refused_before_any_sample_query(self, cluster, db):
         activate(cluster, db, stage(cluster, db, "r1"), None)

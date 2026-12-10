@@ -138,15 +138,17 @@ def seal(
     *,
     reported_payload: dict | None = None,
     edit_report: Callable[[dict], None] | None = None,
+    identity: dict | None = None,
 ) -> dict[str, bytes]:
     """Manifest/report/payload/revision bytes for ``payload`` under ``label``'s identity.
 
+    ``identity`` replaces ``identity_for(label)``, for a run of another week.
     The report is computed by ``verification.assemble_report`` from
     ``reported_payload`` (default: ``payload`` itself) with prepare checks whose
     yardage evidence is bound to it, then ``edit_report`` may forge it; the
     manifest binds the exact payload bytes and report bytes.
     """
-    identity = identity_for(label)
+    identity = identity or identity_for(label)
     release_id = v.run_id_for(identity)
     projection_raw = canonical(payload)
     refs = {
