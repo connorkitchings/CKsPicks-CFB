@@ -37,10 +37,13 @@
 
 ## Validation
 
-Run on commit `99c16ecb` (only this log changed afterwards):
+Run on commit `17d39a68` (only this log changed afterwards):
 
-- [x] `uv run pytest tests/test_season_release_postgres.py`: 147 passed, 0 skipped.
-- [x] `make check`: 3327 Python tests passed, 17 skipped; web unit tests 571 passed, 1 skipped; lint, typecheck and build passed.
+- [x] `uv run pytest tests/test_season_candidates_week3.py tests/test_season_release_postgres.py -rs`: 154 passed, 0 skipped.
+- [x] `uv run pytest tests/test_season_verification.py`: 84 passed.
+- [x] `npm --prefix web run test:publication`: 574 passed, 1 skipped.
+- [x] The negative readback test fails its assertion when built with `epa_per_possession` (the comparison passes instead).
+- [x] `make check`: 3334 Python tests passed, 17 skipped; web unit tests 574 passed, 1 skipped; lint, typecheck and build passed.
 - [x] `make web-e2e`: 558 passed, 10 skipped.
 - [x] `uv run mkdocs build --strict` and `git diff --check`.
 - [x] `staging_set` is `resume_v1` in both projection-set files.
