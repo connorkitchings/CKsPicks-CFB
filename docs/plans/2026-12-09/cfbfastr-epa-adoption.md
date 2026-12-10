@@ -254,6 +254,23 @@ Lab stage for 2021.
      - (a) the new reader serves the active PPA release before activation (step 2);
      - (b) after activation, that same retained release is read by exact release ID and its PPA values and labels are checked;
      - (c) rollback is exercised on a disposable database.
+
+     (a) is the browser check of the deployed reader. (b) is `web/scripts/release-readback.ts`, which resolves, scopes and labels the retained release with the reader's own code but does not render pages, so it does not replace (a). Run it from `web/` with the Preview web reader role's URL; every query also runs in a read-only transaction. Take `pre.json` while the final-close release is still active (before step 3), `post.json` after activation, then compare:
+
+     ```bash
+     DATABASE_URL=<preview reader url> node --experimental-strip-types scripts/release-readback.ts read \
+       --release-id <final-close id> --environment preview \
+       --out ../artifacts/season/2026/epa-candidate/readback/pre.json
+     DATABASE_URL=<preview reader url> node --experimental-strip-types scripts/release-readback.ts read \
+       --release-id <final-close id> --environment preview \
+       --out ../artifacts/season/2026/epa-candidate/readback/post.json
+     node --experimental-strip-types scripts/release-readback.ts compare \
+       ../artifacts/season/2026/epa-candidate/readback/pre.json \
+       ../artifacts/season/2026/epa-candidate/readback/post.json \
+       --successor <epa candidate id>
+     ```
+
+     `compare` exits 0 only if both files are Preview 2026 week 15 PPA evidence with nonempty PPA values in `team_game_stats`, `team_season_stats` and `team_adjusted_epa`, the release went from `active` to `superseded`, the EPA candidate is now active, and labels, row counts, hashes and samples are unchanged. Exit 1 is a failed comparison; exit 2 is bad input or an operational error. `read` never overwrites an existing file.
   5. Production, only on separate owner approval: migration 0030; the `dev` → `main` web release; confirm Production serves the active PPA release with the new reader; release the EPA candidate (`_preview_proof`); verify release ID, set, coverage and labels; confirm the rollback target stays retained; run a `plan-only` dispatch to confirm the skip.
 
 ## Increment 6 results
@@ -339,7 +356,7 @@ Deviations:
 - `derived_from.path` is matched by filename.
 - After the `staging_set` flip, a manifest without EPA inputs cannot be prepared. A late correction re-close needs its own derived EPA manifest, or the flip reverted.
 
-Amendments (owner-approved 2026-12-10): the two-sided measurement identity rule in the parity proof, and the three-part rollback evidence in Increment 10 step 4. Production still needs separate owner approval and a verified rollback target. The readback harness for 4(b) is post-close rehearsal work and is not built.
+Amendments (owner-approved 2026-12-10): the two-sided measurement identity rule in the parity proof, and the three-part rollback evidence in Increment 10 step 4. Production still needs separate owner approval and a verified rollback target. The readback harness for 4(b) is built and tested on a disposable database (see step 4); its live Preview run is post-close rehearsal work and has not happened. On the synthetic release only `team_game_stats` holds PPA rows, so reading values from the other PPA tables is first exercised by the live run (the Node tests cover their validation on saved evidence).
 
 ### Pre-close validation (2026-12-10)
 

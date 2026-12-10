@@ -1,0 +1,50 @@
+# Session: Retained-PPA readback harness (Increment 10 step 4(b))
+
+## TL;DR
+
+- **Worked On:** a by-ID readback of a retained season release, for the EPA rollback evidence.
+- **Outcome:** `web/scripts/release-readback.ts` reads any release by exact ID and compares the reads taken before and after the EPA activation. Local only.
+- **Plan Contract:** [`docs/plans/2026-12-09/cfbfastr-epa-adoption.md`](../../docs/plans/2026-12-09/cfbfastr-epa-adoption.md)
+- **Approval / Status:** owner-approved plan; Increments 9 and 10 stay open.
+- **Blockers:** none. The live run waits for the verified final close.
+- **Next:** after the close, run the invocation in Increment 10 step 4 against Preview.
+
+**tags:** ["epa", "web", "release", "testing"]
+
+## Context and Decisions
+
+- The website resolves only the active release, so a superseded release needed its own by-ID path.
+- The harness reuses the reader's chart-set resolution, release scoping and label selection, so a fallback to the active release would show up.
+- It supplies data and label evidence only. The browser check in step 4(a) is still required.
+
+## Work Completed
+
+- `loadReleaseById` in the reader; the active-release path behaves as before.
+- Readback, validation and comparison module, plus the `read` / `compare` CLI. Each query runs in a read-only transaction.
+- Disposable-Postgres tests: a PPA release reads back unchanged after an EPA release is activated; unknown and wrong-environment IDs are refused before any sample query.
+
+## Files Modified
+
+- `web/src/lib/season-release-context.ts` — `loadReleaseById`.
+- `web/src/lib/release-readback.ts`, `web/scripts/release-readback.ts` — new, with tests.
+- `web/package.json` — `test:publication` also runs `scripts/**/*.test.ts`.
+- `tests/test_season_release_postgres.py` — replay bridge generalized; three tests.
+- `docs/plans/2026-12-09/cfbfastr-epa-adoption.md` — invocation and coverage limit.
+
+## Validation
+
+Results of the gates on the final commit are reported with the handoff.
+
+- [x] `uv run pytest tests/test_season_release_postgres.py`: 147 passed, 0 skipped.
+
+## Amendments and Blockers
+
+- Each evidence table also records `non_null` counts per PPA or EPA column, because five sample rows cannot show that a column is null everywhere.
+- `charts_v1` releases are refused; samples are defined for `charts_v2` and `charts_v3` only.
+- The synthetic PPA release has rows only in `team_game_stats`. The queries for `team_season_stats`, `team_possession_stats` and `team_adjusted_epa` run against Postgres but return nothing there.
+- The Neon HTTP path is tested only with a stubbed `fetch`; it has not contacted a Neon database.
+
+## Handoff Notes
+
+- **Resume at:** post-close Preview rehearsal.
+- **Watch out for:** `pre.json` must be taken while the final-close release is still active. `staging_set` stays `resume_v1` until the close is verified.
