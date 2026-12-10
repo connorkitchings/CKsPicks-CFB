@@ -20,7 +20,12 @@ database, used read-only. It fails closed unless:
 * ``team_game_epa`` and ``team_epa_snapshots`` are new and non-empty;
 * the measurement outputs are unchanged. ``measurement_identity`` hashes the
   revision manifest SHA, which necessarily differs, so the candidate's outputs are
-  re-identified under the base revision and compared with the active release's.
+  re-identified under the base revision and compared with the active release's;
+* the candidate recorded its own identity correctly: ``revision-manifest.json``
+  hashes to the run manifest's ``identity.revision_manifest_sha256`` (checked
+  before the database is opened), and its outputs identified under that revision
+  equal both ``identities.measurement`` and every publication row's
+  ``measurement_manifest_sha256``.
 
 The report holds only table names, counts, keys and column names.
 """
@@ -28,6 +33,7 @@ The report holds only table names, counts, keys and column names.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -56,6 +62,8 @@ def compare_epa_release(
     candidate: Tables,
     *,
     base_revision_sha: str,
+    candidate_revision_sha: str,
+    recorded_identity: str,
     output_shas: dict[str, str],
 ) -> dict[str, Any]:
     """Pure parity decision. ``output_shas`` are the candidate run's output SHA-256s."""
@@ -114,6 +122,22 @@ def compare_epa_release(
     held = {r["measurement_manifest_sha256"] for r in base["matchup_data_publications"]}
     if held != {expected}:
         failures.append("measurement outputs differ from the active release's")
+    own = measurement_identity(
+        revision_sha=candidate_revision_sha, output_shas=output_shas
+    )
+    if recorded_identity != own:
+        failures.append(
+            "candidate run manifest identities.measurement does not match "
+            "its revision and outputs"
+        )
+    published = {
+        r["measurement_manifest_sha256"] for r in candidate["matchup_data_publications"]
+    }
+    if published != {own}:
+        failures.append(
+            "candidate matchup_data_publications measurement_manifest_sha256 "
+            "does not match its revision and outputs"
+        )
     report["passed"] = not failures
     return report
 
@@ -128,17 +152,19 @@ def main(argv: list[str] | None = None) -> int:
         print("DATABASE_URL is required (Preview database, read-only use)")
         return 2
 
-    def read(name: str) -> dict:
-        return json.loads((args.candidate_dir / name).read_text())
-
-    derived_from = read("revision-manifest.json").get("derived_from")
+    revision_raw = (args.candidate_dir / "revision-manifest.json").read_bytes()
+    manifest = json.loads((args.candidate_dir / "run-manifest.json").read_bytes())
+    revision_sha = hashlib.sha256(revision_raw).hexdigest()
+    if revision_sha != manifest["identity"]["revision_manifest_sha256"]:
+        print(
+            "candidate revision-manifest.json does not match the run manifest's "
+            "identity.revision_manifest_sha256"
+        )
+        return 2
+    derived_from = json.loads(revision_raw).get("derived_from")
     if not derived_from:
         print("candidate revision has no derived_from; it is not an EPA candidate")
         return 2
-    output_shas = {
-        name: ref["sha256"]
-        for name, ref in read("run-manifest.json")["output_refs"].items()
-    }
     import psycopg
 
     with psycopg.connect(url) as conn:
@@ -153,7 +179,9 @@ def main(argv: list[str] | None = None) -> int:
         base,
         load_candidate(args.candidate_dir),
         base_revision_sha=derived_from["sha256"],
-        output_shas=output_shas,
+        candidate_revision_sha=revision_sha,
+        recorded_identity=manifest["identities"]["measurement"],
+        output_shas={n: r["sha256"] for n, r in manifest["output_refs"].items()},
     )
     if active[0] != derived_from["sha256"]:
         report["passed"] = False

@@ -50,6 +50,7 @@ from cks_picks_cfb.season import verification as verifier
 from cks_picks_cfb.season.manifest import canonical
 from cks_picks_cfb.season.projection_common import (
     PROJECTION_SETS,
+    measurement_identity,
     recognized_projection_set,
 )
 from scripts.pipeline import check_epa_parity
@@ -2706,13 +2707,22 @@ def test_epa_parity_reads_the_active_release_from_the_database(
 ):
     """``check_epa_parity`` end to end: database types against the JSON payload."""
     activate(cluster, db, stage(cluster, db, "r1"), None)
-    revision_sha = IDENTITY["revision_manifest_sha256"]
-    for name, content in (
-        ("serving-projections.json", as_resume_v2(payload_for("r1"))),
-        ("revision-manifest.json", {"derived_from": {"sha256": revision_sha}}),
-        ("run-manifest.json", {"output_refs": OUTPUT_REFS}),
-    ):
-        (tmp_path / name).write_bytes(canonical(content))
+    base_sha = IDENTITY["revision_manifest_sha256"]
+    revision = canonical({"derived_from": {"sha256": base_sha}})
+    revision_sha = hashlib.sha256(revision).hexdigest()
+    shas = {name: ref["sha256"] for name, ref in OUTPUT_REFS.items()}
+    identity = measurement_identity(revision_sha=revision_sha, output_shas=shas)
+    payload = as_resume_v2(payload_for("r1"))
+    for row in payload["matchup_data_publications"]:
+        row["measurement_manifest_sha256"] = identity
+    run_manifest = {
+        "identity": {"revision_manifest_sha256": revision_sha},
+        "identities": {"measurement": identity},
+        "output_refs": OUTPUT_REFS,
+    }
+    (tmp_path / "revision-manifest.json").write_bytes(revision)
+    (tmp_path / "serving-projections.json").write_bytes(canonical(payload))
+    (tmp_path / "run-manifest.json").write_bytes(canonical(run_manifest))
     monkeypatch.setenv("DATABASE_URL", cluster.conninfo(db, OWNER))
     report = tmp_path / "parity.json"
 

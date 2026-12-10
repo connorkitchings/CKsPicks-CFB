@@ -4,24 +4,36 @@ from __future__ import annotations
 
 import copy
 import functools
+import hashlib
 import json
 import re
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from cks_picks_cfb.season import runner
 from cks_picks_cfb.season.projection import build_projections
-from scripts.pipeline.check_epa_parity import compare_epa_release
+from scripts.pipeline.check_epa_parity import compare_epa_release, main
 from scripts.pipeline.check_release_parity import load_candidate
 from tests.season_fixtures import build_season
 from tests.test_season_epa_input import _add_epa
 
+BASE_FAILURE = "measurement outputs differ from the active release's"
+RECORDED_FAILURE = (
+    "candidate run manifest identities.measurement does not match "
+    "its revision and outputs"
+)
+PUBLICATION_FAILURE = (
+    "candidate matchup_data_publications measurement_manifest_sha256 "
+    "does not match its revision and outputs"
+)
 
-def _run(output: Path) -> tuple[dict, dict]:
-    """The prepared tables and run manifest of the one run under ``output``."""
+
+def _run(output: Path) -> tuple[dict, dict, Path]:
+    """The prepared tables, run manifest and directory of the one run under ``output``."""
     path = next(output.rglob("run-manifest.json"))
-    return load_candidate(path.parent), json.loads(path.read_bytes())
+    return load_candidate(path.parent), json.loads(path.read_bytes()), path.parent
 
 
 @pytest.fixture(scope="module")
@@ -37,27 +49,38 @@ def releases(tmp_path_factory):
             functools.partial(build_projections, projection_set="resume_v2"),
         )
         build_season(candidate_dir, _add_epa)
-    base, base_manifest = _run(base_dir)
-    candidate, manifest = _run(candidate_dir)
+    base, base_manifest, _ = _run(base_dir)
+    candidate, manifest, run_dir = _run(candidate_dir)
     assert base_manifest["release_id"] != manifest["release_id"]
     return {
         "base": base,
         "candidate": candidate,
         "base_revision_sha": base_manifest["revision_manifest_sha256"],
+        "candidate_revision_sha": hashlib.sha256(
+            (run_dir / "revision-manifest.json").read_bytes()
+        ).hexdigest(),
+        "recorded_identity": manifest["identities"]["measurement"],
         "output_shas": {k: r["sha256"] for k, r in manifest["output_refs"].items()},
     }
 
 
 def _compare(releases, *, candidate=None, **overrides):
-    arguments = {
-        key: releases[key] for key in ("base_revision_sha", "output_shas")
-    } | overrides
+    keys = (
+        "base_revision_sha",
+        "candidate_revision_sha",
+        "recorded_identity",
+        "output_shas",
+    )
+    arguments = {key: releases[key] for key in keys} | overrides
     return compare_epa_release(
         releases["base"], candidate or releases["candidate"], **arguments
     )
 
 
 def test_epa_rebuild_of_the_same_season_passes(releases):
+    """Both sides of the measurement identity hold for a real prepare."""
+    assert releases["candidate_revision_sha"] != releases["base_revision_sha"]
+
     report = _compare(releases)
 
     assert report["failures"] == []
@@ -139,9 +162,57 @@ def test_changed_measurement_outputs_fail(releases):
 
     report = _compare(releases, output_shas=shas)
 
-    assert report["failures"] == [
-        "measurement outputs differ from the active release's"
-    ]
+    assert not report["passed"]
+    assert BASE_FAILURE in report["failures"]
+
+
+def test_wrong_recorded_identity_fails_only_the_candidate_side(releases):
+    report = _compare(releases, recorded_identity="0" * 64)
+
+    assert report["failures"] == [RECORDED_FAILURE]
+    assert not report["passed"]
+
+
+def test_wrong_publication_identity_fails(releases):
+    candidate = copy.deepcopy(releases["candidate"])
+    candidate["matchup_data_publications"][0]["measurement_manifest_sha256"] = "0" * 64
+
+    report = _compare(releases, candidate=candidate)
+
+    assert report["failures"] == [PUBLICATION_FAILURE]
+    assert not report["passed"]
+
+
+def test_edited_revision_manifest_fails_before_connecting(
+    tmp_path, monkeypatch, capsys
+):
+    revision = json.dumps({"derived_from": {"sha256": "a" * 64}}).encode()
+    run_manifest = {
+        "identity": {"revision_manifest_sha256": hashlib.sha256(revision).hexdigest()},
+        "identities": {"measurement": "b" * 64},
+        "output_refs": {},
+    }
+    (tmp_path / "revision-manifest.json").write_bytes(revision)
+    (tmp_path / "run-manifest.json").write_text(json.dumps(run_manifest))
+    connections = []
+
+    def refuse(url):
+        connections.append(url)
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(psycopg, "connect", refuse)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
+    argv = ["--candidate-dir", str(tmp_path), "--report", str(tmp_path / "r.json")]
+    # Control: the intact files get as far as the database.
+    with pytest.raises(ConnectionRefusedError):
+        main(argv)
+    connections.clear()
+    (tmp_path / "revision-manifest.json").write_bytes(revision + b"\n")
+
+    assert main(argv) == 2
+
+    assert connections == []
+    assert "does not match the run manifest" in capsys.readouterr().out
 
 
 def test_a_non_epa_candidate_is_refused(releases):
