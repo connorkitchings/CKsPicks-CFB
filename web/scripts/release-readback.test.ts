@@ -13,14 +13,14 @@ const releaseRow = (release_id: string, status: string) => ({
 });
 
 /** The PPA release's queries in order: by ID, active release, then its four sample tables. */
-function database(status: string, activeId: string, offPlays = 70) {
+function database(status: string, activeId: string, { offPlays = 70, possessionMetrics = ["epa_per_play", "epa_per_possession"] } = {}) {
   const window = { season: 2026, as_of_week: 15, team: "A", role: "offense" };
   const responses = [
     [releaseRow("ppa-release", status)],
     [releaseRow(activeId, "active")],
     [{ season: 2026, game_id: 401, team: "A", off_plays: offPlays, off_epa_n: 68, off_epa_sum: 9.5, def_epa_n: 61, def_epa_sum: -2 }],
     [{ ...window, metric: "ppa_per_play", value: 0.14, n: 800 }],
-    [],
+    possessionMetrics.map((metric) => ({ ...window, metric, value: 0.12, numerator: 96, denominator: 800 })),
     [{ ...window, raw_epa_per_play: 0.14, adjusted_epa_per_play: 0.15 }],
   ];
   return { execute: async () => ({ rows: responses.shift() }), now: () => new Date("2026-12-10T12:00:00Z") };
@@ -52,9 +52,23 @@ test("read writes evidence; compare passes a matching pair and fails a changed v
   assert.equal(await main(compare(pre, path("post.json")), database("", "")), 0);
   assert.deepEqual(JSON.parse(output.at(-1)!), { passed: true, failures: [] });
 
-  assert.equal(await main(read(path("changed.json")), database("superseded", "epa-release", 71)), 0);
+  assert.equal(await main(read(path("changed.json")), database("superseded", "epa-release", { offPlays: 71 })), 0);
   assert.equal(await main(compare(pre, path("changed.json")), database("", "")), 1);
   assert.deepEqual(JSON.parse(output.at(-1)!).failures, ["team_game_stats sha256 changed", "team_game_stats sample changed"]);
+});
+
+test("compare fails saved evidence that has no PPA per-possession rows", async (t) => {
+  const { path, output } = workspace(t);
+  const possessionMetrics = ["epa_per_play"];
+  assert.equal(await main(read(path("pre.json")), database("active", "ppa-release", { possessionMetrics })), 0);
+  assert.equal(await main(read(path("post.json")), database("superseded", "epa-release", { possessionMetrics })), 0);
+  assert.equal(JSON.parse(readFileSync(path("pre.json"), "utf8")).labels.per_possession, "PPA/poss");
+
+  assert.equal(await main(compare(path("pre.json"), path("post.json")), database("", "")), 1);
+  assert.deepEqual(JSON.parse(output.at(-1)!).failures, [
+    "pre: team_possession_stats.epa_per_possession has no PPA values",
+    "post: team_possession_stats.epa_per_possession has no PPA values",
+  ]);
 });
 
 test("read never overwrites an existing file", async (t) => {

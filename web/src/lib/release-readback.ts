@@ -38,6 +38,8 @@ export type ReadbackTable = {
   sha256: string;
   /** Number of rows holding a value, per PPA or EPA column. */
   non_null: Record<string, number>;
+  /** The same counts per `metric` id, on metric-restricted tables. A metric with no rows is absent. */
+  non_null_by_metric?: Record<string, Record<string, number>>;
   sample: Row[];
 };
 
@@ -65,6 +67,8 @@ export type PpaExpectation = {
   activeWeek: number;
   /** Tables that must be nonempty and hold PPA values. */
   requiredTables: string[];
+  /** Metric ids, by table, whose every value column must hold PPA values. */
+  requiredMetrics: Record<string, string[]>;
 };
 export type CompareExpectation = PpaExpectation & { successorReleaseId: string };
 
@@ -74,6 +78,7 @@ export const FINAL_CLOSE_EXPECTATION: PpaExpectation = {
   season: 2026,
   activeWeek: 15,
   requiredTables: ["team_game_stats", "team_season_stats", "team_adjusted_epa"],
+  requiredMetrics: { team_possession_stats: ["epa_per_possession"] },
 };
 
 /** Written out, not derived from the reader, so the same wrong labels in both files still fail. */
@@ -159,14 +164,20 @@ async function sampleTable(execute: Execute, releaseId: string, chartSet: ChartS
     .orderBy(...spec.key.map((name) => asc(column(name))));
   const rows = rowsOf(await execute(query.getSQL()))
     .map((row) => Object.fromEntries(columns.map((name) => [name, row[name] ?? null])));
+  // Drivers return numbers as numbers or strings; either counts as a value.
+  const countValues = (counted: Row[]) => Object.fromEntries(spec.values.map((name) =>
+    [name, counted.filter((row) => row[name] !== null && Number.isFinite(Number(row[name]))).length]));
+  const byMetric = spec.metrics?.flatMap((metric) => {
+    const own = rows.filter((row) => row.metric === metric);
+    return own.length ? [[metric, countValues(own)] as const] : [];
+  });
   return {
     key: spec.key,
     columns,
     count: rows.length,
     sha256: createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
-    // Drivers return numbers as numbers or strings; either counts as a value.
-    non_null: Object.fromEntries(spec.values.map((name) =>
-      [name, rows.filter((row) => row[name] !== null && Number.isFinite(Number(row[name]))).length])),
+    non_null: countValues(rows),
+    ...(byMetric && { non_null_by_metric: Object.fromEntries(byMetric) }),
     sample: rows.slice(0, SAMPLE_ROWS),
   };
 }
@@ -264,6 +275,15 @@ export function validatePpaEvidence(evidence: Readback, expect: PpaExpectation):
       }
     }
   }
+  for (const [name, metrics] of Object.entries(expect.requiredMetrics)) {
+    const spec = PPA_SAMPLES.find((candidate) => tableName(candidate.table) === name);
+    for (const metric of metrics) {
+      const counts = evidence.tables[name]?.non_null_by_metric?.[metric];
+      if (!spec?.values.every((column) => (counts?.[column] ?? 0) > 0)) {
+        failures.push(`${name}.${metric} has no PPA values`);
+      }
+    }
+  }
   return failures;
 }
 
@@ -294,7 +314,7 @@ export function compareReadbacks(pre: unknown, post: unknown, expect: CompareExp
   );
   requireThat(isDeepStrictEqual(pre.labels, post.labels), "labels changed");
   for (const name of new Set([...Object.keys(pre.tables), ...Object.keys(post.tables)])) {
-    for (const field of ["count", "sha256", "sample"] as const) {
+    for (const field of ["count", "sha256", "non_null", "non_null_by_metric", "sample"] as const) {
       requireThat(isDeepStrictEqual(pre.tables[name]?.[field], post.tables[name]?.[field]), `${name} ${field} changed`);
     }
   }

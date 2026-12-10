@@ -34,7 +34,10 @@ const ppaRows = (): Rows[] => [
   [{ season: 2026, game_id: "401", team: "A", off_plays: 70, off_epa_n: 68, off_epa_sum: 9.5, def_epa_n: 61, def_epa_sum: -2.25 }],
   // A numeric that arrives as a string still counts as a value.
   [{ season: 2026, as_of_week: 15, team: "A", role: "offense", metric: "ppa_per_play", value: "0.14", n: 800 }],
-  [{ season: 2026, as_of_week: 15, team: "A", role: "offense", metric: "epa_per_play", value: 0.12, numerator: 96, denominator: 800 }],
+  [
+    { season: 2026, as_of_week: 15, team: "A", role: "offense", metric: "epa_per_play", value: 0.12, numerator: 96, denominator: 800 },
+    { season: 2026, as_of_week: 15, team: "A", role: "offense", metric: "epa_per_possession", value: 1.9, numerator: 190, denominator: 100 },
+  ],
   [{ season: 2026, as_of_week: 15, team: "A", role: "offense", raw_epa_per_play: 0.14, opponent_adjustment: 0.01, adjusted_epa_per_play: 0.15, epa_n: 800, adjusted_rank: 3 }],
 ];
 
@@ -91,6 +94,12 @@ test("a PPA release reads back as PPA evidence with every sample scoped to its I
   assert.equal(readback.active_release_id, "ppa-release");
   assert.deepEqual(Object.keys(readback.tables), ["team_game_stats", "team_season_stats", "team_possession_stats", "team_adjusted_epa"]);
   assert.equal(readback.tables.team_game_stats.sample[0].off_plays, 70);
+  assert.deepEqual(readback.tables.team_possession_stats.non_null_by_metric, {
+    epa_per_play: { value: 1 }, epa_per_possession: { value: 1 },
+  });
+  // Metrics without rows are absent, and tables without a metric restriction carry no breakdown.
+  assert.deepEqual(readback.tables.team_season_stats.non_null_by_metric, { ppa_per_play: { value: 1 } });
+  assert.equal("non_null_by_metric" in readback.tables.team_game_stats, false);
   for (const [index, name] of Object.keys(readback.tables).entries()) {
     const { sql, params } = queries[index + 2];
     assert.ok(sql.includes(`"${name}" as (SELECT`), name);
@@ -138,6 +147,30 @@ test("PPA columns that are all null fail", async () => {
   ]);
 });
 
+test("possession stats without a PPA per-possession value fail", async () => {
+  const [perPlay, perPossession] = ppaRows()[2];
+  for (const possession of [[perPlay], [perPlay, { ...perPossession, value: null }], []]) {
+    const samples = ppaRows();
+    samples[2] = possession;
+    assert.deepEqual(validatePpaEvidence(await readPpa({ samples }), FINAL_CLOSE_EXPECTATION), [
+      "team_possession_stats.epa_per_possession has no PPA values",
+    ]);
+  }
+});
+
+test("evidence lacking a required metric's table or counts fails without throwing", async () => {
+  const { pre } = await pair();
+  const withoutCounts = structuredClone(pre);
+  delete withoutCounts.tables.team_possession_stats.non_null_by_metric;
+  const withoutTable = structuredClone(pre);
+  delete withoutTable.tables.team_possession_stats;
+  for (const evidence of [withoutCounts, withoutTable]) {
+    assert.deepEqual(validatePpaEvidence(evidence, FINAL_CLOSE_EXPECTATION), [
+      "team_possession_stats.epa_per_possession has no PPA values",
+    ]);
+  }
+});
+
 test("each broken expectation fails the comparison", async () => {
   const cases: Array<[string, (pre: Readback, post: Readback) => void, RegExp]> = [
     ["same wrong labels in both", (pre, post) => { pre.labels.name = post.labels.name = "EPA"; }, /^pre: labels/],
@@ -156,6 +189,12 @@ test("each broken expectation fails the comparison", async () => {
     ["count", (_, post) => { post.tables.team_game_stats.count = 2; }, /team_game_stats count changed/],
     ["hash", (_, post) => { post.tables.team_season_stats.sha256 = "0"; }, /team_season_stats sha256 changed/],
     ["sample", (_, post) => { post.tables.team_adjusted_epa.sample[0].epa_n = 1; }, /team_adjusted_epa sample changed/],
+    ["value count", (_, post) => { post.tables.team_game_stats.non_null.off_epa_n = 2; }, /^team_game_stats non_null changed$/],
+    [
+      "per-metric count",
+      (_, post) => { post.tables.team_possession_stats.non_null_by_metric!.epa_per_possession.value = 2; },
+      /^team_possession_stats non_null_by_metric changed$/,
+    ],
   ];
   const reads = await pair();
   for (const [name, breakIt, failure] of cases) {
