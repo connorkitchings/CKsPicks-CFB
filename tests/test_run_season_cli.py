@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -177,3 +179,66 @@ def test_rollback_refuses_another_environments_release_id(git, preview_env):
                 "--initial",
             ]
         )
+
+
+def test_stage_only_in_production_is_refused_before_git_or_database(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("must be refused first")
+
+    monkeypatch.setattr(cli.subprocess, "check_output", forbidden)
+    monkeypatch.setattr("psycopg.connect", forbidden)
+    with pytest.raises(ValueError, match="Preview only"):
+        cli.main(
+            [
+                "release",
+                "--stage-only",
+                "--environment",
+                "production",
+                "--initial",
+                "--run-manifest",
+                "run-manifest.json",
+                "--projection-payload-sha256",
+                "0" * 64,
+            ]
+        )
+
+
+def make_season_release(*variables: str) -> subprocess.CompletedProcess:
+    """Dry-run the target, isolated from variables of any enclosing make."""
+    inherited = {"MAKEFLAGS", "MFLAGS", "MAKELEVEL", "STAGE_ONLY", "INITIAL"}
+    return subprocess.run(
+        [
+            "make",
+            "-n",
+            "season-release",
+            "ENV=preview",
+            f"RELEASE_ID={RUN_ID}",
+            "PROJECTION_SHA=abc",
+            f"EXPECTED_PREVIOUS=preview-{RUN_ID}",
+            *variables,
+        ],
+        cwd=ROOT,
+        env={k: v for k, v in os.environ.items() if k not in inherited},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_make_season_release_adds_stage_only_only_when_set_to_one():
+    normal, empty, staged = (
+        make_season_release(*variables)
+        for variables in ((), ("STAGE_ONLY=",), ("STAGE_ONLY=1",))
+    )
+    assert [r.returncode for r in (normal, empty, staged)] == [0, 0, 0]
+    assert "--stage-only" not in normal.stdout
+    assert empty.stdout == normal.stdout
+    command = "--projection-payload-sha256 abc"
+    assert staged.stdout == normal.stdout.replace(command, f"{command} --stage-only")
+
+
+@pytest.mark.parametrize("value", ["true", "0", "11", "1 1"])
+def test_make_season_release_refuses_other_stage_only_values(value):
+    result = make_season_release(f"STAGE_ONLY={value}")
+    assert result.returncode != 0
+    assert "STAGE_ONLY must be 1 or unset. Usage: make season-release" in result.stderr
+    assert "run_season.py" not in result.stdout

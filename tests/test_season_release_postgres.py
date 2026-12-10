@@ -41,6 +41,7 @@ import uuid
 from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -54,7 +55,7 @@ from cks_picks_cfb.season.projection_common import (
     measurement_identity,
     recognized_projection_set,
 )
-from scripts.pipeline import check_epa_parity
+from scripts.pipeline import check_epa_parity, run_season
 from scripts.pipeline.run_season import _sealed_candidate
 from tests.pg_harness import PgCluster, find_pg_bin
 from tests.season_candidates import (
@@ -2236,6 +2237,196 @@ def test_season_prepare_stage_activate_rollback_e2e(cluster, make_db, tmp_path):
         if WEB_AVAILABLE:
             assert web_release_context(conn, "production")[0]["releaseId"] == prod_id1
     assert active_after == [(prod_id1, ACTIVE_WEEK)]
+
+
+# --------------------------------------------------------------------------
+# E2. ``run_season.py release --stage-only``, driven through the CLI
+# --------------------------------------------------------------------------
+
+UNKNOWN_RELEASE = "preview-season-2026-" + "0" * 24
+
+
+@pytest.fixture(scope="module")
+def prepared_runs(tmp_path_factory) -> list[SimpleNamespace]:
+    """Two prepared runs on disk; the second differs in one venue."""
+
+    def edit_venue(tables):
+        tables["venues"].loc[0, "city"] = "Alt City"
+
+    runs = []
+    for edit in (None, edit_venue):
+        output = tmp_path_factory.mktemp("stage_only")
+        season = build_season(output, edit=edit)
+        path = output / season["identity"]["run_id"] / "run-manifest.json"
+        manifest = json.loads(path.read_bytes())
+        runs.append(
+            SimpleNamespace(
+                path=path,
+                manifest=manifest,
+                release_id=f"preview-{manifest['release_id']}",
+            )
+        )
+    return runs
+
+
+@pytest.fixture
+def cli_db(cluster, make_db, prepared_runs, monkeypatch) -> str:
+    """A Preview database plus the environment and clean checkout the CLI requires."""
+    dbname = make_db("tpl_resume")
+    manifest = prepared_runs[0].manifest
+    with cluster.connect(dbname, OWNER, autocommit=True) as conn:
+        install_policy(
+            conn,
+            "preview",
+            model_manifest_sha256=manifest["model_manifest_ref"]["sha256"],
+            workflow_version=manifest["workflow_version"],
+            grading_policy_sha256=manifest["grading_policy_sha256"],
+        )
+    monkeypatch.setenv("CFB_STORAGE_BACKEND", "r2")
+    monkeypatch.setenv("CFB_ARTIFACT_ENV", "preview")
+    monkeypatch.setenv(
+        "PREVIEW_DATABASE_URL", cluster.conninfo(dbname, PIPELINE["preview"])
+    )
+
+    def git(command, text):
+        assert command[0] == "git"
+        return "" if command[1] == "status" else manifest["code_sha"] + "\n"
+
+    monkeypatch.setattr(run_season, "subprocess", SimpleNamespace(check_output=git))
+    return dbname
+
+
+def cli_release(run, *flags) -> None:
+    pinned = run.manifest["output_refs"]["serving_projections"]["sha256"]
+    run_season.main(
+        [
+            "release",
+            "--environment",
+            "preview",
+            "--run-manifest",
+            str(run.path),
+            "--projection-payload-sha256",
+            pinned,
+            *flags,
+        ]
+    )
+
+
+def expecting(release_id) -> tuple[str, str]:
+    return "--expected-previous-release-id", release_id
+
+
+def projection_row_counts(cluster, dbname, release_id) -> dict[str, int]:
+    """Non-empty ``season_release_<projection>`` tables of one release."""
+    counts = {}
+    with cluster.connect(dbname, OWNER, autocommit=True) as conn:
+        for base in release.PROJECTION_KEYS:
+            query = sql.SQL("SELECT count(*) FROM {} WHERE release_id = %s").format(
+                sql.Identifier("season_release_" + base)
+            )
+            if count := conn.execute(query, (release_id,)).fetchone()[0]:
+                counts[base] = count
+    return counts
+
+
+def payload_row_counts(run) -> dict[str, int]:
+    ref = run.manifest["output_refs"]["serving_projections"]
+    payload = json.loads(Path(ref["uri"]).read_bytes())
+    payload.pop("prediction_runs")
+    return {base: len(rows) for base, rows in payload.items() if rows}
+
+
+def test_stage_only_commits_candidate_and_keeps_active_release(
+    cluster, cli_db, prepared_runs, capsys
+):
+    s1, s2 = prepared_runs
+    cli_release(s1, "--initial")
+    activations = history(cluster, cli_db)
+    capsys.readouterr()
+
+    cli_release(s2, "--stage-only", *expecting(s1.release_id))
+
+    assert json.loads(capsys.readouterr().out) == {
+        "release_id": s2.release_id,
+        "stage_only": True,
+    }
+    staged = {s1.release_id: "active", s2.release_id: "staged"}
+    assert statuses(cluster, cli_db) == staged
+    assert history(cluster, cli_db) == activations
+    counts = projection_row_counts(cluster, cli_db, s2.release_id)
+    assert counts == payload_row_counts(s2)
+    state = release_state(cluster, cli_db)
+
+    cli_release(s2, "--stage-only", *expecting(s1.release_id))
+
+    assert json.loads(capsys.readouterr().out)["release_id"] == s2.release_id
+    assert release_state(cluster, cli_db) == state
+
+    with pytest.raises(release.SeasonReleaseError, match="active release changed"):
+        cli_release(s2, *expecting(UNKNOWN_RELEASE))
+    assert statuses(cluster, cli_db) == staged
+
+    cli_release(s2, *expecting(s1.release_id))
+
+    assert statuses(cluster, cli_db) == {
+        s1.release_id: "superseded",
+        s2.release_id: "active",
+    }
+
+
+def test_stage_only_refuses_when_expected_release_is_not_active(
+    cluster, cli_db, prepared_runs
+):
+    s1, s2 = prepared_runs
+    cli_release(s1, "--initial")
+    before = release_state(cluster, cli_db)
+
+    with pytest.raises(release.SeasonReleaseError, match="active release changed"):
+        cli_release(s2, "--stage-only", *expecting(UNKNOWN_RELEASE))
+
+    assert release_state(cluster, cli_db) == before
+    assert statuses(cluster, cli_db) == {s1.release_id: "active"}
+
+
+def test_stage_only_initial_requires_a_season_without_an_active_release(
+    cluster, cli_db, prepared_runs
+):
+    s1, s2 = prepared_runs
+
+    cli_release(s1, "--stage-only", "--initial")
+
+    assert statuses(cluster, cli_db) == {s1.release_id: "staged"}
+    assert history(cluster, cli_db) == []
+
+    cli_release(s1, "--initial")
+    before = release_state(cluster, cli_db)
+    with pytest.raises(release.SeasonReleaseError, match="active release changed"):
+        cli_release(s2, "--stage-only", "--initial")
+    assert release_state(cluster, cli_db) == before
+
+
+def test_stage_only_failure_leaves_no_partial_candidate(
+    cluster, cli_db, prepared_runs, monkeypatch
+):
+    s1, s2 = prepared_runs
+    cli_release(s1, "--initial")
+    before = release_state(cluster, cli_db)
+
+    def fail_after_inserts(cur, release_id, *args):
+        cur.execute(
+            "SELECT count(*) FROM season_release_games WHERE release_id = %s",
+            (release_id,),
+        )
+        assert cur.fetchone()[0] > 0
+        raise RuntimeError("readback failed")
+
+    monkeypatch.setattr(release, "_readback", fail_after_inserts)
+    with pytest.raises(RuntimeError, match="readback failed"):
+        cli_release(s2, "--stage-only", *expecting(s1.release_id))
+
+    assert statuses(cluster, cli_db) == {s1.release_id: "active"}
+    assert projection_row_counts(cluster, cli_db, s2.release_id) == {}
+    assert release_state(cluster, cli_db) == before
 
 
 # --------------------------------------------------------------------------

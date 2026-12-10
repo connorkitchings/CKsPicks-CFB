@@ -93,6 +93,10 @@ class SeasonReleaseError(ValueError):
     """A release does not satisfy its immutable scope, approval or before-state."""
 
 
+#: ``stage_release`` default: ``None`` already means "no release is active".
+_UNCHECKED: Any = object()
+
+
 def _json(raw: bytes, label: str) -> dict:
     try:
         doc = json.loads(raw)
@@ -636,12 +640,16 @@ def stage_release(
     revision_raw: bytes,
     environment: str,
     projection_set: str | None = None,
+    expected_active_release_id: str | None = _UNCHECKED,
 ) -> str:
     """Stage fully verified rows without altering public selection; never commits.
 
     ``revision_raw`` is the revision manifest the run identity pins (its sha256
     is ``revision_manifest_sha256``); staging reads nothing from storage.
     ``projection_set`` declares the candidate's set; ``None`` means the staging set.
+    ``expected_active_release_id``, when given, must name the active release
+    (``None``: no release is active); it is checked under the staging lock before
+    any write.
 
     The payload is environment-free: ``release_id`` (and ``environment`` where the
     schema has it) are filled in here, so the same bytes stage in every
@@ -712,6 +720,11 @@ def stage_release(
     with conn.cursor() as cur:
         assert_v5_database_environment(cur, environment)
         _lock(cur, environment, season)
+        if (
+            expected_active_release_id is not _UNCHECKED
+            and _active(cur, environment, season) != expected_active_release_id
+        ):
+            raise SeasonReleaseError("active release changed since review")
         schemas = {base: _columns(cur, base) for base in order}
         for base, rows in projections.items():
             if any(set(row) != set(schemas[base][0]) for row in rows):
