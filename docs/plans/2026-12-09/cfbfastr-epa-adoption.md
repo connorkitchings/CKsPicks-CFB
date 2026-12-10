@@ -211,7 +211,10 @@ Lab stage for 2021.
 
 **Parity proof** (base: the certified final-close PPA release; candidate: the EPA release)
 - **Expected to change**, and only these: `revision_manifest_sha256`, `run_id`, `rating_identity`, every `source_ref`, `release_id`, projection set name, `projection_checks`, `prediction_runs` row identity, `created_at`/`updated_at`.
-- `measurement_identity` must be unchanged.
+- **Measurement identity, both sides** (amended; owner-approved 2026-12-10). `measurement_identity` hashes the revision manifest SHA, which differs for the derived manifest, so the two releases' identities are not equal. Instead:
+  - the candidate's measurement outputs, identified under the **base** revision SHA, must equal the active release's `matchup_data_publications.measurement_manifest_sha256`;
+  - the same outputs, identified under the **candidate** revision SHA, must equal the run manifest's `identities.measurement` and every candidate `matchup_data_publications.measurement_manifest_sha256`;
+  - the candidate's `revision-manifest.json` bytes must hash to the run manifest's `identity.revision_manifest_sha256`, checked before any database connection.
 - **Compared on stable keys** (exact for text and integers, 1e-9 for floats):
   - predictions and prediction_grades: `(game_id, target)`
   - `v5_rating_snapshots`: `(team, as_of_week)`
@@ -247,7 +250,10 @@ Lab stage for 2021.
   1. Migration 0030 on Preview.
   2. Deploy the new reader to Preview while the PPA final-close release is still active. It must serve that release correctly, with PPA labels, verified by real Preview queries and browser checks.
   3. Stage and activate the EPA candidate on Preview. Run the Increment 9 Preview verification and check EPA labels.
-  4. Roll Preview back to the final-close PPA release (the retained rollback target). The reader serves it correctly. Then re-activate the EPA candidate.
+  4. Rollback evidence (amended; owner-approved 2026-12-10, because the tooling does not support a Preview rollback). All three are required:
+     - (a) the new reader serves the active PPA release before activation (step 2);
+     - (b) after activation, that same retained release is read by exact release ID and its PPA values and labels are checked;
+     - (c) rollback is exercised on a disposable database.
   5. Production, only on separate owner approval: migration 0030; the `dev` → `main` web release; confirm Production serves the active PPA release with the new reader; release the EPA candidate (`_preview_proof`); verify release ID, set, coverage and labels; confirm the rollback target stays retained; run a `plan-only` dispatch to confirm the skip.
 
 ## Increment 6 results
@@ -325,7 +331,7 @@ Local code landed 2026-12-10 on branch `connorkitchings/epa-increment9-serving`.
 - **Landed:** migration `0030_team_epa_serving.sql` and schema copies; `charts_v3` and `resume_v2`; set-aware validation with a `team_epa_reconciliation` check; the `ppp` matchup gate; `build_epa_candidate.py`; EPA input loading in `prepare`; `check_epa_parity.py`; the automation guard; the Increment 10 reader.
 - **Held:** `staging_set` stays `resume_v1` until the close is verified, because the weekly controller stages whatever it names.
 - **Verified:** `make check`, `git diff --check` and `mkdocs build --strict` pass. Web lint, typecheck and unit tests pass.
-- **Not verified:** `make web-e2e`; the R generator's `--season` change and 2021 byte-identity (`cfbfastR` not installed); anything against real 2026 data, R2 or Neon.
+- **Not verified:** anything against real 2026 data, R2 or Neon.
 
 Deviations:
 
@@ -333,10 +339,35 @@ Deviations:
 - `derived_from.path` is matched by filename.
 - After the `staging_set` flip, a manifest without EPA inputs cannot be prepared. A late correction re-close needs its own derived EPA manifest, or the flip reverted.
 
-Open decisions (not yet approved):
+Amendments (owner-approved 2026-12-10): the two-sided measurement identity rule in the parity proof, and the three-part rollback evidence in Increment 10 step 4. Production still needs separate owner approval and a verified rollback target. The readback harness for 4(b) is post-close rehearsal work and is not built.
 
-- **`measurement_identity`:** the parity proof says it must be unchanged, but it hashes the revision manifest SHA, which differs for the derived manifest. `check_epa_parity.py` recomputes it with the base SHA and requires equality.
-- **Increment 10 step 4:** Preview rollback is unsupported by the tooling. Proposed replacement: serve the PPA release with the new reader before activation, read the retained release by ID afterwards, and prove rollback mechanics in the disposable-database test.
+### Pre-close validation (2026-12-10)
+
+Status: **Increment 9 pre-close implementation validated.** Increment 9 stays open for the certified final-close manifest, 2026 parity, the storage checks and the live Preview rehearsal.
+
+`make check` passes (3324 Python tests passed, 17 skipped, plus the web checks).
+
+`make web-e2e`: 558 passed, 10 skipped. The first run had one failure, a false positive: the matchup spec's "no PPA" assertion matched Appalachian State's abbreviation running into its name (`APPAppalachian`). The assertion now matches `PPA` only when no lowercase letter follows.
+
+| Browser cases | Spec files (passed) | Passed |
+|---|---|---|
+| EPA | `charts-epa` (6), `model` expected-points methodology (1) | 7 |
+| Retained PPA, charts | `charts` (33), `charts-situational` (24), `charts-gamelog` (8), `charts-possession` (7), `charts-bars` (5), `charts-capability` (2), `charts-export-theme` (2), `charts-navigation` (1), `charts-epa` PPA case (1) | 83 |
+| Retained PPA, team pages | `teams` (28), `teams-hub` (9) | 37 |
+| Retained PPA, matchup pages | `matchup` (25), `matchup-ratings-breakdown` (8), `matchup-tape` (6), `matchup-export-theme` (3), `matchup-rank-colors` (2) | 44 |
+| Retained PPA, export | `share-export` (20) | 20 |
+
+Pinned-R regeneration (R 4.6.2, cfbfastR 3.1.0, offline, in scratch copies): **CSV parity passed; session metadata differs only by generation time.**
+
+| Output | SHA-256 | CSV data | Session provenance |
+|---|---|---|---|
+| `ep_model_layer.csv` | `b6453695…55b5d6` | match | — |
+| `epa_sequences_expected.csv` | `f82ee0ac…cf4f1b` | match | — |
+| `epa_clock_recovered_expected.csv` | `2aa66f86…0520b` | match | — |
+| `--season 2021 --week 5` `epa_sequences_expected.csv` (10,415 rows) | `565c5536…519dd9` | match | — |
+| `session_info.txt` (default and week 5) | — | — | only `generated_utc` differs |
+
+The 2026 week 5 reference and its parity check still wait for the verified close.
 
 ## Validation
 
