@@ -88,7 +88,7 @@ suppressPackageStartupMessages({
 })
 
 CFBFASTR_COMMIT <- "cd679d3112226460ea29214e96fef4714d3b478e"
-SEASON <- 2021
+SEASON <- 2021  # default; `--season N` overrides (lab mode only)
 EP_SHA256 <- "44516f5618363c1d3d935eec74784a46f22010a2b0fde95e4cf2c2b6ed51da6e"
 FG_SHA256 <- "0da7e487cbda215447c88c8997e9e3872ad18033ba4115f735b40b4e946ff0a8"
 EP_PERMUTATION <- c(7L, 3L, 4L, 6L, 2L, 5L, 1L)
@@ -96,7 +96,13 @@ EP_WEIGHTS <- c(0, 3, -3, -2, -7, 2, 7)
 EP_CLASSES <- c("No_Score", "FG", "Opp_FG", "Opp_Safety", "Opp_TD", "Safety", "TD")
 FIXTURES <- "tests/fixtures/epa"
 
+usage <- "Usage: generate_cfbfastr_fixtures.R [--season N] [--week N | --postseason]"
 args <- commandArgs(trailingOnly = TRUE)
+if (length(args) >= 2 && args[[1]] == "--season") {
+  if (!grepl("^[0-9]{4}$", args[[2]])) stop(usage)
+  SEASON <- as.integer(args[[2]])
+  args <- args[-(1:2)]
+}
 LAB <- NULL  # lab-mode directory label: "weekN" or "postseason"
 if (length(args)) {
   if (identical(args, "--postseason")) {
@@ -104,7 +110,7 @@ if (length(args)) {
   } else if (length(args) == 2 && args[[1]] == "--week" && grepl("^[0-9]+$", args[[2]])) {
     LAB <- sprintf("week%d", as.integer(args[[2]]))
   } else {
-    stop("Usage: generate_cfbfastr_fixtures.R [--week N | --postseason]")
+    stop(usage)
   }
   lab_root <- Sys.getenv("CFB_LAB_LOCAL_ROOT")
   if (!nzchar(lab_root)) stop("Set CFB_LAB_LOCAL_ROOT to the local lab root.")
@@ -112,6 +118,8 @@ if (length(args)) {
                         sprintf("%d-%s", SEASON, LAB))
   existing <- file.exists(file.path(FIXTURES, c("epa_sequences_expected.csv", "session_info.txt")))
   if (any(existing)) stop(sprintf("Refusing to overwrite existing outputs in %s", FIXTURES))
+} else if (SEASON != 2021) {
+  stop("--season other than 2021 requires lab mode (--week N or --postseason); the committed fixtures are 2021.")
 }
 
 if (!file.exists("conf/research/epa/cfbfastr_ep_model.json")) {
