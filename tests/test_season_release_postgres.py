@@ -39,6 +39,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
@@ -1771,41 +1772,47 @@ def web_release_projections() -> list[str]:
     return web_projections()["core"]
 
 
-# The real resolver, run with an ``execute`` that replays what Python got from
-# Postgres; an unanswered query stops the run so Python can execute it next. A
-# recorded ``{"sqlstate": ...}`` replays as a driver error with the code on ``cause``,
-# the way drizzle wraps it. Errors the resolver throws come back as ``error``.
-_WEB_CONTEXT = """
+# Web code that reads through an ``execute(SQL)`` callback, run with an ``execute``
+# that replays what Python got from Postgres; an unanswered query stops the run so
+# Python can execute it next. A recorded ``{"sqlstate": ...}`` replays as a driver
+# error with the code on ``cause``, the way drizzle wraps it. Errors the code throws
+# come back as ``error``. Appended to a snippet that defines ``run(execute, spec)``.
+_WEB_REPLAY = """
 import { PgDialect } from "drizzle-orm/pg-core";
-import { loadReleaseContext } from "./src/lib/season-release-context.ts";
 const spec = JSON.parse(process.env.WEB_SPEC);
 const dialect = new PgDialect();
 const queries = [];
 const pending = new Error("pending");
-let context;
-try {
-  context = await loadReleaseContext(async (query) => {
-    queries.push(dialect.sqlToQuery(query));
-    if (queries.length > spec.results.length) throw pending;
-    const result = spec.results[queries.length - 1];
-    if (!Array.isArray(result)) {
-      throw new Error("Failed query", { cause: Object.assign(new Error("pg"), { code: result.sqlstate }) });
-    }
-    return { rows: result };
-  }, spec.season, spec.environment);
-} catch (error) {
-  if (error !== pending) {
-    console.log(JSON.stringify({ queries, error: error.message }));
-    process.exit(0);
+const execute = async (query) => {
+  queries.push(dialect.sqlToQuery(query));
+  if (queries.length > spec.results.length) throw pending;
+  const result = spec.results[queries.length - 1];
+  if (!Array.isArray(result)) {
+    throw new Error("Failed query", { cause: Object.assign(new Error("pg"), { code: result.sqlstate }) });
   }
-  context = "pending";
+  return { rows: result };
+};
+let outcome;
+try {
+  outcome = { value: await run(execute, spec) };
+} catch (error) {
+  outcome = error === pending ? { pending: true } : { error: error.message };
 }
-console.log(JSON.stringify({ queries, context }));
+console.log(JSON.stringify({ queries, ...outcome }));
+"""
+
+_WEB_CONTEXT = """
+import { loadReleaseContext } from "./src/lib/season-release-context.ts";
+const run = (execute, spec) => loadReleaseContext(execute, spec.season, spec.environment);
 """
 
 
 class WebResolverError(Exception):
-    """``loadReleaseContext`` threw."""
+    """The web code threw; ``queries`` are the statements it had issued by then."""
+
+    def __init__(self, message: str, queries: list):
+        super().__init__(message)
+        self.queries = queries
 
 
 def _pg_query(query: dict) -> tuple[str, dict]:
@@ -1814,15 +1821,38 @@ def _pg_query(query: dict) -> tuple[str, dict]:
     return statement, params
 
 
+def _json_value(value):
+    """``value`` as the Neon HTTP driver would hand it to the web code."""
+    if isinstance(value, Decimal):
+        return str(value)
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
 def _json_rows(cursor) -> list[dict]:
     names = [column.name for column in cursor.description]
     return [
-        {
-            name: value.isoformat() if hasattr(value, "isoformat") else value
-            for name, value in zip(names, row, strict=True)
-        }
+        {name: _json_value(value) for name, value in zip(names, row, strict=True)}
         for row in cursor.fetchall()
     ]
+
+
+def web_replay(conn, script: str, spec: dict) -> tuple[object, list]:
+    """Run ``script``'s ``run(execute, spec)`` against this database.
+
+    Returns its result and the SQL statements it issued, in order. Raises
+    ``WebResolverError`` with the thrown message when it throws.
+    """
+    results: list = []
+    while True:
+        run = _web_script(script + _WEB_REPLAY, {**spec, "results": results})
+        if "error" in run:
+            raise WebResolverError(run["error"], run["queries"])
+        if "pending" not in run:
+            return run["value"], run["queries"]
+        try:
+            results.append(_json_rows(conn.execute(*_pg_query(run["queries"][-1]))))
+        except psycopg.Error as error:
+            results.append({"sqlstate": error.sqlstate})
 
 
 def web_release_context(conn, environment="preview") -> tuple[dict | None, list]:
@@ -1832,18 +1862,8 @@ def web_release_context(conn, environment="preview") -> tuple[dict | None, list]
     ``season_releases`` table) and the SQL statements it issued (always one). Raises
     ``WebResolverError`` with the resolver's message when it throws.
     """
-    results: list = []
-    while True:
-        spec = {"results": results, "season": SEASON, "environment": environment}
-        run = _web_script(_WEB_CONTEXT, spec)
-        if "error" in run:
-            raise WebResolverError(run["error"])
-        if run["context"] != "pending":
-            return run["context"], run["queries"]
-        try:
-            results.append(_json_rows(conn.execute(*_pg_query(run["queries"][-1]))))
-        except psycopg.Error as error:
-            results.append({"sqlstate": error.sqlstate})
+    spec = {"season": SEASON, "environment": environment}
+    return web_replay(conn, _WEB_CONTEXT, spec)
 
 
 def chart_set(conn, environment="preview") -> str | None:
@@ -2782,3 +2802,174 @@ def test_resume_v1_release_staged_before_0030_still_verifies(cluster, make_db):
     rollback(cluster, old, first, second)
 
     assert statuses(cluster, old)[first] == "active"
+
+
+# --------------------------------------------------------------------------
+# G. Retained-release readback by ID (web/src/lib/release-readback.ts)
+# --------------------------------------------------------------------------
+
+_WEB_READBACK = """
+import { readRelease } from "./src/lib/release-readback.ts";
+const run = (execute, spec) => readRelease(execute, spec.releaseId, spec.environment);
+"""
+
+_WEB_COMPARE = """
+import { compareReadbacks } from "./src/lib/release-readback.ts";
+const { pre, post, expect } = JSON.parse(process.env.WEB_SPEC);
+console.log(JSON.stringify(compareReadbacks(pre, post, expect)));
+"""
+
+PPA_LABELS = {
+    "name": "PPA",
+    "per_play": "PPA/play",
+    "per_possession": "PPA/poss",
+    "possession_slug": "ppa-per-possession",
+    "adjusted_export_slug": None,
+}
+EPA_LABELS = {
+    "name": "EPA",
+    "per_play": "EPA/play",
+    "per_possession": "EPA/poss",
+    "possession_slug": "epa-per-possession",
+    "adjusted_export_slug": "epa-per-play",
+}
+#: The ``metric`` ids the PPA readback restricts these tables to.
+PPA_METRICS = {
+    "team_season_stats": {"ppa_per_play", "epa_pass", "epa_rush", "early_down_epa"},
+    "team_possession_stats": {"epa_per_play", "epa_per_possession"},
+}
+
+
+def web_readback(conn, release_id, environment="preview") -> dict:
+    """``readRelease`` of the web app against this database."""
+    spec = {"releaseId": release_id, "environment": environment}
+    evidence, _ = web_replay(conn, _WEB_READBACK, spec)
+    return evidence
+
+
+def assert_sampled_from(evidence: dict, payload: dict) -> None:
+    """Every sampled table holds exactly the rows ``payload`` seeded for the release."""
+    for name, table in evidence["tables"].items():
+        rows = [
+            row
+            for row in payload[name]
+            if name not in PPA_METRICS or row["metric"] in PPA_METRICS[name]
+        ]
+        rows.sort(key=lambda row: [row[column] for column in table["key"]])
+        assert table["count"] == len(rows), name
+        assert table["sample"] == [
+            {column: row[column] for column in table["columns"]} for row in rows[:5]
+        ], name
+
+
+def _more_plays(payload):
+    """Gives ``team_game_stats.off_plays`` values no unedited release holds.
+
+    ``def_plays`` moves with it because the checks require the two to mirror.
+    """
+    for row in payload["team_game_stats"]:
+        row["off_plays"] += 100
+        row["def_plays"] += 100
+
+
+class TestReleaseReadback:
+    def test_retained_ppa_release_reads_back_by_id_after_epa_activation(
+        self, cluster, db
+    ):
+        ppa = candidate("r1")
+        epa = candidate("r2", projection_set="resume_v2", edit_payload=_more_plays)
+        ppa_payload = json.loads(ppa["projection_raw"])
+        epa_payload = json.loads(epa["projection_raw"])
+        first = stage(cluster, db, "r1", payload=ppa)
+        activate(cluster, db, first, None)
+        with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
+            pre = web_readback(conn, first)
+
+        second = stage(cluster, db, "r2", payload=epa, projection_set="resume_v2")
+        activate(cluster, db, second, first)
+        with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
+            post = web_readback(conn, first)
+            control = web_readback(conn, second)
+
+        for evidence, status, active in (
+            (pre, "active", first),
+            (post, "superseded", second),
+        ):
+            assert evidence["requested_release_id"] == first
+            assert evidence["active_release_id"] == active
+            assert evidence["release"] == {
+                "release_id": first,
+                "status": status,
+                "environment": "preview",
+                "season": SEASON,
+                "active_week": ACTIVE_WEEK,
+                "chart_set": "charts_v2",
+                "metric_source": "ppa",
+            }
+            assert PPA_LABELS.items() <= evidence["labels"].items()
+            assert "PPA/play" in evidence["labels"]["unit_metrics"]
+            assert_sampled_from(evidence, ppa_payload)
+        games = post["tables"]["team_game_stats"]["sample"]
+        assert games
+        assert all(value is not None for row in games for value in row.values())
+        successor_plays = {
+            (row["game_id"], row["team"]): row["off_plays"]
+            for row in epa_payload["team_game_stats"]
+        }
+        for row in games:
+            assert row["off_plays"] != successor_plays[row["game_id"], row["team"]]
+
+        expect = {
+            "environment": "preview",
+            "season": SEASON,
+            "activeWeek": ACTIVE_WEEK,
+            "requiredTables": ["team_game_stats"],
+            "successorReleaseId": second,
+        }
+        compared = _web_script(
+            _WEB_COMPARE, {"pre": pre, "post": post, "expect": expect}
+        )
+        assert compared == {"passed": True, "failures": []}
+
+        # Control: the successor reads back as EPA, with its own values.
+        assert control["active_release_id"] == second
+        assert control["release"] == {
+            **post["release"],
+            "release_id": second,
+            "status": "active",
+            "chart_set": "charts_v3",
+            "metric_source": "cfbfastr",
+        }
+        assert EPA_LABELS.items() <= control["labels"].items()
+        assert "EPA/play" in control["labels"]["unit_metrics"]
+        assert set(control["tables"]) == {
+            "team_game_stats",
+            "team_game_epa",
+            "team_epa_snapshots",
+        }
+        assert_sampled_from(control, epa_payload)
+        assert control["tables"]["team_game_epa"]["sample"][0]["off_epa_sum"]
+        assert control["tables"]["team_epa_snapshots"]["sample"][0]["raw"]
+
+    def test_unknown_release_id_is_refused_before_any_sample_query(self, cluster, db):
+        activate(cluster, db, stage(cluster, db, "r1"), None)
+
+        with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
+            with pytest.raises(WebResolverError) as refused:
+                web_readback(conn, "preview-absent")
+
+        assert str(refused.value) == "Unknown season release preview-absent"
+        [query] = refused.value.queries
+        assert "FROM season_releases WHERE release_id = " in query["sql"]
+        assert "preview-absent" in query["params"]
+
+    def test_release_of_another_environment_is_refused(self, cluster, db):
+        release_id = stage(cluster, db, "r1")
+        activate(cluster, db, release_id, None)
+
+        with cluster.connect(db, WEB_LOGIN, autocommit=True) as conn:
+            with pytest.raises(WebResolverError) as refused:
+                web_readback(conn, release_id, "production")
+
+        assert str(refused.value) == f"Release {release_id} is not a production release"
+        assert len(refused.value.queries) == 1
