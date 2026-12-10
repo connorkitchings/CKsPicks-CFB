@@ -9,13 +9,15 @@ import type {
   TeamResumeChartRow,
   TeamSeasonStatRow,
 } from "@/lib/charts";
+import { snapshotAdjustedRows, snapshotPossessionRows, snapshotStatRows, withGameEpa, type EpaSnapshotRow } from "@/lib/epa-source";
 import { LOGO_IDS } from "@/lib/team-logos.generated";
 
 /**
  * Deterministic chart data for UI tests: a 17-team FBS roster (one team with no games),
  * four completed weeks of mirrored team-game rows (weeks 0-3), their mirrored yardage
  * rows and adjusted windows for as_of_week 3 and 4. Values are plausible, not real. A
- * `charts_v1` release serves the game rows alone; `charts_v2` adds the yardage.
+ * `charts_v1` release serves the game rows alone; `charts_v2` adds the yardage; `charts_v3`
+ * (`?fixture=epa`) takes its EPA from the cfbfastR relations at the end of this file.
  */
 export const chartsRosterFixture: RosterRow[] = [
   ["Alabama", "SEC"], ["Georgia", "SEC"], ["Texas", "SEC"], ["LSU", "SEC"],
@@ -339,3 +341,80 @@ export function chartsSlateMarketGamesFixture(week: number): SlateMarketGameRow[
     };
   });
 }
+
+// ---------------------------------------------------------------------------
+// `charts_v3`: cfbfastR EPA relations, run through the same adapters as the loaders
+// ---------------------------------------------------------------------------
+
+/** Incomplete possessions of every fixture team-game side, left out of the retained counts. */
+const EPA_INCOMPLETE_PER_GAME = 1;
+const EPA_COMPLETE_PER_GAME = 11;
+/** Retained plays fall short of eligible plays by the incomplete possession's plays. */
+const EPA_DROPPED_PLAYS = 5;
+
+/** `team_game_epa`: same keys as the game rows; values differ from the PPA ones. */
+const chartsGameEpaFixture = chartsGameRowsFixture.map((r) => ({
+  gameId: r.gameId, team: r.team,
+  offRetainedPlays: r.offEpaN - EPA_DROPPED_PLAYS, offEpaSum: Number((r.offEpaSum * 0.8).toFixed(3)),
+  defRetainedPlays: r.defEpaN - EPA_DROPPED_PLAYS, defEpaSum: Number((r.defEpaSum * 0.8).toFixed(3)),
+}));
+
+export const chartsEpaGameRowsFixture: TeamGameRow[] = withGameEpa(chartsGameRowsFixture, chartsGameEpaFixture);
+
+/**
+ * `team_epa_snapshots` of one window, shaped like the builder's: rows only for teams with an
+ * earlier game, all five metrics, and adjustment columns only for the two adjusted metrics
+ * from as_of_week 3.
+ */
+export function chartsEpaSnapshotsFixture(asOfWeek: number): EpaSnapshotRow[] {
+  const rows: EpaSnapshotRow[] = [];
+  for (const team of PLAYING) {
+    const mine = chartsEpaGameRowsFixture.filter((r) => r.team === team && r.week < asOfWeek);
+    if (!mine.length) continue;
+    for (const role of ["offense", "defense"] as const) {
+      const plays = mine.reduce((sum, r) => sum + (role === "offense" ? r.offEpaN : r.defEpaN), 0);
+      const total = mine.reduce((sum, r) => sum + (role === "offense" ? r.offEpaSum : r.defEpaSum), 0);
+      const possessions = mine.length * EPA_COMPLETE_PER_GAME;
+      const metrics = [
+        ["epa_per_play", plays, total / plays],
+        ["epa_per_possession", possessions, total / possessions],
+        ["epa_pass", Math.round(plays * 0.5), total / plays + 0.05],
+        ["epa_rush", Math.round(plays * 0.4), total / plays - 0.05],
+        ["early_down_epa", Math.round(plays * 0.7), total / plays + 0.02],
+      ] as const;
+      for (const [metric, denominator, raw] of metrics) {
+        const adjusted = asOfWeek >= 3 && (metric === "epa_per_play" || metric === "epa_per_possession");
+        rows.push({
+          asOfWeek, team, role, metric, denominator, raw,
+          venueCorrection: adjusted ? 0.004 : null,
+          opponentAdjustment: adjusted ? 0.011 : null,
+          adjusted: adjusted ? raw - 0.015 : null,
+          adjustedRank: null, cohortSize: null,
+          games: mine.length, incompletePossessions: mine.length * EPA_INCOMPLETE_PER_GAME,
+        });
+      }
+    }
+  }
+  // Stored adjusted ranks: offense descending, defense (allowed) ascending.
+  for (const row of rows.filter((r) => r.adjusted !== null)) {
+    const cohort = rows.filter((r) => r.adjusted !== null && r.role === row.role && r.metric === row.metric);
+    const sign = row.role === "offense" ? -1 : 1;
+    row.adjustedRank = 1 + cohort.filter((other) => sign * other.adjusted! < sign * row.adjusted!).length;
+    row.cohortSize = cohort.length;
+  }
+  return rows;
+}
+
+export const chartsEpaAdjustedFixture = (asOfWeek: number): AdjustedRow[] => snapshotAdjustedRows(chartsEpaSnapshotsFixture(asOfWeek));
+
+/** Points per possession from the possession table; EPA per possession from the snapshots. */
+export const chartsEpaPossessionFixture = (asOfWeek: number): PossessionRow[] => [
+  ...chartsPossessionFixture(asOfWeek).filter((row) => row.measurementId === "ppp"),
+  ...snapshotPossessionRows(chartsEpaSnapshotsFixture(asOfWeek)),
+];
+
+/** Season stats without the PPA metrics, plus the snapshot values. */
+export const chartsEpaSeasonStatsFixture = (asOfWeek: number): TeamSeasonStatRow[] => [
+  ...chartsSeasonStatsFixture(asOfWeek).filter((row) => row.metric !== "early_down_epa"),
+  ...snapshotStatRows(chartsEpaSnapshotsFixture(asOfWeek), 2026),
+];

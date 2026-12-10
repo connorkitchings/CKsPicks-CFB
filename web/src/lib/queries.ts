@@ -5,6 +5,8 @@ import { db as legacyDb, schema } from "./db";
 import { publicationScope } from "./publication.ts";
 import { getSeasonDb, getSeasonReleaseContext } from "./season-release";
 import { existsFrom } from "./db-result";
+import { getTeamEpaSnapshot } from "./chart-queries";
+import { rankRawSnapshots } from "./epa-source.ts";
 import { releaseCached, RUN_STATE_CACHE } from "./release-cache.ts";
 import { tiedExistsSql } from "./tie-sql";
 import { isSelectableRun, V5_RECORD_EVIDENCE } from "./run-selection";
@@ -657,6 +659,19 @@ const queryTeamSeasonStats = releaseCached("getTeamSeasonStats", async (
   }));
 });
 
+/** The raw cfbfastR EPA metrics of `teams`, ranked against the whole window; none for a PPA release. */
+async function teamEpaStats(season: number, asOfWeek: number, teams: string[]): Promise<TeamStatRow[]> {
+  const snapshot = await getTeamEpaSnapshot(season, asOfWeek);
+  return rankRawSnapshots(snapshot ?? [])
+    .filter((r) => teams.includes(r.team))
+    .map((r) => ({
+      team: r.team, role: r.role, metric: r.metric, value: r.raw, n: r.denominator, games: r.games,
+      rank: r.rank, cohortSize: r.rankCohort, tied: r.tied,
+      incomplete: r.metric === "epa_per_possession" ? r.incompletePossessions : undefined,
+    }));
+}
+
+/** `team_season_stats` rows, plus the EPA metrics a `charts_v3` release keeps in `team_epa_snapshots`. */
 export async function getTeamSeasonStats(
   season: number,
   asOfWeek: number,
@@ -665,7 +680,11 @@ export async function getTeamSeasonStats(
   await getSeasonDb(season);
   if (teams.length === 0 || !(await hasTeamSeasonStatsTable(season))) return [];
   try {
-    return await queryTeamSeasonStats(season, asOfWeek, teams);
+    const [stats, epa] = await Promise.all([
+      queryTeamSeasonStats(season, asOfWeek, teams),
+      teamEpaStats(season, asOfWeek, teams),
+    ]);
+    return [...stats, ...epa];
   } catch (error) {
     // A contract violation is not "no stats": let the caller show an unavailable state.
     if (error instanceof RowContractError) throw error;

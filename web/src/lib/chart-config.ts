@@ -7,6 +7,7 @@ import {
   type ConferenceFilter,
   type EfficiencyMetric,
   type MarketBoardMetric,
+  type MetricSource,
   type PossessionMetric,
   type PossessionRow,
   type PossessionScatter,
@@ -45,7 +46,46 @@ export const CHART_GROUPS: readonly { id: ChartGroup; label: string }[] = [
 export const SUCCESS_RATE_DEFINITION =
   "Success rate is the share of plays that gain 50% of the yards to go on 1st down, 70% on 2nd, and all of it on 3rd or 4th.";
 
-const PPA_DEFINITION = "PPA/play is the average predicted points added per play.";
+/**
+ * Every word that differs between the two EPA models, so labels, footnotes and filenames are
+ * one lookup on the release's `MetricSource`. Metric ids and URL params do not change.
+ */
+export const SOURCE_TEXT: Record<MetricSource, {
+  /** The metric's short name in prose and captions. */
+  name: string;
+  perPlay: string;
+  perPoss: string;
+  /** Tooltip and axis unit of the possession metric. */
+  perPossession: string;
+  /** PNG filename term of the possession metric. */
+  possessionSlug: string;
+  /** One sentence defining the per-play value. */
+  definition: string;
+  possessionDefinition: string;
+  /** What the per-play sample counts. */
+  playSample: string;
+}> = {
+  ppa: {
+    name: "PPA",
+    perPlay: "PPA/play",
+    perPoss: "PPA/poss",
+    perPossession: "PPA per possession",
+    possessionSlug: "ppa-per-possession",
+    definition: "PPA/play is the average predicted points added per play.",
+    possessionDefinition: "PPA per possession is the average predicted points added per possession.",
+    playSample: "plays with PPA",
+  },
+  cfbfastr: {
+    name: "EPA",
+    perPlay: "EPA/play",
+    perPoss: "EPA/poss",
+    perPossession: "EPA per possession",
+    possessionSlug: "epa-per-possession",
+    definition: "EPA/play is the average expected points added (cfbfastR model) over retained plays: eligible plays on possessions where every eligible play has a value.",
+    possessionDefinition: "EPA per possession is expected points added (cfbfastR model) on retained plays, divided by complete possessions: those where every eligible play has a value.",
+    playSample: "retained plays",
+  },
+};
 const EXPLOSIVE_DEFINITION = "20+ yard rate is the share of plays that gain 20 or more yards.";
 
 /** The game log footnote without its metric definition (scope and axis notes live on the chart itself). */
@@ -106,7 +146,7 @@ export const CHART_REGISTRY: Record<ChartKind, ChartDefinition> = {
     description: "Each team's success rate against its explosiveness.",
     population: FBS_GAMES,
     controls: { side: true, week: "through-week", team: true },
-    footnote: efficiencyFootnote("PPA/play", PPA_DEFINITION),
+    footnote: efficiencyFootnote("PPA/play", SOURCE_TEXT.ppa.definition),
     ready: true,
   },
   adjusted: {
@@ -116,7 +156,7 @@ export const CHART_REGISTRY: Record<ChartKind, ChartDefinition> = {
     description: "Offense against defense allowed, each adjusted for opponent strength.",
     population: FBS_GAMES,
     controls: { side: false, week: "through-week", team: true },
-    footnote: `PPA/play adjusted for opponent strength and home-field venue using the V5 iterative adjuster, FBS vs FBS games. ${PPA_DEFINITION} Dashed lines are play-weighted FBS averages; quadrant names are relative to them.`,
+    footnote: adjustedFootnote("ppa"),
     ready: true,
   },
   "rating-trajectory": {
@@ -138,7 +178,7 @@ export const CHART_REGISTRY: Record<ChartKind, ChartDefinition> = {
     description: "Offense against defense allowed, adjusted for opponent strength, per possession.",
     population: "FBS teams, all games",
     controls: { side: false, week: "through-week", team: true },
-    footnote: possessionFootnote("points per possession"),
+    footnote: possessionFootnote("ppp", "ppa"),
     ready: true,
   },
   "game-log": {
@@ -195,6 +235,23 @@ export const CHART_REGISTRY: Record<ChartKind, ChartDefinition> = {
 
 export const DEFAULT_CHART: ChartKind = "efficiency";
 
+/** The registry entry of `kind` as worded for the release's EPA model; `ppa` is the registry itself. */
+export function chartDefinition(kind: ChartKind, source: MetricSource = "ppa"): ChartDefinition {
+  const base = CHART_REGISTRY[kind];
+  if (source === "ppa") return base;
+  const text = SOURCE_TEXT[source];
+  switch (kind) {
+    case "efficiency":
+      return { ...base, footnote: efficiencyFootnote(text.perPlay, text.definition) };
+    case "adjusted":
+      return { ...base, tabLabel: `Adjusted ${text.perPlay}`, title: `Adjusted ${text.perPlay}`, footnote: adjustedFootnote(source) };
+    case "downs":
+      return { ...base, description: `Early down ${text.name} against 3rd and 4th down conversion rate.`, footnote: downsFootnote(source) };
+    default:
+      return base;
+  }
+}
+
 /** Kinds whose views ship, in picker order. */
 export function readyKinds(): ChartKind[] {
   return (Object.keys(CHART_REGISTRY) as ChartKind[]).filter((kind) => CHART_REGISTRY[kind].ready);
@@ -237,10 +294,10 @@ export function unhonoredChartNotice(raw: RawParam): string | null {
 }
 
 /** What to say when `kind` has no published week to chart. */
-export function chartEmptyMessage(kind: ChartKind): string {
+export function chartEmptyMessage(kind: ChartKind, source: MetricSource = "ppa"): string {
   if (kind === "net-success") return "No completed games are published yet.";
   if (kind === "market-board") return "No week with both market lines and model forecasts is published yet.";
-  return `${CHART_REGISTRY[kind].title} has no published week to show yet.`;
+  return `${chartDefinition(kind, source).title} has no published week to show yet.`;
 }
 
 export function parseSide(raw: RawParam): Side {
@@ -317,8 +374,8 @@ export function withChartState(href: string, current: string): string {
 // ---------------------------------------------------------------------------
 
 /** `as_of_week = N + 1` is shown as "Through Week N". */
-export function chartSubtitle(kind: ChartKind, season: number, week: number, side: Side): string {
-  const base = `${season} | ${CHART_REGISTRY[kind].population}`;
+export function chartSubtitle(kind: ChartKind, season: number, week: number, side: Side, population = CHART_REGISTRY[kind].population): string {
+  const base = `${season} | ${population}`;
   const { controls } = CHART_REGISTRY[kind];
   if (controls.week === "week") return `Week ${week} | ${base}`;
   const sideText = controls.side ? `${side === "offense" ? "Offense" : "Defense"} | ` : "";
@@ -427,18 +484,24 @@ type EfficiencyMetricText = {
   value: (value: number) => string;
 };
 
-export const EFFICIENCY_METRICS: Record<EfficiencyMetric, EfficiencyMetricText> = {
-  ppa: {
-    label: "PPA/play",
-    yLabel: { offense: "PPA/play", defense: "PPA/play" },
-    shortYLabel: { offense: "PPA/play", defense: "Def PPA/play allowed" },
-    caption: "PPA",
-    footnote: "PPA/play",
-    describe: "PPA/play",
-    definition: PPA_DEFINITION,
+/** The per-play value metric (URL id `ppa` for both models) in the source's words. */
+function perPlayMetricText(source: MetricSource): EfficiencyMetricText {
+  const { name, perPlay, definition } = SOURCE_TEXT[source];
+  return {
+    label: perPlay,
+    yLabel: { offense: perPlay, defense: perPlay },
+    shortYLabel: { offense: perPlay, defense: `Def ${perPlay} allowed` },
+    caption: name,
+    footnote: perPlay,
+    describe: perPlay,
+    definition,
     tick: formatEpa,
     value: formatEpa,
-  },
+  };
+}
+
+export const EFFICIENCY_METRICS: Record<EfficiencyMetric, EfficiencyMetricText> = {
+  ppa: perPlayMetricText("ppa"),
   explosive_rate: {
     label: "20+ Yard Rate",
     yLabel: { offense: "20+ Yard Play Rate", defense: "20+ Yard Play Rate Allowed" },
@@ -471,8 +534,12 @@ export function parseEfficiencyMetric(raw: RawParam, explosiveness: boolean): Ef
   return raw === "yards_per_success" || raw === "yards-per-success" ? "yards_per_success" : "explosive_rate";
 }
 
-export function efficiencyConfig(side: Side, metric: EfficiencyMetric): ScatterConfig {
-  const text = EFFICIENCY_METRICS[metric];
+export function efficiencyMetricText(metric: EfficiencyMetric, source: MetricSource = "ppa"): EfficiencyMetricText {
+  return metric === "ppa" ? perPlayMetricText(source) : EFFICIENCY_METRICS[metric];
+}
+
+export function efficiencyConfig(side: Side, metric: EfficiencyMetric, source: MetricSource = "ppa"): ScatterConfig {
+  const text = efficiencyMetricText(metric, source);
   const m = text.caption;
   const captions: CornerCaptions = side === "defense"
     ? {
@@ -491,7 +558,7 @@ export function efficiencyConfig(side: Side, metric: EfficiencyMetric): ScatterC
       };
   return {
     xSample: "eligible success-rate plays",
-    ySample: metric === "yards_per_success" ? "successful plays with yardage" : metric === "explosive_rate" ? "plays with yardage" : "plays with PPA",
+    ySample: metric === "yards_per_success" ? "successful plays with yardage" : metric === "explosive_rate" ? "plays with yardage" : SOURCE_TEXT[source].playSample,
     xLabel: "Success Rate",
     yLabel: text.yLabel[side],
     shortYLabel: text.shortYLabel[side],
@@ -507,58 +574,86 @@ export function efficiencyConfig(side: Side, metric: EfficiencyMetric): ScatterC
   };
 }
 
-export function describeEfficiencyPoint(point: ScatterPoint, metric: EfficiencyMetric): string {
-  const text = EFFICIENCY_METRICS[metric];
-  return `${point.team} (${conferenceLabel(point.conference)}): success rate ${formatPercent(point.x)}, ${text.describe} ${text.value(point.y)}; success-rate sample ${point.xN ?? point.n} plays, metric sample ${point.yN ?? point.n} ${metric === "yards_per_success" ? "successful plays" : "plays"}`;
+export function describeEfficiencyPoint(point: ScatterPoint, metric: EfficiencyMetric, source: MetricSource = "ppa"): string {
+  const text = efficiencyMetricText(metric, source);
+  const sample = metric === "yards_per_success" ? "successful plays" : metric === "ppa" && source === "cfbfastr" ? SOURCE_TEXT[source].playSample : "plays";
+  return `${point.team} (${conferenceLabel(point.conference)}): success rate ${formatPercent(point.x)}, ${text.describe} ${text.value(point.y)}; success-rate sample ${point.xN ?? point.n} plays, metric sample ${point.yN ?? point.n} ${sample}`;
 }
 
-/** Two-decimal signed PPA for axis ticks (`+0.10`). */
+/** Two-decimal signed EPA or PPA for axis ticks (`+0.10`). */
 export function formatEpaTick(value: number): string {
   const text = value.toFixed(2);
   return Number(text) > 0 ? `+${text}` : Number(text) === 0 ? "0.00" : text;
 }
 
-export const ADJUSTED_CONFIG: ScatterConfig = {
-  xSample: "offense exposure",
-  ySample: "defense exposure",
-  xLabel: "Adjusted offense PPA/play",
-  yLabel: "Adjusted defense PPA/play allowed",
-  shortYLabel: "Def PPA/play allowed",
-  tickX: formatEpaTick,
-  tickY: formatEpaTick,
-  metricLabel: "",
-  averageNames: { x: "Avg offense", y: "Avg defense allowed" },
-  captions: {
-    topLeft: "Lower offense / Better defense",
-    topRight: "Better offense / Better defense",
-    bottomLeft: "Lower offense / Higher defense allowed",
-    bottomRight: "Better offense / Higher defense allowed",
-    names: TEAM_QUADRANTS,
-  },
-  footnote: CHART_REGISTRY.adjusted.footnote,
-};
+function adjustedFootnote(source: MetricSource): string {
+  const { perPlay, definition } = SOURCE_TEXT[source];
+  const adjuster = source === "ppa" ? "the V5 iterative adjuster" : "the same iterative adjuster as the V5 ratings";
+  return `${perPlay} adjusted for opponent strength and home-field venue using ${adjuster}, FBS vs FBS games. ${definition} Dashed lines are play-weighted FBS averages; quadrant names are relative to them.`;
+}
+
+export function adjustedConfig(source: MetricSource = "ppa"): ScatterConfig {
+  const { perPlay } = SOURCE_TEXT[source];
+  const sample = source === "cfbfastr" ? "retained plays" : "exposure";
+  return {
+    xSample: `offense ${sample}`,
+    ySample: `defense ${sample}`,
+    xLabel: `Adjusted offense ${perPlay}`,
+    yLabel: `Adjusted defense ${perPlay} allowed`,
+    shortYLabel: `Def ${perPlay} allowed`,
+    tickX: formatEpaTick,
+    tickY: formatEpaTick,
+    metricLabel: "",
+    averageNames: { x: "Avg offense", y: "Avg defense allowed" },
+    captions: {
+      topLeft: "Lower offense / Better defense",
+      topRight: "Better offense / Better defense",
+      bottomLeft: "Lower offense / Higher defense allowed",
+      bottomRight: "Better offense / Higher defense allowed",
+      names: TEAM_QUADRANTS,
+    },
+    footnote: adjustedFootnote(source),
+  };
+}
+
+/** PNG filename term of the adjusted per-play chart. PPA releases keep their filename without one. */
+export function adjustedExportSlug(source: MetricSource = "ppa"): string | undefined {
+  return source === "cfbfastr" ? "epa-per-play" : undefined;
+}
 
 function describeRole(name: string, row: AdjustedRow): string {
   return `${name} adjusted ${formatEpa(row.adjustedEpaPerPlay)} (raw ${formatEpa(row.rawEpaPerPlay)}, venue correction ${formatEpa(row.venueCorrection)}, opponent adjustment ${formatEpa(row.opponentAdjustment)}), rank ${row.adjustedRank} of ${row.cohortSize}`;
 }
 
 /** Tooltip text of one adjusted point, with the stored decomposition of both roles. */
-export function describeAdjustedPoint(point: ScatterPoint, roles: AdjustedScatter["roles"]): string {
+export function describeAdjustedPoint(point: ScatterPoint, roles: AdjustedScatter["roles"], source: MetricSource = "ppa"): string {
+  const { perPlay } = SOURCE_TEXT[source];
   const head = `${point.team} (${conferenceLabel(point.conference)})`;
   const role = roles[point.team];
-  if (!role) return `${head}: adjusted offense ${formatEpa(point.x)}, adjusted defense allowed ${formatEpa(point.y)} PPA/play`;
-  return `${head}: ${describeRole("offense", role.offense)}; ${describeRole("defense allowed", role.defense)} PPA/play`;
+  if (!role) return `${head}: adjusted offense ${formatEpa(point.x)}, adjusted defense allowed ${formatEpa(point.y)} ${perPlay}`;
+  return `${head}: ${describeRole("offense", role.offense)}; ${describeRole("defense allowed", role.defense)} ${perPlay}`;
 }
 
 // ---------------------------------------------------------------------------
 // Possession efficiency
 // ---------------------------------------------------------------------------
 
-function possessionFootnote(measurement: string): string {
-  return `Adjusted ${measurement}: opponent-adjusted V5 possession measurements of FBS teams for each Through Week window, every game counted (FCS opponents included, as in the V5 ratings). Defense is the value allowed, axis inverted so up and right is better. Dashed lines are possession-weighted averages over the plotted teams; quadrant names are relative to them. Teams missing either role are not plotted. From this release's V5 possession measurements.${measurement === "PPA per possession" ? ` ${PPA_DEFINITION.replace("PPA/play", "PPA per possession").replace("per play", "per possession")}` : ""}`;
+/** True for the cfbfastR EPA per possession, which counts FBS-vs-FBS complete possessions only. */
+function isEpaPossession(metric: PossessionMetric, source: MetricSource): boolean {
+  return metric === "epa_per_possession" && source === "cfbfastr";
 }
 
-export const POSSESSION_METRICS: Record<PossessionMetric, {
+function possessionFootnote(metric: PossessionMetric, source: MetricSource): string {
+  const unit = possessionMetricText(metric, source).unit;
+  const scope = isEpaPossession(metric, source)
+    ? `Adjusted ${unit}: opponent-adjusted cfbfastR EPA on complete possessions of FBS teams for each Through Week window, FBS vs FBS games.`
+    : `Adjusted ${unit}: opponent-adjusted V5 possession measurements of FBS teams for each Through Week window, every game counted (FCS opponents included, as in the V5 ratings).`;
+  const provenance = isEpaPossession(metric, source) ? "From this release's EPA snapshots." : "From this release's V5 possession measurements.";
+  const definition = metric === "epa_per_possession" ? ` ${SOURCE_TEXT[source].possessionDefinition}` : "";
+  return `${scope} Defense is the value allowed, axis inverted so up and right is better. Dashed lines are possession-weighted averages over the plotted teams; quadrant names are relative to them. Teams missing either role are not plotted. ${provenance}${definition}`;
+}
+
+type PossessionMetricText = {
   /** Toggle button and export subtitle. */
   label: string;
   /** Axis and tooltip unit. */
@@ -567,21 +662,30 @@ export const POSSESSION_METRICS: Record<PossessionMetric, {
   slug: string;
   tick: (value: number) => string;
   value: (value: number) => string;
-}> = {
-  ppp: { label: "Points", unit: "points per possession", slug: "ppp", tick: (value) => value.toFixed(2), value: (value) => value.toFixed(2) },
-  // The site says PPA, as everywhere else; `epa_per_possession` stays the stored measurement id.
-  epa_per_possession: { label: "PPA", unit: "PPA per possession", slug: "ppa-per-possession", tick: formatEpaTick, value: formatEpaTick },
 };
 
+export function possessionMetricText(metric: PossessionMetric, source: MetricSource = "ppa"): PossessionMetricText {
+  if (metric === "ppp") return { label: "Points", unit: "points per possession", slug: "ppp", tick: (value) => value.toFixed(2), value: (value) => value.toFixed(2) };
+  // `epa_per_possession` stays the metric id for both models; only the words and filename change.
+  const { name, perPossession, possessionSlug } = SOURCE_TEXT[source];
+  return { label: name, unit: perPossession, slug: possessionSlug, tick: formatEpaTick, value: formatEpaTick };
+}
+
+/** Population line of the possession chart: the cfbfastR EPA counts FBS-vs-FBS games, not all games. */
+export function possessionPopulation(metric: PossessionMetric, source: MetricSource = "ppa"): string {
+  return isEpaPossession(metric, source) ? `FBS teams, ${FBS_GAMES} games` : CHART_REGISTRY.possession.population;
+}
+
 /** Scatter axis text of the possession chart for `metric`. */
-export function possessionConfig(metric: PossessionMetric): ScatterConfig {
-  const text = POSSESSION_METRICS[metric];
+export function possessionConfig(metric: PossessionMetric, source: MetricSource = "ppa"): ScatterConfig {
+  const text = possessionMetricText(metric, source);
+  const possessions = isEpaPossession(metric, source) ? "complete possessions" : "possessions";
   return {
-    xSample: "offensive possessions",
-    ySample: "defensive possessions",
+    xSample: `offensive ${possessions}`,
+    ySample: `defensive ${possessions}`,
     xLabel: `Adjusted offense ${text.unit}`,
     yLabel: `Adjusted defense ${text.unit} allowed`,
-    shortYLabel: metric === "ppp" ? "Def pts/poss allowed" : "Def PPA/poss allowed",
+    shortYLabel: metric === "ppp" ? "Def pts/poss allowed" : `Def ${SOURCE_TEXT[source].perPoss} allowed`,
     tickX: text.tick,
     tickY: text.tick,
     metricLabel: text.unit.charAt(0).toUpperCase() + text.unit.slice(1),
@@ -593,20 +697,24 @@ export function possessionConfig(metric: PossessionMetric): ScatterConfig {
       bottomRight: "Better offense / Higher defense allowed",
       names: TEAM_QUADRANTS,
     },
-    footnote: possessionFootnote(text.unit),
+    footnote: possessionFootnote(metric, source),
   };
 }
 
 /** Tooltip text of one possession point: raw, adjusted, opponent adjustment, games and both ranks. */
-export function describePossessionPoint(point: ScatterPoint, scatter: Pick<PossessionScatter, "roles" | "ranks" | "points">, metric: PossessionMetric): string {
-  const { unit, value } = POSSESSION_METRICS[metric];
+export function describePossessionPoint(point: ScatterPoint, scatter: Pick<PossessionScatter, "roles" | "ranks" | "points">, metric: PossessionMetric, source: MetricSource = "ppa"): string {
+  const { unit, value } = possessionMetricText(metric, source);
   const text = (v: number | null) => (v === null ? "n/a" : value(v));
   const head = `${point.team} (${conferenceLabel(point.conference)})`;
   const role = scatter.roles[point.team];
   const rank = scatter.ranks[point.team];
   if (!role || !rank) return `${head}: adjusted offense ${value(point.x)}, adjusted defense allowed ${value(point.y)} ${unit}`;
+  const coverage = (row: PossessionRow) =>
+    row.incompletePossessions === undefined || row.primaryExposure === null
+      ? ""
+      : `, ${row.primaryExposure} complete possessions, ${row.incompletePossessions} incomplete excluded`;
   const describe = (name: string, row: PossessionRow, r: number) =>
-    `${name} adjusted ${text(row.adjustedValue)} (raw ${text(row.rawValue)}, opponent adjustment ${text(row.opponentAdjustment)}, ${row.games} games), ${rankText(r, scatter.points.length)}`;
+    `${name} adjusted ${text(row.adjustedValue)} (raw ${text(row.rawValue)}, opponent adjustment ${text(row.opponentAdjustment)}, ${row.games} games${coverage(row)}), ${rankText(r, scatter.points.length)}`;
   return `${head}, ${unit}: ${describe("offense", role.offense, rank.offense)}; ${describe("defense allowed", role.defense, rank.defense)}`;
 }
 
@@ -634,11 +742,11 @@ export function describeRatingPoint(data: RatingTrajectoryData, series: RatingTr
 // Team game log
 // ---------------------------------------------------------------------------
 
-export const GAME_LOG_METRICS: Record<GameLogMetric, { label: string; tick: (value: number) => string; value: (value: number) => string }> = {
-  success: { label: "Success rate", tick: percentTick, value: formatPercent },
-  ppa: { label: "PPA/play", tick: formatEpaTick, value: formatEpa },
-  explosive_rate: { label: "20+ yard play rate", tick: percentTick, value: formatPercent },
-};
+/** Label and formats of one game-log metric; `ppa` is the per-play id of both models. */
+export function gameLogMetricText(metric: GameLogMetric, source: MetricSource = "ppa"): { label: string; tick: (value: number) => string; value: (value: number) => string } {
+  if (metric === "ppa") return { label: SOURCE_TEXT[source].perPlay, tick: formatEpaTick, value: formatEpa };
+  return { label: metric === "success" ? "Success rate" : "20+ yard play rate", tick: percentTick, value: formatPercent };
+}
 
 /** Game-log metrics in toggle order; the explosive rate needs served yardage (`charts_v2`). */
 export function gameLogMetrics(explosiveness: boolean): GameLogMetric[] {
@@ -646,8 +754,8 @@ export function gameLogMetrics(explosiveness: boolean): GameLogMetric[] {
 }
 
 /** The game log footnote for `metric`: the shared note, then what that metric means. */
-export function gameLogFootnote(metric: GameLogMetric): string {
-  const definition = metric === "success" ? SUCCESS_RATE_DEFINITION : metric === "ppa" ? PPA_DEFINITION : EXPLOSIVE_DEFINITION;
+export function gameLogFootnote(metric: GameLogMetric, source: MetricSource = "ppa"): string {
+  const definition = metric === "success" ? SUCCESS_RATE_DEFINITION : metric === "ppa" ? SOURCE_TEXT[source].definition : EXPLOSIVE_DEFINITION;
   return `${GAME_LOG_NOTE} ${definition}`;
 }
 
@@ -668,8 +776,8 @@ export function rankText(rank: number | null, ranked: number): string {
 }
 
 /** Tooltip and accessible text of one game-log game. */
-export function describeGameLogGame(team: string, game: GameLogGame, metric: GameLogMetric): string {
-  const { label, value } = GAME_LOG_METRICS[metric];
+export function describeGameLogGame(team: string, game: GameLogGame, metric: GameLogMetric, source: MetricSource = "ppa"): string {
+  const { label, value } = gameLogMetricText(metric, source);
   const where = game.site === "away" ? "at" : "vs";
   const site = game.site === "neutral" ? " (neutral site)" : "";
   const side = (name: string, own: number | null, average: number | null) =>
@@ -681,16 +789,19 @@ export function describeGameLogGame(team: string, game: GameLogGame, metric: Gam
 // Situational downs, Finishing drives, Resume quality, and Market board
 // ---------------------------------------------------------------------------
 
-export function downsFootnote(): string {
-  return `Cumulative early down PPA/play (1st & 2nd down) and 3rd/4th down conversion rate on eligible plays, regulation play only, FBS vs FBS games. On defense, axes are inverted so up and right is better. Dashed lines are FBS averages pooled over plays: early-down plays for PPA, 3rd/4th-down attempts for conversion rate. ${PPA_DEFINITION}`;
+export function downsFootnote(source: MetricSource = "ppa"): string {
+  const { name, perPlay, definition } = SOURCE_TEXT[source];
+  const plays = source === "cfbfastr" ? "retained early-down plays" : "early-down plays";
+  return `Cumulative early down ${perPlay} (1st & 2nd down) and 3rd/4th down conversion rate on eligible plays, regulation play only, FBS vs FBS games. On defense, axes are inverted so up and right is better. Dashed lines are FBS averages pooled over plays: ${plays} for ${name}, 3rd/4th-down attempts for conversion rate. ${definition}`;
 }
 
-export function downsConfig(side: Side): ScatterConfig {
+export function downsConfig(side: Side, source: MetricSource = "ppa"): ScatterConfig {
   const isOffense = side === "offense";
+  const { name, perPlay } = SOURCE_TEXT[source];
   return {
-    xSample: "early-down plays",
+    xSample: source === "cfbfastr" ? "retained early-down plays" : "early-down plays",
     ySample: "third/fourth-down attempts",
-    xLabel: isOffense ? "Early Down PPA/play (1st & 2nd)" : "Early Down PPA/play Allowed",
+    xLabel: isOffense ? `Early Down ${perPlay} (1st & 2nd)` : `Early Down ${perPlay} Allowed`,
     yLabel: isOffense ? "3rd & 4th Down Conv. Rate" : "3rd & 4th Down Conv. Rate Allowed",
     shortYLabel: isOffense ? "3rd/4th Conv Rate" : "3rd/4th Conv Allowed",
     tickX: formatEpaTick,
@@ -698,10 +809,10 @@ export function downsConfig(side: Side): ScatterConfig {
     metricLabel: "",
     captions: isOffense
       ? {
-          topLeft: "Lower early PPA / Higher conversion",
-          topRight: "Higher early PPA / Higher conversion",
-          bottomLeft: "Lower early PPA / Lower conversion",
-          bottomRight: "Higher early PPA / Lower conversion",
+          topLeft: `Lower early ${name} / Higher conversion`,
+          topRight: `Higher early ${name} / Higher conversion`,
+          bottomLeft: `Lower early ${name} / Lower conversion`,
+          bottomRight: `Higher early ${name} / Lower conversion`,
           names: {
             topLeft: "Late-down bailouts",
             topRight: "Unstoppable engine",
@@ -710,10 +821,10 @@ export function downsConfig(side: Side): ScatterConfig {
           },
         }
       : {
-          topLeft: "Higher early PPA allowed / Lower conversion allowed",
-          topRight: "Lower early PPA allowed / Lower conversion allowed",
-          bottomLeft: "Higher early PPA allowed / Higher conversion allowed",
-          bottomRight: "Lower early PPA allowed / Higher conversion allowed",
+          topLeft: `Higher early ${name} allowed / Lower conversion allowed`,
+          topRight: `Lower early ${name} allowed / Lower conversion allowed`,
+          bottomLeft: `Higher early ${name} allowed / Higher conversion allowed`,
+          bottomRight: `Lower early ${name} allowed / Higher conversion allowed`,
           names: {
             topLeft: "Bend, don't break",
             topRight: "Suffocating defense",
@@ -722,17 +833,18 @@ export function downsConfig(side: Side): ScatterConfig {
           },
         },
     averageNames: {
-      x: isOffense ? "Avg early-down PPA" : "Avg early-down PPA allowed",
+      x: isOffense ? `Avg early-down ${name}` : `Avg early-down ${name} allowed`,
       y: isOffense ? "Avg conv rate" : "Avg conv rate allowed",
     },
-    footnote: downsFootnote(),
+    footnote: downsFootnote(source),
   };
 }
 
-export function describeDownsPoint(point: ScatterPoint, side: Side): string {
+export function describeDownsPoint(point: ScatterPoint, side: Side, source: MetricSource = "ppa"): string {
+  const { name } = SOURCE_TEXT[source];
   const head = `${point.team} (${conferenceLabel(point.conference)})`;
   const isOffense = side === "offense";
-  return `${head}: ${isOffense ? "Early-down PPA" : "Early-down PPA allowed"} ${formatEpa(point.x)}, ${isOffense ? "3rd/4th down conv" : "3rd/4th conv allowed"} ${formatPercent(point.y)}`;
+  return `${head}: ${isOffense ? `Early-down ${name}` : `Early-down ${name} allowed`} ${formatEpa(point.x)}, ${isOffense ? "3rd/4th down conv" : "3rd/4th conv allowed"} ${formatPercent(point.y)}`;
 }
 
 export function finishingDrivesFootnote(): string {

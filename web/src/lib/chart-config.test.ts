@@ -5,7 +5,7 @@ import {
   gameLogFootnote,
   footnoteLines,
   SUCCESS_RATE_DEFINITION,
-  ADJUSTED_CONFIG,
+  adjustedConfig,
   CHART_REGISTRY,
   chartHref,
   chartSubtitle,
@@ -180,7 +180,7 @@ test("efficiency axes follow side and metric; explosiveness defaults to 20+ rate
 });
 
 test("adjusted ticks use two decimals and the tooltip shows the stored decomposition", () => {
-  assert.equal(ADJUSTED_CONFIG.tickX(0.1), "+0.10");
+  assert.equal(adjustedConfig().tickX(0.1), "+0.10");
   assert.deepEqual([formatEpaTick(-0.05), formatEpaTick(0), formatEpaTick(-0.001)], ["-0.05", "0.00", "0.00"]);
   const role = (r: "offense" | "defense", adjusted: number, rank: number): AdjustedRow => ({
     asOfWeek: 4, team: "Alabama", role: r, rawEpaPerPlay: adjusted + 0.03, venueCorrection: 0.01, opponentAdjustment: 0.02,

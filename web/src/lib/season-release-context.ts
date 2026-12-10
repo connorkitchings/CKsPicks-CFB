@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { rowsOf } from "./db-result.ts";
+import type { MetricSource } from "./charts.ts";
 import { CHART_SETS, CHART_SET_PROJECTIONS, RECORDED_PROJECTION_SETS, RELEASE_PROJECTIONS, type ChartSet } from "./season-release-query.ts";
 
 /** Release identity is pinned for the whole request, including fallback before cutover. */
@@ -15,7 +16,10 @@ export type SeasonReleaseContext = {
 };
 
 export const chartsAvailable = (chartSet: ChartSet | null) => chartSet !== null;
-export const explosivenessAvailable = (chartSet: ChartSet | null) => chartSet === "charts_v2";
+/** Yardage (`team_game_yardage`) is served by `charts_v2` and its successor `charts_v3`. */
+export const explosivenessAvailable = (chartSet: ChartSet | null) => chartSet === "charts_v2" || chartSet === "charts_v3";
+/** The cfbfastR EPA tables replace the PPA ones from `charts_v3`; every earlier set serves PPA. */
+export const metricSource = (chartSet: ChartSet | null): MetricSource => (chartSet === "charts_v3" ? "cfbfastr" : "ppa");
 
 export function releaseEnvironment(env: Record<string, string | undefined>): ReleaseEnvironment {
   const explicit = env.CFB_ARTIFACT_ENV;

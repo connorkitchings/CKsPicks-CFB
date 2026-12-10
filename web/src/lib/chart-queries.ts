@@ -1,10 +1,18 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db as legacyDb, schema } from "./db";
 import { guardRows, TEAM_GAME_STATS_SPEC, type RowSpec } from "./row-guard.ts";
 import { releaseCached } from "./release-cache.ts";
 import { getChartsDb, getSeasonReleaseContext } from "./season-release";
-import { explosivenessAvailable } from "./season-release-context.ts";
+import { explosivenessAvailable, metricSource } from "./season-release-context.ts";
+import {
+  snapshotAdjustedRows,
+  snapshotPossessionRows,
+  snapshotStatRows,
+  withGameEpa,
+  type EpaSnapshotRow,
+  type TeamGameStatsWithoutEpa,
+} from "./epa-source.ts";
 import { TEAM_RESUME_PROJECTION } from "./season-release-query.ts";
 import { existsFrom, rowsOf } from "./db-result.ts";
 import type {
@@ -22,8 +30,10 @@ import type {
 
 // ---------------------------------------------------------------------------
 // Team charts (release projections `team_season_roster`, `team_game_stats`,
-// `team_adjusted_epa` and, for `charts_v2`, `team_game_yardage`; plus the core
-// `v5_rating_snapshots` and `team_possession_adjusted` every release carries). Every query runs on
+// `team_adjusted_epa` and, for `charts_v2` onward, `team_game_yardage`; plus the core
+// `v5_rating_snapshots` and `team_possession_adjusted` every release carries). A `charts_v3`
+// release reads its EPA from `team_game_epa` and `team_epa_snapshots` instead of the PPA
+// columns and tables (`metricSource`); the loaders return the same row shapes either way. Every query runs on
 // the request-pinned, release-scoped database with the release's chart relations; with
 // no active release, or one staged without them, the result is `null` and the live
 // tables are never read. Errors propagate so the page can show an unavailable state.
@@ -70,25 +80,89 @@ export const getTeamSeasonRoster = cache(releaseCached("getTeamSeasonRoster", as
   return guardRows("team_season_roster", rows, ROSTER_SPEC);
 }));
 
+const GAME_EPA_SPEC: RowSpec = {
+  gameId: { kind: "int" },
+  team: { kind: "string" },
+  offRetainedPlays: { kind: "int" },
+  offEpaSum: { kind: "number" },
+  defRetainedPlays: { kind: "int" },
+  defEpaSum: { kind: "number" },
+};
+/** `team_game_stats` without the EPA columns, which a `charts_v3` release stores as NULL. */
+const TEAM_GAME_STATS_WITHOUT_EPA_SPEC: RowSpec = Object.fromEntries(
+  Object.entries(TEAM_GAME_STATS_SPEC).filter(([key]) => !["offEpaN", "offEpaSum", "defEpaN", "defEpaSum"].includes(key)),
+);
+
 /** Every team-game row of the release (about 1.5k rows by season end). */
 export const getTeamGameStats = cache(releaseCached("getTeamGameStats", async (season: number): Promise<TeamGameRow[] | null> => {
   const charts = await getChartsDb(season);
   if (!charts) return null;
   const t = schema.teamGameStats;
-  const rows = await charts.db.select({
+  const base = {
     week: t.week, gameId: t.gameId, team: t.team, opponent: t.opponent, site: t.site,
     pointsFor: t.pointsFor, pointsAgainst: t.pointsAgainst,
     offPlays: t.offPlays, offSuccessN: t.offSuccessN, offSuccessSum: t.offSuccessSum,
-    offEpaN: t.offEpaN, offEpaSum: t.offEpaSum,
     defPlays: t.defPlays, defSuccessN: t.defSuccessN, defSuccessSum: t.defSuccessSum,
-    defEpaN: t.defEpaN, defEpaSum: t.defEpaSum,
     offSuccessOtN: t.offSuccessOtN, offSuccessOtSum: t.offSuccessOtSum,
-  }).from(t).where(eq(t.season, season)).orderBy(asc(t.week), asc(t.gameId), asc(t.team));
+  };
+  const order = [asc(t.week), asc(t.gameId), asc(t.team)];
+  if (metricSource(charts.chartSet) === "cfbfastr") {
+    const e = schema.teamGameEpa;
+    const [rows, epa] = await Promise.all([
+      charts.db.select(base).from(t).where(eq(t.season, season)).orderBy(...order),
+      charts.db.select({
+        gameId: e.gameId, team: e.team,
+        offRetainedPlays: e.offRetainedPlays, offEpaSum: e.offEpaSum,
+        defRetainedPlays: e.defRetainedPlays, defEpaSum: e.defEpaSum,
+      }).from(e).where(eq(e.season, season)),
+    ]);
+    guardRows("team_game_stats", rows, TEAM_GAME_STATS_WITHOUT_EPA_SPEC);
+    guardRows("team_game_epa", epa, GAME_EPA_SPEC);
+    return withGameEpa(rows as TeamGameStatsWithoutEpa[], epa);
+  }
+  const rows = await charts.db.select({
+    ...base,
+    offEpaN: t.offEpaN, offEpaSum: t.offEpaSum,
+    defEpaN: t.defEpaN, defEpaSum: t.defEpaSum,
+  }).from(t).where(eq(t.season, season)).orderBy(...order);
   guardRows("team_game_stats", rows, TEAM_GAME_STATS_SPEC);
   return rows as TeamGameRow[];
 }));
 
-/** Yardage counts per team-game, or null unless the release serves `charts_v2`. */
+const EPA_SNAPSHOT_SPEC: RowSpec = {
+  asOfWeek: { kind: "int" },
+  team: { kind: "string" },
+  role: { kind: { enum: ["offense", "defense"] } },
+  metric: { kind: "string" },
+  denominator: { kind: "int" },
+  raw: { kind: "number", nullable: true },
+  venueCorrection: { kind: "number", nullable: true },
+  opponentAdjustment: { kind: "number", nullable: true },
+  adjusted: { kind: "number", nullable: true },
+  adjustedRank: { kind: "int", nullable: true },
+  cohortSize: { kind: "int", nullable: true },
+  games: { kind: "int" },
+  incompletePossessions: { kind: "int" },
+};
+
+/** Every `team_epa_snapshots` row of one stored window, or null unless the release serves cfbfastR EPA. */
+export const getTeamEpaSnapshot = cache(releaseCached("getTeamEpaSnapshot", async (season: number, asOfWeek: number): Promise<EpaSnapshotRow[] | null> => {
+  const charts = await getChartsDb(season);
+  if (!charts || metricSource(charts.chartSet) !== "cfbfastr") return null;
+  const t = schema.teamEpaSnapshots;
+  const rows = await charts.db.select({
+    asOfWeek: t.asOfWeek, team: t.team, role: t.role, metric: t.metric,
+    denominator: t.denominator, raw: t.raw, venueCorrection: t.venueCorrection,
+    opponentAdjustment: t.opponentAdjustment, adjusted: t.adjusted,
+    adjustedRank: t.adjustedRank, cohortSize: t.cohortSize, games: t.games,
+    incompletePossessions: t.incompletePossessions,
+  }).from(t).where(and(eq(t.season, season), eq(t.asOfWeek, asOfWeek)))
+    .orderBy(asc(t.team), asc(t.role), asc(t.metric));
+  guardRows("team_epa_snapshots", rows, EPA_SNAPSHOT_SPEC);
+  return rows as EpaSnapshotRow[];
+}));
+
+/** Yardage counts per team-game, or null unless the release serves `charts_v2` or later. */
 export const getTeamGameYardage = cache(releaseCached("getTeamGameYardage", async (season: number): Promise<TeamGameYardageRow[] | null> => {
   const charts = await getChartsDb(season);
   if (!charts || !explosivenessAvailable(charts.chartSet)) return null;
@@ -107,6 +181,13 @@ export const getTeamGameYardage = cache(releaseCached("getTeamGameYardage", asyn
 export const getTeamAdjustedWeeks = cache(releaseCached("getTeamAdjustedWeeks", async (season: number): Promise<number[] | null> => {
   const charts = await getChartsDb(season);
   if (!charts) return null;
+  if (metricSource(charts.chartSet) === "cfbfastr") {
+    // Only windows holding an adjusted EPA/play value: adjustment starts at week 3.
+    const s = schema.teamEpaSnapshots;
+    const windows = await charts.db.selectDistinct({ asOfWeek: s.asOfWeek }).from(s)
+      .where(and(eq(s.season, season), eq(s.metric, "epa_per_play"), isNotNull(s.adjusted))).orderBy(asc(s.asOfWeek));
+    return windows.map((row) => row.asOfWeek);
+  }
   const t = schema.teamAdjustedEpa;
   const rows = await charts.db.selectDistinct({ asOfWeek: t.asOfWeek }).from(t)
     .where(eq(t.season, season)).orderBy(asc(t.asOfWeek));
@@ -117,6 +198,10 @@ export const getTeamAdjustedWeeks = cache(releaseCached("getTeamAdjustedWeeks", 
 export const getTeamAdjustedEpa = cache(releaseCached("getTeamAdjustedEpa", async (season: number, asOfWeek: number): Promise<AdjustedRow[] | null> => {
   const charts = await getChartsDb(season);
   if (!charts) return null;
+  if (metricSource(charts.chartSet) === "cfbfastr") {
+    const snapshot = await getTeamEpaSnapshot(season, asOfWeek);
+    return snapshot && snapshotAdjustedRows(snapshot);
+  }
   const t = schema.teamAdjustedEpa;
   const rows = await charts.db.select({
     asOfWeek: t.asOfWeek, team: t.team, role: t.role,
@@ -218,7 +303,10 @@ export const getTeamPossessionAdjusted = cache(releaseCached("getTeamPossessionA
   }).from(t).where(and(eq(t.season, season), eq(t.asOfWeek, asOfWeek)))
     .orderBy(asc(t.team), asc(t.role), asc(t.measurementId));
   guardRows("team_possession_adjusted", rows, POSSESSION_SPEC);
-  return rows as PossessionRow[];
+  if (metricSource(charts.chartSet) !== "cfbfastr") return rows as PossessionRow[];
+  // Points per possession stay on this table; EPA per possession comes from the snapshots.
+  const snapshot = await getTeamEpaSnapshot(season, asOfWeek);
+  return [...(rows as PossessionRow[]).filter((row) => row.measurementId === "ppp"), ...snapshotPossessionRows(snapshot ?? [])];
 }));
 
 const SEASON_STAT_SPEC: RowSpec = {
@@ -256,7 +344,9 @@ export const getTeamSeasonStatsSnapshot = cache(releaseCached("getTeamSeasonStat
   }).from(t).where(and(eq(t.season, season), eq(t.asOfWeek, asOfWeek)))
     .orderBy(asc(t.team), asc(t.role), asc(t.metric));
   guardRows("team_season_stats", rows, SEASON_STAT_SPEC);
-  return rows as TeamSeasonStatRow[];
+  if (metricSource(charts.chartSet) !== "cfbfastr") return rows as TeamSeasonStatRow[];
+  const snapshot = await getTeamEpaSnapshot(season, asOfWeek);
+  return [...(rows as TeamSeasonStatRow[]), ...snapshotStatRows(snapshot ?? [], season)];
 }));
 
 const RESUME_CHART_SPEC: RowSpec = {

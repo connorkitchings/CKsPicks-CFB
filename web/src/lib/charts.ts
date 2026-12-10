@@ -34,6 +34,11 @@ export type ChartKind =
   | "resume-quality"
   | "market-board";
 export type Side = "offense" | "defense";
+/**
+ * Which model the release's EPA figures come from: the cfbfastR EPA (`charts_v3`) or the legacy
+ * PPA (every earlier chart set). Decides labels, sample wording and the source tables.
+ */
+export type MetricSource = "cfbfastr" | "ppa";
 export type EfficiencyMetric = "ppa" | "explosive_rate" | "yards_per_success";
 
 
@@ -427,6 +432,8 @@ export type PossessionRow = {
   /** Possessions behind the value; the pooled-average weight. */
   primaryExposure: number | null;
   games: number;
+  /** cfbfastR EPA rows only: possessions left out because an eligible play has no value. */
+  incompletePossessions?: number;
 };
 
 /** Points carry adjusted offense on x and adjusted defense allowed on y. */

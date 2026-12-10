@@ -30,6 +30,7 @@ const CONTENTS = [
   ["grading", "Grading the record"],
   ["sos-sor", "Schedule strength and record"],
   ["elite-reference", "Elite reference"],
+  ["expected-points", "Expected points added"],
   ["reading-the-record", "Reading the record"],
 ] as const;
 
@@ -177,6 +178,30 @@ export default function ModelMethodPage() {
             A team ranked in the top 25 is never measured against itself. Its elite reference is the other 24 top-25 teams
             plus the 26th-ranked team. Every other team, including the 26th-ranked team, is measured against the plain
             top-25 average.
+          </p>
+        </Section>
+
+        <Section id="expected-points" title="Expected points added (EPA)">
+          <p>
+            EPA measures how much a play changed the points the offense could expect to score next. Team pages,
+            matchups and graphs label it EPA/play and EPA/poss. It describes what happened on the field: it is not an input
+            to the ratings, the forecasts or grading.
+          </p>
+          <p>
+            The expected-points values come from the open-source cfbfastR model, which was fit on plays from the 2004
+            through 2025 seasons, so no 2026 play was used to fit it. This site applies that fixed model to each play
+            (dataset <code>byplay_epa_v1</code>).
+          </p>
+          <p>
+            Only complete possessions count. If any eligible play in a possession has no EPA value, the whole possession
+            is left out. EPA/play is the EPA of the remaining plays divided by their number, and EPA/poss divides the same
+            EPA by the number of complete possessions. Both cover completed games between FBS teams, so EPA/poss can
+            rest on fewer games than points per possession, which also counts games against FCS opponents.
+          </p>
+          <p>
+            Data published before the switch shows PPA, the predicted points added figure from CollegeFootballData.
+            PPA and EPA come from different models and cover plays differently, so their values are not comparable.
+            A page labeled PPA is showing the earlier measure.
           </p>
         </Section>
 

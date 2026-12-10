@@ -6,9 +6,9 @@ import { useMemo } from "react";
 import { EXPORT_PREFIX } from "@/lib/brand";
 import {
   CHART_REGISTRY,
-  GAME_LOG_METRICS,
   describeGameLogGame,
   gameLogFootnote,
+  gameLogMetricText,
   gameLogMetrics,
   groupLabel,
   rankText,
@@ -22,6 +22,7 @@ import {
   type Domain,
   type GameLogGame,
   type GameLogMetric,
+  type MetricSource,
   type Side,
   type TeamGameLog,
   type TeamGameRow,
@@ -43,13 +44,13 @@ export type GameLogViewProps = {
   /** Adjusted rows of the latest stored window; they pick the default team. */
   adjusted: AdjustedRow[];
   initialMetric: GameLogMetric;
-  /** The release serves yardage (`charts_v2`): offer the 20+ yard play rate. */
+  /** The release serves yardage (`charts_v2` or later): offer the 20+ yard play rate. */
   explosiveness: boolean;
 };
 
-function SeasonStat({ side, log }: { side: Side; log: TeamGameLog }) {
+function SeasonStat({ side, log, source }: { side: Side; log: TeamGameLog; source?: MetricSource }) {
   const { value, rank, ranked, average } = log.season[side];
-  const format = GAME_LOG_METRICS[log.metric].value;
+  const format = gameLogMetricText(log.metric, source).value;
   return (
     <div className="flex flex-col" data-testid={`game-log-season-${side}`}>
       <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-faint">{side === "offense" ? "Offense" : "Defense allowed"}</span>
@@ -64,20 +65,20 @@ function SeasonStat({ side, log }: { side: Side; log: TeamGameLog }) {
 export function GameLogView({ shared, rows, adjusted, initialMetric, explosiveness }: GameLogViewProps) {
   const narrow = useIsPhone();
   const [metric, setMetric] = useChartMetric<GameLogMetric>(initialMetric, gameLogMetrics(explosiveness));
-  const { season, roster, filter, highlight } = shared;
+  const { season, roster, filter, highlight, source } = shared;
   const team = highlight ?? defaultGameLogTeam(roster, rows, adjusted, filter);
   const log = useMemo(() => (team ? teamGameLog(roster, rows, team, metric) : null), [roster, rows, team, metric]);
   const { title: baseTitle, description } = CHART_REGISTRY["game-log"];
-  const footnote = gameLogFootnote(metric);
+  const footnote = gameLogFootnote(metric, source);
   const title = team ? `${team} ${baseTitle.toLowerCase()}` : baseTitle;
-  const metricText = GAME_LOG_METRICS[metric];
+  const metricText = gameLogMetricText(metric, source);
   const through = log?.throughWeek;
   const subtitle = [team ?? "No team", `${season}`, SCOPE_NOTE, ...(through === null || through === undefined ? [] : [`Through Week ${through}`])].join(" | ");
   const viewSubtitle = `${subtitle} | ${metricText.label} | ${groupLabel(filter)}`;
   const label = `${title}. ${subtitle}. ${metricText.label}`;
   const games = log?.games ?? [];
   const domains = log ? gameLogDomains(log) : { offense: [0, 1] as Domain, defense: [0, 1] as Domain };
-  const describe = (game: GameLogGame) => describeGameLogGame(log!.team, game, metric);
+  const describe = (game: GameLogGame) => describeGameLogGame(log!.team, game, metric, source);
   const slug = (team ?? "team").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
   const show = (value: number | null) => (value === null ? "n/a" : metricText.value(value));
@@ -105,7 +106,7 @@ export function GameLogView({ shared, rows, adjusted, initialMetric, explosivene
         <SegmentedControl
           size="sm"
           label="Game log metric"
-          options={gameLogMetrics(explosiveness).map((option) => ({ value: option, label: GAME_LOG_METRICS[option].label, testId: `game-log-metric-${option.replaceAll("_", "-")}` }))}
+          options={gameLogMetrics(explosiveness).map((option) => ({ value: option, label: gameLogMetricText(option, source).label, testId: `game-log-metric-${option.replaceAll("_", "-")}` }))}
           value={metric}
           onChange={setMetric}
           testId="game-log-metric-switcher"
@@ -127,8 +128,8 @@ export function GameLogView({ shared, rows, adjusted, initialMetric, explosivene
         <div className="space-y-2" data-testid="game-log-header">
           <p className="text-xs font-semibold text-ink-muted">{metricText.label}{through === null ? "" : `, through Week ${through}`}</p>
           <div className="flex flex-wrap items-start gap-x-10 gap-y-2">
-            <SeasonStat side="offense" log={log} />
-            <SeasonStat side="defense" log={log} />
+            <SeasonStat side="offense" log={log} source={source} />
+            <SeasonStat side="defense" log={log} source={source} />
           </div>
         </div>
       )}

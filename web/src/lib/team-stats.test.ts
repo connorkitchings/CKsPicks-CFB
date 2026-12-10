@@ -17,7 +17,7 @@ import {
   mismatchSummary,
   topMismatches,
   SECTION_LABELS,
-  UNIT_METRICS,
+  unitMetrics,
   type TeamStatRow,
   type UnitMatchupRow,
 } from "./team-stats.ts";
@@ -61,7 +61,7 @@ test("buildUnitRows pairs the offense with the OPPOSING defense, never the same 
 
 test("buildUnitRows returns every metric and tolerates a team with no rows", () => {
   const out = buildUnitRows([], "A", "B");
-  assert.equal(out.length, UNIT_METRICS.length - 2); // the two yards-per-play rows are hidden without data
+  assert.equal(out.length, unitMetrics("ppa").length - 2); // the two yards-per-play rows are hidden without data
   assert.equal(out.length, 12);
   assert.ok(out.every((r) => r.offenseValue === "—" && r.offenseRank === null && r.defenseRank === null));
 });
@@ -96,7 +96,7 @@ test("buildMatchupStats is null with no rows and pairs each offense with the opp
 });
 
 function allMetricRows() {
-  return UNIT_METRICS.map((m) => row("A", "offense", m.key, 1, 1));
+  return unitMetrics("ppa").map((m) => row("A", "offense", m.key, 1, 1));
 }
 
 test("metrics are grouped into three sections in display order", () => {
@@ -108,8 +108,8 @@ test("metrics are grouped into three sections in display order", () => {
     SECTION_LABELS.drive,
   ]);
   assert.deepEqual(groups.map((g) => g.rows.length), [5, 6, 3]);
-  assert.equal(groups.flatMap((g) => g.rows).length, UNIT_METRICS.length);
-  assert.equal(new Set(UNIT_METRICS.map((m) => m.key)).size, UNIT_METRICS.length);
+  assert.equal(groups.flatMap((g) => g.rows).length, unitMetrics("ppa").length);
+  assert.equal(new Set(unitMetrics("ppa").map((m) => m.key)).size, unitMetrics("ppa").length);
 });
 
 test("possession metrics format and pair like the others", () => {
@@ -124,11 +124,11 @@ test("possession metrics format and pair like the others", () => {
 });
 
 test("yards per play rows sit after PPA/play and format to two decimals", () => {
-  const keys = UNIT_METRICS.map((m) => m.key);
+  const keys = unitMetrics("ppa").map((m) => m.key);
   const at = keys.indexOf("ppa_per_play");
   assert.deepEqual(keys.slice(at + 1, at + 3), ["ypp", "adj_ypp"]);
-  assert.equal(UNIT_METRICS.find((m) => m.key === "ypp")?.label, "Yards/play");
-  assert.equal(UNIT_METRICS.find((m) => m.key === "adj_ypp")?.label, "Adj. yards/play");
+  assert.equal(unitMetrics("ppa").find((m) => m.key === "ypp")?.label, "Yards/play");
+  assert.equal(unitMetrics("ppa").find((m) => m.key === "adj_ypp")?.label, "Adj. yards/play");
   const rows = [row("A", "offense", "ypp", 6.8421, 12), row("B", "defense", "adj_ypp", 5.5, 30)];
   const out = Object.fromEntries(buildUnitRows(rows, "A", "B").map((r) => [r.key, r]));
   assert.deepEqual([out.ypp.offenseValue, out.ypp.offenseRank], ["6.84", 12]);
@@ -150,7 +150,7 @@ test("yards per play rows are hidden when no loaded row has a value, shown when 
 });
 
 test("plays per possession and non-offense points are stored but not shown on the matchup", () => {
-  const keys = UNIT_METRICS.map((m) => m.key);
+  const keys = unitMetrics("ppa").map((m) => m.key);
   assert.ok(!keys.includes("plays_per_possession"));
   assert.ok(!keys.includes("non_offense_points_per_game"));
   // PPA/play is read from team stats (punt plays excluded), not the V5 epa_per_play companion.

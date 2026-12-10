@@ -13,6 +13,7 @@ import {
   type EfficiencyMetric,
   type GameLogMetric,
   type MarketBoardMetric,
+  type MetricSource,
   type NetSuccessBar,
   type NotCharted,
   type PossessionMetric,
@@ -57,6 +58,7 @@ export type ChartsViewProps = {
   /** The page's URL-backed settings (side links, week stepper) for the controls row. */
   settings?: ReactNode;
   nextMatchups?: Record<string, number>;
+  source?: MetricSource;
 };
 
 /**
@@ -65,7 +67,7 @@ export type ChartsViewProps = {
  * the filter persists; the highlight lives in the `team=` URL param, updated in place
  * with the History API (no navigation), which Next keeps in sync with `useSearchParams`.
  */
-export function ChartsView({ season, week, roster, chart, settings, nextMatchups }: ChartsViewProps) {
+export function ChartsView({ season, week, roster, chart, settings, nextMatchups, source = "ppa" }: ChartsViewProps) {
   const pathname = usePathname();
   const params = useSearchParams();
   const highlight = parseTeamParam(params.get("team"), roster);
@@ -82,6 +84,7 @@ export function ChartsView({ season, week, roster, chart, settings, nextMatchups
   };
   const shared: SharedChartProps = {
     season,
+    source,
     week,
     roster,
     filter,

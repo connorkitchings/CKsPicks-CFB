@@ -9,7 +9,7 @@ import {
   CORE_RELEASE_TABLES, RELEASE_PROJECTIONS, type ChartSet,
 } from "./season-release-query.ts";
 import {
-  chartsAvailable, createReleaseContextResolver, explosivenessAvailable, loadReleaseContext, releaseEnvironment,
+  chartsAvailable, createReleaseContextResolver, explosivenessAvailable, loadReleaseContext, metricSource, releaseEnvironment,
   type SeasonReleaseContext,
 } from "./season-release-context.ts";
 
@@ -134,7 +134,10 @@ test("chart CTEs cover exactly the chart set's tables and bind the same release 
       assert.ok(query.sql.includes(`"${name}" as (`), name);
       assert.ok(query.sql.includes(`"season_release_${name}"`), name);
     }
-    assert.equal(query.sql.includes(YARDAGE), chartSet === "charts_v2", chartSet);
+    assert.equal(query.sql.includes(YARDAGE), chartSet !== "charts_v1", chartSet);
+    // `charts_v3` swaps the PPA adjusted table for the two cfbfastR EPA relations.
+    assert.equal(query.sql.includes('"season_release_team_adjusted_epa"'), chartSet !== "charts_v3", chartSet);
+    assert.equal(query.sql.includes('"season_release_team_epa_snapshots"'), chartSet === "charts_v3", chartSet);
     assert.equal(query.params.length, CORE_RELEASE_TABLES.length + CHART_TABLE_SETS[chartSet].length + 1);
     assert.ok(query.params.every((value) => value === "release-a"));
   }
@@ -188,6 +191,26 @@ test("a resume_v1 release with missing yardage or unknown extra keys has no char
   for (const projection_keys of [[...resumeKeys, "extra"], resumeKeys.filter((key) => key !== "team_game_yardage")]) {
     assert.equal((await resolve({ ...v2Release, projection_keys }))?.chartSet, null, projection_keys.join(","));
   }
+});
+
+test("only charts_v3 serves the cfbfastR EPA source", () => {
+  assert.equal(metricSource("charts_v3"), "cfbfastr");
+  for (const chartSet of ["charts_v1", "charts_v2", null] as const) assert.equal(metricSource(chartSet), "ppa", String(chartSet));
+});
+
+test("charts_v3 and resume_v2 releases serve cfbfastR EPA with explosiveness", async () => {
+  const keys = CHART_SET_KEYS.charts_v3;
+  for (const projection_keys of [[...keys].reverse(), [...keys, "team_resume"].sort()]) {
+    const context = await resolve({ ...v2Release, projection_keys, charts_v3_relations: true });
+    assert.deepEqual(capabilities(context), ["charts_v3", true, true]);
+    assert.equal(metricSource(context!.chartSet), "cfbfastr");
+  }
+  assert.deepEqual(RECORDED_PROJECTION_SETS.resume_v2, { chartSet: "charts_v3", keys: [...keys, "team_resume"].sort() });
+});
+
+test("a charts_v3 release whose EPA relations are missing has no chart set", async () => {
+  const context = await resolve({ ...v2Release, projection_keys: [...CHART_SET_KEYS.charts_v3], charts_v3_relations: false });
+  assert.deepEqual(capabilities(context), [null, false, false]);
 });
 
 test("a charts_v2 release whose yardage relation is missing has no chart set", async () => {

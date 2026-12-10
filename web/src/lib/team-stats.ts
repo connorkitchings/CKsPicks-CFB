@@ -1,5 +1,7 @@
 /** Pure helpers for the pre-game team stats shown on matchup pages (contract 10). */
 
+import type { MetricSource } from "./charts.ts";
+
 export type StatRole = "offense" | "defense";
 
 export interface TeamStatRow {
@@ -13,6 +15,8 @@ export interface TeamStatRow {
   cohortSize: number | null;
   /** Another team in the same cohort shares this rank (the publisher ranks ties by minimum rank). */
   tied: boolean;
+  /** cfbfastR EPA per possession only: possessions left out of `n` because an eligible play has no value. */
+  incomplete?: number;
 }
 
 /** Which side of a row holds the statistical edge, and how big it is. */
@@ -25,6 +29,8 @@ export interface RowEdge {
 export interface UnitMatchupRow {
   key: string;
   name: string;
+  /** What `offenseN` / `defenseN` count; `metricExposureLabel(key)` when absent. */
+  exposure?: string;
   offenseValue: string;
   offenseRank: number | null;
   /** Teams ranked on this metric/role (early weeks rank fewer than 138). */
@@ -32,12 +38,14 @@ export interface UnitMatchupRow {
   offenseTied: boolean;
   offenseN?: number | null;
   offenseGames?: number | null;
+  offenseIncomplete?: number;
   defenseValue: string;
   defenseRank: number | null;
   defenseCohort: number | null;
   defenseTied: boolean;
   defenseN?: number | null;
   defenseGames?: number | null;
+  defenseIncomplete?: number;
   /** Offense rank against the opposing defense's rank; null when either is unranked. */
   edge: RowEdge | null;
   section: MetricSection;
@@ -67,14 +75,16 @@ export const SECTION_LABELS: Record<MetricSection, string> = {
  * Yards/play (`ypp`) is raw. Adjusted yards/play (`adj_ypp`) is opponent- and
  * venue-adjusted for display only; it is not a rating input.
  */
-export const UNIT_METRICS: {
+type UnitMetric = {
   key: string;
   label: string;
   format: Format;
   section: MetricSection;
   /** Omitted from the table when the loaded rows hold no value for it (not yet in the active release). */
   optional?: true;
-}[] = [
+};
+
+const PPA_UNIT_METRICS: UnitMetric[] = [
   { key: "ppp", label: "Points/possession", format: "pts", section: "possession" },
   { key: "epa_per_possession", label: "PPA/possession", format: "epa", section: "possession" },
   { key: "ppa_per_play", label: "PPA/play", format: "epa", section: "possession" },
@@ -90,6 +100,20 @@ export const UNIT_METRICS: {
   { key: "pts_per_scoring_opp", label: "Pts/scoring opp", format: "pts", section: "drive" },
   { key: "avg_start_field_pos", label: "Avg start", format: "field", section: "drive" },
 ];
+
+/** cfbfastR EPA keys and labels replacing the PPA ones; all come from `team_epa_snapshots` (raw). */
+const EPA_OVERRIDES: Record<string, Pick<UnitMetric, "key" | "label">> = {
+  epa_per_possession: { key: "epa_per_possession", label: "EPA/possession" },
+  ppa_per_play: { key: "epa_per_play", label: "EPA/play" },
+  early_down_epa: { key: "early_down_epa", label: "Early-down EPA" },
+  epa_pass: { key: "epa_pass", label: "Pass EPA/play" },
+  epa_rush: { key: "epa_rush", label: "Rush EPA/play" },
+};
+const CFBFASTR_UNIT_METRICS = PPA_UNIT_METRICS.map((metric) => ({ ...metric, ...EPA_OVERRIDES[metric.key] }));
+
+/** The unit table's metrics, in display order, for the release's EPA model. */
+export const unitMetrics = (source: MetricSource): readonly UnitMetric[] =>
+  source === "cfbfastr" ? CFBFASTR_UNIT_METRICS : PPA_UNIT_METRICS;
 
 export function formatMetric(format: Format, value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
@@ -262,9 +286,10 @@ export function buildUnitRows(
   rows: TeamStatRow[],
   offenseTeam: string,
   defenseTeam: string,
+  source: MetricSource = "ppa",
 ): UnitMatchupRow[] {
   const published = new Set(rows.filter((r) => r.value !== null && Number.isFinite(r.value)).map((r) => r.metric));
-  return UNIT_METRICS.filter((m) => !m.optional || published.has(m.key)).map(({ key, label, format, section }) => {
+  return unitMetrics(source).filter((m) => !m.optional || published.has(m.key)).map(({ key, label, format, section }) => {
     const off = find(rows, offenseTeam, "offense", key);
     const def = find(rows, defenseTeam, "defense", key);
     // An exact zero is no ranking signal (many teams share it): show the value, not a rank.
@@ -273,15 +298,18 @@ export function buildUnitRows(
     return {
       key,
       name: label,
+      exposure: metricExposureLabel(key, source),
       offenseValue: formatMetric(format, off?.value ?? null),
       offenseN: off?.n ?? null,
       offenseGames: off?.games ?? null,
+      offenseIncomplete: off?.incomplete,
       offenseRank: offRank,
       offenseCohort: offRank === null ? null : (off?.cohortSize ?? null),
       offenseTied: offRank !== null && Boolean(off?.tied),
       defenseValue: formatMetric(format, def?.value ?? null),
       defenseN: def?.n ?? null,
       defenseGames: def?.games ?? null,
+      defenseIncomplete: def?.incomplete,
       defenseRank: defRank,
       defenseCohort: defRank === null ? null : (def?.cohortSize ?? null),
       defenseTied: defRank !== null && Boolean(def?.tied),
@@ -335,6 +363,7 @@ export function buildMatchupStats(
   week: number,
   awayTeam: string,
   homeTeam: string,
+  source: MetricSource = "ppa",
 ): MatchupStats | null {
   if (rows.length === 0) return null;
   return {
@@ -342,13 +371,29 @@ export function buildMatchupStats(
     awayGames: gamesBehind(rows, awayTeam),
     homeGames: gamesBehind(rows, homeTeam),
     cohortSize: cohortSizeOf(rows),
-    awayOffVsHomeDef: buildUnitRows(rows, awayTeam, homeTeam),
-    homeOffVsAwayDef: buildUnitRows(rows, homeTeam, awayTeam),
+    awayOffVsHomeDef: buildUnitRows(rows, awayTeam, homeTeam, source),
+    homeOffVsAwayDef: buildUnitRows(rows, homeTeam, awayTeam, source),
   };
 }
 
-/** Denominator of each published metric, matching its producer's valid observations. */
-export function metricExposureLabel(key: string): string {
+/** The sample-size line under a unit value: count, what it counts, any excluded possessions, and games. */
+export function sampleSizeText(n: number, exposure: string, games: number | null | undefined, incomplete?: number): string {
+  const excluded = incomplete === undefined ? "" : ` (${incomplete.toLocaleString("en-US")} incomplete excluded)`;
+  return `${n.toLocaleString("en-US")} ${exposure}${excluded} · ${games ?? "—"} games`;
+}
+
+/**
+ * Denominator of each published metric, matching its producer's valid observations. A cfbfastR
+ * release counts only retained plays (those on complete possessions) and complete possessions.
+ */
+export function metricExposureLabel(key: string, source: MetricSource = "ppa"): string {
+  if (source === "cfbfastr") {
+    if (key === "epa_per_possession") return "complete possessions";
+    if (key === "epa_per_play") return "retained plays";
+    if (key === "early_down_epa") return "retained early-down plays";
+    if (key === "epa_pass") return "retained pass plays";
+    if (key === "epa_rush") return "retained rush plays";
+  }
   if (key === "ppp" || key === "epa_per_possession") return "possessions";
   if (key === "scoring_opp_rate" || key === "avg_start_field_pos") return "drives";
   if (key === "pts_per_scoring_opp") return "scoring opportunities";
