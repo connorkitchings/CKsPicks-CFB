@@ -22,14 +22,18 @@
 - `loadReleaseById` in the reader; the active-release path behaves as before.
 - Readback, validation and comparison module, plus the `read` / `compare` CLI. Each query runs in a read-only transaction.
 - Disposable-Postgres tests: a PPA release reads back unchanged after an EPA release is activated; unknown and wrong-environment IDs are refused before any sample query.
+- `compare` also requires a non-null `epa_per_possession` value in `team_possession_stats` and equal non-null counts, per column and per metric, between the two reads.
+- A week-3 test release holds values in all four PPA tables and is sealed before staging. It passes the final-close expectation with only the week changed; the same release without `epa_per_possession` fails it.
 
 ## Files Modified
 
 - `web/src/lib/season-release-context.ts` — `loadReleaseById`.
 - `web/src/lib/release-readback.ts`, `web/scripts/release-readback.ts` — new, with tests.
 - `web/package.json` — `test:publication` also runs `scripts/**/*.test.ts`.
-- `tests/test_season_release_postgres.py` — replay bridge generalized; three tests.
-- `docs/plans/2026-12-09/cfbfastr-epa-adoption.md` — invocation and coverage limit.
+- `tests/test_season_release_postgres.py` — replay bridge generalized; four readback tests.
+- `tests/season_candidates_week3.py`, `tests/test_season_candidates_week3.py` — new week-3 candidates, plus a hash pin on the unchanged week-2 fixture.
+- `tests/season_candidates.py` — `seal` accepts an `identity`.
+- `docs/plans/2026-12-09/cfbfastr-epa-adoption.md` — invocation and what `compare` requires.
 
 ## Validation
 
@@ -45,7 +49,6 @@ Run on commit `99c16ecb` (only this log changed afterwards):
 
 - Each evidence table also records `non_null` counts per PPA or EPA column, because five sample rows cannot show that a column is null everywhere.
 - `charts_v1` releases are refused; samples are defined for `charts_v2` and `charts_v3` only.
-- The synthetic PPA release has rows only in `team_game_stats`. The queries for `team_season_stats`, `team_possession_stats` and `team_adjusted_epa` run against Postgres but return nothing there.
 - The Neon HTTP path is tested only with a stubbed `fetch`; it has not contacted a Neon database.
 
 ## Handoff Notes

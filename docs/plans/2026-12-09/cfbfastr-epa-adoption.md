@@ -270,7 +270,7 @@ Lab stage for 2021.
        --successor <epa candidate id>
      ```
 
-     `compare` exits 0 only if both files are Preview 2026 week 15 PPA evidence with nonempty PPA values in `team_game_stats`, `team_season_stats` and `team_adjusted_epa`, the release went from `active` to `superseded`, the EPA candidate is now active, and labels, row counts, hashes and samples are unchanged. Exit 1 is a failed comparison; exit 2 is bad input or an operational error. `read` never overwrites an existing file.
+     `compare` exits 0 only if both files are Preview 2026 week 15 PPA evidence with nonempty PPA values in `team_game_stats`, `team_season_stats` and `team_adjusted_epa` and a non-null `epa_per_possession` value in `team_possession_stats`, the release went from `active` to `superseded`, the EPA candidate is now active, and labels, row counts, non-null counts (per column and per metric), hashes and samples are unchanged. Exit 1 is a failed comparison; exit 2 is bad input or an operational error. `read` never overwrites an existing file.
   5. Production, only on separate owner approval: migration 0030; the `dev` → `main` web release; confirm Production serves the active PPA release with the new reader; release the EPA candidate (`_preview_proof`); verify release ID, set, coverage and labels; confirm the rollback target stays retained; run a `plan-only` dispatch to confirm the skip.
 
 ## Increment 6 results
@@ -356,7 +356,7 @@ Deviations:
 - `derived_from.path` is matched by filename.
 - After the `staging_set` flip, a manifest without EPA inputs cannot be prepared. A late correction re-close needs its own derived EPA manifest, or the flip reverted.
 
-Amendments (owner-approved 2026-12-10): the two-sided measurement identity rule in the parity proof, and the three-part rollback evidence in Increment 10 step 4. Production still needs separate owner approval and a verified rollback target. The readback harness for 4(b) is built and tested on a disposable database (see step 4); its live Preview run is post-close rehearsal work and has not happened. On the synthetic release only `team_game_stats` holds PPA rows, so reading values from the other PPA tables is first exercised by the live run (the Node tests cover their validation on saved evidence).
+Amendments (owner-approved 2026-12-10): the two-sided measurement identity rule in the parity proof, and the three-part rollback evidence in Increment 10 step 4. Production still needs separate owner approval and a verified rollback target. The readback harness for 4(b) is built and tested on a disposable database (see step 4); its live Preview run is post-close rehearsal work and has not happened. On the disposable database, all four PPA tables (`team_game_stats`, `team_season_stats`, `team_possession_stats` and `team_adjusted_epa`) read back from a week-3 PPA release staged through the real gates, and pass the final-close expectation with only the week changed. The same release without `epa_per_possession` fails it.
 
 ### Pre-close validation (2026-12-10)
 
