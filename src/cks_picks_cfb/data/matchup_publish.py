@@ -593,7 +593,9 @@ def run_db_gates(
         (season,),
     )
     silver = {(int(w), t): int(g) for w, t, g in cur.fetchall()}
-    totals = stats[stats["metric"].eq("epa_per_play") & stats["role"].eq("offense")]
+    # ppp, not epa_per_play: the game counts are identical and ppp rows exist even
+    # when the resume-v2 inputs carry no PPA/EPA rows.
+    totals = stats[stats["metric"].eq("ppp") & stats["role"].eq("offense")]
     bad = [
         f"{r.as_of_week} {r.team}: v5 {r.games + r.games_excluded} vs silver {silver[(r.as_of_week, r.team)]}"
         for r in totals.itertuples(index=False)
