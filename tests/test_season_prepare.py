@@ -28,7 +28,7 @@ from tests.test_season_verification import resume_rows, synthetic_payload
 def _fake_builder(keys, calls=None):
     """Stand-in for the real builders: a consistent payload for this run."""
 
-    def build(*, frames, inputs, revision, identity, ratings_id, measurement_id):
+    def build(*, frames, inputs, revision, identity, ratings_id, measurement_id, **_):
         if calls is not None:
             calls.append(identity)
         payload = synthetic_payload(

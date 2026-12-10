@@ -211,9 +211,11 @@ def _types(row: dict) -> dict:
 def schema_for(db, payload):
     """Teach the fake database the 0025 columns of ``payload``'s tables."""
     db.columns = {
-        base: _types(rows[0]) if rows else {key: "text" for key in keys}
-        for base, keys in r.PROJECTION_KEYS.items()
-        for rows in [payload[base]]
+        base: _types(rows[0])
+        if rows
+        else {key: "text" for key in r.PROJECTION_KEYS[base]}
+        for base, rows in payload.items()
+        if base != "prediction_runs"
     }
     db.run_columns = _types(payload["prediction_runs"][0])
 
@@ -586,7 +588,7 @@ def test_additive_schema_projects_all_legacy_columns_and_has_one_active_pointer(
     from cks_picks_cfb.season.projection_resume import RESUME_COLUMNS
 
     tables = extract_sql_table_columns(root / "contracts/schema.sql")
-    for base in r.PROJECTION_KEYS:
+    for base in r.PROJECTION_ORDER:
         if base == "team_resume":  # release-only projection: no live copy
             expected = set(RESUME_COLUMNS) | {"release_id"}
         else:

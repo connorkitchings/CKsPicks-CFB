@@ -1,7 +1,8 @@
-"""Chart tables of the ``charts_v2`` season release payload.
+"""Chart tables of the ``charts_v2``/``charts_v3`` season release payloads.
 
 ``team_season_roster``, ``team_game_stats``, ``team_adjusted_epa`` and
-``team_game_yardage`` are descriptive reconstructions from the revision's pinned inputs (see
+``team_game_yardage`` (``charts_v3`` sets: ``team_game_epa`` and ``team_epa_snapshots``
+in place of ``team_adjusted_epa``, with the ``team_game_stats`` EPA columns NULL) are descriptive reconstructions from the revision's pinned inputs (see
 :mod:`cks_picks_cfb.charts`). They live apart from ``projection_football`` so the
 existing ``core_v1`` builders stay untouched. Team names are provider (game)
 names, as in ``team_season_stats``.
@@ -12,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from cks_picks_cfb.charts.adjusted_epa import (
@@ -23,6 +25,15 @@ from cks_picks_cfb.charts.roster import (
     RosterError,
     build_team_season_roster,
 )
+from cks_picks_cfb.charts.team_epa import (
+    SNAPSHOT_COLUMNS,
+    SNAPSHOT_INTEGER_COLUMNS,
+    TEAM_GAME_EPA_COLUMNS,
+    TEAM_GAME_INTEGER_COLUMNS,
+    TeamEpaError,
+    build_team_epa_snapshots,
+    build_team_game_epa,
+)
 from cks_picks_cfb.charts.team_game_stats import (
     TEAM_GAME_COLUMNS,
     build_team_game_stats,
@@ -33,10 +44,30 @@ from cks_picks_cfb.charts.team_game_yardage import (
     build_team_game_yardage,
 )
 from cks_picks_cfb.data.game_venues import build_game_venue_rows
-from cks_picks_cfb.season.projection_common import CHART_TABLES, clean_rows
+from cks_picks_cfb.season.projection_common import (
+    CHART_TABLES,
+    EPA_TABLES,
+    STAGING_PROJECTION_SET,
+    clean_rows,
+    epa_source,
+)
 
 CHART_KEYS = (*CHART_TABLES, "team_game_yardage")
+#: Chart tables of a cfbfastR set (``charts_v3``/``resume_v2``), in registry order.
+CHART_KEYS_CFBFASTR = (
+    "team_season_roster",
+    "team_game_stats",
+    *EPA_TABLES,
+    "team_game_yardage",
+)
 SEASON = 2026
+#: ``team_game_stats`` PPA EPA columns, written NULL by a cfbfastR set.
+PPA_GAME_COLUMNS = (
+    "off_epa_n",
+    "off_epa_sum",
+    "def_epa_n",
+    "def_epa_sum",
+)
 
 #: table -> natural key (``release.PROJECTION_KEYS``) used for row order.
 ROW_KEYS = {
@@ -44,6 +75,8 @@ ROW_KEYS = {
     "team_game_stats": ("season", "game_id", "team"),
     "team_adjusted_epa": ("season", "as_of_week", "team", "role"),
     "team_game_yardage": ("season", "game_id", "team"),
+    "team_game_epa": ("season", "game_id", "team"),
+    "team_epa_snapshots": ("season", "as_of_week", "team", "role", "metric"),
 }
 #: INTEGER columns per table (migrations 0026, 0027, 0029); builders may yield floats.
 INTEGER_COLUMNS = {
@@ -80,13 +113,24 @@ INTEGER_COLUMNS = {
         "def_explosive_n",
         "def_success_yards_n",
     ),
+    "team_game_epa": TEAM_GAME_INTEGER_COLUMNS,
+    "team_epa_snapshots": SNAPSHOT_INTEGER_COLUMNS,
 }
 COLUMNS = {
     "team_season_roster": ROSTER_COLUMNS,
     "team_game_stats": TEAM_GAME_COLUMNS,
     "team_adjusted_epa": ADJUSTED_COLUMNS,
     "team_game_yardage": YARDAGE_COLUMNS,
+    "team_game_epa": TEAM_GAME_EPA_COLUMNS,
+    "team_epa_snapshots": SNAPSHOT_COLUMNS,
 }
+
+
+def chart_keys(projection_set: str) -> tuple[str, ...]:
+    """The chart tables ``build_charts`` returns for ``projection_set``."""
+    return (
+        CHART_KEYS_CFBFASTR if epa_source(projection_set) == "cfbfastr" else CHART_KEYS
+    )
 
 
 class ChartProjectionError(ValueError):
@@ -101,27 +145,53 @@ def build_charts(
     identity: Mapping[str, Any],
     ratings_id: str,
     measurement_id: str,
+    projection_set: str = STAGING_PROJECTION_SET,
 ) -> dict[str, list[dict]]:
-    """Return ``{key: rows}`` for exactly :data:`CHART_KEYS`.
+    """Return ``{key: rows}`` for exactly ``chart_keys(projection_set)``.
 
     Arguments are as for ``projection_football.build_football``; only the pinned
-    inputs and ``identity['active_week']`` are read.
+    inputs and ``identity['active_week']`` are read. A cfbfastR set also reads
+    ``inputs.epa_team_games``: the ``epa.team_metrics.team_game_metrics`` frame of the
+    revision's ``byplay_v2``/``byplay_epa`` datasets.
     """
     active_week = int(identity["active_week"])
     roster, game_stats = _team_games(inputs, active_week)
-    adjusted = pd.DataFrame(
-        build_team_adjusted_epa(
-            game_stats, set(roster["team"]), season=SEASON, active_week=active_week
-        ),
-        columns=list(ADJUSTED_COLUMNS),
-    )
-    tables = {
-        "team_season_roster": roster,
-        "team_game_stats": game_stats,
-        "team_adjusted_epa": adjusted,
-        "team_game_yardage": _yardage(inputs, game_stats),
-    }
-    return {key: _rows(key, tables[key]) for key in CHART_KEYS}
+    yardage = _yardage(inputs, game_stats)
+    if epa_source(projection_set) == "cfbfastr":
+        metrics = getattr(inputs, "epa_team_games", None)
+        if metrics is None:
+            raise ChartProjectionError(
+                f"{projection_set} requires the pinned cfbfastR team-game EPA metrics"
+            )
+        try:
+            game_epa = build_team_game_epa(metrics, game_stats)
+            snapshots = build_team_epa_snapshots(
+                game_epa, season=SEASON, active_week=active_week
+            )
+        except TeamEpaError as error:
+            raise ChartProjectionError(str(error)) from error
+        game_stats = game_stats.assign(**dict.fromkeys(PPA_GAME_COLUMNS, np.nan))
+        tables = {
+            "team_season_roster": roster,
+            "team_game_stats": game_stats,
+            "team_game_epa": game_epa,
+            "team_epa_snapshots": snapshots,
+            "team_game_yardage": yardage,
+        }
+    else:
+        adjusted = pd.DataFrame(
+            build_team_adjusted_epa(
+                game_stats, set(roster["team"]), season=SEASON, active_week=active_week
+            ),
+            columns=list(ADJUSTED_COLUMNS),
+        )
+        tables = {
+            "team_season_roster": roster,
+            "team_game_stats": game_stats,
+            "team_adjusted_epa": adjusted,
+            "team_game_yardage": yardage,
+        }
+    return {key: _rows(key, tables[key]) for key in chart_keys(projection_set)}
 
 
 def build_yardage_rows(inputs: Any, active_week: int) -> list[dict]:

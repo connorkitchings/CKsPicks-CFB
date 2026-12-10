@@ -16,7 +16,11 @@ MEASUREMENT_SHAS = {name: name * 2 for name in pc.MEASUREMENT_OUTPUTS}
 
 
 def test_projection_order_matches_release_keys():
-    assert list(pc.PROJECTION_ORDER) == list(release.PROJECTION_KEYS)
+    assert list(pc.PROJECTION_ORDER) == [
+        t for t in release.PROJECTION_KEYS if t in pc.PROJECTION_ORDER
+    ]
+    # Every table of every set has a natural key, and no other table does.
+    assert set(release.PROJECTION_KEYS) == set().union(*pc.PROJECTION_SETS.values())
 
 
 def test_builder_keys_partition_projection_tables():

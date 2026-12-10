@@ -52,10 +52,12 @@ from cks_picks_cfb.season.projection_common import (
     PROJECTION_SETS,
     recognized_projection_set,
 )
+from scripts.pipeline import check_epa_parity
 from scripts.pipeline.run_season import _sealed_candidate
 from tests.pg_harness import PgCluster, find_pg_bin
 from tests.season_candidates import (
     POLICY,
+    as_resume_v2,
     candidate,
     manifest_uri,
     payload_for,
@@ -64,6 +66,7 @@ from tests.season_candidates import (
     seal,
 )
 from tests.season_fixtures import build_season
+from tests.test_season_verification import IDENTITY, OUTPUT_REFS
 
 PG_BIN = find_pg_bin()
 if PG_BIN is None:
@@ -86,6 +89,7 @@ MIGRATION_0026 = MIGRATIONS / "0026_team_chart_tables.sql"
 MIGRATION_0027 = MIGRATIONS / "0027_team_game_yardage.sql"
 MIGRATION_0028 = MIGRATIONS / "0028_team_resume.sql"
 MIGRATION_0029 = MIGRATIONS / "0029_team_game_success_ot.sql"
+MIGRATION_0030 = MIGRATIONS / "0030_team_epa_serving.sql"
 SNAPSHOT_MARKER = "-- Additive season releases."
 
 OWNER = "cks_owner"
@@ -168,6 +172,7 @@ def _bootstrap(cluster: PgCluster) -> None:
     _create_db(cluster, "tpl_resume", "tpl_migrated")
     with cluster.connect("tpl_resume", OWNER, autocommit=True) as conn:
         conn.execute(MIGRATION_0028.read_text())
+        conn.execute(MIGRATION_0030.read_text())
     _create_db(cluster, "tpl_operable", "tpl_resume")
     for template in ("tpl_0025_operable", "tpl_0026_operable", "tpl_operable"):
         with cluster.connect(template, OWNER, autocommit=True) as conn:
@@ -292,14 +297,28 @@ def release_id_of(label: str, environment: str = "preview") -> str:
     return f"{environment}-{run_id(label)}"
 
 
-def stage(cluster, dbname, label, environment="preview", payload=None, **kwargs):
-    """Stage and commit exactly as ``run_season.py`` does (rollback on error)."""
+def stage(
+    cluster,
+    dbname,
+    label,
+    environment="preview",
+    payload=None,
+    projection_set=None,
+    **kwargs,
+):
+    """Stage and commit exactly as ``run_season.py`` does (rollback on error).
+
+    ``projection_set`` declares a non-staging set (for example ``resume_v2``).
+    """
+    if projection_set:
+        kwargs["projection_set"] = projection_set
     sealed = payload or candidate(label, **kwargs)
     with cluster.connect(dbname, PIPELINE[environment]) as conn:
         staged = release.stage_release(
             conn,
             run_manifest_uri=manifest_uri(sealed),
             environment=environment,
+            projection_set=projection_set,
             **sealed,
         )
         conn.commit()
@@ -424,7 +443,7 @@ def owner_insert_release(
 # --------------------------------------------------------------------------
 
 
-def test_snapshot_tail_is_migrations_0025_to_0029_verbatim_matches():
+def test_snapshot_tail_is_migrations_0025_to_0030_verbatim_matches():
     schema = (ROOT / "contracts" / "schema.sql").read_text()
 
     tail = schema[schema.index(SNAPSHOT_MARKER) :]
@@ -437,6 +456,7 @@ def test_snapshot_tail_is_migrations_0025_to_0029_verbatim_matches():
             MIGRATION_0027,
             MIGRATION_0028,
             MIGRATION_0029,
+            MIGRATION_0030,
         )
     )
 
@@ -1852,15 +1872,20 @@ def test_release_projection_list_matches_migration_and_release_module():
     # core and chart lists so releases staged without it still load.
     assert web["optional"] == ["season_release_team_resume"]
     assert not set(web["optional"]) & (set(core) | set(web["charts"]["charts_v2"]))
-    assert set(core) | set(web["charts"]["charts_v2"]) | set(web["optional"]) == {
-        f"season_release_{b}" for b in release.PROJECTION_KEYS
-    }
+    # charts_v3 swaps the PPA adjusted table for the two cfbfastR EPA tables.
+    assert set(web["charts"]["charts_v3"]) == (
+        set(web["charts"]["charts_v2"]) - {"season_release_team_adjusted_epa"}
+    ) | _created(MIGRATION_0030)
+    assert set(core) | set(web["charts"]["charts_v2"]) | set(
+        web["charts"]["charts_v3"]
+    ) | set(web["optional"]) == {f"season_release_{b}" for b in release.PROJECTION_KEYS}
     # The web recognizes a set exactly by the keys staging records for it.
-    for name in ("charts_v1", "charts_v2"):
+    for name in ("charts_v1", "charts_v2", "charts_v3"):
         assert web["keys"][name] == sorted(PROJECTION_SETS[name])
     for name, recorded in web["recorded"].items():
         assert recorded["keys"] == sorted(PROJECTION_SETS[name]), name
     assert web["recorded"]["resume_v1"]["chartSet"] == "charts_v2"
+    assert web["recorded"]["resume_v2"]["chartSet"] == "charts_v3"
 
 
 def test_web_resolver_before_0025_maps_undefined_table_to_no_release(
@@ -2257,7 +2282,7 @@ def patch_retained_staging(monkeypatch, projection_set):
         "PROJECTION_KEYS",
         {k: v for k, v in release.PROJECTION_KEYS.items() if k in order},
     )
-    monkeypatch.setattr(release, "_require_staging_set", lambda tables: None)
+    monkeypatch.setattr(release, "_require_staging_set", lambda *args: None)
     monkeypatch.setattr(release, "_check_chart_scope", lambda *args: None)
     monkeypatch.setattr(release, "_check_resume_scope", lambda *args: None)
     monkeypatch.setattr(release, "_bind_yardage_evidence", lambda *args: None)
@@ -2556,3 +2581,194 @@ def test_resolver_without_migration_0026_serves_core_pages_without_charts(
     assert context["releaseId"] == release_id and context["chartSet"] is None
     assert len(queries) == 1  # no missing core projections
     assert {c for (c,) in cities} == {"City"}
+
+
+# --------------------------------------------------------------------------
+# resume_v2: cfbfastR EPA tables (migration 0030)
+# --------------------------------------------------------------------------
+EPA_RELEASE_TABLES = (
+    "season_release_team_game_epa",
+    "season_release_team_epa_snapshots",
+)
+
+
+def _table_rows(cluster, dbname, table, release_id) -> list[dict]:
+    with cluster.connect(dbname, WEB_LOGIN, autocommit=True) as conn:
+        cursor = conn.execute(
+            sql.SQL("SELECT * FROM {} WHERE release_id = %s").format(
+                sql.Identifier(table)
+            ),
+            (release_id,),
+        )
+        names = [column.name for column in cursor.description]
+        return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
+
+
+def test_resume_v1_and_resume_v2_activate_in_sequence_and_read_back(cluster, db):
+    first = stage(cluster, db, "r1")
+    activate(cluster, db, first, None)
+    sealed = candidate("r2", projection_set="resume_v2")
+    second = stage(cluster, db, "r2", payload=sealed, projection_set="resume_v2")
+
+    receipt = activate(cluster, db, second, first)
+
+    assert receipt["prior_release_id"] == first
+    assert recorded_set(cluster, db, first) == "resume_v1"
+    assert recorded_set(cluster, db, second) == "resume_v2"
+    payload = json.loads(sealed["projection_raw"])
+    for table in EPA_RELEASE_TABLES:
+        stored = _table_rows(cluster, db, table, second)
+        expected = payload[table.removeprefix("season_release_")]
+        assert expected and len(stored) == len(expected)
+        for column in ("eligible_plays", "off_eligible_plays"):
+            if column in expected[0]:
+                assert sum(r[column] for r in stored) == sum(
+                    r[column] for r in expected
+                )
+        assert _table_rows(cluster, db, table, first) == []
+    stats = _table_rows(cluster, db, "season_release_team_game_stats", second)
+    assert stats and all(row["off_epa_sum"] is None for row in stats)
+    older = _table_rows(cluster, db, "season_release_team_game_stats", first)
+    assert older and all(row["off_epa_sum"] is not None for row in older)
+
+
+@pytest.mark.parametrize(
+    "order", [("resume_v1", "resume_v2"), ("resume_v2", "resume_v1")]
+)
+def test_owner_rollback_between_resume_v1_and_resume_v2(cluster, db, order):
+    released = []
+    for label, name in zip(("r1", "r2"), order, strict=True):
+        declared = None if name == "resume_v1" else name
+        release_id = stage(cluster, db, label, projection_set=declared)
+        activate(cluster, db, release_id, released[-1] if released else None)
+        released.append(release_id)
+    first, second = released
+
+    receipt = rollback(cluster, db, first, second)
+
+    assert receipt["action"] == "rollback"
+    assert statuses(cluster, db) == {first: "active", second: "rolled_back"}
+    assert recorded_set(cluster, db, first) == order[0]
+    # And forward again: the rolled-back release reads back and reactivates.
+    rollback(cluster, db, second, first)
+    assert statuses(cluster, db) == {first: "rolled_back", second: "active"}
+
+
+def _add_ppa_row(payload):
+    row = {**payload["team_season_stats"][0], "metric": "ppa_per_play"}
+    payload["team_season_stats"].insert(0, row)
+
+
+def _set_ppa_column(payload):
+    payload["team_game_stats"][0]["off_epa_sum"] = 1.0
+
+
+def _drop_game_epa(payload):
+    del payload["team_game_epa"]
+
+
+def _wrong_adjusted_table(payload):
+    del payload["team_epa_snapshots"]
+    payload["team_adjusted_epa"] = []
+
+
+def _coverage_mismatch(payload):
+    payload["team_epa_snapshots"][0]["eligible_plays"] += 1
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        (_add_ppa_row, "PPA rows present: ppa_per_play"),
+        (_set_ppa_column, "hold PPA EPA values"),
+        (_drop_game_epa, "complete fixed serving projections"),
+        (_wrong_adjusted_table, "complete fixed serving projections"),
+        (_coverage_mismatch, "team_epa_reconciliation"),
+    ],
+)
+def test_resume_v2_refusals_leave_no_rows(cluster, db, fault, message):
+    good = as_resume_v2(payload_for("bad"))
+    bad = json.loads(json.dumps(good))
+    fault(bad)
+    # A dropped table cannot be reported on, so those reports describe the good payload.
+    reportable = set(bad) == set(good)
+    sealed = seal("bad", bad, reported_payload=None if reportable else good)
+    before = release_state(cluster, db)
+
+    with pytest.raises(release.SeasonReleaseError, match=message):
+        stage(cluster, db, "bad", payload=sealed, projection_set="resume_v2")
+
+    assert release_state(cluster, db) == before
+
+
+def test_epa_parity_reads_the_active_release_from_the_database(
+    cluster, db, tmp_path, monkeypatch
+):
+    """``check_epa_parity`` end to end: database types against the JSON payload."""
+    activate(cluster, db, stage(cluster, db, "r1"), None)
+    revision_sha = IDENTITY["revision_manifest_sha256"]
+    for name, content in (
+        ("serving-projections.json", as_resume_v2(payload_for("r1"))),
+        ("revision-manifest.json", {"derived_from": {"sha256": revision_sha}}),
+        ("run-manifest.json", {"output_refs": OUTPUT_REFS}),
+    ):
+        (tmp_path / name).write_bytes(canonical(content))
+    monkeypatch.setenv("DATABASE_URL", cluster.conninfo(db, OWNER))
+    report = tmp_path / "parity.json"
+
+    code = check_epa_parity.main(
+        ["--candidate-dir", str(tmp_path), "--report", str(report)]
+    )
+
+    assert json.loads(report.read_text())["failures"] == []
+    assert code == 0
+
+
+def test_default_staging_refuses_resume_v2_candidate(cluster, db):
+    sealed = candidate("r1", projection_set="resume_v2")
+
+    with pytest.raises(
+        release.SeasonReleaseError, match="resume_v2 candidates are not"
+    ):
+        stage(cluster, db, "r1", payload=sealed)
+
+
+def test_declared_resume_v2_refuses_resume_v1_candidate(cluster, db):
+    with pytest.raises(release.SeasonReleaseError, match="build a resume_v2 candidate"):
+        stage(cluster, db, "r1", payload=candidate("r1"), projection_set="resume_v2")
+
+
+@pytest.mark.parametrize("table", EPA_RELEASE_TABLES)
+def test_epa_release_tables_are_immutable_with_projection_grants(cluster, db, table):
+    stage(cluster, db, "r1", projection_set="resume_v2")
+    update = sql.SQL("UPDATE {} SET season = season").format(sql.Identifier(table))
+    live = table.removeprefix("season_release_")
+
+    with cluster.connect(db, OWNER, autocommit=True) as conn:
+        with pytest.raises(errors.RaiseException):
+            conn.execute(update)
+    for login in (PIPELINE["preview"], WEB_LOGIN):
+        with cluster.connect(db, login, autocommit=True) as conn:
+            with pytest.raises(errors.InsufficientPrivilege):
+                conn.execute(update)
+            with pytest.raises(errors.InsufficientPrivilege):
+                conn.execute(sql.SQL("SELECT 1 FROM {}").format(sql.Identifier(live)))
+
+
+def test_resume_v1_release_staged_before_0030_still_verifies(cluster, make_db):
+    old = make_db("tpl_operable")
+    with cluster.connect(old, OWNER, autocommit=True) as conn:
+        conn.execute(
+            "DROP TABLE season_release_team_game_epa,"
+            " season_release_team_epa_snapshots, team_game_epa, team_epa_snapshots"
+        )
+    first = stage(cluster, old, "r1")
+    activate(cluster, old, first, None)
+    with cluster.connect(old, OWNER, autocommit=True) as conn:
+        conn.execute(MIGRATION_0030.read_text())
+    second = stage(cluster, old, "r2", projection_set="resume_v2")
+    activate(cluster, old, second, first)
+
+    rollback(cluster, old, first, second)
+
+    assert statuses(cluster, old)[first] == "active"

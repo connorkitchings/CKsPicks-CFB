@@ -14,7 +14,8 @@ artifact) and hashed with :func:`sha256_hex` (``manifest.sha``)::
     {"prediction_runs": [...], "games": [...], ..., "site_week_selections": [...]}
 
 Its keys are exactly ``"prediction_runs"`` plus the names of
-:data:`PROJECTION_SETS` ``[STAGING_PROJECTION_SET]`` (retained releases keep the older set they recorded), in
+:data:`PROJECTION_SETS` ``[STAGING_PROJECTION_SET]`` (retained releases keep the older set they recorded; a
+candidate may be built for another registered set explicitly), in
 :data:`PROJECTION_ORDER` (parents before children; staging inserts in this order).
 Each table value is a list of row dicts built with :func:`clean_rows`, sorted by the
 builder by the table's natural key (``release.PROJECTION_KEYS``).
@@ -24,7 +25,8 @@ Row columns
 Every row dict has exactly the columns of ``season_release_<table>`` in
 ``contracts/migrations/0025_season_releases.sql`` (core tables), ``0026_team_chart_tables.sql``
 (``charts_v1`` chart tables), ``0027_team_game_yardage.sql`` (``team_game_yardage``) or
-``0028_team_resume.sql`` (``team_resume``) minus :data:`SERVER_COLUMNS`.
+``0028_team_resume.sql`` (``team_resume``) or ``0030_team_epa_serving.sql``
+(``team_game_epa``, ``team_epa_snapshots``) minus :data:`SERVER_COLUMNS`.
 ``release_id`` and ``environment`` are filled in by staging; they NEVER appear in
 payload rows or in any checksum (payload sha, per-table ``projection_checks``,
 readback comparison; note ``release.projection_check`` currently strips only
@@ -68,6 +70,11 @@ Table semantics
   pinned revision inputs, windowed by week; they use provider team names and never
   feed ratings, forecasts or grading. ``team_game_yardage`` has exactly the key set
   of ``team_game_stats``.
+* ``team_game_epa`` and ``team_epa_snapshots`` (``charts_v3`` / ``resume_v2``) are the
+  cfbfastR EPA tables: ``team_game_epa`` has the key set of ``team_game_stats``, and
+  the snapshots are a pure function of its rows (:mod:`cks_picks_cfb.charts.team_epa`).
+  A set that carries them omits the :data:`PPA_ROWS` and writes the ``team_game_stats``
+  EPA columns NULL.
 * Rating snapshot ids (``v5_rating_snapshots.snapshot_id``):
   preseason ``{run}:pregame:{team}:preseason``; per-week pregame
   ``{run}:pregame:{team}:week-{w}`` (``w >= 1``); current
@@ -127,6 +134,8 @@ __all__ = [
     "GRADING_VERSION",
     "MARKET_POLICY_VERSION",
     "CHART_TABLES",
+    "EPA_TABLES",
+    "PPA_ROWS",
     "PROJECTION_ORDER",
     "PROJECTION_SETS",
     "STAGING_PROJECTION_SET",
@@ -137,6 +146,7 @@ __all__ = [
     "benchmark_grading_version",
     "canonical_bytes",
     "clean_rows",
+    "epa_source",
     "clean_value",
     "measurement_identity",
     "quantize4",
@@ -168,6 +178,23 @@ CHART_TABLES: tuple[str, ...] = tuple(
 STAGING_PROJECTION_SET: str = _REGISTRY["staging_set"]
 PROJECTION_ORDER: tuple[str, ...] = PROJECTION_SETS[STAGING_PROJECTION_SET]
 SERVER_COLUMNS = frozenset({"release_id", "environment"})
+#: The cfbfastR EPA tables of ``charts_v3`` and ``resume_v2`` (migration 0030). Sets
+#: that carry them serve cfbfastR EPA and no PPA rows; the others serve PPA.
+EPA_TABLES: tuple[str, ...] = ("team_game_epa", "team_epa_snapshots")
+#: table -> (id column, ids) of the PPA rows a cfbfastR set must not carry. A cfbfastR
+#: set also writes the ``team_game_stats`` EPA columns (``off_/def_epa_n/_sum``) NULL.
+PPA_ROWS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "team_season_stats": (
+        "metric",
+        ("ppa_per_play", "epa_pass", "epa_rush", "early_down_epa"),
+    ),
+    "team_game_measurements": (
+        "measurement_id",
+        ("eligible_epa", "epa_per_possession"),
+    ),
+    "team_possession_stats": ("metric", ("epa_per_play", "epa_per_possession")),
+    "team_possession_adjusted": ("measurement_id", ("epa_per_possession",)),
+}
 
 GRADING_VERSION = "model_side_best_quote_v2"
 SELECTION_POLICY_VERSION = "model_side_best_quote_v2"
@@ -189,6 +216,13 @@ def recognized_projection_set(keys: Collection[str]) -> str:
         if names == set(tables):
             return name
     raise ValueError("projection tables are not a recognized projection set")
+
+
+def epa_source(projection_set: str) -> str:
+    """``"cfbfastr"`` for sets that carry :data:`EPA_TABLES`, else ``"ppa"``."""
+    return (
+        "cfbfastr" if set(EPA_TABLES) <= set(PROJECTION_SETS[projection_set]) else "ppa"
+    )
 
 
 def benchmark_grading_version(benchmark_type: str) -> str:

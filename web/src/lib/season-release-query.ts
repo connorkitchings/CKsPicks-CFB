@@ -20,6 +20,8 @@ const CHARTS_V1_TABLES = ["teamSeasonRoster", "teamGameStats", "teamAdjustedEpa"
 export const CHART_TABLE_SETS = {
   charts_v1: CHARTS_V1_TABLES,
   charts_v2: [...CHARTS_V1_TABLES, "teamGameYardage"],
+  // The EPA tables replace `team_adjusted_epa`: the PPA rows are not written under `resume_v2`.
+  charts_v3: ["teamSeasonRoster", "teamGameStats", "teamGameYardage", "teamGameEpa", "teamEpaSnapshots"],
 } as const;
 export type ChartSet = keyof typeof CHART_TABLE_SETS;
 export const CHART_SETS = Object.keys(CHART_TABLE_SETS) as ChartSet[];

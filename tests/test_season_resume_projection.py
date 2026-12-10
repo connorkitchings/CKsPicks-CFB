@@ -54,7 +54,9 @@ def _served_periods(payload) -> set[str]:
 def test_payload_tables_are_exactly_the_registered_set(built):
     _, payload = built
     assert set(payload) == {"prediction_runs", *PROJECTION_ORDER}
-    assert list(PROJECTION_KEYS) == list(PROJECTION_ORDER)
+    assert [t for t in PROJECTION_KEYS if t in PROJECTION_ORDER] == list(
+        PROJECTION_ORDER
+    )
 
 
 def test_every_builder_key_is_registered():

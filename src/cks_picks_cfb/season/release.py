@@ -16,15 +16,18 @@ from typing import Any
 from psycopg import errors, sql
 from psycopg.types.json import Jsonb
 
+from cks_picks_cfb.charts.reconciliation import ppa_problems
 from cks_picks_cfb.season.database_role import assert_v5_database_environment
 from cks_picks_cfb.season.projection_common import (
     PROJECTION_ORDER,
     PROJECTION_SETS,
     SERVER_COLUMNS,
     STAGING_PROJECTION_SET,
+    epa_source,
     recognized_projection_set,
 )
 
+#: Natural key of every table of any projection set.
 PROJECTION_KEYS = {
     "games": ("game_id",),
     "game_venues": ("game_id",),
@@ -61,6 +64,8 @@ PROJECTION_KEYS = {
     "team_adjusted_epa": ("season", "as_of_week", "team", "role"),
     "team_game_yardage": ("season", "game_id", "team"),
     "team_resume": ("period_id", "team"),
+    "team_game_epa": ("season", "game_id", "team"),
+    "team_epa_snapshots": ("season", "as_of_week", "team", "role", "metric"),
 }
 IDENTITY_FIELDS = (
     "season",
@@ -115,11 +120,12 @@ def validate_candidate(
     revision_raw: bytes,
     derive=None,
     validate=None,
+    projection_set: str | None = None,
 ) -> None:
     """Refuse a candidate whose report does not pass on the verified payload.
 
     ``projections`` is the parsed, checksum-verified payload (``prediction_runs``
-    plus every table of ``PROJECTION_ORDER``). Projection checks are re-derived
+    plus every table of the declared ``projection_set``, default the staging set). Projection checks are re-derived
     with ``derive(projections, manifest)`` (default
     ``verification.derive_checks``) and must equal the reported entries, so a
     self-reported pass is never trusted; ``validate(report, projections=...,
@@ -135,8 +141,9 @@ def validate_candidate(
 
     derive = derive or verifier.derive_checks
     validate = validate or verifier.validate_report
+    order = _order(projection_set)
     if isinstance(projections, Mapping):
-        _require_staging_set(set(projections) - {"prediction_runs"})
+        _require_staging_set(set(projections) - {"prediction_runs"}, projection_set)
     if manifest.get("schema_version") != "season_run_v1":
         raise SeasonReleaseError("unknown season run schema")
     if verification.get("schema_version") != verifier.SCHEMA_VERSION:
@@ -173,10 +180,14 @@ def validate_candidate(
     refs = manifest.get("output_refs")
     if not isinstance(refs, Mapping) or "serving_projections" not in refs:
         raise SeasonReleaseError("manifest output bindings missing")
-    projection_names = verifier.REQUIRED_PROJECTION_CHECKS
+    projection_names, prepare_names = (
+        (verifier.REQUIRED_PROJECTION_CHECKS, verifier.REQUIRED_PREPARE_CHECKS)
+        if projection_set is None
+        else verifier.REQUIRED_CHECK_SETS[projection_set]
+    )
     checks = verification.get("checks")
     if not isinstance(checks, Mapping) or set(checks) != (
-        projection_names | verifier.REQUIRED_PREPARE_CHECKS
+        projection_names | prepare_names
     ):
         raise SeasonReleaseError("candidate checks missing or unexpected")
     for name, entry in checks.items():
@@ -200,7 +211,7 @@ def validate_candidate(
             raise SeasonReleaseError(f"re-derived check failed: {name}")
         if _plain(checks[name]) != entry:
             raise SeasonReleaseError(f"reported check differs from payload: {name}")
-    tables = {base: projections[base] for base in PROJECTION_ORDER}
+    tables = {base: projections[base] for base in order}
     digests = {base: projection_check(rows) for base, rows in tables.items()}
     if verification.get("projection_checks") != digests or verification.get(
         "row_counts"
@@ -414,32 +425,49 @@ def _policy(cur, release: Mapping) -> None:
         )
 
 
-def _require_staging_set(tables: Collection[str]) -> None:
-    """New candidates must carry exactly the staging set (``charts_v2``)."""
+def _order(projection_set: str | None) -> tuple[str, ...]:
+    """The tables of the declared set; ``None`` declares the staging set."""
+    if projection_set is None:
+        return PROJECTION_ORDER
+    if projection_set not in PROJECTION_SETS:
+        raise SeasonReleaseError(f"unknown projection set: {projection_set}")
+    return PROJECTION_SETS[projection_set]
+
+
+def _require_staging_set(
+    tables: Collection[str], projection_set: str | None = None
+) -> None:
+    """New candidates must carry exactly the declared set (default: the staging set)."""
     names = set(tables)
-    if names == set(PROJECTION_ORDER):
+    if names == set(_order(projection_set)):
         return
     try:
         recorded = recognized_projection_set(names - {"prediction_runs"})
     except ValueError:
         recorded = None
-    if recorded is not None:
-        raise SeasonReleaseError(
-            f"{recorded} candidates are no longer staged; build a {STAGING_PROJECTION_SET} candidate"
-        )
-    raise SeasonReleaseError("complete fixed serving projections are required")
+    if recorded is None:
+        raise SeasonReleaseError("complete fixed serving projections are required")
+    wanted = projection_set or STAGING_PROJECTION_SET
+    refusal = "no longer" if epa_source(recorded) == "ppa" else "not"
+    raise SeasonReleaseError(
+        f"{recorded} candidates are {refusal} staged; build a {wanted} candidate"
+    )
 
 
 def _check_projection_scope(
-    projections: Mapping, season: int, active_week: int
+    projections: Mapping,
+    season: int,
+    active_week: int,
+    projection_set: str | None = None,
 ) -> None:
     """Payload-level scope; the 0025 foreign keys are the database backstop.
 
     ``games`` is the full season schedule, so it may hold games without
     predictions; every other game-keyed row must reference a release game.
     """
-    _require_staging_set(projections)
-    for base, keys in PROJECTION_KEYS.items():
+    _require_staging_set(projections, projection_set)
+    for base in _order(projection_set):
+        keys = PROJECTION_KEYS[base]
         rows = projections[base]
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise SeasonReleaseError(f"invalid projection rows: {base}")
@@ -512,22 +540,39 @@ def _check_projection_scope(
 
 
 def _check_resume_scope(projections: Mapping) -> None:
-    """The résumé projection of a ``resume_v1`` candidate has rows for every period."""
-    if not projections["team_resume"]:
+    """The résumé projection of a résumé set has rows for every period."""
+    if "team_resume" in projections and not projections["team_resume"]:
         raise SeasonReleaseError("team resume projections are required")
 
 
 def _check_chart_scope(projections: Mapping, active_week: int) -> None:
-    """The chart tables of a ``charts_v2`` candidate: the roster always, game
-    statistics and yardage once a week has completed, adjusted EPA from Week 3."""
+    """The chart tables of a candidate: the roster always, game statistics and
+    yardage once a week has completed, adjusted EPA from Week 3.
+
+    The adjusted requirement follows the candidate's set: ``team_adjusted_epa``
+    rows for PPA sets, adjusted ``team_epa_snapshots`` rows for cfbfastR sets. A
+    cfbfastR candidate must also carry no PPA values.
+    """
     if not projections["team_season_roster"]:
         raise SeasonReleaseError("the FBS team roster is required")
     if active_week > 0 and not projections["team_game_stats"]:
         raise SeasonReleaseError("team game statistics are required")
     if active_week > 0 and not projections["team_game_yardage"]:
         raise SeasonReleaseError("team game yardage is required")
-    if active_week >= 3 and not projections["team_adjusted_epa"]:
+    if "team_epa_snapshots" not in projections:
+        if active_week >= 3 and not projections["team_adjusted_epa"]:
+            raise SeasonReleaseError("adjusted team EPA is required from Week 3")
+        return
+    if active_week > 0 and not (
+        projections["team_game_epa"] and projections["team_epa_snapshots"]
+    ):
+        raise SeasonReleaseError("team game EPA and EPA snapshots are required")
+    if active_week >= 3 and all(
+        row.get("adjusted") is None for row in projections["team_epa_snapshots"]
+    ):
         raise SeasonReleaseError("adjusted team EPA is required from Week 3")
+    if problems := ppa_problems(projections):
+        raise SeasonReleaseError("; ".join(problems))
 
 
 def _register_runs(cur, records: list[dict], season: int) -> None:
@@ -590,11 +635,13 @@ def stage_release(
     projection_raw: bytes,
     revision_raw: bytes,
     environment: str,
+    projection_set: str | None = None,
 ) -> str:
     """Stage fully verified rows without altering public selection; never commits.
 
     ``revision_raw`` is the revision manifest the run identity pins (its sha256
     is ``revision_manifest_sha256``); staging reads nothing from storage.
+    ``projection_set`` declares the candidate's set; ``None`` means the staging set.
 
     The payload is environment-free: ``release_id`` (and ``environment`` where the
     schema has it) are filled in here, so the same bytes stage in every
@@ -630,19 +677,26 @@ def stage_release(
     if not isinstance(ref, Mapping) or _sha(projection_raw) != ref.get("sha256"):
         raise SeasonReleaseError("serving projection bytes are not verified")
     payload = _json(projection_raw, "projections")
-    _require_staging_set(set(payload) - {"prediction_runs"})
+    order = _order(projection_set)
+    _require_staging_set(set(payload) - {"prediction_runs"}, projection_set)
     if "prediction_runs" not in payload:
         raise SeasonReleaseError("complete fixed serving projections are required")
-    projections = {base: payload[base] for base in PROJECTION_ORDER}
+    projections = {base: payload[base] for base in order}
     registry = payload["prediction_runs"]
     try:
         season, active_week = manifest["season"], manifest["active_week"]
     except KeyError as error:
         raise SeasonReleaseError("release identity missing") from error
-    _check_projection_scope(projections, season, active_week)
+    _check_projection_scope(projections, season, active_week, projection_set)
     _check_chart_scope(projections, active_week)
     _check_resume_scope(projections)
-    validate_candidate(manifest, verification, payload, revision_raw=revision_raw)
+    validate_candidate(
+        manifest,
+        verification,
+        payload,
+        revision_raw=revision_raw,
+        projection_set=projection_set,
+    )
     checks = {base: projection_check(rows) for base, rows in projections.items()}
     release_id = f"{environment}-{manifest['release_id']}"
     record = {
@@ -658,7 +712,7 @@ def stage_release(
     with conn.cursor() as cur:
         assert_v5_database_environment(cur, environment)
         _lock(cur, environment, season)
-        schemas = {base: _columns(cur, base) for base in PROJECTION_ORDER}
+        schemas = {base: _columns(cur, base) for base in order}
         for base, rows in projections.items():
             if any(set(row) != set(schemas[base][0]) for row in rows):
                 raise SeasonReleaseError(f"projection columns differ: {base}")
@@ -686,7 +740,7 @@ def stage_release(
         filled = {"release_id": release_id, "environment": environment}
         try:
             # Parents first; the deferred 0025 links are all checked below.
-            for base in PROJECTION_ORDER:
+            for base in order:
                 columns, server = schemas[base]
                 names = (*server, *columns)
                 cur.executemany(
