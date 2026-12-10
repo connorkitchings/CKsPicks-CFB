@@ -359,6 +359,60 @@ DATABASE_URL=<preview url> uv run python -m scripts.pipeline.check_epa_parity \
   --candidate-dir artifacts/season/2026/epa-candidate/<run id> --report <path>.json
 ```
 
+#### Preview sequence: stage, check storage, then activate
+
+Preview has no rollback, so the storage limits are checked while the candidate is staged and the PPA release is still active. Run the steps in order, from the commit that prepared the candidate. `<EPA id>` is `preview-<run id>`; `<PPA id>` is the active final-close release.
+
+1. **Baseline, before the first staging attempt.** Record `<EPA id>`, `<PPA id>` and the Preview branch size in `artifacts/season/2026/epa-candidate/storage-baseline.json`:
+   ```bash
+   zsh scripts/ops/with_preview_env.sh zsh -c 'psql "$PREVIEW_DATABASE_URL" -At \
+     -c "SELECT release_id FROM season_releases WHERE environment = '\''preview'\'' AND season = 2026 AND status = '\''active'\''" \
+     -c "SELECT pg_database_size(current_database())" \
+     -c "SELECT status FROM season_releases WHERE release_id = '\''<EPA id>'\''"'
+   ```
+   The last query prints nothing before the first staging attempt. If it prints a status, reuse the recorded baseline. If that file is missing, stop before activation: staging again adds no bytes, so a new measurement would hide the first call's cost. Never overwrite the file.
+2. **Final-close row footprint.** Save the query below as `artifacts/season/2026/epa-candidate/release-footprint.sql` and run it for `<PPA id>`:
+   ```sql
+   WITH per_table AS (
+       SELECT c.relname AS table_name,
+              query_to_xml(format(
+                  'SELECT count(*) AS n, coalesce(sum(pg_column_size(t.*)), 0) AS b FROM public.%I t WHERE release_id = %L',
+                  c.relname, :'release_id'), false, true, '') AS result
+       FROM pg_class c
+       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'release_id' AND NOT a.attisdropped
+       WHERE c.relnamespace = 'public'::regnamespace
+         AND c.relkind = 'r'
+         AND c.relname LIKE 'season\_release%'
+   ), sized AS (
+       SELECT table_name,
+              (xpath('/row/n/text()', result))[1]::text::bigint AS row_count,
+              (xpath('/row/b/text()', result))[1]::text::bigint AS bytes
+       FROM per_table
+   )
+   SELECT coalesce(table_name, 'TOTAL') AS table_name,
+          sum(row_count) AS row_count,
+          sum(bytes) AS bytes
+   FROM sized
+   GROUP BY ROLLUP (table_name)
+   ORDER BY grouping(table_name), table_name;
+   ```
+   ```bash
+   zsh scripts/ops/with_preview_env.sh zsh -c 'psql "$PREVIEW_DATABASE_URL" -v release_id=<PPA id> \
+     -f artifacts/season/2026/epa-candidate/release-footprint.sql'
+   ```
+3. **Stage only.** This commits the candidate and leaves `<PPA id>` active. `STAGE_ONLY=1` is refused for Production.
+   ```bash
+   make season-release ENV=preview STAGE_ONLY=1 SEASON_OUTPUT=artifacts/season/2026/epa-candidate \
+     RELEASE_ID=<EPA id> PROJECTION_SHA=<PROJECTION_PAYLOAD_SHA256> EXPECTED_PREVIOUS=<PPA id>
+   ```
+4. **Measure again.** Repeat the `pg_database_size` query from step 1; the Preview delta is this size minus the original baseline. Run the footprint query for `<EPA id>`. The footprint is the `TOTAL` row's bytes: row data only, without indexes or page overhead, so it is not the database growth.
+5. **Apply the limits.** Both must hold:
+   - candidate row footprint ≤ 1.10 × final-close row footprint;
+   - each branch's projected size < 716.8 MB (70% of 1024 MB). Preview is the size from step 4. Production is its measured size (the same size query, read-only, through `scripts/ops/with_production_pipeline_env.sh` and `DATABASE_URL`) plus the Preview delta. On 2026-12-07 Neon's own logical size ran about 28 MB above `pg_database_size`, so add 28 MB to each branch before comparing.
+
+   If either fails, stop: the PPA release stays active. Record the measurements in the session log and the adoption contract.
+6. **Activate.** While `<PPA id>` is still active, capture `pre.json` ([adoption contract](../plans/2026-12-09/cfbfastr-epa-adoption.md), Increment 10 step 4). Then run the step 3 command without `STAGE_ONLY=1`: it stages the identical candidate again, returns the same ID and activates it only if `<PPA id>` is still active. Capture `post.json` and run `compare` with `--successor <EPA id>`.
+
 ---
 
 ### 3. Production Release

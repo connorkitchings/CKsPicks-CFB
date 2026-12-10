@@ -207,7 +207,7 @@ Lab stage for 2021.
   - A `plan-only` dispatch after each activation must skip with "the final regular-season close (week 15) is already live".
 - **Prepare and stage:**
   - `run_season.py prepare --revision-manifest <derived> --through-week 15 --as-of <base as_of>`, with no `--next-week`, writing to `artifacts/season/2026/epa-candidate`.
-  - Then a manual Preview `release` per `weekly_runbook.md` (manual procedure). This does not go through the weekly automation, which skips after the close.
+  - Then a manual Preview release following the runbook's [Preview sequence](../../ops/weekly_runbook.md#preview-sequence-stage-check-storage-then-activate): stage only (`release --stage-only`), check the storage gates, then activate. This does not go through the weekly automation, which skips after the close.
 
 **Parity proof** (base: the certified final-close PPA release; candidate: the EPA release)
 - **Expected to change**, and only these: `revision_manifest_sha256`, `run_id`, `rating_identity`, every `source_ref`, `release_id`, projection set name, `projection_checks`, `prediction_runs` row identity, `created_at`/`updated_at`.
@@ -229,6 +229,7 @@ Lab stage for 2021.
 **Storage** (measured at rehearsal time on each branch; the December 7 figures are not reused)
 - Measure the Preview branch's logical size before and after staging. Production = its measured current size + the Preview delta.
 - **Gates:** candidate release footprint ≤ final-close footprint + 10%; each branch's projected size < 70% of the 1024 MB cap.
+- Both gates are applied between staging and activation, using the measurements and queries in the [Preview sequence](../../ops/weekly_runbook.md#preview-sequence-stage-check-storage-then-activate).
 
 **Preview verification**
 - The active Preview release ID equals the candidate's.
@@ -249,7 +250,7 @@ Lab stage for 2021.
 - **Deployment order** (each step verified before the next):
   1. Migration 0030 on Preview.
   2. Deploy the new reader to Preview while the PPA final-close release is still active. It must serve that release correctly, with PPA labels, verified by real Preview queries and browser checks.
-  3. Stage and activate the EPA candidate on Preview. Run the Increment 9 Preview verification and check EPA labels.
+  3. Stage the EPA candidate on Preview, pass the storage gates, then activate it, following the [Preview sequence](../../ops/weekly_runbook.md#preview-sequence-stage-check-storage-then-activate). Run the Increment 9 Preview verification and check EPA labels.
   4. Rollback evidence (amended; owner-approved 2026-12-10, because the tooling does not support a Preview rollback). All three are required:
      - (a) the new reader serves the active PPA release before activation (step 2);
      - (b) after activation, that same retained release is read by exact release ID and its PPA values and labels are checked;
@@ -357,6 +358,8 @@ Deviations:
 - After the `staging_set` flip, a manifest without EPA inputs cannot be prepared. A late correction re-close needs its own derived EPA manifest, or the flip reverted.
 
 Amendments (owner-approved 2026-12-10): the two-sided measurement identity rule in the parity proof, and the three-part rollback evidence in Increment 10 step 4. Production still needs separate owner approval and a verified rollback target. The readback harness for 4(b) is built and tested on a disposable database (see step 4); its live Preview run is post-close rehearsal work and has not happened. On the disposable database, all four PPA tables (`team_game_stats`, `team_season_stats`, `team_possession_stats` and `team_adjusted_epa`) read back from a week-3 PPA release staged through the real gates, and pass the final-close expectation with only the week changed. The same release without `epa_per_possession` fails it.
+
+Mechanical amendment (2026-12-10): `run_season.py release --stage-only` (`make season-release STAGE_ONLY=1`, Preview only) stages and commits a candidate without activating it, so the storage gates can be applied before activation. The gates themselves are unchanged.
 
 ### Pre-close validation (2026-12-10)
 
