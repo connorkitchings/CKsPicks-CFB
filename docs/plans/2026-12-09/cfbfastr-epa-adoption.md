@@ -424,7 +424,7 @@ Deviations:
 
 ## Fumble coverage policy
 
-**Approved by the owner 2026-12-13. Not yet implemented; Production stays blocked until the re-rehearsal below passes.** All numbers come from `scripts/analysis/epa_fumble_coverage.py` ([report](cfbfastr-epa-adoption-evidence/fumble/report.md), [full numbers](cfbfastr-epa-adoption-evidence/fumble/report.json)), which stops unless it first reproduces the pinned `byplay_epa` and the served snapshot values of the Preview candidate.
+**Approved by the owner 2026-12-13. Implemented (`e341bfde`) and passed the [Preview re-rehearsal](#fumble-rule-re-rehearsal-results); Production still needs its own approval.** All numbers come from `scripts/analysis/epa_fumble_coverage.py` ([report](cfbfastr-epa-adoption-evidence/fumble/report.md), [full numbers](cfbfastr-epa-adoption-evidence/fumble/report.json)), which stops unless it first reproduces the pinned `byplay_epa` and the served snapshot values of the Preview candidate.
 
 ### What the rows are
 
@@ -513,6 +513,31 @@ Also: the companion keeps every key; `byplay_v2` is byte-identical; a season wit
 - **Storage:** the proposed gate amendment was not accepted. Instead both Neon branches were pruned to 3 releases and compacted the same day: Production 525.4 MB to 334.6 MB and Preview 549.6 MB to 355.9 MB (`pg_database_size`; `session_logs/2026-12-13/04-neon-prune-and-fumble-approval.md`). The gates stay as written.
 - **Rollback evidence (a):** moved to Increment 10 step 5, as proposed. The PPA release is superseded on Preview and Preview cannot be rolled back with the current tooling.
 - **Out of scope:** 38 down-0 rows under other types, mostly kickoff and punt-return fumble recoveries, are also flagged eligible and drop their possessions. They are most of the remaining 0.22%.
+
+## Fumble rule re-rehearsal results
+
+Run 2026-12-13. **Passed, with one stop condition that tripped as written and was accepted by the owner.** Production was not touched.
+
+- **Candidate:** `preview-season-2026-85c47f754f2351405181a679`, built with manifest `revision_manifest_w16_epa_v2.json` (`fac3a691`), now active on Preview. It superseded the first EPA candidate `…0b05a41b44b750330074c196`.
+- **Rule counts:** 136 `Fumble` rows: 132 retyped (88 `Rush`, 33 `Pass Reception`, 6 `Kickoff`, 3 `Pass Interception Return`, 1 `Sack`, 1 `Pass Incompletion`) and 4 no play.
+- **Parity:** Week 5 against cfbfastR on the retyped input, 9,227 rows, maximum EPA difference 1.8e-15. `check_epa_parity.py` against the retained PPA release passed. All plays equal the approved analysis within 1e-12, and the 19,030 snapshot rows within 1e-9. Incomplete possessions 37 (0.22%).
+- **Stop condition:** 2 non-`Fumble` plays changed, the larger by 0.00847 EPA, against a limit of 0.008. The 0.008 was the analysis value rounded to three places (unrounded 0.008470). The owner approved continuing before staging.
+- **Storage (Neon logical size, MB = 1,048,576 bytes):** Preview 378.8 MB before staging, 456.6 MB staged (+77.7 MB). Production 357.6 MB, projected 435.3 MB. Limit 716.8 MB.
+- **Row footprint:** 60,261,622 bytes against 74,756,296 for the PPA release (0.81, limit 1.10).
+- **Activation:** the first attempt timed out on the database connection before activating anything; the Mac was sleeping on battery during the session. A rerun of the same command over the staged release succeeded (readback SHA-256 `256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14`).
+- **Release readback:** `team_game_epa` (1,548 rows) and `team_epa_snapshots` (19,030 rows) equal the candidate payload, with no missing or extra keys and no value differences above 1e-9.
+- **Retained PPA release:** `release-readback.ts compare` against `pre.json` exited 0.
+- **Health and browser (local reader on Preview):** Week 15 on the new release, 1 of 1 predicted and lined. Texas and Army team pages show EPA/possession; a Week 14 matchup shows EPA labels; the Adjusted EPA/play and Possession efficiency (EPA toggle) graphs render; the method page has the expected-points section.
+- **Automation:** `plan-only` run `49180987306` skipped with "the final regular-season close (week 15) is already live".
+- **Production:** `/api/health` still reports `production-season-2026-82cd9df485bdbb2333cfff20`, Week 15.
+
+**Amendments:**
+
+- The 0.008 EPA stop condition is read as the rounded figure; the exact value is 0.00847.
+- The readback and local reader used the Preview pipeline login from `with_preview_env.sh`, not the web reader role that Increment 9 names. The web role holds `SELECT` on both EPA tables.
+- The builder prints the rule counts from `fumble_rule_counts`; `build_byplay_epa` does not return them.
+
+**Additional known limit:** a `Fumble` row whose text ends in a "NO PLAY" penalty is still typed by its action, because the approved patterns have no penalty case. One 2026 row does this: game `401862703`, play `401862703606`, scored as `Pass Reception`. The rule is unchanged.
 
 ## Validation
 
