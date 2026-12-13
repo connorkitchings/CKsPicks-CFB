@@ -412,6 +412,8 @@ Run 2026-12-13. **The listed Preview verification passed. One display gap was fo
 
 **Fumble coverage returned to planning (owner decision 2026-12-13).** Production (Increment 10 step 5) is blocked until a planning session decides the policy and any change is re-rehearsed on Preview.
 
+The planning analysis later that day found that the label is mostly not lost fumbles and that the dropped drives were about average, not bad; see [Fumble coverage policy](#fumble-coverage-policy).
+
 Deviations:
 
 - Migration `0029` had a comment-only edit after it was applied, which blocked every newer migration on both databases. The applied bytes were restored (`00abec1f`). Migration `0030` is on Preview only.
@@ -419,6 +421,94 @@ Deviations:
 - The test suite was updated for `resume_v2` (`785c7d64`), with a key-order-only change in `release.py`.
 - The live `team_game_epa` and `team_epa_snapshots` tables were expected to match the candidate. They hold 0 rows by design: nothing writes or reads them, and only the owner and migrator logins have access.
 - The new reader was checked by running it locally against the Preview database, not as a Vercel deployment, which needs a push. Rollback evidence (a) is therefore not met as written.
+
+## Fumble coverage policy
+
+**Proposed 2026-12-13; awaiting the owner's decision. Nothing is implemented, and Production stays blocked.** All numbers come from `scripts/analysis/epa_fumble_coverage.py` ([report](cfbfastr-epa-adoption-evidence/fumble/report.md), [full numbers](cfbfastr-epa-adoption-evidence/fumble/report.json)), which stops unless it first reproduces the pinned `byplay_epa` and the served snapshot values of the Preview candidate.
+
+### What the rows are
+
+The provider's `Fumble` type appears in 2025 (76 plays) and 2026, and in no season from 2015 to 2024 held in the lake. Seasons before 2015 were not checked. 2026 has 136 such rows, 132 of them flagged eligible, in 119 games across 78 offenses (most: Arizona, 5), spread over Weeks 1–14.
+
+| Play the row's text describes | Rows |
+|---|---:|
+| Run | 88 |
+| Completed pass | 33 |
+| Kickoff return | 6 |
+| Stub or failed kick attempt (no play) | 4 |
+| Interception return | 3 |
+| Sack | 1 |
+| Incomplete pass | 1 |
+
+- 93 rows mention a fumble and 43 do not. 85 say "out of bounds"; 2 mention a recovery. Lost fumbles mostly arrive under `Fumble Recovery (Opponent)`, not under this label.
+- The same offense takes the next snap on 121 rows.
+- They are unscored because `Fumble` is in none of the engine's play-type lists, so the after-state down is null (`missing_input:down`, or `not_a_play` on down-0 rows). R does the same.
+- All have `dropback = 0`, `rush_attempt = 0` and a null `success` in `byplay_v2`.
+
+### Candidate rules
+
+| Rule | What it does | Incomplete possessions | Restored possessions, mean EPA |
+|---|---|---:|---:|
+| Current (keep the drop) | Publish coverage counts only | 163 (0.96%) | — |
+| Next snap | Relabel as own or opponent fumble recovery from who runs the next play | 44 (0.26%) | 0.16 |
+| **Text type (recommended)** | Retype from the play text; the engine's own rules then find lost fumbles | 37 (0.22%) | 0.25 |
+| Zero EPA | Keep the possession, give the play 0 | 37 (0.22%) | 0.53 |
+
+Possessions already retained average 0.20 EPA. 2021 had 0.52% incomplete.
+
+- **The dropped drives were not mostly bad ones.** Restored drives average about the same as retained ones, although the `Fumble` plays themselves average −0.32 EPA. The drop moves individual teams, not the league level.
+- **Effect of any fix:** about two thirds of 138 teams change adjusted rank by at least one place; the largest moves are 9 to 13 places. Mean value changes are about 0.003 EPA/play and 0.018 EPA/possession. The largest single changes are 0.02 EPA/play and 0.11 EPA/possession.
+- **Next snap is wrong on 11 rows**, against the text rule: it scores 6 kickoffs and 4 non-plays as scrimmage plays, and values one run differently (gaps up to 4.9 EPA).
+- **Zero EPA** inflates the restored drives by removing a play that averaged −0.32.
+- **Success rate is the same under every rule.** It comes from `byplay_v2`, which no rule changes, and these rows are already left out of it.
+
+### Recommended rule (binding only if approved)
+
+Apply only to rows whose Silver `play_type` is `Fumble`, and only inside the EPA path. `byplay_v2`, the possession ledger, ratings, forecasts, PPA and the label itself are unchanged.
+
+1. First match on the play text, case-insensitive: `kickoff` → `Kickoff`; `kick attempt` → no play; `pass intercepted` → `Pass Interception Return`; `sacked` → `Sack`; `pass incomplete` → `Pass Incompletion`; `pass complete` or `pass to … for` → `Pass Reception`; the word `rush` → `Rush`; anything else → no play.
+2. A retyped row goes through the engine unchanged, including its existing rules for opponent recovery and turnover on downs. `epa_eligible` follows `scrimmage_play_mask` on the new type, so kickoffs become ineligible.
+3. A no-play row leaves the engine sequence, keeps its companion row, and gets `epa_missing_reason = not_a_play` and `epa_eligible = False`.
+4. Every `Fumble` row matches a text pattern or is a no-play row; the builder prints both counts.
+
+**Known limit:** retyped plays count in EPA/play, EPA/possession and early-down EPA, but not in pass or rush EPA, whose flags come from `byplay_v2`.
+
+**Parity exception against R:** on raw provider types R leaves these rows unscored, so the engine now differs from R there. R given the same retyped input must match within 1e-5. Under the rule, only 2 other 2026 plays change, by at most 0.008 EPA. Seasons without the label (the 2021 lab stages and committed fixtures) must stay byte-identical.
+
+### Tests
+
+A fixture for each case, using real 2025 or 2026 rows where one exists:
+
+- run fumbled out of bounds, possession kept
+- completed pass fumbled out of bounds
+- fourth-down fumble, turnover on downs
+- run with no fumble in the text
+- short `pass to … for` text form
+- sack, and incomplete pass
+- interception return fumbled
+- kickoff return fumbled (ineligible)
+- failed kick attempt, and bare stub row (no play)
+- lost fumble recovered by the opponent: the engine relabels the retyped play (synthetic; no clear 2026 case)
+
+Also: the companion keeps every key; `byplay_v2` is byte-identical; a season without the label is unchanged.
+
+### Re-rehearsal on Preview
+
+1. Implement the rule in `epa/fields.py`, and apply the same retyping to the 2026 R reference input in `scripts/research/epa/prepare_cfbfastr_fixture_inputs.py`.
+2. Let `build_epa_candidate.py` write `revision_manifest_w16_epa_v2.json`. It now always writes `_epa_v1`, which is create-once and pinned by the active Preview release.
+3. Let `check_epa_parity.py` take the retained PPA release by ID. It now compares against the active release, which is the first EPA candidate.
+4. Run `make check`, build the candidate, run the R parity (Week 5 holds 14 `Fumble` rows), prepare, and run the parity check.
+5. Stage only, apply the storage gates (amended as below), then activate with the first EPA candidate as the expected previous release.
+6. Rerun the Increment 9 Preview verification.
+7. Read the retained PPA release into a new `post` file and compare it with the existing `pre.json`, with `--successor` set to the new candidate.
+
+### Also for the owner
+
+Neither depends on which rule is chosen, except that the first applies only if a second candidate is staged.
+
+- **Storage gate.** As written, the staging delta counts from the first baseline (483.4 MB), so it would include both candidates. Preview would reach about 661.6 MB, under the 716.8 MB limit, but Production would project to about 726.6 MB and fail, although it receives only one candidate. Proposed amendment: for this candidate, take a new baseline just before its first staging and apply the same two limits.
+- **Rollback evidence (a)** asks for the deployed new reader serving the *active* PPA release on Preview. The PPA release is superseded there and Preview cannot be rolled back with the current tooling, so a Vercel Preview deploy cannot meet it as written. Proposed amendment: meet (a) at Increment 10 step 5, by confirming that Production serves its active PPA release with the new reader before the EPA release.
+- **Out of scope here:** 38 down-0 rows under other types, mostly kickoff and punt-return fumble recoveries, are also flagged eligible and drop their possessions. They are most of the remaining 0.22%.
 
 ## Validation
 

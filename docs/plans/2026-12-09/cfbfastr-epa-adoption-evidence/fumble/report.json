@@ -1,0 +1,757 @@
+{
+  "as_of_week": 15,
+  "candidate_run": "season-2026-0b05a41b44b750330074c196",
+  "coverage": {
+    "current": {
+      "complete_possessions": 16900,
+      "incomplete_pct": 0.955,
+      "incomplete_possessions": 163,
+      "other_plays_changed": 0,
+      "other_plays_max_abs_change": 0.0,
+      "unvalued_eligible_plays": 169
+    },
+    "next_snap": {
+      "complete_possessions": 17019,
+      "incomplete_pct": 0.258,
+      "incomplete_possessions": 44,
+      "other_plays_changed": 0,
+      "other_plays_max_abs_change": 0.0,
+      "unvalued_eligible_plays": 46
+    },
+    "text_type": {
+      "complete_possessions": 17020,
+      "incomplete_pct": 0.217,
+      "incomplete_possessions": 37,
+      "other_plays_changed": 2,
+      "other_plays_max_abs_change": 0.008,
+      "unvalued_eligible_plays": 39
+    },
+    "zero_epa": {
+      "complete_possessions": 17026,
+      "incomplete_pct": 0.217,
+      "incomplete_possessions": 37,
+      "other_plays_changed": 0,
+      "other_plays_max_abs_change": 0.0,
+      "unvalued_eligible_plays": 39
+    }
+  },
+  "history": {
+    "2015": {
+      "fumble_label": 0,
+      "plays": 160180,
+      "text_type": {},
+      "version_id": "3f9a66519bdf8432dec92ba2"
+    },
+    "2016": {
+      "fumble_label": 0,
+      "plays": 158518,
+      "text_type": {},
+      "version_id": "4f44169a36791a47ca2ee3f4"
+    },
+    "2017": {
+      "fumble_label": 0,
+      "plays": 158574,
+      "text_type": {},
+      "version_id": "cbbb83533432f8637ffc979a"
+    },
+    "2018": {
+      "fumble_label": 0,
+      "plays": 160512,
+      "text_type": {},
+      "version_id": "4709987c41cc3ad53174ba76"
+    },
+    "2019": {
+      "fumble_label": 0,
+      "plays": 159915,
+      "text_type": {},
+      "version_id": "c012fe1be4f53f03f0beef28"
+    },
+    "2021": {
+      "fumble_label": 0,
+      "plays": 158498,
+      "text_type": {},
+      "version_id": "0a3314a3d48c77c0141077c5"
+    },
+    "2022": {
+      "fumble_label": 0,
+      "plays": 160282,
+      "text_type": {},
+      "version_id": "500e08edceec24b9b7fcc21a"
+    },
+    "2023": {
+      "fumble_label": 0,
+      "plays": 158995,
+      "text_type": {},
+      "version_id": "453693233200f8f1de4a833e"
+    },
+    "2024": {
+      "fumble_label": 0,
+      "plays": 162751,
+      "text_type": {},
+      "version_id": "ce61a0dcfc0d969377f9b2fd"
+    },
+    "2025": {
+      "fumble_label": 76,
+      "plays": 166236,
+      "text_type": {
+        "Kickoff": 2,
+        "Pass Incompletion": 2,
+        "Pass Interception Return": 2,
+        "Pass Reception": 26,
+        "Rush": 42,
+        "no play": 2
+      },
+      "version_id": "dc723a9699bbc4df4249d63c"
+    }
+  },
+  "impact": {
+    "next_snap": {
+      "defense:epa_per_play": {
+        "largest": [
+          {
+            "adjusted_new": 0.069,
+            "adjusted_now": 0.085,
+            "rank_new": 78,
+            "rank_now": 91,
+            "team": "Iowa State"
+          },
+          {
+            "adjusted_new": 0.101,
+            "adjusted_now": 0.115,
+            "rank_new": 97,
+            "rank_now": 107,
+            "team": "Navy"
+          },
+          {
+            "adjusted_new": -0.037,
+            "adjusted_now": -0.049,
+            "rank_new": 38,
+            "rank_now": 31,
+            "team": "Toledo"
+          },
+          {
+            "adjusted_new": -0.037,
+            "adjusted_now": -0.049,
+            "rank_new": 39,
+            "rank_now": 32,
+            "team": "Utah"
+          },
+          {
+            "adjusted_new": 0.115,
+            "adjusted_now": 0.113,
+            "rank_new": 110,
+            "rank_now": 104,
+            "team": "Air Force"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0198,
+        "max_abs_raw_change": 0.0169,
+        "max_rank_change": 13,
+        "mean_abs_adjusted_change": 0.0033,
+        "teams": 138,
+        "teams_changing_rank": 88
+      },
+      "defense:epa_per_possession": {
+        "largest": [
+          {
+            "adjusted_new": 0.385,
+            "adjusted_now": 0.464,
+            "rank_new": 77,
+            "rank_now": 87,
+            "team": "Iowa State"
+          },
+          {
+            "adjusted_new": 0.487,
+            "adjusted_now": 0.412,
+            "rank_new": 90,
+            "rank_now": 80,
+            "team": "SMU"
+          },
+          {
+            "adjusted_new": 0.554,
+            "adjusted_now": 0.625,
+            "rank_new": 95,
+            "rank_now": 104,
+            "team": "Navy"
+          },
+          {
+            "adjusted_new": -0.001,
+            "adjusted_now": 0.109,
+            "rank_new": 51,
+            "rank_now": 59,
+            "team": "Kentucky"
+          },
+          {
+            "adjusted_new": 0.056,
+            "adjusted_now": -0.014,
+            "rank_new": 55,
+            "rank_now": 48,
+            "team": "Nevada"
+          }
+        ],
+        "max_abs_adjusted_change": 0.1108,
+        "max_abs_raw_change": 0.1024,
+        "max_rank_change": 10,
+        "mean_abs_adjusted_change": 0.0184,
+        "teams": 138,
+        "teams_changing_rank": 92
+      },
+      "offense:epa_per_play": {
+        "largest": [
+          {
+            "adjusted_new": 0.021,
+            "adjusted_now": 0.008,
+            "rank_new": 74,
+            "rank_now": 86,
+            "team": "Middle Tennessee"
+          },
+          {
+            "adjusted_new": 0.017,
+            "adjusted_now": 0.009,
+            "rank_new": 78,
+            "rank_now": 85,
+            "team": "Kennesaw State"
+          },
+          {
+            "adjusted_new": 0.115,
+            "adjusted_now": 0.125,
+            "rank_new": 36,
+            "rank_now": 30,
+            "team": "South Carolina"
+          },
+          {
+            "adjusted_new": 0.06,
+            "adjusted_now": 0.05,
+            "rank_new": 52,
+            "rank_now": 58,
+            "team": "Iowa"
+          },
+          {
+            "adjusted_new": 0.004,
+            "adjusted_now": 0.012,
+            "rank_new": 86,
+            "rank_now": 80,
+            "team": "Tennessee"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0133,
+        "max_abs_raw_change": 0.0138,
+        "max_rank_change": 12,
+        "mean_abs_adjusted_change": 0.0032,
+        "teams": 138,
+        "teams_changing_rank": 93
+      },
+      "offense:epa_per_possession": {
+        "largest": [
+          {
+            "adjusted_new": 0.104,
+            "adjusted_now": 0.033,
+            "rank_new": 76,
+            "rank_now": 85,
+            "team": "Middle Tennessee"
+          },
+          {
+            "adjusted_new": 0.323,
+            "adjusted_now": 0.265,
+            "rank_new": 54,
+            "rank_now": 61,
+            "team": "Tulsa"
+          },
+          {
+            "adjusted_new": 0.634,
+            "adjusted_now": 0.691,
+            "rank_new": 36,
+            "rank_now": 29,
+            "team": "South Carolina"
+          },
+          {
+            "adjusted_new": 0.09,
+            "adjusted_now": 0.039,
+            "rank_new": 78,
+            "rank_now": 84,
+            "team": "Kennesaw State"
+          },
+          {
+            "adjusted_new": 0.017,
+            "adjusted_now": 0.062,
+            "rank_new": 87,
+            "rank_now": 81,
+            "team": "Tennessee"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0724,
+        "max_abs_raw_change": 0.0751,
+        "max_rank_change": 9,
+        "mean_abs_adjusted_change": 0.0178,
+        "teams": 138,
+        "teams_changing_rank": 101
+      }
+    },
+    "text_type": {
+      "defense:epa_per_play": {
+        "largest": [
+          {
+            "adjusted_new": 0.071,
+            "adjusted_now": 0.085,
+            "rank_new": 79,
+            "rank_now": 91,
+            "team": "Iowa State"
+          },
+          {
+            "adjusted_new": 0.101,
+            "adjusted_now": 0.115,
+            "rank_new": 97,
+            "rank_now": 107,
+            "team": "Navy"
+          },
+          {
+            "adjusted_new": -0.037,
+            "adjusted_now": -0.049,
+            "rank_new": 39,
+            "rank_now": 32,
+            "team": "Utah"
+          },
+          {
+            "adjusted_new": -0.037,
+            "adjusted_now": -0.049,
+            "rank_new": 38,
+            "rank_now": 31,
+            "team": "Toledo"
+          },
+          {
+            "adjusted_new": 0.088,
+            "adjusted_now": 0.077,
+            "rank_new": 92,
+            "rank_now": 85,
+            "team": "SMU"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0194,
+        "max_abs_raw_change": 0.0169,
+        "max_rank_change": 12,
+        "mean_abs_adjusted_change": 0.0033,
+        "teams": 138,
+        "teams_changing_rank": 91
+      },
+      "defense:epa_per_possession": {
+        "largest": [
+          {
+            "adjusted_new": 0.487,
+            "adjusted_now": 0.412,
+            "rank_new": 90,
+            "rank_now": 80,
+            "team": "SMU"
+          },
+          {
+            "adjusted_new": 0.554,
+            "adjusted_now": 0.625,
+            "rank_new": 95,
+            "rank_now": 104,
+            "team": "Navy"
+          },
+          {
+            "adjusted_new": 0.001,
+            "adjusted_now": 0.109,
+            "rank_new": 51,
+            "rank_now": 59,
+            "team": "Kentucky"
+          },
+          {
+            "adjusted_new": 0.399,
+            "adjusted_now": 0.464,
+            "rank_new": 80,
+            "rank_now": 87,
+            "team": "Iowa State"
+          },
+          {
+            "adjusted_new": 0.056,
+            "adjusted_now": -0.014,
+            "rank_new": 55,
+            "rank_now": 48,
+            "team": "Nevada"
+          }
+        ],
+        "max_abs_adjusted_change": 0.1087,
+        "max_abs_raw_change": 0.1024,
+        "max_rank_change": 10,
+        "mean_abs_adjusted_change": 0.0181,
+        "teams": 138,
+        "teams_changing_rank": 90
+      },
+      "offense:epa_per_play": {
+        "largest": [
+          {
+            "adjusted_new": 0.021,
+            "adjusted_now": 0.008,
+            "rank_new": 74,
+            "rank_now": 86,
+            "team": "Middle Tennessee"
+          },
+          {
+            "adjusted_new": 0.004,
+            "adjusted_now": 0.012,
+            "rank_new": 88,
+            "rank_now": 80,
+            "team": "Tennessee"
+          },
+          {
+            "adjusted_new": 0.018,
+            "adjusted_now": 0.009,
+            "rank_new": 78,
+            "rank_now": 85,
+            "team": "Kennesaw State"
+          },
+          {
+            "adjusted_new": 0.114,
+            "adjusted_now": 0.125,
+            "rank_new": 36,
+            "rank_now": 30,
+            "team": "South Carolina"
+          },
+          {
+            "adjusted_new": -0.062,
+            "adjusted_now": -0.072,
+            "rank_new": 110,
+            "rank_now": 115,
+            "team": "Western Kentucky"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0131,
+        "max_abs_raw_change": 0.0138,
+        "max_rank_change": 12,
+        "mean_abs_adjusted_change": 0.0032,
+        "teams": 138,
+        "teams_changing_rank": 94
+      },
+      "offense:epa_per_possession": {
+        "largest": [
+          {
+            "adjusted_new": 0.104,
+            "adjusted_now": 0.033,
+            "rank_new": 76,
+            "rank_now": 85,
+            "team": "Middle Tennessee"
+          },
+          {
+            "adjusted_new": 0.304,
+            "adjusted_now": 0.246,
+            "rank_new": 57,
+            "rank_now": 64,
+            "team": "Kentucky"
+          },
+          {
+            "adjusted_new": 0.09,
+            "adjusted_now": 0.039,
+            "rank_new": 77,
+            "rank_now": 84,
+            "team": "Kennesaw State"
+          },
+          {
+            "adjusted_new": 0.631,
+            "adjusted_now": 0.691,
+            "rank_new": 36,
+            "rank_now": 29,
+            "team": "South Carolina"
+          },
+          {
+            "adjusted_new": 0.323,
+            "adjusted_now": 0.265,
+            "rank_new": 54,
+            "rank_now": 61,
+            "team": "Tulsa"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0727,
+        "max_abs_raw_change": 0.0751,
+        "max_rank_change": 9,
+        "mean_abs_adjusted_change": 0.0183,
+        "teams": 138,
+        "teams_changing_rank": 102
+      }
+    },
+    "zero_epa": {
+      "defense:epa_per_play": {
+        "largest": [
+          {
+            "adjusted_new": 0.101,
+            "adjusted_now": 0.115,
+            "rank_new": 97,
+            "rank_now": 107,
+            "team": "Navy"
+          },
+          {
+            "adjusted_new": 0.074,
+            "adjusted_now": 0.085,
+            "rank_new": 82,
+            "rank_now": 91,
+            "team": "Iowa State"
+          },
+          {
+            "adjusted_new": -0.03,
+            "adjusted_now": -0.049,
+            "rank_new": 39,
+            "rank_now": 31,
+            "team": "Toledo"
+          },
+          {
+            "adjusted_new": 0.09,
+            "adjusted_now": 0.077,
+            "rank_new": 92,
+            "rank_now": 85,
+            "team": "SMU"
+          },
+          {
+            "adjusted_new": 0.115,
+            "adjusted_now": 0.113,
+            "rank_new": 110,
+            "rank_now": 104,
+            "team": "Air Force"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0186,
+        "max_abs_raw_change": 0.0193,
+        "max_rank_change": 10,
+        "mean_abs_adjusted_change": 0.0033,
+        "teams": 138,
+        "teams_changing_rank": 89
+      },
+      "defense:epa_per_possession": {
+        "largest": [
+          {
+            "adjusted_new": 0.497,
+            "adjusted_now": 0.412,
+            "rank_new": 90,
+            "rank_now": 80,
+            "team": "SMU"
+          },
+          {
+            "adjusted_new": 0.553,
+            "adjusted_now": 0.625,
+            "rank_new": 95,
+            "rank_now": 104,
+            "team": "Navy"
+          },
+          {
+            "adjusted_new": 0.417,
+            "adjusted_now": 0.464,
+            "rank_new": 80,
+            "rank_now": 87,
+            "team": "Iowa State"
+          },
+          {
+            "adjusted_new": -0.331,
+            "adjusted_now": -0.379,
+            "rank_new": 29,
+            "rank_now": 23,
+            "team": "Tulsa"
+          },
+          {
+            "adjusted_new": 0.064,
+            "adjusted_now": -0.014,
+            "rank_new": 54,
+            "rank_now": 48,
+            "team": "Nevada"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0874,
+        "max_abs_raw_change": 0.0937,
+        "max_rank_change": 10,
+        "mean_abs_adjusted_change": 0.0181,
+        "teams": 138,
+        "teams_changing_rank": 100
+      },
+      "offense:epa_per_play": {
+        "largest": [
+          {
+            "adjusted_new": 0.021,
+            "adjusted_now": 0.008,
+            "rank_new": 75,
+            "rank_now": 86,
+            "team": "Middle Tennessee"
+          },
+          {
+            "adjusted_new": 0.018,
+            "adjusted_now": 0.009,
+            "rank_new": 78,
+            "rank_now": 85,
+            "team": "Kennesaw State"
+          },
+          {
+            "adjusted_new": 0.006,
+            "adjusted_now": 0.012,
+            "rank_new": 86,
+            "rank_now": 80,
+            "team": "Tennessee"
+          },
+          {
+            "adjusted_new": 0.054,
+            "adjusted_now": 0.061,
+            "rank_new": 57,
+            "rank_now": 51,
+            "team": "Rutgers"
+          },
+          {
+            "adjusted_new": 0.115,
+            "adjusted_now": 0.126,
+            "rank_new": 35,
+            "rank_now": 29,
+            "team": "Nebraska"
+          }
+        ],
+        "max_abs_adjusted_change": 0.0171,
+        "max_abs_raw_change": 0.0168,
+        "max_rank_change": 11,
+        "mean_abs_adjusted_change": 0.003,
+        "teams": 138,
+        "teams_changing_rank": 88
+      },
+      "offense:epa_per_possession": {
+        "largest": [
+          {
+            "adjusted_new": 0.103,
+            "adjusted_now": 0.033,
+            "rank_new": 76,
+            "rank_now": 85,
+            "team": "Middle Tennessee"
+          },
+          {
+            "adjusted_new": 0.33,
+            "adjusted_now": 0.265,
+            "rank_new": 54,
+            "rank_now": 61,
+            "team": "Tulsa"
+          },
+          {
+            "adjusted_new": 0.094,
+            "adjusted_now": 0.039,
+            "rank_new": 78,
+            "rank_now": 84,
+            "team": "Kennesaw State"
+          },
+          {
+            "adjusted_new": 0.027,
+            "adjusted_now": 0.062,
+            "rank_new": 86,
+            "rank_now": 81,
+            "team": "Tennessee"
+          },
+          {
+            "adjusted_new": 0.949,
+            "adjusted_now": 1.015,
+            "rank_new": 18,
+            "rank_now": 14,
+            "team": "Florida Atlantic"
+          }
+        ],
+        "max_abs_adjusted_change": 0.1018,
+        "max_abs_raw_change": 0.0961,
+        "max_rank_change": 9,
+        "mean_abs_adjusted_change": 0.017,
+        "teams": 138,
+        "teams_changing_rank": 95
+      }
+    }
+  },
+  "label": {
+    "by_week": {
+      "1": 6,
+      "2": 10,
+      "3": 9,
+      "4": 10,
+      "5": 14,
+      "6": 5,
+      "7": 7,
+      "8": 15,
+      "9": 10,
+      "10": 8,
+      "11": 13,
+      "12": 8,
+      "13": 17,
+      "14": 4
+    },
+    "eligible": 132,
+    "eligible_without_epa": 130,
+    "games": 119,
+    "missing_reasons": {
+      "missing_input:down": 126,
+      "not_a_play": 7,
+      "overtime": 1,
+      "valued": 2
+    },
+    "most_per_team": {
+      "Arizona": 5,
+      "Bowling Green": 3,
+      "East Carolina": 4,
+      "Louisville": 3,
+      "NC State": 4,
+      "Ohio": 3,
+      "South Carolina": 3,
+      "Syracuse": 4
+    },
+    "next_snap": {
+      "Fumble Recovery (Opponent)": 15,
+      "Fumble Recovery (Own)": 121
+    },
+    "rows": 136,
+    "teams": 78,
+    "text_mentions_fumble": 93,
+    "text_says_out_of_bounds": 85,
+    "text_says_recovered": 2,
+    "text_type": {
+      "Kickoff": 6,
+      "Pass Incompletion": 1,
+      "Pass Interception Return": 3,
+      "Pass Reception": 33,
+      "Rush": 88,
+      "Sack": 1,
+      "no play": 4
+    },
+    "v2_dropback_or_rush_attempt": 0,
+    "v2_success_not_null": 0
+  },
+  "manifest": "conf/season/2026/revision_manifest_w16_epa_v1.json",
+  "next_snap_vs_text_type": {
+    "by_text_type": {
+      "Kickoff": 6,
+      "Rush": 1,
+      "no play": 4
+    },
+    "max_abs_epa_gap": 4.883,
+    "rows": 11
+  },
+  "restored_possessions": {
+    "next_snap": {
+      "mean_epa": 0.162,
+      "mean_epa_already_retained": 0.2,
+      "possessions": 119
+    },
+    "text_type": {
+      "mean_epa": 0.248,
+      "mean_epa_already_retained": 0.2,
+      "possessions": 120
+    },
+    "zero_epa": {
+      "mean_epa": 0.531,
+      "mean_epa_already_retained": 0.2,
+      "possessions": 126
+    }
+  },
+  "retyped_plays": {
+    "next_snap": {
+      "eligible_valued": 125,
+      "ineligible": 4,
+      "mean_epa": -0.376
+    },
+    "text_type": {
+      "eligible_valued": 122,
+      "ineligible": 14,
+      "mean_epa": -0.315
+    },
+    "zero_epa": {
+      "eligible_valued": 132,
+      "ineligible": 4,
+      "mean_epa": -0.01
+    }
+  },
+  "season": 2026
+}
