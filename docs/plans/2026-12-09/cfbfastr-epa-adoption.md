@@ -539,6 +539,17 @@ Run 2026-12-13. **Passed, with one stop condition that tripped as written and wa
 
 **Additional known limit:** a `Fumble` row whose text ends in a "NO PLAY" penalty is still typed by its action, because the approved patterns have no penalty case. One 2026 row does this: game `401862703`, play `401862703606`, scored as `Pass Reception`. The rule is unchanged.
 
+## Closeout checks before Production
+
+Run 2026-12-13 on local `dev` (`afcb26f8`), after the fumble rule re-rehearsal.
+
+- `make check` passed (3,468 Python tests, 19 skipped, plus the web lint, typecheck, unit tests and build).
+- `make web-e2e` passed (558 passed, 10 skipped). Its last run had predated the Army/Navy web fix `2d56e7e7`.
+- A read-only query of `season_releases` on Preview shows the active `preview-season-2026-85c47f754f2351405181a679` holds the `resume_v2` tables, built from `fac3a691`.
+- PR #40 is mergeable. Its failing web dependency audit is non-blocking and comes from development dependencies only (`npm audit --omit=dev`: 0 vulnerabilities).
+
+Production (Increment 10 step 5) has not started.
+
 ## Validation
 
 - **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.
