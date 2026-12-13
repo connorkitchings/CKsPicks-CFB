@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -451,6 +452,24 @@ def test_end_to_end_matches_cfbfastr_on_2026_week5(ep: EPModel, fg: FGModel) -> 
 
     assert joined["game_id"].nunique() == 56
     assert len(joined) == 9228
+    unexplained = _unexplained(joined)
+    by_play_type = unexplained.groupby("play_type", dropna=False).size()
+    assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"
+    assert (joined["epa_missing_reason"] != "missing_input:clock").all()
+    assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()
+
+
+def test_end_to_end_matches_cfbfastr_on_2026_week5_fumble_rule(
+    ep: EPModel, fg: FGModel
+) -> None:
+    """Local only: the same week with the fumble coverage rule applied to the input."""
+    directory = _lab_reference(f"{WEEK5_2026_REFERENCE}-fumble-rule")
+    joined = _end_to_end(directory, ep, fg, season=2026)
+
+    rule = json.loads((directory / "receipt.json").read_text())["fumble_rule"]
+    assert joined["game_id"].nunique() == 56
+    assert len(joined) == 9228 - rule["no_play"]
+    assert not joined["input_play_type"].eq("Fumble").any()
     unexplained = _unexplained(joined)
     by_play_type = unexplained.groupby("play_type", dropna=False).size()
     assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"

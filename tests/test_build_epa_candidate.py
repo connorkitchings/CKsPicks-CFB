@@ -243,16 +243,57 @@ def test_rerun_is_idempotent_and_deterministic(tmp_path, models) -> None:
     assert env.sink_files() == files
 
 
-def test_existing_derived_manifest_with_other_content_is_not_overwritten(
-    tmp_path, models
-) -> None:
+def test_existing_v1_is_never_rewritten_and_next_build_is_v2(tmp_path, models) -> None:
     env = Env(tmp_path)
     existing = env.base_path.parent / derived_name(BASE_NAME)
     existing.write_text("{}\n")
 
-    with pytest.raises(CandidateError, match="create-once"):
-        env.run(**models)
+    result = env.run(**models)
+
+    path = Path(result["manifest"])
+    assert result["status"] == "written"
+    assert path.name == "revision_manifest_w16_epa_v2.json"
+    assert VERSIONED.fullmatch(path.name) is None
+    assert json.loads(path.read_text())["revision_id"].endswith("-r1-epa-v2")
     assert existing.read_text() == "{}\n"
+
+
+def test_changed_content_writes_the_next_version_and_rerun_reuses_it(
+    tmp_path, models
+) -> None:
+    env = Env(tmp_path)
+    first = Path(env.run(**models)["manifest"])
+    before = first.read_bytes()
+    env.base["captured_at"] = "2026-12-07T00:00:00Z"
+    env.write_base()
+
+    second = env.run(**models)
+    again = env.run(**models)
+
+    assert second["status"] == "written"
+    assert Path(second["manifest"]).name == "revision_manifest_w16_epa_v2.json"
+    assert again["status"] == "unchanged"
+    assert again["manifest"] == second["manifest"]
+    assert first.read_bytes() == before
+    assert len(list(env.base_path.parent.glob("*_epa_v*.json"))) == 2
+
+
+def test_summary_counts_the_fumble_rule_over_in_scope_plays(tmp_path, models) -> None:
+    def fumbles(plays: pd.DataFrame) -> pd.DataFrame:
+        plays = plays.copy()
+        rush = plays["play_type"].eq("Rush")
+        for game, texts in (
+            (IN_SCOPE, ["A. Back rush for 2 yards", "A. Back"]),
+            (OUT_OF_SCOPE, ["A. Back rush for 2 yards"]),
+        ):
+            index = plays.index[rush & plays["game_id"].eq(game)][: len(texts)]
+            plays.loc[index, "play_type"] = "Fumble"
+            plays.loc[index, "play_text"] = texts
+        return plays
+
+    result = Env(tmp_path, mutate_plays=fumbles).run(**models)
+
+    assert result["fumble_rule"] == {"retyped": {"Rush": 1}, "no_play": 1}
 
 
 @pytest.mark.parametrize("active", ["f" * 64, None])

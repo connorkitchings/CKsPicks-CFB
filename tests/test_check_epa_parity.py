@@ -7,10 +7,12 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import psycopg
 import pytest
 
+from cks_picks_cfb.season.projection_common import measurement_identity
 from scripts.pipeline.check_epa_parity import compare_epa_release, main
 from scripts.pipeline.check_release_parity import load_candidate
 from tests.season_fixtures import build_season
@@ -210,3 +212,114 @@ def test_a_non_epa_candidate_is_refused(releases):
 
     assert not report["passed"]
     assert "candidate is not exactly resume_v2" in report["failures"][0]
+
+
+class _FakePreview:
+    """A read-only Preview database holding ``{release_id: (status, sha, tables)}``."""
+
+    def __init__(self, releases: dict):
+        self.releases, self._rows, self.description = releases, [], []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def cursor(self):
+        return self
+
+    def execute(self, query, params=()):
+        text = query if isinstance(query, str) else query.as_string(None)
+        if "FROM season_releases" in text:
+            release_id = (
+                params[0]
+                if params
+                else next(k for k, v in self.releases.items() if v[0] == "active")
+            )
+            found = self.releases.get(release_id)
+            if found is None:
+                self._rows = []
+            elif text.startswith("SELECT revision_manifest_sha256"):
+                self._rows = [(found[1],)]
+            else:
+                self._rows = [(release_id, list(found[2]))]
+        else:
+            rows = self.releases[params[0]][2][
+                re.search(r'"season_release_(\w+)"', text)[1]
+            ]
+            names = sorted({name for row in rows for name in row})
+            self.description = [SimpleNamespace(name=name) for name in names]
+            self._rows = [tuple(row.get(name) for name in names) for row in rows]
+        return self
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return self._rows
+
+
+@pytest.fixture
+def after_first_candidate(releases, tmp_path, monkeypatch):
+    """The first EPA candidate is active, the PPA release retained; a second is prepared."""
+    base_sha = releases["base_revision_sha"]
+    revision = json.dumps({"derived_from": {"sha256": base_sha}}).encode()
+    revision_sha = hashlib.sha256(revision).hexdigest()
+    identity = measurement_identity(
+        revision_sha=revision_sha, output_shas=releases["output_shas"]
+    )
+    candidate = copy.deepcopy(releases["candidate"])
+    for row in candidate["matchup_data_publications"]:
+        row["measurement_manifest_sha256"] = identity
+    run_manifest = {
+        "identity": {"revision_manifest_sha256": revision_sha},
+        "identities": {"measurement": identity},
+        "output_refs": {n: {"sha256": s} for n, s in releases["output_shas"].items()},
+    }
+    (tmp_path / "revision-manifest.json").write_bytes(revision)
+    (tmp_path / "run-manifest.json").write_text(json.dumps(run_manifest))
+    (tmp_path / "serving-projections.json").write_text(json.dumps(candidate))
+    database = _FakePreview(
+        {
+            "ppa": ("superseded", base_sha, releases["base"]),
+            "other": ("superseded", "0" * 64, releases["base"]),
+            "epa": ("active", "1" * 64, releases["candidate"]),
+        }
+    )
+    monkeypatch.setattr(psycopg, "connect", lambda url: database)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
+    report = tmp_path / "report.json"
+
+    def run(*extra: str) -> tuple[int, list[str]]:
+        argv = ["--candidate-dir", str(tmp_path), "--report", str(report), *extra]
+        code = main(argv)
+        return code, json.loads(report.read_text())["failures"]
+
+    return run
+
+
+def test_retained_base_release_is_compared_by_id(after_first_candidate):
+    assert after_first_candidate("--base-release-id", "ppa") == (0, [])
+
+
+def test_default_base_is_the_active_release(after_first_candidate):
+    code, failures = after_first_candidate()
+
+    assert code == 1
+    assert failures[0].startswith("active release was not built from")
+    assert any("active release is not exactly resume_v1" in f for f in failures)
+
+
+def test_base_release_from_another_manifest_fails(after_first_candidate):
+    code, failures = after_first_candidate("--base-release-id", "other")
+
+    assert code == 1
+    assert failures == [
+        "release other was not built from the candidate's derived_from manifest"
+    ]
+
+
+def test_unknown_base_release_fails(after_first_candidate):
+    with pytest.raises(SystemExit, match="no Preview release missing"):
+        after_first_candidate("--base-release-id", "missing")

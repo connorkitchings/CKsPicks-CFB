@@ -16,9 +16,15 @@ Stop gates, all evaluated before the first write:
    column and sequence.
 
 Then both datasets are written to the Preview lake as content-addressed refs (only with
-``--confirm-lake-write``) and ``revision_manifest_w<N>_epa_v1.json`` is written next to the
-base manifest, create-once. The base manifest is never modified, and the derived name never
-matches the committed ``revision_manifest_w<N>_v<k>.json`` pattern.
+``--confirm-lake-write``) and ``revision_manifest_w<N>_epa_v<k>.json`` is written next to
+the base manifest, with ``revision_id`` suffix ``-epa-v<k>``. ``k`` is one past the highest
+existing version; an existing version that already holds exactly what would be written for
+it is reused instead (status ``unchanged``). No file is ever overwritten, the base manifest
+is never modified, and the derived name never matches the committed
+``revision_manifest_w<N>_v<k>.json`` pattern.
+
+``byplay_epa`` retypes ``Fumble`` rows from their play text (``cks_picks_cfb.epa.fumble``);
+the summary reports the rule counts over the in-scope plays.
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from collections.abc import Callable
 from datetime import datetime
@@ -52,6 +59,7 @@ from cks_picks_cfb.epa.candidate import (
     require_clocks_on_scope,
     require_v2_matches_v1,
 )
+from cks_picks_cfb.epa.fumble import fumble_engine_types, fumble_rule_counts
 from cks_picks_cfb.features.byplay.enrichment import allplays_to_byplay
 from cks_picks_cfb.season.manifest import validate_revision
 
@@ -130,6 +138,29 @@ def _write(writer, *, dataset, schema_version, parents, frame, as_of, code_sha, 
     return {"uri": ref.uri, "sha256": ref.content_sha}
 
 
+def _write_manifest(
+    base_path: Path, render: Callable[[int], bytes]
+) -> tuple[Path, bytes, str]:
+    """Reuse the ``epa_v<k>`` file equal to ``render(k)``, else create the next version."""
+    prefix = derived_name(base_path.name).removesuffix("1.json")
+    pattern = re.compile(rf"{re.escape(prefix)}(\d+)\.json")
+    versions = [
+        int(match.group(1))
+        for path in base_path.parent.iterdir()
+        if (match := pattern.fullmatch(path.name))
+    ]
+    for version in sorted(versions):
+        path = base_path.parent / derived_name(base_path.name, version)
+        if path.read_bytes() == (payload := render(version)):
+            return path, payload, "unchanged"
+    version = max(versions, default=0) + 1
+    path = base_path.parent / derived_name(base_path.name, version)
+    payload = render(version)
+    with path.open("xb") as stream:
+        stream.write(payload)
+    return path, payload, "written"
+
+
 def build_candidate(
     *,
     season: int,
@@ -152,7 +183,7 @@ def build_candidate(
     base = json.loads(raw)
     if base.get("season") != season:
         raise CandidateError(f"{base_path.name} is not a {season} revision")
-    output = base_path.parent / derived_name(base_path.name)
+    derived_name(base_path.name)  # refuse a non-base manifest name before any write
 
     inputs = base["inputs"]
     games_ref = _input_ref("games", inputs["schedule"])
@@ -211,26 +242,21 @@ def build_candidate(
         relative = base_path.relative_to(repo_root)
     except ValueError:
         relative = base_path
-    manifest = derived_manifest(
-        base,
-        base_path=relative.as_posix(),
-        base_sha=base_sha,
-        byplay_v2=v2_input,
-        byplay_epa=epa_input,
-        code_sha=code_sha,
-    )
-    validate_revision(manifest)
-    payload = manifest_bytes(manifest)
-    if output.exists():
-        if output.read_bytes() != payload:
-            raise CandidateError(
-                f"{output} exists with different content; it is create-once"
-            )
-        status = "unchanged"
-    else:
-        with output.open("xb") as stream:
-            stream.write(payload)
-        status = "written"
+
+    def render(version: int) -> bytes:
+        manifest = derived_manifest(
+            base,
+            base_path=relative.as_posix(),
+            base_sha=base_sha,
+            byplay_v2=v2_input,
+            byplay_epa=epa_input,
+            code_sha=code_sha,
+            version=version,
+        )
+        validate_revision(manifest)
+        return manifest_bytes(manifest)
+
+    output, payload, status = _write_manifest(base_path, render)
     return {
         "status": status,
         "manifest": str(output),
@@ -239,6 +265,7 @@ def build_candidate(
         "byplay_epa": epa_input,
         "rows": {"byplay_v2": len(v2), "byplay_epa": len(epa)},
         "games": len(scope),
+        "fumble_rule": fumble_rule_counts(fumble_engine_types(plays)),
     }
 
 

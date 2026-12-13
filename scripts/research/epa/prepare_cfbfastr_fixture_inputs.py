@@ -21,12 +21,16 @@ capture named in the clock-recovery pin; they must equal the recovered table's
 games.
 
 With `--season 2026 --week N` it writes the same lab files to
-`output/epa-r-reference/2026-weekN/` from the certified final-close revision
+`output/epa-r-reference/2026-weekN-fumble-rule/` from the certified final-close revision
 manifest instead: the Preview R2 lake is opened read-only, every object is
 checked against the manifest's SHA-256s (`plays` against the sealed parent of
 the base `byplay`), and `byplay_v2` is built in memory with the reads, scope and
 stop gates of `scripts/pipeline/build_epa_candidate.py`. Nothing is written to
-the lake.
+the lake. The 2026 input has the fumble coverage rule applied
+(`cks_picks_cfb.epa.fumble`: `Fumble` rows retyped from their text, no-play rows
+dropped) and goes to `2026-weekN-fumble-rule/` only; `receipt.json` records the
+rule counts. Score it with `generate_cfbfastr_fixtures.R --season 2026 --week N
+--fumble-rule`.
 
 The lab root comes from `CFB_LAB_LOCAL_ROOT`. Run from the repository root:
 `uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py
@@ -40,6 +44,7 @@ import hashlib
 import json
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -50,6 +55,7 @@ from cks_picks_cfb.epa.clock import (
     apply_recovered_clock,
     load_recovered_clock,
 )
+from cks_picks_cfb.epa.fumble import fumble_engine_types, fumble_rule_counts
 
 REPO = Path(__file__).resolve().parents[3]
 MANIFEST_2026 = "conf/season/2026/revision_manifest_w16_v1.json"
@@ -203,6 +209,23 @@ def sequence_rows(
     )
 
 
+def apply_fumble_rule(rows: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """Sequence rows with the fumble coverage rule applied, and its receipt entry."""
+    types = fumble_engine_types(rows)
+    keys = pd.MultiIndex.from_arrays(
+        [rows["season"], rows["game_id"], rows["play_id"].astype(str)]
+    )
+    fumble = rows["play_type"].eq("Fumble").to_numpy()
+    play_type = rows["play_type"].to_numpy(dtype=object, copy=True)
+    play_type[fumble] = types.reindex(keys[fumble]).to_numpy(dtype=object)
+    kept = ~(fumble & pd.isna(play_type))
+    receipt = {
+        "module": fumble_engine_types.__module__,
+        **fumble_rule_counts(types),
+    }
+    return rows.assign(play_type=play_type)[kept].reset_index(drop=True), receipt
+
+
 def write_csv(frame: pd.DataFrame, name: str) -> None:
     path = OUT / name
     frame.to_csv(path, index=False, lineterminator="\n")
@@ -238,10 +261,12 @@ def write_lab_inputs(
     *,
     season: int = 2021,
     pins: dict | None = None,
+    rule: Callable[[pd.DataFrame], tuple[pd.DataFrame, dict]] | None = None,
 ) -> None:
     """Write one selection's sequence input and receipt to the lab, create-once.
 
-    ``pins`` records the inputs read; it defaults to the pinned 2021 lab files.
+    ``pins`` records the inputs read; it defaults to the pinned 2021 lab files. ``rule``
+    rewrites the sequence rows after their coverage check and is recorded in the receipt.
     """
     if not games:
         raise SystemExit(f"No byplay_v2 games in {season} {label}")
@@ -257,6 +282,9 @@ def write_lab_inputs(
         raise SystemExit(f"Refusing to overwrite existing outputs in {out_dir}")
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = sequence_rows(v2, joined, games)
+    if rule is not None:
+        rows, applied = rule(rows)
+        extra_pins = {**(extra_pins or {}), "fumble_rule": applied}
     tmp = target.with_name(target.name + ".tmp")
     rows.to_csv(tmp, index=False, lineterminator="\n")
     tmp.rename(target)
@@ -386,13 +414,14 @@ def write_2026_week(root: Path, week: int) -> None:
         raise SystemExit(f"2026 week {week}: {clockless} rows are missing a clock")
     write_lab_inputs(
         root,
-        f"week{week}",
+        f"week{week}-fumble-rule",
         {"week": week},
         games,
         v2,
         joined,
         season=2026,
         pins=pins,
+        rule=apply_fumble_rule,
     )
 
 

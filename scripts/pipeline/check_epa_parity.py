@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Parity proof of the EPA migration: a prepared ``resume_v2`` candidate against
-the active ``resume_v1`` Preview release (the certified final close).
+a ``resume_v1`` Preview release (the certified final close).
 
     uv run python -m scripts.pipeline.check_epa_parity \\
         --candidate-dir artifacts/season/2026/epa-candidate/<run id> --report <path>
 
 Run before the candidate is released to Preview; ``DATABASE_URL`` is the Preview
-database, used read-only. It fails closed unless:
+database, used read-only. The base is the active release, or with
+``--base-release-id`` that retained Preview release of any status (needed once an
+EPA candidate is the active one). "Active release" below means the base. It fails
+closed unless:
 
-* the active release is ``resume_v1`` and was built from the manifest the
+* the base release exists, is ``resume_v1`` and was built from the manifest the
   candidate's revision names in ``derived_from``;
 * every table both sets carry holds the same rows on the same keys, exact for text
   and integers and within 1e-9 for floats. As in ``check_release_parity`` (whose
@@ -51,7 +54,7 @@ from scripts.pipeline.check_release_parity import (
     Tables,
     compare_rows,
     load_candidate,
-    read_active_preview,
+    read_preview_release,
 )
 
 BASE_SET, CANDIDATE_SET = "resume_v1", "resume_v2"
@@ -146,6 +149,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--candidate-dir", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument(
+        "--base-release-id",
+        help="retained Preview release to compare against (default: the active one)",
+    )
     args = parser.parse_args(argv)
     url = os.environ.get("DATABASE_URL")
     if not url:
@@ -169,12 +176,21 @@ def main(argv: list[str] | None = None) -> int:
 
     with psycopg.connect(url) as conn:
         conn.read_only = True
-        active = conn.execute(
-            "SELECT revision_manifest_sha256 FROM season_releases "
-            "WHERE environment = 'preview' AND status = 'active' "
-            "ORDER BY season DESC LIMIT 1"
-        ).fetchone()
-        base = read_active_preview(conn)
+        if args.base_release_id is None:
+            label = "active release"
+            found = conn.execute(
+                "SELECT revision_manifest_sha256 FROM season_releases "
+                "WHERE environment = 'preview' AND status = 'active' "
+                "ORDER BY season DESC LIMIT 1"
+            ).fetchone()
+        else:
+            label = f"release {args.base_release_id}"
+            found = conn.execute(
+                "SELECT revision_manifest_sha256 FROM season_releases "
+                "WHERE environment = 'preview' AND release_id = %s",
+                (args.base_release_id,),
+            ).fetchone()
+        base = read_preview_release(conn, args.base_release_id)
     report = compare_epa_release(
         base,
         load_candidate(args.candidate_dir),
@@ -183,10 +199,10 @@ def main(argv: list[str] | None = None) -> int:
         recorded_identity=manifest["identities"]["measurement"],
         output_shas={n: r["sha256"] for n, r in manifest["output_refs"].items()},
     )
-    if active[0] != derived_from["sha256"]:
+    if found[0] != derived_from["sha256"]:
         report["passed"] = False
         report["failures"].insert(
-            0, "active release was not built from the candidate's derived_from manifest"
+            0, f"{label} was not built from the candidate's derived_from manifest"
         )
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True))

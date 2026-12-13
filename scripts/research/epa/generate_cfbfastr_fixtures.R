@@ -20,6 +20,8 @@
 # and writes epa_sequences_expected.csv and session_info.txt there, adding their
 # SHA-256s to receipt.json. Create-once: refuses if either output exists.
 # Outputs are written under .tmp names and renamed only after every game ran.
+# A trailing `--fumble-rule` after `--week N` uses the <season>-weekN-fumble-rule/
+# directory instead (2026 input with the fumble coverage rule applied).
 #
 # Reference: cfbfastR 3.1.0 installed with R CMD INSTALL from source commit
 # cd679d3112226460ea29214e96fef4714d3b478e. The EP and FG boosters are the
@@ -96,12 +98,17 @@ EP_WEIGHTS <- c(0, 3, -3, -2, -7, 2, 7)
 EP_CLASSES <- c("No_Score", "FG", "Opp_FG", "Opp_Safety", "Opp_TD", "Safety", "TD")
 FIXTURES <- "tests/fixtures/epa"
 
-usage <- "Usage: generate_cfbfastr_fixtures.R [--season N] [--week N | --postseason]"
+usage <- "Usage: generate_cfbfastr_fixtures.R [--season N] [--week N [--fumble-rule] | --postseason]"
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) >= 2 && args[[1]] == "--season") {
   if (!grepl("^[0-9]{4}$", args[[2]])) stop(usage)
   SEASON <- as.integer(args[[2]])
   args <- args[-(1:2)]
+}
+SUFFIX <- ""
+if (length(args) == 3 && args[[1]] == "--week" && args[[3]] == "--fumble-rule") {
+  SUFFIX <- "-fumble-rule"
+  args <- args[1:2]
 }
 LAB <- NULL  # lab-mode directory label: "weekN" or "postseason"
 if (length(args)) {
@@ -115,7 +122,7 @@ if (length(args)) {
   lab_root <- Sys.getenv("CFB_LAB_LOCAL_ROOT")
   if (!nzchar(lab_root)) stop("Set CFB_LAB_LOCAL_ROOT to the local lab root.")
   FIXTURES <- file.path(path.expand(lab_root), "output/epa-r-reference",
-                        sprintf("%d-%s", SEASON, LAB))
+                        sprintf("%d-%s%s", SEASON, LAB, SUFFIX))
   existing <- file.exists(file.path(FIXTURES, c("epa_sequences_expected.csv", "session_info.txt")))
   if (any(existing)) stop(sprintf("Refusing to overwrite existing outputs in %s", FIXTURES))
 } else if (SEASON != 2021) {

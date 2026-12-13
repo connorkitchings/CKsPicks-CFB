@@ -41,8 +41,8 @@ def require_active_manifest(base_sha: str, active_sha: str | None) -> None:
         )
 
 
-def derived_name(base_name: str) -> str:
-    """``revision_manifest_w16_v1.json`` -> ``revision_manifest_w16_epa_v1.json``.
+def derived_name(base_name: str, version: int = 1) -> str:
+    """``revision_manifest_w16_v1.json`` -> ``revision_manifest_w16_epa_v<version>.json``.
 
     The result never matches ``VERSIONED_NAME``, so it is invisible to ``manifest_versions``.
     """
@@ -51,7 +51,7 @@ def derived_name(base_name: str) -> str:
         raise CandidateError(
             f"{base_name} is not a revision_manifest_w<N>_v<N>.json name"
         )
-    return f"revision_manifest_w{match.group(1)}_epa_v1.json"
+    return f"revision_manifest_w{match.group(1)}_epa_v{version}.json"
 
 
 def in_scope_game_ids(games: pd.DataFrame, through_week: int) -> set[int]:
@@ -141,6 +141,7 @@ def derived_manifest(
     byplay_v2: Mapping[str, str],
     byplay_epa: Mapping[str, str],
     code_sha: str,
+    version: int = 1,
 ) -> dict:
     """Base inputs verbatim, plus the two EPA refs, ``derived_from`` and the code SHA."""
     if clash := [n for n in NEW_INPUTS if n in base["inputs"]]:
@@ -150,7 +151,7 @@ def derived_manifest(
         raise CandidateError("derived_from.path must be repository-relative")
     return {
         **base,
-        "revision_id": f"{base['revision_id']}-epa-v1",
+        "revision_id": f"{base['revision_id']}-epa-v{version}",
         "inputs": {
             **base["inputs"],
             "byplay_v2": dict(byplay_v2),

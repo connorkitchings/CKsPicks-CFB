@@ -3,7 +3,8 @@
 ``build_byplay_epa`` produces the companion dataset, ``validate_byplay_epa`` checks it, and
 ``attach_epa_fields`` adds its six EPA columns to a ``byplay_v2`` frame without touching
 anything else. EPA comes only from ``sequence_epa``; a play without EPA keeps a null and a
-reason, never zero and never ``ppa``.
+reason, never zero and never ``ppa``. ``build_byplay_epa`` alone applies the fumble coverage
+policy (``fumble.py``).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from cks_picks_cfb.data.schema_contracts import (
     validate_frame,
 )
 from cks_picks_cfb.epa.clock import CLOCK, CLOCK_PIN_PATH, apply_recovered_clock
+from cks_picks_cfb.epa.fumble import fumble_engine_types
 from cks_picks_cfb.epa.model import EPModel, FGModel
 from cks_picks_cfb.epa.sequence import (
     AFTER_STATE,
@@ -87,11 +89,25 @@ def build_byplay_epa(
     season's Silver ``plays``. When ``season`` has a postseason capture in the clock-recovery
     pin, ``plays`` must carry ``__capture_id`` and ``recovered_clock`` (from
     ``load_recovered_clock``) must restore every clock of that capture; otherwise this raises.
+
+    Silver ``Fumble`` rows are scored under the type their text describes. One that is no play
+    stays out of the engine sequence and is returned unscored, ineligible, ``not_a_play``.
     """
+    v2_in, plays_in, no_play = _apply_fumble_rule(v2, plays)
     scored = score_v2_plays(
-        v2, plays, season=season, ep=ep, fg=fg, recovered_clock=recovered_clock
+        v2_in[~no_play],
+        plays_in,
+        season=season,
+        ep=ep,
+        fg=fg,
+        recovered_clock=recovered_clock,
     )
-    return companion_from_scored(v2, scored, ep)
+    if no_play.any():
+        skipped = v2_in.loc[no_play, KEYS].assign(epa_missing_reason="not_a_play")
+        scored = pd.concat([scored, skipped], ignore_index=True)
+    result = companion_from_scored(v2_in, scored, ep)
+    result.loc[no_play.to_numpy(), "epa_eligible"] = False
+    return result
 
 
 def companion_from_scored(
@@ -183,6 +199,22 @@ def attach_epa_fields(
     for column in EPA_FIELDS:
         out[column] = aligned[column].to_numpy()
     return out
+
+
+def _apply_fumble_rule(
+    v2: pd.DataFrame, plays: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
+    """Copies of ``v2`` and ``plays`` with ``Fumble`` rows retyped, and ``v2``'s no-play mask."""
+    types = fumble_engine_types(plays)
+    keys = pd.MultiIndex.from_frame(v2[KEYS])
+    new = pd.Series(types.reindex(keys).to_numpy(), index=v2.index)
+    no_play = new.isna() & keys.isin(types.index)
+    v2_in = v2.assign(play_type=v2["play_type"].mask(new.notna(), new))
+    plays_in = plays.copy()
+    plays_in.loc[plays["play_type"] == "Fumble", "play_type"] = types.fillna(
+        "Fumble"
+    ).to_numpy()
+    return v2_in, plays_in, no_play
 
 
 def _join_plays(v2: pd.DataFrame, plays: pd.DataFrame) -> pd.DataFrame:

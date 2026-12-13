@@ -359,6 +359,8 @@ DATABASE_URL=<preview url> uv run python -m scripts.pipeline.check_epa_parity \
   --candidate-dir artifacts/season/2026/epa-candidate/<run id> --report <path>.json
 ```
 
+Once an EPA candidate is the active Preview release, a later candidate is still compared with the PPA final close: add `--base-release-id <PPA release id>`. That release is read whatever its status, and must have been built from the manifest named in the candidate's `derived_from`.
+
 #### Preview sequence: stage, check storage, then activate
 
 Preview has no rollback, so the storage limits are checked while the candidate is staged and the PPA release is still active. Run the steps in order, from the commit that prepared the candidate. `<EPA id>` is `preview-<run id>`; `<PPA id>` is the active final-close release.
