@@ -29,6 +29,7 @@ from typing import Any
 
 import pandas as pd
 from dotenv import load_dotenv
+from pandas.api.types import is_numeric_dtype
 
 from cks_picks_cfb.data.lake import DatasetRef, read_dataset
 from cks_picks_cfb.data.silver import SILVER_CONTRACTS
@@ -112,9 +113,21 @@ def _value_differences(
     for column in sorted(only_previous):
         problems.append(f"{label}: column {column} exists only in the previous data")
     shared_columns = [c for c in new_index.columns if c in previous_index.columns]
-    new_frame = new_index.loc[game_ids, shared_columns].astype(str)
-    previous_frame = previous_index.loc[game_ids, shared_columns].astype(str)
-    differing = new_frame.ne(previous_frame)
+    new_frame = new_index.loc[game_ids, shared_columns]
+    previous_frame = previous_index.loc[game_ids, shared_columns]
+    # A column holds floats while any game is unplayed and integers once none is
+    # (the final close), so numeric columns compare by value, not by dtype.
+    numeric = {
+        column: "float64"
+        for column in shared_columns
+        if is_numeric_dtype(new_frame[column])
+        and is_numeric_dtype(previous_frame[column])
+    }
+    differing = (
+        new_frame.astype(numeric)
+        .astype(str)
+        .ne(previous_frame.astype(numeric).astype(str))
+    )
     for game_id in differing.index[differing.any(axis=1)]:
         columns = sorted(differing.columns[differing.loc[game_id]])
         problems.append(f"{label}: game {game_id} changed columns {columns}")
