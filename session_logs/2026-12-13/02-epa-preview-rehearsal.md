@@ -49,4 +49,4 @@
 - Fixed the Army/Navy unit profile: season and possession stats now fall back a week independently (`fe30e09d`). Checked on the local reader against Preview: both teams show EPA/possession and success rate; Texas is unchanged.
 - Owner decision: the fumble-EPA rule returns to planning and blocks Production. The planning session is a separate task.
 - Rewrote the title and description of PR #40 (`dev` to `main`) to cover the whole release; the local EPA commits and the fix are not in it. The active Production release already carries `ypp` values.
-- CI on the PR #40 head `35b18a36` shows `action_required` and has not run; the last run on its parent `645ac33b` passed.
+- Pushed the changelog fix `4a0a39d4` alone to `origin/dev`. CI runs `49128717575` and `49128723614` on it passed, apart from the non-blocking web dependency audit that already fails on `main`.
