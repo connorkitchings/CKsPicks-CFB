@@ -334,6 +334,7 @@ def test_missing_required_column_raises(ep: EPModel, fg: FGModel) -> None:
 
 WEEK5_REFERENCE = "output/epa-r-reference/2021-week5"
 POSTSEASON_REFERENCE = "output/epa-r-reference/2021-postseason"
+WEEK5_2026_REFERENCE = "output/epa-r-reference/2026-week5"
 # Contract rules cfbfastR does not follow: R scores these rows, Python nulls them.
 DOCUMENTED_DIVERGENCES = {"missing_input:clock", "unresolved_order"}
 _RAW_DTYPES = {
@@ -351,7 +352,11 @@ _RAW_DTYPES = {
 
 
 def _end_to_end(
-    directory: Path, ep: EPModel, fg: FGModel, stem: str = "epa_sequences"
+    directory: Path,
+    ep: EPModel,
+    fg: FGModel,
+    stem: str = "epa_sequences",
+    season: int = SEASON,
 ) -> pd.DataFrame:
     """Compose the pipeline on an R reference pair and flag each row's mismatch."""
     raw = pd.read_csv(
@@ -364,7 +369,7 @@ def _end_to_end(
         directory / f"{stem}_expected.csv",
         dtype={"game_id": str, "source_play_id": str},
     ).rename(columns={"EPA": "epa"})
-    result = sequence_epa(build_states(raw, SEASON), ep, fg, SEASON)
+    result = sequence_epa(build_states(raw, season), ep, fg, season)
     joined = expected.merge(
         result, on=KEYS, how="outer", suffixes=("_r", ""), validate="one_to_one"
     )
@@ -433,6 +438,19 @@ def test_end_to_end_matches_cfbfastr_on_2021_postseason(
     joined = _end_to_end(_lab_reference(POSTSEASON_REFERENCE), ep, fg)
 
     assert joined["game_id"].nunique() == 38
+    unexplained = _unexplained(joined)
+    by_play_type = unexplained.groupby("play_type", dropna=False).size()
+    assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"
+    assert (joined["epa_missing_reason"] != "missing_input:clock").all()
+    assert joined["epa"].isna().eq(joined["epa_missing_reason"].notna()).all()
+
+
+def test_end_to_end_matches_cfbfastr_on_2026_week5(ep: EPModel, fg: FGModel) -> None:
+    """Local only: every 2026 week-5 v2 game of the certified final close."""
+    joined = _end_to_end(_lab_reference(WEEK5_2026_REFERENCE), ep, fg, season=2026)
+
+    assert joined["game_id"].nunique() == 56
+    assert len(joined) == 9228
     unexplained = _unexplained(joined)
     by_play_type = unexplained.groupby("play_type", dropna=False).size()
     assert unexplained.empty, f"unexplained mismatches by play type:\n{by_play_type}"

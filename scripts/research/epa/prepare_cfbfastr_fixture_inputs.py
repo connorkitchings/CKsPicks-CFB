@@ -20,9 +20,17 @@ is touched. Postseason games are the Silver plays rows of the 2021 postseason
 capture named in the clock-recovery pin; they must equal the recovered table's
 games.
 
+With `--season 2026 --week N` it writes the same lab files to
+`output/epa-r-reference/2026-weekN/` from the certified final-close revision
+manifest instead: the Preview R2 lake is opened read-only, every object is
+checked against the manifest's SHA-256s (`plays` against the sealed parent of
+the base `byplay`), and `byplay_v2` is built in memory with the reads, scope and
+stop gates of `scripts/pipeline/build_epa_candidate.py`. Nothing is written to
+the lake.
+
 The lab root comes from `CFB_LAB_LOCAL_ROOT`. Run from the repository root:
 `uv run python scripts/research/epa/prepare_cfbfastr_fixture_inputs.py
-[--week N | --postseason]`.
+[--week N | --postseason]` or `... --season 2026 --week N`.
 """
 
 from __future__ import annotations
@@ -31,6 +39,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +52,7 @@ from cks_picks_cfb.epa.clock import (
 )
 
 REPO = Path(__file__).resolve().parents[3]
+MANIFEST_2026 = "conf/season/2026/revision_manifest_w16_v1.json"
 OUT = REPO / "tests/fixtures/epa"
 SAMPLE_SIZE = 500
 SAMPLE_SEED = 20261208
@@ -225,11 +235,22 @@ def write_lab_inputs(
     v2: pd.DataFrame,
     joined: pd.DataFrame,
     extra_pins: dict | None = None,
+    *,
+    season: int = 2021,
+    pins: dict | None = None,
 ) -> None:
-    """Write one selection's sequence input and receipt to the lab, create-once."""
+    """Write one selection's sequence input and receipt to the lab, create-once.
+
+    ``pins`` records the inputs read; it defaults to the pinned 2021 lab files.
+    """
     if not games:
-        raise SystemExit(f"No byplay_v2 games in 2021 {label}")
-    out_dir = root / f"output/epa-r-reference/2021-{label}"
+        raise SystemExit(f"No byplay_v2 games in {season} {label}")
+    if pins is None:
+        pins = {
+            "byplay_v2": {"path": V2[0], "sha256": V2[1]},
+            "plays": {"path": PLAYS[0], "sha256": PLAYS[1]},
+        }
+    out_dir = root / f"output/epa-r-reference/{season}-{label}"
     target = out_dir / "epa_sequences_input.csv"
     receipt = out_dir / "receipt.json"
     if target.exists() or receipt.exists():
@@ -242,11 +263,10 @@ def write_lab_inputs(
     receipt.write_text(
         json.dumps(
             {
-                "season": 2021,
+                "season": season,
                 **selection,
                 "games": len(games),
-                "byplay_v2": {"path": V2[0], "sha256": V2[1]},
-                "plays": {"path": PLAYS[0], "sha256": PLAYS[1]},
+                **pins,
                 **(extra_pins or {}),
                 "epa_sequences_input.csv": {
                     "rows": len(rows),
@@ -260,21 +280,8 @@ def write_lab_inputs(
     print(f"wrote {target}: {len(rows)} rows from {len(games)} games")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--week", type=int, help="write one 2021 week to the lab")
-    mode.add_argument(
-        "--postseason",
-        action="store_true",
-        help="write the 2021 postseason, with recovered clocks, to the lab",
-    )
-    args = parser.parse_args()
-    if not (root := os.environ.get("CFB_LAB_LOCAL_ROOT")):
-        raise SystemExit("Set CFB_LAB_LOCAL_ROOT to the local lab root")
-    root = Path(root).expanduser()
-    v2 = read_pinned(root, V2)
-    plays = read_pinned(root, PLAYS)
+def join_plays(v2: pd.DataFrame, plays: pd.DataFrame) -> pd.DataFrame:
+    """byplay_v2 keys joined one-to-one to Silver plays (`play_id` = source play)."""
     if (
         v2.duplicated(KEYS).any()
         or plays.duplicated(["season", "game_id", "play_id"]).any()
@@ -290,8 +297,129 @@ def main() -> None:
     )
     if len(joined) != len(v2):
         raise SystemExit(f"v2 to plays join matched {len(joined)} of {len(v2)} rows")
+    return joined
+
+
+def read_2026(reader) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """In-scope `byplay_v2`, its Silver plays and the input pins of the 2026 close.
+
+    The reads, scope and stop gates are those of `build_epa_candidate.build_candidate`.
+    """
+    if str(REPO) not in sys.path:  # `scripts` is not an installed package
+        sys.path.append(str(REPO))
+    from cks_picks_cfb.data.lake import read_dataset
+    from cks_picks_cfb.data.play_identity import BYPLAY_V2
+    from cks_picks_cfb.epa.candidate import (
+        THROUGH_WEEK,
+        in_scope_game_ids,
+        require_clocks_on_scope,
+        require_v2_matches_v1,
+    )
+    from cks_picks_cfb.features.byplay.enrichment import allplays_to_byplay
+    from scripts.pipeline.build_epa_candidate import _input_ref, plays_ref
+
+    raw = (REPO / MANIFEST_2026).read_bytes()
+    inputs = json.loads(raw)["inputs"]
+    refs = {
+        "games": _input_ref("games", inputs["schedule"]),
+        "teams": _input_ref("teams", inputs["teams"]),
+        "byplay": _input_ref("byplay", inputs["byplay"]),
+    }
+    refs["plays"] = plays_ref(
+        reader, refs["byplay"], {k: refs[k] for k in ("games", "teams")}
+    )
+    frames = {name: read_dataset(reader, ref) for name, ref in refs.items()}
+    scope = in_scope_game_ids(frames["games"], THROUGH_WEEK)
+    plays = frames["plays"]
+    plays = plays[plays["game_id"].astype("int64").isin(scope)].reset_index(drop=True)
+    require_clocks_on_scope(plays)
+    v2 = allplays_to_byplay(plays, nullable_ppa=True, play_identity=BYPLAY_V2)
+    v1 = frames["byplay"]
+    require_v2_matches_v1(
+        v1[v1["game_id"].astype("int64").isin(scope)].reset_index(drop=True), v2
+    )
+    pins = {
+        "base_manifest": {
+            "path": MANIFEST_2026,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        },
+        "input_refs": {
+            name: {
+                "uri": ref.uri,
+                "sha256": ref.content_sha,
+                "version_id": ref.version_id,
+                "schema_version": ref.schema_version,
+            }
+            for name, ref in refs.items()
+        },
+        "byplay_v2": {"built_in_memory": True, "rows": len(v2)},
+    }
+    return v2, plays, pins
+
+
+def preview_lake_reader():
+    """The Preview R2 lake behind a wrapper that denies every write."""
+    from dotenv import load_dotenv
+
+    from cks_picks_cfb.data.storage import R2Storage, ReadOnlyStorage, get_storage
+
+    load_dotenv()
+    backend = get_storage(environment="preview")
+    if not isinstance(backend, R2Storage):
+        raise SystemExit("The 2026 inputs require CFB_STORAGE_BACKEND=r2")
+    return ReadOnlyStorage(backend)
+
+
+def week_games(v2: pd.DataFrame, week: int) -> tuple[int, ...]:
+    return tuple(sorted(v2.loc[v2["week"] == week, "game_id"].unique()))
+
+
+def write_2026_week(root: Path, week: int) -> None:
+    v2, plays, pins = read_2026(preview_lake_reader())
+    games = week_games(v2, week)
+    joined = join_plays(v2, plays)
+    selected = joined[joined["game_id"].isin(games)]
+    clockless = int(
+        selected[["clock_minutes", "clock_seconds"]].isna().any(axis=1).sum()
+    )
+    if clockless:
+        raise SystemExit(f"2026 week {week}: {clockless} rows are missing a clock")
+    write_lab_inputs(
+        root,
+        f"week{week}",
+        {"week": week},
+        games,
+        v2,
+        joined,
+        season=2026,
+        pins=pins,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--week", type=int, help="write one 2021 week to the lab")
+    mode.add_argument(
+        "--postseason",
+        action="store_true",
+        help="write the 2021 postseason, with recovered clocks, to the lab",
+    )
+    parser.add_argument("--season", type=int, choices=(2021, 2026), default=2021)
+    args = parser.parse_args()
+    if args.season == 2026 and args.week is None:
+        parser.error("--season 2026 requires --week")
+    if not (root := os.environ.get("CFB_LAB_LOCAL_ROOT")):
+        raise SystemExit("Set CFB_LAB_LOCAL_ROOT to the local lab root")
+    root = Path(root).expanduser()
+    if args.season == 2026:
+        write_2026_week(root, args.week)
+        return
+    v2 = read_pinned(root, V2)
+    plays = read_pinned(root, PLAYS)
+    joined = join_plays(v2, plays)
     if args.week is not None:
-        games = tuple(sorted(v2.loc[v2["week"] == args.week, "game_id"].unique()))
+        games = week_games(v2, args.week)
         write_lab_inputs(
             root, f"week{args.week}", {"week": args.week}, games, v2, joined
         )
