@@ -390,6 +390,32 @@ Pinned-R regeneration (R 4.6.2, cfbfastR 3.1.0, offline, in scratch copies): **C
 
 The 2026 week 5 reference and its parity check still wait for the verified close.
 
+## Increment 9 Preview rehearsal results
+
+Run 2026-12-13. **The listed Preview verification passed. One display gap was found (below) and needs an owner decision before Production.** Production was not touched.
+
+- **Candidate:** `preview-season-2026-0b05a41b44b750330074c196` (`resume_v2`), prepared from commit `00abec1f`, active on Preview. The final-close PPA release `preview-season-2026-82cd9df485bdbb2333cfff20` is retained and read back unchanged after activation (`release-readback.ts compare` exit 0).
+- **Parity:** 2026 week 5 against cfbfastR, 9,228 rows, maximum EPA difference 1.8e-15. Against the PPA release, `check_epa_parity.py` passed with no failures.
+- **Release readback:** all 24 `season_release_*` tables hash equal to the candidate payload, including `team_game_epa` (1,548 rows) and `team_epa_snapshots` (19,030 rows).
+- **Health:** the reader, run locally against the Preview database, reports Week 15 on the EPA release, 1 of 1 predicted and lined.
+- **Browser (same local reader):** Texas team page shows EPA/possession; a Week 14 matchup shows EPA labels and values where Production shows PPA; the Adjusted EPA/play and Possession efficiency graphs render, the latter with an EPA toggle; the method page has the expected-points section. The Week 15 matchup page shows neither label on either release.
+- **Automation:** `plan-only` run `49127455086` skipped with "the final regular-season close (week 15) is already live".
+- **Rollback evidence (c):** `test_owner_rollback_between_resume_v1_and_resume_v2` passed in both orders on a disposable database (2 passed, none skipped).
+- **Storage (Neon logical size):** Preview 483.4 MB before staging, 572.5 MB with the candidate (+89.1 MB). Production 548.4 MB, projected 637.5 MB. Limit 716.8 MB. `pg_database_size`: Preview 549.6 MB, Production 525.4 MB.
+- **Row footprint:** 60,261,878 bytes against 74,756,296 for the PPA release (0.81, limit 1.10).
+
+**Display gap: Army and Navy show no EPA/possession.** Their team pages ask for the window through week 15 (`as_of_week` 16). The PPA release took that number from `team_possession_stats`, which reaches 16. `team_epa_snapshots` stops at 15, the same window as `team_season_stats`, so the offense and defense values and ranks show `—`. Success rate and the other `team_season_stats` rows are blank for these two teams on the PPA release as well. All EPA season figures exclude the week 15 game.
+
+**Fumble coverage.** 123 eligible 2026 plays that the provider labels `Fumble` get no EPA (R does the same; 2021 had none). Their possessions are dropped whole: 0.96% incomplete against 0.52% in 2021, mostly drives that went badly.
+
+Deviations:
+
+- Migration `0029` had a comment-only edit after it was applied, which blocked every newer migration on both databases. The applied bytes were restored (`00abec1f`). Migration `0030` is on Preview only.
+- The 2026 input mode and parity test for the R reference were missing and were added (`f105c687`).
+- The test suite was updated for `resume_v2` (`785c7d64`), with a key-order-only change in `release.py`.
+- The live `team_game_epa` and `team_epa_snapshots` tables were expected to match the candidate. They hold 0 rows by design: nothing writes or reads them, and only the owner and migrator logins have access.
+- The new reader was checked by running it locally against the Preview database, not as a Vercel deployment, which needs a push. Rollback evidence (a) is therefore not met as written.
+
 ## Validation
 
 - **Each increment:** its focused tests, `git diff --check`, `mkdocs --strict`, and `make check` before merging into local `dev`.
