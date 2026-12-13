@@ -14,7 +14,7 @@ import { RatingTrend } from "@/components/teams/RatingTrend";
 import { UnitProfile } from "@/components/teams/UnitProfile";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { getTeamPossessionStats, getTeamSeasonStats } from "@/lib/queries";
-import { buildUnitRows, type UnitMatchupRow } from "@/lib/team-stats";
+import { buildUnitRows, firstNonEmptyWeek, type UnitMatchupRow } from "@/lib/team-stats";
 import { getMetricSource } from "@/lib/season-release";
 import { YPP_KEYS, fixtureRows } from "@/test/fixtures/matchup";
 import { teamAbbr } from "@/lib/team-logos";
@@ -50,17 +50,18 @@ export async function generateMetadata({ params }: { params: Promise<{ team: str
 }
 
 /**
- * The team's offense and defense stats as of `week`, or the week before when that snapshot is not published
- * yet. Null when they cannot be read or none are published.
+ * The team's offense and defense stats as of `week`. Each source (season stats, possession stats) falls back
+ * to the week before independently when its snapshot is not published yet, since a team can have one source
+ * at `week` and not the other. Null when they cannot be read or neither source has rows.
  */
 async function loadUnitRows(season: number, team: string, week: number, source: MetricSource): Promise<UnitMatchupRow[] | null> {
   try {
-    for (const asOfWeek of week > 0 ? [week, week - 1] : [week]) {
-      const [seasonRows, possession] = await Promise.all([getTeamSeasonStats(season, asOfWeek, [team]), getTeamPossessionStats(season, asOfWeek, [team])]);
-      const rows = [...seasonRows, ...possession];
-      if (rows.length > 0) return buildUnitRows(rows, team, team, source);
-    }
-    return null;
+    const [seasonRows, possession] = await Promise.all([
+      firstNonEmptyWeek(week, (asOfWeek) => getTeamSeasonStats(season, asOfWeek, [team])),
+      firstNonEmptyWeek(week, (asOfWeek) => getTeamPossessionStats(season, asOfWeek, [team])),
+    ]);
+    const rows = [...seasonRows, ...possession];
+    return rows.length > 0 ? buildUnitRows(rows, team, team, source) : null;
   } catch (error) {
     console.error("Team unit stats query failed", error);
     return null;

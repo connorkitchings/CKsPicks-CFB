@@ -7,6 +7,7 @@ import {
   cohortSizeOf,
   formatMetric,
   gamesBehind,
+  firstNonEmptyWeek,
   groupUnitRows,
   hasMissingValue,
   rankLabel,
@@ -309,6 +310,46 @@ test("formatMetric shows a PPA that rounds to zero without a sign", () => {
   assert.equal(formatMetric("epa", -0.005), "−0.01");
   assert.equal(formatMetric("epa", 0.12), "+0.12");
   assert.equal(formatMetric("epa", -0.3), "−0.30");
+});
+
+test("firstNonEmptyWeek returns the requested week's rows without querying the week before", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(16, async (week) => {
+    queried.push(week);
+    return [row("A", "offense", "ppp", 2, 10)];
+  });
+  assert.equal(rows.length, 1);
+  assert.deepEqual(queried, [16]);
+});
+
+test("firstNonEmptyWeek falls back to the previous week when the requested week is empty", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(16, async (week) => {
+    queried.push(week);
+    return week === 15 ? [row("A", "offense", "ppp", 2, 10)] : [];
+  });
+  assert.equal(rows.length, 1);
+  assert.deepEqual(queried, [16, 15]);
+});
+
+test("firstNonEmptyWeek returns empty when both the requested and previous week are empty", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(16, async (week) => {
+    queried.push(week);
+    return [];
+  });
+  assert.deepEqual(rows, []);
+  assert.deepEqual(queried, [16, 15]);
+});
+
+test("firstNonEmptyWeek never queries week -1 when the week is 0", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(0, async (week) => {
+    queried.push(week);
+    return [];
+  });
+  assert.deepEqual(rows, []);
+  assert.deepEqual(queried, [0]);
 });
 
 test("hasMissingValue is true only when a row shows a dash value", () => {

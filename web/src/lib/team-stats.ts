@@ -274,6 +274,19 @@ export function edgeSummary(rows: UnitMatchupRow[]): { offense: number; defense:
   return out;
 }
 
+/**
+ * Rows from the first of `[week, week - 1]` that has any, so one source can fall back without
+ * dragging the other along. Only `[week]` when week is 0; never queries a negative week.
+ */
+export async function firstNonEmptyWeek<T>(week: number, load: (asOfWeek: number) => Promise<T[]>): Promise<T[]> {
+  const weeks = week > 0 ? [week, week - 1] : [week];
+  for (const asOfWeek of weeks) {
+    const rows = await load(asOfWeek);
+    if (rows.length > 0) return rows;
+  }
+  return [];
+}
+
 function find(rows: TeamStatRow[], team: string, role: StatRole, metric: string) {
   return rows.find((r) => r.team === team && r.role === role && r.metric === metric) ?? null;
 }
