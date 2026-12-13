@@ -392,7 +392,7 @@ The 2026 week 5 reference and its parity check still wait for the verified close
 
 ## Increment 9 Preview rehearsal results
 
-Run 2026-12-13. **The listed Preview verification passed. One display gap was found (below) and needs an owner decision before Production.** Production was not touched.
+Run 2026-12-13. **The listed Preview verification passed. One display gap was found and since fixed; the fumble coverage gap is returned to planning and blocks Production (both below).** Production was not touched.
 
 - **Candidate:** `preview-season-2026-0b05a41b44b750330074c196` (`resume_v2`), prepared from commit `00abec1f`, active on Preview. The final-close PPA release `preview-season-2026-82cd9df485bdbb2333cfff20` is retained and read back unchanged after activation (`release-readback.ts compare` exit 0).
 - **Parity:** 2026 week 5 against cfbfastR, 9,228 rows, maximum EPA difference 1.8e-15. Against the PPA release, `check_epa_parity.py` passed with no failures.
@@ -406,7 +406,11 @@ Run 2026-12-13. **The listed Preview verification passed. One display gap was fo
 
 **Display gap: Army and Navy show no EPA/possession.** Their team pages ask for the window through week 15 (`as_of_week` 16). The PPA release took that number from `team_possession_stats`, which reaches 16. `team_epa_snapshots` stops at 15, the same window as `team_season_stats`, so the offense and defense values and ranks show `—`. Success rate and the other `team_season_stats` rows are blank for these two teams on the PPA release as well. All EPA season figures exclude the week 15 game.
 
+**Display gap fixed (web only, 2026-12-13).** The team page now falls back a week for season stats and possession stats separately (`fe30e09d`). On the local reader against Preview, Army and Navy show EPA/possession with ranks and a success rate from the through-week-14 window; points per possession keeps the week 16 window. Texas is unchanged.
+
 **Fumble coverage.** 123 eligible 2026 plays that the provider labels `Fumble` get no EPA (R does the same; 2021 had none). Their possessions are dropped whole: 0.96% incomplete against 0.52% in 2021, mostly drives that went badly.
+
+**Fumble coverage returned to planning (owner decision 2026-12-13).** Production (Increment 10 step 5) is blocked until a planning session decides the policy and any change is re-rehearsed on Preview.
 
 Deviations:
 

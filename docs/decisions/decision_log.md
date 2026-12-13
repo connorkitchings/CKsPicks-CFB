@@ -2,6 +2,13 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-13: Return the EPA fumble coverage rule to planning
+
+- **Context:** The cfbfastR EPA Preview rehearsal found 123 eligible 2026 plays labeled `Fumble` with no EPA. Their possessions are dropped whole: 0.96% incomplete against 0.52% in 2021, mostly drives that went badly.
+- **Decision:** Send the rule back to planning. Production (Increment 10 step 5) is blocked until a planning session decides the policy and any change is re-rehearsed on Preview.
+- **Impact:** Production keeps serving the PPA release. Preview keeps the EPA rehearsal release.
+- **Source:** [rehearsal results](../plans/2026-12-09/cfbfastr-epa-adoption.md#increment-9-preview-rehearsal-results), session log `session_logs/2026-12-13/02-epa-preview-rehearsal.md`.
+
 ## 2026-12-07: Adopt three accuracy views from the Punt and Rally site review
 
 - **Context:** Owner-requested review of puntandrally.com, a one-person FBS-only site built on CFBD data and the closest peer to Stratum found so far, for lessons for the 2027 model and site. Text fetch of 11 pages plus a desktop visual pass of the analytics pages; the phone layout was not inspected.
