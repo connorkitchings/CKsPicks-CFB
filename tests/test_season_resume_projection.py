@@ -11,8 +11,11 @@ import pytest
 from cks_picks_cfb.season import projection_football, projection_resume
 from cks_picks_cfb.season import verification as v
 from cks_picks_cfb.season.projection import build_projections
-from cks_picks_cfb.season.projection_charts import CHART_KEYS
-from cks_picks_cfb.season.projection_common import PROJECTION_ORDER
+from cks_picks_cfb.season.projection_charts import chart_keys
+from cks_picks_cfb.season.projection_common import (
+    PROJECTION_ORDER,
+    STAGING_PROJECTION_SET,
+)
 from cks_picks_cfb.season.projection_serving import SERVING_KEYS
 from cks_picks_cfb.season.release import PROJECTION_KEYS
 from tests.season_fixtures import build_season
@@ -63,7 +66,7 @@ def test_every_builder_key_is_registered():
     built_keys = {
         *SERVING_KEYS,
         *projection_football.FOOTBALL_KEYS,
-        *CHART_KEYS,
+        *chart_keys(STAGING_PROJECTION_SET),
         "team_resume",
     }
     assert built_keys - {"prediction_runs"} == set(PROJECTION_ORDER)

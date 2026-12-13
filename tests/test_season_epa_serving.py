@@ -85,14 +85,14 @@ def _snapshot(rows, as_of, team, role, metric) -> dict:
     return found
 
 
-def test_registry_adds_cfbfastr_sets_without_moving_the_staging_set():
+def test_registry_stages_resume_v2_and_keeps_the_retained_sets():
     old, new = PROJECTION_SETS["resume_v1"], PROJECTION_SETS["resume_v2"]
     assert set(new) == set(old) - {"team_adjusted_epa"} | {
         "team_game_epa",
         "team_epa_snapshots",
     }
     assert set(PROJECTION_SETS["charts_v3"]) == set(new) - {"team_resume"}
-    assert STAGING_PROJECTION_SET == "resume_v1"
+    assert STAGING_PROJECTION_SET == "resume_v2"
     assert [epa_source(s) for s in ("charts_v2", "resume_v1", "resume_v2")] == [
         "ppa",
         "ppa",
@@ -158,7 +158,7 @@ def _payload(tmp_path, projection_set="resume_v2"):
 
 def test_resume_v2_build_omits_ppa_rows_and_nulls_epa_columns(tmp_path):
     season, tables = _payload(tmp_path)
-    ppa = build_football(**season)
+    ppa = build_football(**season, projection_set="resume_v1")
 
     assert set(chart_keys("resume_v2")) <= set(tables)
     assert "team_adjusted_epa" not in tables
@@ -181,7 +181,10 @@ def test_resume_v2_build_omits_ppa_rows_and_nulls_epa_columns(tmp_path):
 
 def test_resume_v2_build_without_epa_input_refused(tmp_path):
     with pytest.raises(ChartProjectionError, match="requires the pinned cfbfastR"):
-        build_charts(**build_season(tmp_path), projection_set="resume_v2")
+        build_charts(
+            **build_season(tmp_path, projection_set="resume_v1"),
+            projection_set="resume_v2",
+        )
 
 
 @pytest.mark.parametrize(

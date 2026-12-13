@@ -1,6 +1,6 @@
 {
   "_comment": "Single registry of versioned serving-projection table sets. Python loads this file; web/src/lib/projection-sets.json must be a byte-identical copy (contracts/validation.py enforces it). Released sets are frozen: add a new set, never edit one. chart_set is the chart relation set a release of this set serves (null = none).",
-  "staging_set": "resume_v1",
+  "staging_set": "resume_v2",
   "sets": {
     "core_v1": {
       "tables": [

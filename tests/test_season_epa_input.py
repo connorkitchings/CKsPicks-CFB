@@ -2,57 +2,25 @@
 
 from __future__ import annotations
 
-import functools
 import json
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from cks_picks_cfb.data.play_filters import scrimmage_play_mask
 from cks_picks_cfb.epa.team_input import TeamInputError, build_epa_team_games
 from cks_picks_cfb.preseason_features import canonical_team
-from cks_picks_cfb.season import runner
 from cks_picks_cfb.season.inputs import epa_team_games, frame
 from cks_picks_cfb.season.manifest import validate_revision
-from cks_picks_cfb.season.projection import build_projections
-from tests.season_fixtures import MemoryReader, build_season, raw_tables
+from cks_picks_cfb.season.projection_charts import ChartProjectionError
+from tests.season_fixtures import (
+    MemoryReader,
+    add_epa,
+    build_season,
+    epa_datasets,
+    raw_tables,
+)
 from tests.test_build_epa_candidate import Env, models  # noqa: F401 - fixture
-
-MODEL_VERSION = "cfbfastr-ep-1.0.0-0123456789ab"
-
-
-def _epa_datasets(byplay: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """``byplay_v2`` and its EPA companion for the fixture season's plays."""
-    kind = byplay.play_type
-    v2 = byplay.assign(
-        source_play_id=[
-            f"{p.game_id}{p.drive_number:02}{p.play_number:02}"
-            for p in byplay.itertuples()
-        ],
-        drive_id=(byplay.game_id * 100 + byplay.drive_number).astype(str),
-        drive_ambiguous=False,
-        play_order_unresolved=False,
-        play_order_reason=None,
-        dropback=kind.str.startswith("Pass").astype(int),
-        rush_attempt=kind.str.startswith("Rush").astype(int),
-    )
-    eligible = scrimmage_play_mask(v2).to_numpy(dtype=bool)
-    epa = v2.ppa.astype(float).fillna(0.0) * 2
-    companion = v2[["season", "game_id", "source_play_id"]].assign(
-        ppa=v2.ppa.astype(float),
-        ep_before=1.0,
-        ep_after=1.0 + epa,
-        epa=epa,
-        epa_eligible=eligible,
-        epa_missing_reason=None,
-        epa_model_version=MODEL_VERSION,
-    )
-    return v2, companion
-
-
-def _add_epa(tables: dict) -> None:
-    tables["byplay_v2"], tables["byplay_epa"] = _epa_datasets(tables["byplay"])
 
 
 def _prepared_payload(output: Path) -> tuple[dict, dict]:
@@ -65,7 +33,7 @@ def _prepared_payload(output: Path) -> tuple[dict, dict]:
 @pytest.fixture(scope="module")
 def season(tmp_path_factory):
     output = tmp_path_factory.mktemp("epa")
-    return {**build_season(output, _add_epa), "output": output}
+    return {**build_season(output, add_epa), "output": output}
 
 
 def test_derived_revision_loads_team_games_under_provider_names(season):
@@ -87,34 +55,41 @@ def test_derived_revision_loads_team_games_under_provider_names(season):
 
 
 def test_revision_without_epa_inputs_is_unchanged(tmp_path):
-    assert build_season(tmp_path)["inputs"].epa_team_games is None
+    season = build_season(tmp_path, projection_set="resume_v1")
+
+    assert not {"byplay_v2", "byplay_epa"} & set(season["revision"]["inputs"])
+    assert season["inputs"].epa_team_games is None
 
 
-def test_prepare_of_a_derived_revision_still_builds_resume_v1_by_default(season):
+def test_prepare_of_a_derived_revision_builds_resume_v2_and_passes_verification(
+    season,
+):
+    """The real runner and verification on the staging set."""
     payload, report = _prepared_payload(season["output"])
 
-    assert report["state"] == "passed"
-    assert "team_adjusted_epa" in payload
-    assert "team_game_epa" not in payload
-
-
-def test_resume_v2_prepare_of_a_derived_revision_passes_verification(
-    tmp_path, monkeypatch
-):
-    """The post-flip ``prepare``: the real runner and verification, set ``resume_v2``."""
-    monkeypatch.setattr(
-        runner,
-        "build_projections",
-        functools.partial(build_projections, projection_set="resume_v2"),
-    )
-
-    build_season(tmp_path, _add_epa)  # raises unless every check passes
-
-    payload, report = _prepared_payload(tmp_path)
     assert report["state"] == "passed"
     assert report["checks"]["team_epa_reconciliation"]["passed"]
     assert len(payload["team_game_epa"]) == len(payload["team_game_stats"]) == 8
     assert payload["team_epa_snapshots"]
+    assert "team_adjusted_epa" not in payload
+
+
+def test_prepare_without_epa_inputs_is_refused(tmp_path):
+    with pytest.raises(ChartProjectionError, match="requires the pinned cfbfastR"):
+        build_season(tmp_path, epa_inputs=False)
+
+    status = json.loads((tmp_path / "status.json").read_bytes())
+    assert status["state"] == "failed"
+    assert not list(tmp_path.rglob("run-manifest.json"))
+
+
+def test_pinned_resume_v1_prepare_of_a_derived_revision_still_builds_ppa(tmp_path):
+    build_season(tmp_path, add_epa, projection_set="resume_v1")
+
+    payload, report = _prepared_payload(tmp_path)
+    assert report["state"] == "passed"
+    assert "team_adjusted_epa" in payload
+    assert "team_game_epa" not in payload
 
 
 def _schedule_row(game_id: int, home: str, away: str, week: int = 0) -> dict:
@@ -132,7 +107,7 @@ def _schedule_row(game_id: int, home: str, away: str, week: int = 0) -> dict:
 def _pinned():
     """Game 1 of the fixture season as pinned refs and its schedule row."""
     plays = raw_tables()["byplay"]
-    v2, companion = _epa_datasets(plays[plays.game_id.eq(1)].reset_index(drop=True))
+    v2, companion = epa_datasets(plays[plays.game_id.eq(1)].reset_index(drop=True))
     reader = MemoryReader()
     refs = {
         "byplay_v2": reader.add("byplay_v2", v2),

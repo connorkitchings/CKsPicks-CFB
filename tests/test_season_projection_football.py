@@ -46,6 +46,19 @@ def payload(season):
     return build_football(**season)
 
 
+@pytest.fixture(scope="module")
+def ppa_payload(season):
+    """The retained PPA form (``resume_v1``) of the same season."""
+    return build_football(**season, projection_set="resume_v1")
+
+
+def test_staging_set_omits_exactly_the_ppa_rows(payload, ppa_payload):
+    for table, (column, ids) in pc.PPA_ROWS.items():
+        kept = [row for row in ppa_payload[table] if row[column] not in ids]
+        assert len(kept) < len(ppa_payload[table]), table
+        assert [row[column] for row in payload[table]] == [row[column] for row in kept]
+
+
 def test_returns_exactly_the_football_tables(payload):
     assert tuple(payload) == FOOTBALL_KEYS
     assert all(payload[key] for key in FOOTBALL_KEYS)
@@ -173,7 +186,7 @@ def stat(rows, **match):
     return row
 
 
-def test_possession_stats_hand_computed(payload):
+def test_possession_stats_hand_computed(payload, ppa_payload):
     # App State offense, games 1 and 3: 10 points on 2 possessions each; eligible
     # EPA 4.0 (game 1) and 5.0 (game 3) from the fixture plays.
     rows = payload["team_possession_stats"]
@@ -182,7 +195,7 @@ def test_possession_stats_hand_computed(payload):
     assert ppp["games"] == 2 and ppp["games_excluded"] == 0
     assert ppp["as_of_cutoff"] == "2026-09-13T12:00:00.000000+00:00"
     epa = stat(
-        rows,
+        ppa_payload["team_possession_stats"],
         as_of_week=2,
         team="App State",
         role="offense",
@@ -193,7 +206,7 @@ def test_possession_stats_hand_computed(payload):
     assert (week1["value"], week1["games"]) == (5.0, 1)
 
 
-def test_team_season_stats_hand_computed(payload):
+def test_team_season_stats_hand_computed(payload, ppa_payload):
     # Week 0, App State offense in game 1: five eligible scrimmage plays (the
     # field goal is special teams) with success 1,1,1,0,1, yards 6,26,11,4,13
     # and PPA 0.3,1.2,1.6,0.0,0.9.
@@ -201,7 +214,8 @@ def test_team_season_stats_hand_computed(payload):
     match = {"as_of_week": 1, "team": "App State", "role": "offense"}
     success = stat(rows, metric="success_rate", **match)
     assert (success["value"], success["n"], success["games"]) == (0.8, 5, 1)
-    assert stat(rows, metric="ppa_per_play", **match)["value"] == pytest.approx(0.8)
+    ppa = stat(ppa_payload["team_season_stats"], metric="ppa_per_play", **match)
+    assert ppa["value"] == pytest.approx(0.8)
     assert stat(rows, metric="explosive_rate", **match)["value"] == pytest.approx(0.2)
     assert stat(rows, metric="scoring_opp_rate", **match)["value"] == 1.0
     assert {r["as_of_week"] for r in rows} == {1, 2}

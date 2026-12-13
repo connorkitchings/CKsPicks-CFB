@@ -62,10 +62,10 @@ PROJECTION_KEYS = {
     "team_season_roster": ("season", "team"),
     "team_game_stats": ("season", "game_id", "team"),
     "team_adjusted_epa": ("season", "as_of_week", "team", "role"),
-    "team_game_yardage": ("season", "game_id", "team"),
-    "team_resume": ("period_id", "team"),
     "team_game_epa": ("season", "game_id", "team"),
     "team_epa_snapshots": ("season", "as_of_week", "team", "role", "metric"),
+    "team_game_yardage": ("season", "game_id", "team"),
+    "team_resume": ("period_id", "team"),
 }
 IDENTITY_FIELDS = (
     "season",

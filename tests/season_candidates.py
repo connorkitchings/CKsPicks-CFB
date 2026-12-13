@@ -5,6 +5,7 @@ A candidate is the bytes ``runner.prepare`` hands to staging (run manifest,
 revision manifest), chained by checksums exactly as the runner writes them. The payload is
 ``test_season_verification.synthetic_payload`` for the candidate's own run id, so
 ``verification.derive_checks`` / ``validate_report`` pass on it unmodified.
+Candidates are of the staging set unless a retained set is named.
 """
 
 from __future__ import annotations
@@ -20,7 +21,11 @@ from cks_picks_cfb.epa.team_metrics import team_game_metrics
 from cks_picks_cfb.season import projection_charts
 from cks_picks_cfb.season import verification as v
 from cks_picks_cfb.season.manifest import canonical, sha
-from cks_picks_cfb.season.projection_common import PROJECTION_SETS
+from cks_picks_cfb.season.projection_common import (
+    PROJECTION_SETS,
+    STAGING_PROJECTION_SET,
+    epa_source,
+)
 from tests.test_season_verification import (
     IDENTITY,
     OUTPUT_REFS,
@@ -126,6 +131,19 @@ def as_resume_v2(payload: dict, active_week: int = 2) -> dict[str, list[dict]]:
     }
 
 
+def staged_payload(
+    label: str, projection_set: str = STAGING_PROJECTION_SET
+) -> dict[str, list[dict]]:
+    """``label``'s payload as a candidate of ``projection_set`` carries it.
+
+    ``payload_for`` is the PPA (``resume_v1``) form; cfbfastR sets convert it.
+    """
+    payload = payload_for(label)
+    if epa_source(projection_set) == "cfbfastr":
+        return as_resume_v2(payload)
+    return payload
+
+
 def rename_venue(payload: dict) -> None:
     """A content change every check still accepts (same identity, other bytes)."""
     for row in payload["game_venues"]:
@@ -191,13 +209,11 @@ def candidate(
     label: str = "r1",
     *,
     edit_payload: Callable[[dict], None] | None = None,
-    projection_set: str = "resume_v1",
+    projection_set: str = STAGING_PROJECTION_SET,
     **kwargs,
 ) -> dict[str, bytes]:
     """A sealed candidate of ``label``; ``edit_payload`` changes it before sealing."""
-    payload = payload_for(label)
-    if projection_set == "resume_v2":
-        payload = as_resume_v2(payload)
+    payload = staged_payload(label, projection_set)
     if edit_payload:
         edit_payload(payload)
     return seal(label, payload, **kwargs)

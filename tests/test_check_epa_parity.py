@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import functools
 import hashlib
 import json
 import re
@@ -12,12 +11,9 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from cks_picks_cfb.season import runner
-from cks_picks_cfb.season.projection import build_projections
 from scripts.pipeline.check_epa_parity import compare_epa_release, main
 from scripts.pipeline.check_release_parity import load_candidate
 from tests.season_fixtures import build_season
-from tests.test_season_epa_input import _add_epa
 
 BASE_FAILURE = "measurement outputs differ from the active release's"
 RECORDED_FAILURE = (
@@ -41,14 +37,8 @@ def releases(tmp_path_factory):
     """Real prepares of one season: base revision, then the derived EPA revision."""
     base_dir = tmp_path_factory.mktemp("base")
     candidate_dir = tmp_path_factory.mktemp("candidate")
-    build_season(base_dir)
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            runner,
-            "build_projections",
-            functools.partial(build_projections, projection_set="resume_v2"),
-        )
-        build_season(candidate_dir, _add_epa)
+    build_season(base_dir, projection_set="resume_v1")
+    build_season(candidate_dir)
     base, base_manifest, _ = _run(base_dir)
     candidate, manifest, run_dir = _run(candidate_dir)
     assert base_manifest["release_id"] != manifest["release_id"]

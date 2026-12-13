@@ -53,7 +53,7 @@ def test_week_3_candidate_passes_every_check(name):
         report,
         payload,
         revision_raw=sealed["revision_raw"],
-        projection_set=options.get("projection_set"),
+        projection_set=options.get("projection_set", "resume_v1"),
     )
 
 

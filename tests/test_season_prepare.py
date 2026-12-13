@@ -13,6 +13,7 @@ from cks_picks_cfb.forecast.live import DEVELOPMENT_SEASONS
 from cks_picks_cfb.season import inputs as season_inputs
 from cks_picks_cfb.season import (
     projection_charts,
+    projection_common,
     projection_football,
     projection_resume,
     projection_serving,
@@ -21,7 +22,8 @@ from cks_picks_cfb.season import verification as v
 from cks_picks_cfb.season.inputs import load_inputs
 from cks_picks_cfb.season.manifest import canonical, sha
 from cks_picks_cfb.season.runner import prepare, status
-from tests.season_fixtures import BRIDGE_FIXTURE
+from tests.season_candidates import as_resume_v2
+from tests.season_fixtures import BRIDGE_FIXTURE, epa_datasets
 from tests.test_season_verification import resume_rows, synthetic_payload
 
 
@@ -38,8 +40,11 @@ def _fake_builder(keys, calls=None):
             as_of=identity["as_of"],
             next_week_mode=identity["next_week_mode"],
         )
+        if projection_common.epa_source(staged) == "cfbfastr":
+            payload = as_resume_v2(payload)
         return {key: payload[key] for key in keys}
 
+    staged = projection_common.STAGING_PROJECTION_SET
     return build
 
 
@@ -59,7 +64,9 @@ def builder_calls(monkeypatch):
     monkeypatch.setattr(
         projection_charts,
         "build_charts",
-        _fake_builder(projection_charts.CHART_KEYS),
+        _fake_builder(
+            projection_charts.chart_keys(projection_common.STAGING_PROJECTION_SET)
+        ),
     )
     monkeypatch.setattr(
         projection_resume,
@@ -245,6 +252,13 @@ def fixture():
             for r in ("offense", "defense")
         ]
     )
+    # The staging set pins EPA datasets. Both teams run a play in each game, as
+    # the EPA team input requires, so B's reply exists only in these datasets.
+    scrimmage = plays.assign(play_type="Rush", down=1, ppa=0.25)
+    reply = scrimmage.assign(
+        offense="B", defense="A", drive_number=2, offense_score=0, defense_score=3
+    )
+    v2, companion = epa_datasets(pd.concat([scrimmage, reply], ignore_index=True))
     bundle = json.loads(BRIDGE_FIXTURE.read_bytes())
     model = {
         "schema_version": "season_model_v1",
@@ -274,6 +288,8 @@ def fixture():
                 "schedule": schedule,
                 "finals": finals,
                 "byplay": plays,
+                "byplay_v2": v2,
+                "byplay_epa": companion,
                 "drives": drives,
                 "reconciliation": pd.DataFrame(
                     {"game_id": [1, 2], "blocking": [False, False]}
@@ -305,6 +321,14 @@ def test_real_replay_live_and_warm_retry(fixture, tmp_path):
     predictions = pd.read_parquet(manifest["output_refs"]["predictions"]["uri"])
     assert len(predictions) == 6
     assert set(predictions.timing_class) == {"replay", "live"}
+    payload = json.loads(_bytes(manifest)["payload"])
+    assert set(payload) == {
+        "prediction_runs",
+        *projection_common.PROJECTION_SETS["resume_v2"],
+    }
+    reader, model, revision = fixture
+    metrics = load_inputs(reader, model, revision, 1).epa_team_games
+    assert set(metrics.game_id) == {1, 2} and set(metrics.team) == {"A", "B"}
     assert manifest == run(fixture, tmp_path)
     assert status(tmp_path)["resumed"] is True
     assert (
@@ -322,9 +346,10 @@ def test_missing_required_game_blocks_advancement(fixture, tmp_path, name):
         run(fixture, tmp_path)
 
 
-def test_checksum_changed_on_warm_retry_is_rejected(fixture, tmp_path):
+@pytest.mark.parametrize("name", ["observations", "byplay_v2", "byplay_epa"])
+def test_checksum_changed_on_warm_retry_is_rejected(fixture, tmp_path, name):
     run(fixture, tmp_path)
-    fixture[0].objects["observations"] += b"changed"
+    fixture[0].objects[name] += b"changed"
     with pytest.raises(ValueError, match="checksum"):
         run(fixture, tmp_path)
 
