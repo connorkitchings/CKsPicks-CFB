@@ -2,6 +2,13 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-13: Approve the EPA fumble rule and prune both Neon branches to 3 releases
+
+- **Context:** The fumble [proposal](../plans/2026-12-09/cfbfastr-epa-adoption.md#fumble-coverage-policy) found that the provider's `Fumble` label is mostly not lost fumbles, and that a second Preview candidate would fail the storage gate as written (Production projected at about 726.6 MB against a 716.8 MB limit).
+- **Decision:** Approve the text type rule and the rest of the proposal, including meeting rollback check (a) at Increment 10 step 5. Keep the storage gates as written, and free space by a one-off prune to 3 releases per branch, an owner-approved exception to "season releases are retained". Preview keeps `0b05a41b` (active), `82cd9df4` and `49d16064`; Production keeps `82cd9df4` (active), `49d16064` (rollback target) and `98cfabfd`. Two releases and 2 history rows were deleted on each branch.
+- **Impact:** `pg_database_size`: Production 525.4 MB to 334.6 MB, Preview 549.6 MB to 355.9 MB. The active Production release is unchanged. Deleted rows are exported locally under the gitignored `artifacts/season/2026/prune-2026-12-13/`. The fumble rule is not yet implemented, and Production stays blocked until the Preview re-rehearsal passes.
+- **Source:** [contract](../plans/2026-12-09/cfbfastr-epa-adoption.md#fumble-coverage-policy), session log `session_logs/2026-12-13/04-neon-prune-and-fumble-approval.md`.
+
 ## 2026-12-13: Return the EPA fumble coverage rule to planning
 
 - **Context:** The cfbfastR EPA Preview rehearsal found 123 eligible 2026 plays labeled `Fumble` with no EPA. Their possessions are dropped whole: 0.96% incomplete against 0.52% in 2021, mostly drives that went badly.

@@ -23,12 +23,19 @@ from dotenv import load_dotenv
 
 from cks_picks_cfb.charts.team_epa import build_team_epa_snapshots, build_team_game_epa
 from cks_picks_cfb.data.lake import DatasetRef, read_dataset
+from cks_picks_cfb.data.play_identity import BYPLAY_V2
 from cks_picks_cfb.data.storage import get_storage
 from cks_picks_cfb.epa import EPModel, FGModel
-from cks_picks_cfb.epa.aggregate import PLAY_KEY
+from cks_picks_cfb.epa.aggregate import (
+    PLAY_KEY,
+    play_components,
+    possession_components,
+    possession_play_map,
+)
 from cks_picks_cfb.epa.candidate import THROUGH_WEEK, in_scope_game_ids
 from cks_picks_cfb.epa.fields import companion_from_scored, score_v2_plays
 from cks_picks_cfb.epa.team_input import build_epa_team_games
+from cks_picks_cfb.ratings.possession_measurements import build_possession_ledger
 from scripts.pipeline.build_epa_candidate import _input_ref, plays_ref
 
 SEASON = 2026
@@ -48,6 +55,7 @@ HISTORY = {
     2025: "dc723a9699bb",
 }
 MARKERS = {"Timeout", "End Period", "End of Half", "End of Game", "End of Regulation"}
+LOST_FUMBLE = ("Fumble Recovery (Opponent)", "Fumble Return Touchdown")
 #: First match wins: play text -> the provider play type the text describes.
 ACTIONS = (
     (r"kickoff", "Kickoff"),
@@ -219,6 +227,81 @@ def recovered(base_game_epa, game_epa) -> dict:
     }
 
 
+def signs(values: pd.Series) -> dict:
+    return {
+        "n": len(values),
+        "mean_epa": round(float(values.mean()), 3),
+        "negative_share": round(float((values < 0).mean()), 3),
+        "positive": int((values > 0).sum()),
+    }
+
+
+def play_keys(frame: pd.DataFrame) -> pd.MultiIndex:
+    return pd.MultiIndex.from_frame(frame[PLAY_KEY])
+
+
+def fumble_signs(v2, plays, games, game_stats, base, retyped) -> dict:
+    """EPA signs of fumble plays and of the possessions that hold them.
+
+    Lost fumbles are read from the current values. ``Fumble`` rows and the
+    possessions they restore are read from the ``retyped`` (text type) values.
+    """
+    ids = set(games.game_id.astype(int))
+    ledger, _ = build_possession_ledger(
+        byplay=v2[v2.game_id.isin(ids)],
+        population=pd.DataFrame({"season": SEASON, "game_id": sorted(ids)}),
+        play_identity=BYPLAY_V2,
+    )
+    play_map = possession_play_map(ledger)
+
+    def by_possession(companion):
+        mapped = play_components(companion[companion.game_id.isin(ids)], play_map)
+        return mapped, possession_components(mapped).set_index("possession_id")
+
+    base_plays, now = by_possession(base)
+    new_plays, new = by_possession(retyped)
+    lost = base.set_index(PLAY_KEY).loc[play_keys(v2[v2.play_type.isin(LOST_FUMBLE)])]
+    fumbles = plays[plays.play_type == "Fumble"]
+    mentions = fumbles.play_text.fillna("").str.contains("fumble", case=False)
+    rows = retyped.set_index(PLAY_KEY)
+
+    def fumble_rows(mask):
+        picked = rows.loc[play_keys(fumbles[mask])]
+        return picked[picked.epa_eligible].epa.dropna()
+
+    def holding(mapped, mask):
+        return set(mapped[play_keys(mapped).isin(play_keys(mask))].possession_id)
+
+    complete = now[now.status == "complete"]
+    lost_ids = holding(base_plays, v2[v2.play_type.isin(LOST_FUMBLE)])
+    # Restored possessions, on the team-games the serving tables hold.
+    provider = {
+        (int(g.game_id), getattr(g, side)): getattr(g, f"{side}_provider")
+        for g in games.itertuples(index=False)
+        for side in ("home_team", "away_team")
+    }
+    served = set(zip(game_stats.game_id.astype(int), game_stats.team))
+    restored = new[
+        (new.status == "complete")
+        & (now.status.reindex(new.index) != "complete")
+        & [(int(g), provider[g, o]) in served for g, o in zip(new.game_id, new.offense)]
+    ]
+    spoken = restored.index.isin(holding(new_plays, fumbles[mentions]))
+    return {
+        "lost_fumble_plays": signs(lost[lost.epa_eligible].epa.dropna()),
+        "fumble_rows_text_mentions_fumble": signs(fumble_rows(mentions)),
+        "fumble_rows_no_fumble_in_text": signs(fumble_rows(~mentions)),
+        "possessions_with_lost_fumble": signs(
+            complete[complete.index.isin(lost_ids)].epa_sum
+        ),
+        "possessions_without_lost_fumble": signs(
+            complete[~complete.index.isin(lost_ids)].epa_sum
+        ),
+        "restored_text_mentions_fumble": signs(restored[spoken].epa_sum),
+        "restored_no_fumble_in_text": signs(restored[~spoken].epa_sum),
+    }
+
+
 def disagreement(first, second, index, types) -> dict:
     """Eligible ``Fumble`` rows two rules value differently, by the type the text gives."""
     a = first.set_index(PLAY_KEY).loc[index]
@@ -328,6 +411,21 @@ def markdown(report: dict) -> str:
         lines.append(
             f"| {name} | {r['possessions']} | {r['mean_epa']} | "
             f"{r['mean_epa_already_retained']} |"
+        )
+    lines += [
+        "",
+        "## EPA signs",
+        "",
+        "Plays are single scrimmage EPA values; possessions are summed EPA. Fumble rows "
+        "and restored possessions use the text type rule.",
+        "",
+        "| Group | Count | Mean EPA | Share negative |",
+        "|---|---:|---:|---:|",
+    ]
+    for name, v in report["fumble_signs"].items():
+        lines.append(
+            f"| {name.replace('_', ' ')} | {v['n']} | {v['mean_epa']} | "
+            f"{v['negative_share']} |"
         )
     lines += [
         "",
@@ -459,6 +557,16 @@ def main(argv: list[str] | None = None) -> None:
             "mean_epa": round(float(valued.mean()), 3),
             "ineligible": int((~epa.epa_eligible).sum()),
         }
+
+    report["fumble_signs"] = fumble_signs(
+        v2, plays, games, game_stats, base, scored["text_type"][0]
+    )
+    split = sum(
+        report["fumble_signs"][k]["n"]
+        for k in ("restored_text_mentions_fumble", "restored_no_fumble_in_text")
+    )
+    if split != report["restored_possessions"]["text_type"]["possessions"]:
+        raise SystemExit("STOP: the restored-possession split does not add up")
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "report.json").write_text(

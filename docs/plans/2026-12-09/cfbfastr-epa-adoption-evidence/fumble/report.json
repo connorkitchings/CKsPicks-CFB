@@ -35,6 +35,50 @@
       "unvalued_eligible_plays": 39
     }
   },
+  "fumble_signs": {
+    "fumble_rows_no_fumble_in_text": {
+      "mean_epa": 0.343,
+      "n": 41,
+      "negative_share": 0.463,
+      "positive": 22
+    },
+    "fumble_rows_text_mentions_fumble": {
+      "mean_epa": -0.649,
+      "n": 81,
+      "negative_share": 0.753,
+      "positive": 20
+    },
+    "lost_fumble_plays": {
+      "mean_epa": -4.267,
+      "n": 593,
+      "negative_share": 0.968,
+      "positive": 19
+    },
+    "possessions_with_lost_fumble": {
+      "mean_epa": -3.573,
+      "n": 590,
+      "negative_share": 0.966,
+      "positive": 20
+    },
+    "possessions_without_lost_fumble": {
+      "mean_epa": 0.336,
+      "n": 16310,
+      "negative_share": 0.604,
+      "positive": 6451
+    },
+    "restored_no_fumble_in_text": {
+      "mean_epa": 0.847,
+      "n": 41,
+      "negative_share": 0.585,
+      "positive": 17
+    },
+    "restored_text_mentions_fumble": {
+      "mean_epa": -0.053,
+      "n": 79,
+      "negative_share": 0.633,
+      "positive": 29
+    }
+  },
   "history": {
     "2015": {
       "fumble_label": 0,

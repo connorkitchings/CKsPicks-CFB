@@ -253,11 +253,11 @@ Lab stage for 2021.
   2. Deploy the new reader to Preview while the PPA final-close release is still active. It must serve that release correctly, with PPA labels, verified by real Preview queries and browser checks.
   3. Stage the EPA candidate on Preview, pass the storage gates, then activate it, following the [Preview sequence](../../ops/weekly_runbook.md#preview-sequence-stage-check-storage-then-activate). Run the Increment 9 Preview verification and check EPA labels.
   4. Rollback evidence (amended; owner-approved 2026-12-10, because the tooling does not support a Preview rollback). All three are required:
-     - (a) the new reader serves the active PPA release before activation (step 2);
+     - (a) the new reader serves the active PPA release before the EPA release, met at step 5: confirm Production serves its active PPA release with the new reader (amended; owner-approved 2026-12-13);
      - (b) after activation, that same retained release is read by exact release ID and its PPA values and labels are checked;
      - (c) rollback is exercised on a disposable database.
 
-     (a) is the browser check of the deployed reader. (b) is `web/scripts/release-readback.ts`, which resolves, scopes and labels the retained release with the reader's own code but does not render pages, so it does not replace (a). Run it from `web/` with the Preview web reader role's URL; every query also runs in a read-only transaction. Take `pre.json` while the final-close release is still active (before step 3), `post.json` after activation, then compare:
+     (a) is the browser check of the deployed reader on Production. (b) is `web/scripts/release-readback.ts`, which resolves, scopes and labels the retained release with the reader's own code but does not render pages, so it does not replace (a). Run it from `web/` with the Preview web reader role's URL; every query also runs in a read-only transaction. Take `pre.json` while the final-close release is still active (before step 3), `post.json` after activation, then compare:
 
      ```bash
      DATABASE_URL=<preview reader url> node --experimental-strip-types scripts/release-readback.ts read \
@@ -412,7 +412,7 @@ Run 2026-12-13. **The listed Preview verification passed. One display gap was fo
 
 **Fumble coverage returned to planning (owner decision 2026-12-13).** Production (Increment 10 step 5) is blocked until a planning session decides the policy and any change is re-rehearsed on Preview.
 
-The planning analysis later that day found that the label is mostly not lost fumbles and that the dropped drives were about average, not bad; see [Fumble coverage policy](#fumble-coverage-policy).
+The planning analysis later that day found that the label is mostly not lost fumbles. Dropped drives with a real fumble were somewhat below average, and those dropped for a mislabeled row were well above it; see [Fumble coverage policy](#fumble-coverage-policy).
 
 Deviations:
 
@@ -424,7 +424,7 @@ Deviations:
 
 ## Fumble coverage policy
 
-**Proposed 2026-12-13; awaiting the owner's decision. Nothing is implemented, and Production stays blocked.** All numbers come from `scripts/analysis/epa_fumble_coverage.py` ([report](cfbfastr-epa-adoption-evidence/fumble/report.md), [full numbers](cfbfastr-epa-adoption-evidence/fumble/report.json)), which stops unless it first reproduces the pinned `byplay_epa` and the served snapshot values of the Preview candidate.
+**Approved by the owner 2026-12-13. Not yet implemented; Production stays blocked until the re-rehearsal below passes.** All numbers come from `scripts/analysis/epa_fumble_coverage.py` ([report](cfbfastr-epa-adoption-evidence/fumble/report.md), [full numbers](cfbfastr-epa-adoption-evidence/fumble/report.json)), which stops unless it first reproduces the pinned `byplay_epa` and the served snapshot values of the Preview candidate.
 
 ### What the rows are
 
@@ -456,13 +456,14 @@ The provider's `Fumble` type appears in 2025 (76 plays) and 2026, and in no seas
 
 Possessions already retained average 0.20 EPA. 2021 had 0.52% incomplete.
 
-- **The dropped drives were not mostly bad ones.** Restored drives average about the same as retained ones, although the `Fumble` plays themselves average −0.32 EPA. The drop moves individual teams, not the league level.
+- **The restored drives are two different groups** (text type rule). The 79 whose row mentions a fumble average −0.05 EPA, 63% of them negative. The 41 restored from rows with no fumble in the text average +0.85. Together they average +0.25, against +0.20 for drives already retained, so the drop moves individual teams more than the league level.
+- **Fumbles carry negative EPA when the ball is lost.** The 593 scored lost-fumble plays (`Fumble Recovery (Opponent)` and `Fumble Return Touchdown`) average −4.27 and 97% are negative; possessions holding one average −3.57. These rows are not part of the coverage gap. A kept fumble follows the result: the 81 scored `Fumble` rows that mention one average −0.65 (75% negative), and the positive ones are mostly gains. No sign is forced.
 - **Effect of any fix:** about two thirds of 138 teams change adjusted rank by at least one place; the largest moves are 9 to 13 places. Mean value changes are about 0.003 EPA/play and 0.018 EPA/possession. The largest single changes are 0.02 EPA/play and 0.11 EPA/possession.
 - **Next snap is wrong on 11 rows**, against the text rule: it scores 6 kickoffs and 4 non-plays as scrimmage plays, and values one run differently (gaps up to 4.9 EPA).
 - **Zero EPA** inflates the restored drives by removing a play that averaged −0.32.
 - **Success rate is the same under every rule.** It comes from `byplay_v2`, which no rule changes, and these rows are already left out of it.
 
-### Recommended rule (binding only if approved)
+### Approved rule
 
 Apply only to rows whose Silver `play_type` is `Fumble`, and only inside the EPA path. `byplay_v2`, the possession ledger, ratings, forecasts, PPA and the label itself are unchanged.
 
@@ -471,7 +472,10 @@ Apply only to rows whose Silver `play_type` is `Fumble`, and only inside the EPA
 3. A no-play row leaves the engine sequence, keeps its companion row, and gets `epa_missing_reason = not_a_play` and `epa_eligible = False`.
 4. Every `Fumble` row matches a text pattern or is a no-play row; the builder prints both counts.
 
-**Known limit:** retyped plays count in EPA/play, EPA/possession and early-down EPA, but not in pass or rush EPA, whose flags come from `byplay_v2`.
+**Known limits:**
+
+- Retyped plays count in EPA/play, EPA/possession and early-down EPA, but not in pass or rush EPA, whose flags come from `byplay_v2`.
+- A lost fumble can score positive when the provider orders it after a later drive, because the after-state is then read from the wrong play. One 2026 case is material: UTSA at Florida Atlantic (game `401862817`) scores +4.59. R orders plays the same way, and the other positive scrimmage lost fumbles are small and at the end of a half. Recorded, not patched.
 
 **Parity exception against R:** on raw provider types R leaves these rows unscored, so the engine now differs from R there. R given the same retyped input must match within 1e-5. Under the rule, only 2 other 2026 plays change, by at most 0.008 EPA. Seasons without the label (the 2021 lab stages and committed fixtures) must stay byte-identical.
 
@@ -489,6 +493,7 @@ A fixture for each case, using real 2025 or 2026 rows where one exists:
 - kickoff return fumbled (ineligible)
 - failed kick attempt, and bare stub row (no play)
 - lost fumble recovered by the opponent: the engine relabels the retyped play (synthetic; no clear 2026 case)
+- scrimmage lost fumble with the opponent taking over mid-half: EPA is negative
 
 Also: the companion keeps every key; `byplay_v2` is byte-identical; a season without the label is unchanged.
 
@@ -498,17 +503,16 @@ Also: the companion keeps every key; `byplay_v2` is byte-identical; a season wit
 2. Let `build_epa_candidate.py` write `revision_manifest_w16_epa_v2.json`. It now always writes `_epa_v1`, which is create-once and pinned by the active Preview release.
 3. Let `check_epa_parity.py` take the retained PPA release by ID. It now compares against the active release, which is the first EPA candidate.
 4. Run `make check`, build the candidate, run the R parity (Week 5 holds 14 `Fumble` rows), prepare, and run the parity check.
-5. Stage only, apply the storage gates (amended as below), then activate with the first EPA candidate as the expected previous release.
+5. Stage only, apply the storage gates, then activate with the first EPA candidate as the expected previous release. The gates are unchanged, with a new first baseline: both branches were pruned and compacted on 2026-12-13, so measure Preview again before the first staging, once Neon's `logical_size` (which lags) shows the prune. The 483.4 MB baseline from the first rehearsal no longer applies.
 6. Rerun the Increment 9 Preview verification.
 7. Read the retained PPA release into a new `post` file and compare it with the existing `pre.json`, with `--successor` set to the new candidate.
 
-### Also for the owner
+### Owner decisions (2026-12-13)
 
-Neither depends on which rule is chosen, except that the first applies only if a second candidate is staged.
-
-- **Storage gate.** As written, the staging delta counts from the first baseline (483.4 MB), so it would include both candidates. Preview would reach about 661.6 MB, under the 716.8 MB limit, but Production would project to about 726.6 MB and fail, although it receives only one candidate. Proposed amendment: for this candidate, take a new baseline just before its first staging and apply the same two limits.
-- **Rollback evidence (a)** asks for the deployed new reader serving the *active* PPA release on Preview. The PPA release is superseded there and Preview cannot be rolled back with the current tooling, so a Vercel Preview deploy cannot meet it as written. Proposed amendment: meet (a) at Increment 10 step 5, by confirming that Production serves its active PPA release with the new reader before the EPA release.
-- **Out of scope here:** 38 down-0 rows under other types, mostly kickoff and punt-return fumble recoveries, are also flagged eligible and drop their possessions. They are most of the remaining 0.22%.
+- **Rule:** the text type rule and the rest of this section, approved.
+- **Storage:** the proposed gate amendment was not accepted. Instead both Neon branches were pruned to 3 releases and compacted the same day: Production 525.4 MB to 334.6 MB and Preview 549.6 MB to 355.9 MB (`pg_database_size`; `session_logs/2026-12-13/04-neon-prune-and-fumble-approval.md`). The gates stay as written.
+- **Rollback evidence (a):** moved to Increment 10 step 5, as proposed. The PPA release is superseded on Preview and Preview cannot be rolled back with the current tooling.
+- **Out of scope:** 38 down-0 rows under other types, mostly kickoff and punt-return fumble recoveries, are also flagged eligible and drop their possessions. They are most of the remaining 0.22%.
 
 ## Validation
 
