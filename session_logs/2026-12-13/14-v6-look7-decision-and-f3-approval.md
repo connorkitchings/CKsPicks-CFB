@@ -7,7 +7,7 @@
 - **Plan Contracts:** [`expected-score-selection.md`](../../docs/plans/2026-12-13/expected-score-selection.md), [`possession-team-score-preflight.md`](../../docs/plans/2026-12-13/possession-team-score-preflight.md)
 - **Approval / Status:** owner, 2026-12-13.
 - **Blockers:** None.
-- **Next:** implement the F3 preflight in a fresh Terra session. The 2026 holdout export stays Draft; Increment 6 waits for the finalist freeze. `dev` is not pushed.
+- **Next:** implement the F3 preflight in a fresh Terra session. The 2026 holdout export stays Draft; Increment 6 waits for the finalist freeze. The owner asked for `dev` to be pushed at session end.
 
 **tags:** ["v6", "research", "planning"]
 
@@ -24,6 +24,12 @@
 
 - [x] `git diff --check`
 - [x] `uv run mkdocs build --strict`
+- [x] `make check` on the tree being pushed; no weekly run active or queued before the push
+
+## Close-out
+
+- The push covers local `dev` since the last one: the V6 Increment 4 and 5 contracts, runners, tests and declarations, the F3 draft, the holdout Task 4 amendment draft and these records.
+- Week state and selected runs are unchanged, so `docs/status.md` is untouched.
 
 ## Handoff Notes
 
