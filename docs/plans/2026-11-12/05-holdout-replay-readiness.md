@@ -1,6 +1,6 @@
 # 2026 holdout replay readiness
 
-- **Status:** In Progress (Phase 1 Tasks 1 and 3 implemented 2026-11-18; Task 2 and Task 4 pending). Approved (Phase 1: Tasks 1 and 3 approved 2026-11-18 for read-only in-season execution; Task 2 live-controller per-manifest exception pinning deferred to post-2026-12-13 alongside [Stage 1a](../2026-10-28/01-data-architecture-operational-safeguards.md); Task 4 export runs after the 2026-12-13 final close)
+- **Status:** In Progress (Phase 1 Tasks 1 and 3 implemented 2026-11-18; Task 2 and Task 4 pending). Approved (Phase 1: Tasks 1 and 3 approved 2026-11-18 for read-only in-season execution; Task 2 live-controller per-manifest exception pinning deferred to post-2026-12-13 alongside [Stage 1a](../2026-10-28/01-data-architecture-operational-safeguards.md); Task 4 export runs after the 2026-12-13 final close). **[Task 4 amendment of 2026-12-13](#task-4-amendment-full-2026-export-draft-2026-12-13): Draft, needs its own approval; Task 4 does not start before it.**
 - **Created:** 2026-11-12
 - **Amended:** 2026-11-18 (split in-season read-only Tasks 1 & 3 from post-season live-controller Task 2 to isolate `weekly_automation.py` and `refresh_score_exceptions.py` during Weeks 13–15; see [repository review](../2026-11-18/repo-review-and-offseason-engineering.md))
 - **Planner:** Sol
@@ -65,3 +65,69 @@ Related: [near-kickoff line capture](01-near-kickoff-line-capture.md) (the captu
 - **Quotes:** replace the 610 late quote rows with the latest earlier quotes that meet each game's cutoff and have proven identity and timestamps. Slightly stale lines are acceptable to the owner ("it worked already so getting slightly out of date lines isn't terrible"). Where no such quote can be recovered, Week 7 market coverage for that game stays missing; no late quote is relabelled or backdated.
 - **Provenance:** the original `w7_v1` manifest and its hashes are retained as replay provenance. Whether the exporter's `captured_at` guard needs a new manifest is an implementation question for Task 4, with a real-manifest regression test and two identical export runs, per the paragraph above.
 - **Market use:** unchanged. Quotes feed only post-freeze (L2) monitoring, never selection.
+
+## Task 4 amendment: full 2026 export (Draft, 2026-12-13)
+
+**Approval:** pending, separate from the [Increment 4 ridge contract](../2026-12-13/success-rate-ridge-comparison.md), which this work does not gate. This amendment replaces the text of ordered change 4 and adds to acceptance items 3 and 4. Task 2 stays out of scope.
+
+- **Reason:** the final close has passed, and the export as written does not say which pins cover Weeks 0–6, does not verify football-input timing, and would pick up manifests that do not belong to the record.
+- **Previous approach:** run the Task 3 tool against the final close and record its manifest SHA-256.
+- **Revised approach:** below.
+- **Impact:** the exporter and its tests change. No release, model, record or Production state changes.
+
+### Scope of the 2026 exclusion
+
+The roadmap and research contracts exclude 2026 from candidate fitting, scoring and the F3 preflight. The exporter necessarily reads 2026. It reads it only to freeze and hash it, and computes no forecast, metric or comparison.
+
+### Acceptance: Week 0–15 coverage table
+
+One row per forecast week:
+
+| Week | Source revision manifest | Cutoff | Football inputs and hashes | Outcomes | Quote coverage (games lined / total) |
+| --- | --- | --- | --- | --- | --- |
+
+The manifest chain starts at `w7_v1`, but Weeks 0–6 must be represented. Task 4 documents which pinned source covers them (the earliest manifest's completed-week cutoffs and inputs), or lists the gap explicitly.
+
+### Manifests
+
+- The V5 record lineage runs through the final-close `revision_manifest_w16_v1.json`.
+- First extend the Task 1 pin-recovery table to the newer manifests. The table already covers `w7_v1` to `w12_v2`; add `w13_v1`, `w13_v2`, `w14_v1`, `w15_v1` and `w16_v1`.
+- `w16_epa_v1` and `w16_epa_v2` are listed as excluded, with the reason: descriptive EPA only, with identical predictions, ratings and grades. The exporter's current `revision_manifest_w*_v*.json` pattern matches both, so the exclusion must be explicit and tested.
+
+### Week 7
+
+The [owner decision of 2026-11-24](#week-7-resolution-owner-decision-2026-11-24) is unchanged.
+
+- Replace the 610 late quotes with the latest earlier quotes that have proven identity and timestamps and meet each game's cutoff. Otherwise coverage stays missing. Where no eligible quote exists, missing market coverage does not block either completion state below.
+- Keep `w7_v1` as provenance.
+- Add a real-manifest regression test.
+
+### Football-input timing, every week
+
+The current check (`check_cutoff`, `scripts/research/export_2026_holdout.py:37`) compares the manifest's capture time with its newest declared cutoff, and compares quote capture stamps with the manifest capture time only when a reader is supplied. The command line supplies none. Neither check shows that a football input existed at its week's cutoff.
+
+Task 4 checks each football input's capture or availability time against its week's cutoff. Unverifiable inputs are listed, not passed. Where a later manifest is the only pin for an earlier week, the table shows that week's rows as unverified unless a capture record proves otherwise.
+
+### Storage
+
+- Local: `~/cfb_ratings_lab_v6/output/holdout-2026/`.
+- Record the reproducible export-manifest SHA-256 (two runs, identical bytes) in this contract and in the [offseason backlog](../../planning/offseason-2027-backlog.md).
+- Durable lab storage (`CFB_R2_LAB_*`) stays open on the [roadmap](../../planning/v6-roadmap.md).
+
+### Two completion states
+
+| State | Requires | What it establishes |
+| --- | --- | --- |
+| **Inventory complete, reproducible** | The Week 0–15 table is filled and two runs produce identical hashes | Reproducibility only |
+| **Confirmation-eligible** | Every week's football inputs carry timing proof that they were available at the forecast cutoff | The export can support the one-time holdout score |
+
+If the inventory is complete but timing proof is missing, record **"inventory complete, confirmation blocked"** and name the affected weeks and inputs.
+
+Near-kickoff captures are listed separately as analysis only.
+
+### Files, validation and stop gates
+
+- **Write set:** `scripts/research/export_2026_holdout.py`, `tests/test_export_2026_holdout.py`, this contract, the backlog and the session log.
+- **Validation:** tests for the manifest exclusion, the Week 7 real-manifest case, per-input timing (pass, fail and unverifiable) and identical bytes across two runs; `make check`; `git diff --check`; `uv run mkdocs build --strict`.
+- **Access:** read-only Preview lake and repository history.
+- **Stop gates:** a manifest pin that does not resolve (report which); any step that needs a provider call (ask first).
