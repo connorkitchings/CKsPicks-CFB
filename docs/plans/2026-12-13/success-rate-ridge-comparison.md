@@ -1,6 +1,6 @@
 # V6 Increment 4: success rate on the scores-only ridge
 
-- **Status:** In Progress
+- **Status:** Implemented
 - **Created:** 2026-12-13
 - **Planner:** Sol
 - **Approval source:** The owner approved this exact path on 2026-12-13, including δ = 0.05 team-score points. The approval covers the ridge experiment only. The owner accepts that the result will likely be labelled exploratory and that the one look may end inconclusive, and directed that the implementation session score in the same session if every preflight check passes. Record: `session_logs/2026-12-13/10-v6-ridge-approval.md`.
@@ -208,4 +208,64 @@ Also checked, inputs only: season-to-date success rates on 2022–2025 (season m
 
 ## Results
 
-Not scored.
+**Decision: advance** (2026-12-13), labelled **exploratory**. The success-rate correction goes to Increment 5 selection as a cheap F2 candidate. It is not adopted.
+
+One registered look: family `v6_success_rate_ridge`, **ledger look 6**, declaration commit `ff40b1ab`, run `success-rate-ridge-ff40b1ab17d0`. The report-only command reproduced all four output hashes and added no look.
+
+| Saved output | SHA-256 |
+| --- | --- |
+| `team_rows.parquet` (R0, R1, control and V5) | `a2d1cdeb…` |
+| `betas.parquet` | `a4f7a09f…` |
+| `metrics.json` | `554e12a2…` |
+| `scoring.json` | `3df007e5…` |
+
+### Primary result
+
+2,998 FBS-vs-FBS games, 5,996 team rows. Positive gain favors R1.
+
+| Arm | Team-score MAE | Gain over R0 | Block 95% | Rule |
+| --- | --- | --- | --- | --- |
+| R0 | 9.4575 | | | |
+| R1 | 9.4007 | **+0.0568** | +0.016 to +0.097 | advance |
+| Control | 9.4603 | −0.0027 | −0.006 to +0.001 | close |
+
+- **The margin over the threshold is small.** The gain is 0.007 above δ = 0.05, and the interval reaches down to +0.016, well below δ.
+- Game-level (+0.016 to +0.098) and team-clustered (+0.012 to +0.102) intervals agree on sign.
+- Realized block SE 0.0202, against the planning proxy 0.063. The exploratory designation was fixed before scoring and stands.
+- The control does not meet the advance rule, so interpretation does not pause.
+
+### Where the gain appears
+
+| Season | Gain | β (points per SD of z) |
+| --- | --- | --- |
+| 2022 | +0.120 | 1.71 |
+| 2023 | +0.074 | 1.70 |
+| 2024 | −0.001 | 1.69 |
+| 2025 | +0.036 | 1.51 |
+
+The pooled result rests mostly on 2022 and 2023. **2024 and 2025 are each below δ.** These season slices carry no intervals.
+
+| Prior eligible games | 0–1 | 2–3 | 4–5 | exactly 4 | 6–7 | 8+ |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gain | +0.051 | +0.093 | +0.039 | +0.016 | +0.019 | +0.073 |
+
+**The predicted pattern did not appear.** Gains were expected to be largest around 2–5 games and to fade by 8+. The 2–3 band is largest, but 8+ is second and the exactly-four slice is small. These are diagnostics and do not change the decision.
+
+### Other diagnostics
+
+| Target (FBS-vs-FBS) | R1 compared with | Gain | Block 95% |
+| --- | --- | --- | --- |
+| Team score | V5 (R0 alone: +0.128) | +0.185 | +0.042 to +0.316 |
+| Margin | R0 | +0.226 | +0.147 to +0.310 |
+| Margin | V5 | +0.051 | −0.188 to +0.276 |
+| Margin | P3 | −0.356 | −0.677 to −0.090 |
+| Total | R0 | −0.088 | −0.189 to +0.012 |
+| Total | V5 | +0.563 | +0.342 to +0.779 |
+
+- **Totals got slightly worse while team scores and margins improved.** R1 lowers the summed absolute team error by 0.114 per game, but it also lowers the cancellation between opposite-signed errors by 0.202, so total error rises by 0.088. The share of games with opposite-signed errors falls from 51.6% to 50.0%.
+- **Signed bias by role** barely moves: R0 home +0.48 and away −0.66; R1 +0.53 and −0.66; V5 +1.49 and +0.28.
+- **FBS-vs-FCS** (485 games): FBS-team rows gain +0.116; FCS rows are unchanged by design.
+
+### What this settles
+
+The correction cleared the declared rule on 2022–2025, seasons already examined by four earlier experiments. It is not independent confirmation, and it says nothing about success rate inside an F1/F2 solver or an F3 possession forecast. **Next:** carry R1 into Increment 5 selection under its own contract, where the fading season pattern and the small margin over δ should be weighed.
