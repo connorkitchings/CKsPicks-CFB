@@ -192,7 +192,19 @@ Terra owns it, following the [checkpoint template](../../planning/v6-checkpoints
 
 ## Preflight results
 
-Not run.
+Run 2026-12-13 from a clean tree at `4a61a290`, before any candidate forecast. All receipts passed. A second preflight run produced the identical stage SHA-256.
+
+| Receipt | Result |
+| --- | --- |
+| 1. Silver `byplay` mirror, 2022–2025 | Four partitions match their content SHAs. Stage `success-rate-ridge-silver-mirror-13dabb0193ec9da0` (`94cf6730…`) |
+| 2. Weekly-assembly parity, 2015–2019 and 2021 | Exact on 3,080 checkpoint rows: keys, counts, values and causes. 0 missing rows |
+| 3. R0 replay | Maximum absolute difference 0.0 on 2,542 early and 3,483 headline games. V5 and P3 hashes verified |
+| 4. Coverage | The only causes are `no_eligible_game` and `fcs_team`; no `zero_denominator`. On 2022–2025 FBS-vs-FBS, 554 of 5,996 team rows are `no_eligible_game`, all in the 0–1 prior-game band |
+| 5. Hashes and power | Proxy SE 0.062883 (n = 2,998), MDE 0.176172. δ = 0.05 is below the MDE, so the result is **exploratory** |
+
+Preflight stage: `success-rate-ridge-preflight-4a61a29011b3` (`deae72d2…`). Declaration: `conf/research/offseason_2027/success_rate_ridge.json`, which pins the four modules, every input, δ, the seeds and that stage.
+
+Also checked, inputs only: season-to-date success rates on 2022–2025 (season means 0.415–0.424) are in line with 2015–2021 (0.412–0.425).
 
 ## Results
 

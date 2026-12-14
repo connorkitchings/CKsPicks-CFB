@@ -1,0 +1,57 @@
+{
+  "delta": 0.05,
+  "inputs": {
+    "output/operational-v5-historical-2026-11-14/postseason_game_ids.json": "99f1c2a70f9d0a79013bc08e8dcff891455b23bedc9d668d8be26620cdcb41b8",
+    "output/ratings-lab/v1/runs/28b3be0320d512ca/classification.json": "499369b80e679f5eb3877d9f425950e8570a40b0de8b4fab6078d9654ed558b2",
+    "output/ratings-lab/v1/runs/repeatable-signals-3f8e8fcfe615/scoring.json": "1840a8886fc6e14fb3b1f9c13a8d460a98b1b436a5091650427e25767f86a66e",
+    "output/ratings-lab/v1/runs/repeatable-signals-silver-mirror-94018b597e0f7bd2/silver-mirror.json": "b4713213f281d917249aaf8aae2241635d1ebed664ae18cf18bd3bab3ff134b1",
+    "output/ratings-lab/v1/runs/simple-benchmarks-early-ee58a69bd768/predictions.parquet": "549723d1834b945f9a5a945001e9db2922e5623b7199f03cf551b5c3b846f6da",
+    "output/ratings-lab/v1/runs/simple-benchmarks-headline-7db2931302ce/metrics.json": "a27b2585a59cf3cfe1836c24e0d6b109097214dccd9c9df8d67f260f358a1e53",
+    "output/ratings-lab/v1/runs/simple-benchmarks-headline-7db2931302ce/predictions.parquet": "82313a933e31cf3f6d08fcaccba32ac017b632436dbc54b2a606dee6a98686ea",
+    "output/ratings-lab/v1/runs/simple-benchmarks-neutral-site-773ee2b62d74694a/neutral-site.json": "0c926e5f6989e76f8b47c7c7b175712e8c0c9c80d4b4e67d1fb6385952d1ea01",
+    "output/ratings-lab/v1/runs/success-rate-ridge-silver-mirror-13dabb0193ec9da0/silver-mirror.json": "94cf6730d484e39daf28d30199e87751241f8ce7cac30a154859e281cb9b9e0e",
+    "output/ratings-lab/v1/v6-foundation/classification/28b3be0320d512ca/game_population.parquet": "6ec3c3ec53611f45e04fa822785297dc48f3ca656f6508800a8a401c2addeba8",
+    "output/ratings-lab/v1/v6-foundation/classification/28b3be0320d512ca/quarantine.json": "855f7295d334368b2b568b66de36b71ac100be8e03667243c39ecb7bdc691ec1",
+    "output/regular-season-benchmark-2026-11-15/early_predictions_operational_v5.parquet": "d4f5946403f2f12a752abbd246d34f481d4a97c8654ef32b7f03df1d3e918570",
+    "output/regular-season-benchmark-2026-11-15/predictions_operational_v5.parquet": "5651b023a440838b0901863f7629a8ffc913945f9b1768ecb23ce12e82370da2",
+    "source/cfbd-2026-11-15/teams_2015.json": "947359f00946ae40ebbacd75ce91e94eb676455bf0f596f4e398f665199990bf",
+    "source/cfbd-2026-11-15/teams_2016.json": "3650be057492a4e1e6721acb410e4a4639964f68327eebdf19e4c72c846de9d1",
+    "source/cfbd-2026-11-15/teams_2017.json": "803696fa0c78ecaaa1abced7f20e56af3f4a6a70104f6e274f2ba557f1fb42cf",
+    "source/cfbd-2026-11-15/teams_2018.json": "23f7c74f369d1e63fdb43dbe7b2f14e71b4438524f67bd0f43aeb8f03ba064a7",
+    "source/cfbd-2026-11-15/teams_2019.json": "719b72a5af0202b2ac93015c790a4f2e5b246cf52e6f89af963845ada55a160d",
+    "source/cfbd-2026-11-15/teams_2021.json": "c7a9c031fa99cbb296232c577b6dbfe21ae80a2c363ea97609528e59e320f720",
+    "source/cfbd-2026-11-15/teams_2022.json": "2272d7f19c38bf307478dda134e4621244e4a27ba382c22fc4dedcc379bd7439",
+    "source/cfbd-2026-11-15/teams_2023.json": "7c5f1debf95de5fe7468c1aa0221bbe20b617ec83277bb66fd0a310884863571",
+    "source/cfbd-2026-11-15/teams_2024.json": "889c37ab96b71c99240e113fbeff9c7b01436591059a2abcadf6d464b14598b0",
+    "source/cfbd-2026-11-15/teams_2025.json": "78d129eb285cc28a449dd6ea0bed158198998960b7186e78436ad3c2573114ba",
+    "source/model-head-start-evidence/p3/predictions.parquet": "4a60ff043e23e1e8acd52c949216c41477898751ef95899bf7e254c3c9ca0e25",
+    "source/rebuild/6a/6a-rebuild-w5-20261007-r2/forecast/feature_frame.parquet": "7cdfcfeb4e3748124ff13d722f70f072f1968020b34f59aea83134958c6beffd",
+    "source/rebuild/6a/6a-rebuild-w5-20261007-r2/root-manifest.json": "7865d35336b039f8983ee235c6855d2795a9b35233a779a7a67a959aee89d9b0",
+    "source/rebuild/6a/6a-rebuild-w5-20261007-r2/silver/summary.json": "06aa324f7092b6b3660947dc234d15d20f3436c7103a198877c24da5ea1cef75",
+    "source/silver-mirror/byplay/134e5212a986b333eb5e403957a36b562c2c77cd93fe0c3cedfdda044f62e52e.parquet": "134e5212a986b333eb5e403957a36b562c2c77cd93fe0c3cedfdda044f62e52e",
+    "source/silver-mirror/byplay/258e0df3656ac9820395c93f4fb97e5c1cfe8366a44574a93ca94d8f19c7e898.parquet": "258e0df3656ac9820395c93f4fb97e5c1cfe8366a44574a93ca94d8f19c7e898",
+    "source/silver-mirror/byplay/26e730c99a61913bd475a38fad0a71130bad1345e2a78b329ebdb53d55060847.parquet": "26e730c99a61913bd475a38fad0a71130bad1345e2a78b329ebdb53d55060847",
+    "source/silver-mirror/byplay/7f1bd9a702f327a5905875ff6e03d4288ef8801ce3979ad03ccffcb0dccac4aa.parquet": "7f1bd9a702f327a5905875ff6e03d4288ef8801ce3979ad03ccffcb0dccac4aa",
+    "source/silver-mirror/byplay/8a8160147c976996117778341e700f25721a2c03796273fba3db92608db99dbe.parquet": "8a8160147c976996117778341e700f25721a2c03796273fba3db92608db99dbe",
+    "source/silver-mirror/byplay/95268638b0d96b06f865676adabafa0b94943ff32256356af2758971ae365cc2.parquet": "95268638b0d96b06f865676adabafa0b94943ff32256356af2758971ae365cc2",
+    "source/silver-mirror/byplay/b6c960be7ef5b45f0b51953ec70983a846962f6e08455445526f2bb74006a3ec.parquet": "b6c960be7ef5b45f0b51953ec70983a846962f6e08455445526f2bb74006a3ec",
+    "source/silver-mirror/byplay/bd4e64674ed77c6409e849efad65f57f8f7cdd7ae65f031ff2fd1b45859fa10e.parquet": "bd4e64674ed77c6409e849efad65f57f8f7cdd7ae65f031ff2fd1b45859fa10e",
+    "source/silver-mirror/byplay/cccad13b90921f2fac5a3edad19d8d9efde9ab20fca726e00d33ec4285d8dba5.parquet": "cccad13b90921f2fac5a3edad19d8d9efde9ab20fca726e00d33ec4285d8dba5",
+    "source/silver-mirror/byplay/cde4aabab16cadb735568bf0e3882ca7afb233c0c955210fc44dcc1fb5aefb56.parquet": "cde4aabab16cadb735568bf0e3882ca7afb233c0c955210fc44dcc1fb5aefb56"
+  },
+  "modules": {
+    "scripts/research/repeatable_signals.py": "6cccd7bfdbf174bb7d22d5d974cf73fb1a74278cb183473b41b46c19eb9ce3cf",
+    "scripts/research/simple_benchmark_models.py": "4d04813b737f625fa626b3da7751ee21aa088c5b7762d74002ca232ac45e57d5",
+    "scripts/research/simple_benchmarks.py": "f61b4c50862d9fc47c31d2954ce868f4c087084fb01a3ee29c0545740cb005b5",
+    "scripts/research/success_rate_ridge.py": "4f7f7a90b27a61e2708910cf4df451c71d83836c27247749ac0f1810edeaf287"
+  },
+  "preflight_stage": {
+    "key": "ratings-lab/v1/runs/success-rate-ridge-preflight-4a61a29011b3/preflight.json",
+    "sha256": "deae72d2c3eba12ad815a47dd0f430db71df69c9c820351b3b2513f70c388e92"
+  },
+  "seeds": {
+    "bootstrap": 20260928,
+    "control": 20261213,
+    "replicates": 2000
+  }
+}
