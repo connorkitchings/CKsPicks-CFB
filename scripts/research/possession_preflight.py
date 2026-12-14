@@ -13,6 +13,7 @@ only for score reconciliation (coverage) and as line-score evidence (overtime).
 from __future__ import annotations
 
 import argparse
+import ast
 import io
 import json
 import os
@@ -319,6 +320,24 @@ def regulation_recoverable(fact: Mapping) -> str:
     return UNKNOWN  # extra periods without a tied regulation score
 
 
+def normalize_plays(frame: pd.DataFrame) -> pd.DataFrame:
+    """Unwrap captures that hold each play as a `provider_record` literal."""
+    if "provider_record" not in frame.columns:
+        return frame
+    names = {
+        "gameId": "game_id",
+        "period": "period",
+        "playType": "play_type",
+        "offenseScore": "offense_score",
+        "defenseScore": "defense_score",
+    }
+    records = map(ast.literal_eval, frame.provider_record)
+    return pd.DataFrame(
+        [{new: record[old] for old, new in names.items()} for record in records],
+        columns=list(names.values()),
+    )
+
+
 def play_summary(captures: Sequence[pd.DataFrame]) -> dict:
     """Best view across one source's captures of a single game."""
     plays = max_period = ot_rows = ot_plays = 0
@@ -544,8 +563,9 @@ def overtime_receipt(root: Path, storage: ResearchStorage) -> tuple[list, dict]:
     def read(path: str, digest: str, wanted: list[int]) -> pd.DataFrame:
         source = _verified_file(root, benchmarks._pin(path, digest))
         inputs[path] = digest
-        present = [c for c in columns if c in pq.read_schema(source).names]
-        frame = pq.read_table(source, columns=present).to_pandas()
+        names = pq.read_schema(source).names
+        present = [c for c in [*columns, "provider_record"] if c in names]
+        frame = normalize_plays(pq.read_table(source, columns=present).to_pandas())
         if "game_id" not in frame:  # per-game legacy export
             return frame.assign(game_id=wanted[0])
         return frame.loc[pd.to_numeric(frame.game_id).isin(wanted)]

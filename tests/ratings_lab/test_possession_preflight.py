@@ -195,6 +195,18 @@ def test_record_keeps_final_score_label_when_overtime_plays_are_missing():
     }
 
 
+def test_provider_record_captures_are_unwrapped():
+    record = {
+        "gameId": 9,
+        "period": 5,
+        "playType": "Rush",
+        "offenseScore": 7,
+        "defenseScore": 3,
+    }
+    frame = preflight.normalize_plays(pd.DataFrame({"provider_record": [repr(record)]}))
+    assert preflight.play_summary([frame])["overtime_plays"] == 1
+
+
 def test_values_parity_detects_a_changed_cause():
     values = _values(_games())
     preflight.check_values_parity(values, values.copy())
