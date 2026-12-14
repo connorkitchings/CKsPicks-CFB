@@ -17,7 +17,7 @@ import ast
 import io
 import json
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
@@ -26,6 +26,8 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from cks_picks_cfb.epa.state import PERIOD_MARKERS
+from cks_picks_cfb.ratings.observations import _NON_COUNT_PLAY_TYPES
 from cks_picks_cfb.ratings_lab import game_facts, ledger
 from cks_picks_cfb.ratings_lab.artifacts import (
     LocalLabStore,
@@ -58,7 +60,10 @@ BANDS = {
 POOLED_FLOOR = signals.COVERAGE_POOLED
 BAND_FLOOR = signals.COVERAGE_CHECKPOINT
 NO_GAME = "no_eligible_game"
-ADMIN_PLAY_TYPES = frozenset({"End Period", "End of Half", "End of Game", "Timeout"})
+# Rows that are not evidence of a play: period markers and the possession
+# non-count types. Penalties stay: they show the period was captured.
+NON_PLAY_TYPES = frozenset({*PERIOD_MARKERS, *_NON_COUNT_PLAY_TYPES})
+LEGACY_PROVIDER = "legacy_cfbd_export"
 YES, NO, UNKNOWN = "yes", "no", "undetermined"
 
 OVERTIME_STAGE = {
@@ -82,6 +87,8 @@ MODULES = (
     "scripts/research/repeatable_signals.py",
     "scripts/research/success_rate_ridge.py",
     "scripts/research/simple_benchmarks.py",
+    "src/cks_picks_cfb/epa/state.py",
+    "src/cks_picks_cfb/ratings/observations.py",
 )
 
 CONSUMER_MAP = {
@@ -248,9 +255,13 @@ def support(table: dict) -> dict:
     return out
 
 
-def denominators(values: pd.DataFrame) -> dict:
+def denominators(values: pd.DataFrame, games: pd.DataFrame) -> dict:
     """Possession denominators per season, FBS offense team-games. Inputs only."""
-    offense = values.loc[values.unit.eq("offense")]
+    keys = ["season", "game_id", "team", "unit"]
+    offense = values.merge(
+        forecast_rows(games)[keys], on=keys, how="inner", validate="one_to_one"
+    )
+    offense = offense.loc[offense.unit.eq("offense")]
     out = {}
     for (season, population), part in offense.groupby(["season", "population"]):
         out[f"{season}:{population}"] = {
@@ -338,6 +349,37 @@ def normalize_plays(frame: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def capture_game_ids(observation: Mapping) -> set[int]:
+    """Games a raw plays observation covers; refuses one that names none."""
+    request = observation.get("request") or {}
+    ids = set((request.get("parameters") or {}).get("expected_game_ids") or [])
+    partition = (request.get("source_partitions") or {}).get("game_id")
+    if partition is not None:
+        ids.add(partition)
+    if not ids:
+        raise ValueError(
+            "Raw plays capture without a game ID: "
+            f"{observation.get('uri')} ({observation.get('capture_id')})"
+        )
+    return {int(i) for i in ids}
+
+
+def select_game_rows(
+    frame: pd.DataFrame, wanted: Sequence[int], identity: int | None = None
+) -> pd.DataFrame:
+    """Rows of the wanted games. `identity` is the game of a per-game export."""
+    if "game_id" not in frame.columns:
+        if identity is None:
+            raise ValueError("Play rows carry no game ID and no per-game identity")
+        return frame.assign(game_id=identity)
+    ids = pd.to_numeric(frame.game_id, errors="coerce")
+    if ids.isna().any():
+        raise ValueError("Play rows with a missing or unreadable game ID")
+    if identity is not None and len(frame) and not ids.eq(identity).any():
+        raise ValueError(f"Per-game export for {identity} holds other games")
+    return frame.assign(game_id=ids.astype("int64")).loc[ids.isin(wanted)]
+
+
 def play_summary(captures: Sequence[pd.DataFrame]) -> dict:
     """Best view across one source's captures of a single game."""
     plays = max_period = ot_rows = ot_plays = 0
@@ -347,7 +389,7 @@ def play_summary(captures: Sequence[pd.DataFrame]) -> dict:
             continue
         period = pd.to_numeric(frame.period, errors="coerce")
         later = period.gt(4)
-        real = later & ~frame.play_type.isin(ADMIN_PLAY_TYPES)
+        real = later & ~frame.play_type.isin(NON_PLAY_TYPES)
         plays = max(plays, len(frame))
         max_period = max(max_period, int(period.max()))
         ot_rows = max(ot_rows, int(later.sum()))
@@ -369,7 +411,7 @@ def play_summary(captures: Sequence[pd.DataFrame]) -> dict:
 
 
 def overtime_plays_available(sources: Mapping[str, dict]) -> str:
-    """Yes if any source holds a non-administrative play after period 4."""
+    """Yes if any source holds a play (not a non-play row) after period 4."""
     if any(s["overtime_plays"] for s in sources.values()):
         return YES
     return NO if all(s["plays"] for s in sources.values()) else UNKNOWN
@@ -437,13 +479,28 @@ def overtime_stage(storage: ResearchStorage) -> tuple[pd.DataFrame, dict]:
     return ridge.require_seasons(held), payload["metadata"]
 
 
-def _write_once(root: Path, relative: str, payload: bytes) -> None:
+def mirror_object(
+    root: Path, relative: str, digest: str, fetch: Callable[[], bytes]
+) -> None:
+    """Create-once local copy. An existing file is verified and never refetched."""
     destination = root / relative
     if not destination.exists():
+        payload = fetch()
+        if sha256(payload) != digest:
+            raise ValueError(f"Object SHA mismatch for {relative}")
         destination.parent.mkdir(parents=True, exist_ok=True)
         with destination.open("xb") as stream:
             stream.write(payload)
-    _verified_file(root, benchmarks._pin(relative, sha256(payload)))
+    _verified_file(root, benchmarks._pin(relative, digest))
+
+
+def byplay_refs(root: Path) -> dict:
+    """Pinned byplay partition per season: Increment 3 through 2021, then 4."""
+    screen = signals.silver_refs(root)
+    return {
+        **{season: by["byplay"] for season, by in screen.items()},
+        **ridge.silver_byplay_refs(root),
+    }
 
 
 def mirror(root: Path) -> dict:
@@ -470,13 +527,10 @@ def mirror(root: Path) -> dict:
         ):
             raise ValueError(f"{season} plays ref differs from the overtime stage")
         pin = signals._mirror_pin(ref)
-        if not (root / pin["path"]).exists():
-            payload = lake.read_bytes(ref.uri)
-            if sha256(payload) != ref.content_sha:
-                raise ValueError(f"{season} plays content SHA mismatch")
-            signals._check_partition(io.BytesIO(payload), season)
-            _write_once(root, pin["path"], payload)
-        _verified_file(root, pin)
+        mirror_object(
+            root, pin["path"], ref.content_sha, lambda: lake.read_bytes(ref.uri)
+        )
+        signals._check_partition(root / pin["path"], season)
         silver[str(season)] = {**asdict(ref), **pin}
 
     store = lake._store
@@ -494,12 +548,7 @@ def mirror(root: Path) -> dict:
     wanted = {int(g) for g in games.game_id}
     matched: dict[tuple[int, str], dict] = {}
     for observation in observations:
-        request = observation.get("request") or {}
-        ids = set((request.get("parameters") or {}).get("expected_game_ids") or [])
-        partition = (request.get("source_partitions") or {}).get("game_id")
-        if partition is not None:
-            ids.add(int(partition))
-        for game_id in wanted & {int(i) for i in ids}:
+        for game_id in wanted & capture_game_ids(observation):
             entry = matched.setdefault(
                 (game_id, observation["uri"]),
                 {
@@ -512,17 +561,16 @@ def mirror(root: Path) -> dict:
             )
             entry["capture_ids"].append(observation["capture_id"])
     captures = []
-    payloads: dict[str, str] = {}
     for key in sorted(matched):
         entry = matched[key]
-        if entry["uri"] not in payloads:
-            payload = lake.read_bytes(entry["uri"])
-            if sha256(payload) != entry["object_sha"]:
-                raise ValueError(f"Bronze object SHA mismatch: {entry['uri']}")
-            _write_once(root, f"{BRONZE_MIRROR}/{entry['object_sha']}.parquet", payload)
-            payloads[entry["uri"]] = entry["object_sha"]
         entry["capture_ids"] = sorted(entry["capture_ids"])
         entry["path"] = f"{BRONZE_MIRROR}/{entry['object_sha']}.parquet"
+        mirror_object(
+            root,
+            entry["path"],
+            entry["object_sha"],
+            lambda: lake.read_bytes(entry["uri"]),
+        )
         captures.append(entry)
     body = {
         "schema_version": "possession_preflight_mirror_v1",
@@ -546,42 +594,45 @@ def mirror(root: Path) -> dict:
     }
 
 
-def overtime_receipt(root: Path, storage: ResearchStorage) -> tuple[list, dict]:
+def overtime_receipt(
+    root: Path, storage: ResearchStorage, refs: Mapping
+) -> tuple[list, dict]:
     """Records for the 24 games from the pinned mirrors; returns inputs used."""
     games, _ = overtime_stage(storage)
     _, payload = benchmarks.load_stage(
         storage, MIRROR_STAGE["key"], MIRROR_STAGE["sha256"]
     )
     receipt = json.loads(benchmarks.stage_child(storage, payload, "receipt.json"))
-    byplay_refs = {
-        **{s: by["byplay"] for s, by in signals.silver_refs(root).items()},
-        **ridge.silver_byplay_refs(root),
-    }
     columns = ["game_id", "period", "play_type", "offense_score", "defense_score"]
     inputs: dict[str, str] = {}
 
-    def read(path: str, digest: str, wanted: list[int]) -> pd.DataFrame:
+    def read(
+        path: str, digest: str, wanted: list[int], identity: int | None = None
+    ) -> pd.DataFrame:
         source = _verified_file(root, benchmarks._pin(path, digest))
         inputs[path] = digest
         names = pq.read_schema(source).names
         present = [c for c in [*columns, "quarter", "provider_record"] if c in names]
         frame = normalize_plays(pq.read_table(source, columns=present).to_pandas())
         frame = frame.rename(columns={"quarter": "period"})  # byplay
-        if "game_id" not in frame:  # per-game legacy export
-            return frame.assign(game_id=wanted[0])
-        return frame.loc[pd.to_numeric(frame.game_id).isin(wanted)]
+        return select_game_rows(frame, wanted, identity)
 
     records = []
     for season, group in games.groupby("season"):
         wanted = [int(g) for g in group.game_id]
         silver = receipt["silver_plays"][str(season)]
-        byplay = signals._mirror_pin(byplay_refs[int(season)])
+        byplay = signals._mirror_pin(refs[int(season)])
         plays = read(silver["path"], silver["sha256"], wanted)
         derived = read(byplay["path"], byplay["sha256"], wanted)
         for fact in group.to_dict("records"):
             game = int(fact["game_id"])
             bronze = [
-                read(c["path"], c["object_sha"], [game])
+                read(
+                    c["path"],
+                    c["object_sha"],
+                    [game],
+                    game if c["provider"] == LEGACY_PROVIDER else None,
+                )
                 for c in receipt["bronze_plays"]
                 if c["game_id"] == game
             ]
@@ -604,11 +655,10 @@ def run(root: Path) -> dict:
     if MIRROR_STAGE is None:
         raise RuntimeError("Run `mirror` and pin MIRROR_STAGE first")
     storage = benchmarks._local_storage()
-    games = ridge.load_games(root, ridge.load_neutral(storage))
-    refs = {
-        **{s: by["byplay"] for s, by in signals.silver_refs(root).items()},
-        **ridge.silver_byplay_refs(root),
-    }
+    neutral = ridge.load_neutral(storage)
+    games = ridge.load_games(root, neutral)
+    refs = byplay_refs(root)
+    modules = _module_sha256()
     tables = []
     for season in SEASONS:
         plays = signals.read_mirrored(root, refs[season], season)
@@ -624,9 +674,9 @@ def run(root: Path) -> dict:
 
     rows = usability(forecast_rows(games), weekly_values(values, games))
     table = coverage(rows)
-    records, overtime_inputs = overtime_receipt(root, storage)
+    records, overtime_inputs = overtime_receipt(root, storage, refs)
     used = [
-        *benchmarks.load_inputs(root, ridge.load_neutral(storage)).refs,
+        *benchmarks.load_inputs(root, neutral).refs,
         signals.ROOT_MANIFEST,
         signals.SILVER_SUMMARY,
         *map(signals._mirror_pin, refs.values()),
@@ -638,7 +688,7 @@ def run(root: Path) -> dict:
         "parity.json": parity,
         "coverage.json": table,
         "support.json": support(table),
-        "denominators.json": denominators(values),
+        "denominators.json": denominators(values, games),
         "overtime_receipt.json": {
             "stage": OVERTIME_STAGE,
             "consumer_map": CONSUMER_MAP,
@@ -646,7 +696,7 @@ def run(root: Path) -> dict:
         },
         "input_hashes.json": {
             "inputs": {**frame_inputs, **overtime_inputs},
-            "modules": _module_sha256(),
+            "modules": modules,
             "stages": {
                 "overtime": OVERTIME_STAGE,
                 "mirror": MIRROR_STAGE,
@@ -667,7 +717,7 @@ def run(root: Path) -> dict:
         stage="preflight",
         identity=identity,
         children=children,
-        metadata={"commit": commit, "module_sha256": _module_sha256()},
+        metadata={"commit": commit, "module_sha256": modules},
     )
     return {
         "stage_key": stage.key,

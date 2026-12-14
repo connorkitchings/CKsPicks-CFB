@@ -3,6 +3,7 @@
 import pandas as pd
 import pytest
 
+from cks_picks_cfb.ratings_lab.artifacts import sha256
 from scripts.research import possession_preflight as preflight
 
 
@@ -214,3 +215,89 @@ def test_values_parity_detects_a_changed_cause():
     changed.loc[0, "finishing_why"] = "zero_denominator"
     with pytest.raises(AssertionError):
         preflight.check_values_parity(changed, values)
+
+
+def test_denominators_count_only_fbs_offenses():
+    games = _games()
+    # FBS team at home in game 2, away in game 3; game 1 stays FBS-vs-FBS.
+    for index, fcs_side in ((1, "away"), (2, "home")):
+        games.loc[index, f"{fcs_side}_fbs"] = False
+        games.loc[index, "population"] = "fbs_fcs"
+    values = _values(games)
+    values.loc[values.team.eq("B"), "opportunity_creation_den"] = 30.0
+    values["starting_field_position_den"] = 10.0
+    out = preflight.denominators(values, games)
+    assert out["2021:fbs_fbs"]["team_games"] == 2
+    fcs = out["2021:fbs_fcs"]
+    # Game 2: B is home and FBS. Game 3: B is away and FBS. A is FCS in both.
+    assert fcs["team_games"] == 2
+    assert fcs["mean_known_drives"] == 30.0
+
+
+def test_capture_without_a_game_id_is_refused():
+    ids = preflight.capture_game_ids
+    assert ids({"request": {"parameters": {"expected_game_ids": [9]}}}) == {9}
+    assert ids({"request": {"source_partitions": {"game_id": "9"}}}) == {9}
+    for request in (
+        {"source_partitions": {"year": "2025", "week": "16"}},
+        {"parameters": {"expected_game_ids": []}},
+        {},
+    ):
+        with pytest.raises(ValueError, match="without a game ID"):
+            ids({"request": request, "uri": "u", "capture_id": "c"})
+
+
+def test_rows_that_cannot_be_tied_to_a_game_are_refused():
+    select = preflight.select_game_rows
+    bare = pd.DataFrame({"period": [5]})
+    assert select(bare, [9], identity=9).game_id.tolist() == [9]
+    with pytest.raises(ValueError, match="no game ID"):
+        select(bare, [9, 10])
+    with pytest.raises(ValueError, match="missing or unreadable"):
+        select(pd.DataFrame({"game_id": [9, None]}), [9])
+    with pytest.raises(ValueError, match="holds other games"):
+        select(pd.DataFrame({"game_id": [8]}), [9], identity=9)
+
+
+@pytest.mark.parametrize(
+    "play_type",
+    [
+        "End Period",
+        "End of Half",
+        "End of Game",
+        "End of Regulation",
+        "Timeout",
+        "Uncategorized",
+        "placeholder",
+    ],
+)
+def test_administrative_overtime_rows_are_not_plays(play_type):
+    summary = preflight.play_summary([_plays([5], play_type)])
+    assert summary["rows_after_period_4"] == 1
+    assert summary["overtime_plays"] == 0
+
+
+def test_overtime_penalty_is_still_evidence():
+    assert preflight.play_summary([_plays([5], "Penalty")])["overtime_plays"] == 1
+
+
+def test_mirror_reuses_a_verified_copy_and_refuses_a_corrupt_one(tmp_path):
+    payload = b"plays"
+    calls = []
+
+    def fetch():
+        calls.append(1)
+        return payload
+
+    args = (tmp_path, "mirror/a.parquet", sha256(payload), fetch)
+    preflight.mirror_object(*args)
+    preflight.mirror_object(*args)
+    assert len(calls) == 1
+    (tmp_path / "mirror/a.parquet").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        preflight.mirror_object(*args)
+    assert len(calls) == 1
+    assert (tmp_path / "mirror/a.parquet").read_bytes() == b"corrupt"
+    with pytest.raises(ValueError, match="SHA mismatch"):
+        preflight.mirror_object(tmp_path, "mirror/b.parquet", sha256(b"x"), fetch)
+    assert not (tmp_path / "mirror/b.parquet").exists()
