@@ -1,0 +1,32 @@
+# Session: V6 look 7 decision and F3 preflight approval
+
+## TL;DR
+
+- **Worked On:** recording two owner decisions. Documentation only; no code ran and no look was opened.
+- **Outcome:** the Increment 5 diagnosis is concluded with V5 retained. The F3 possession team-score preflight is Approved, with its 70% pooled / 50% in-band support rule.
+- **Plan Contracts:** [`expected-score-selection.md`](../../docs/plans/2026-12-13/expected-score-selection.md), [`possession-team-score-preflight.md`](../../docs/plans/2026-12-13/possession-team-score-preflight.md)
+- **Approval / Status:** owner, 2026-12-13.
+- **Blockers:** None.
+- **Next:** implement the F3 preflight in a fresh Terra session. The 2026 holdout export stays Draft; Increment 6 waits for the finalist freeze. `dev` is not pushed.
+
+**tags:** ["v6", "research", "planning"]
+
+## Context and Decisions
+
+- The recorded look 7 outcome stays paused for diagnosis, V5 retained. No new look, and the runner-up does not move into the parent slot. Reasons are in the contract's Results.
+- F3 is approved for its coverage audit and overtime discrepancy receipt only. A decision on a possession forecast follows those results.
+
+## Files Modified
+
+- The two contracts above, `docs/planning/v6-roadmap.md` and `docs/plans/index.md`.
+
+## Validation
+
+- [x] `git diff --check`
+- [x] `uv run mkdocs build --strict`
+
+## Handoff Notes
+
+- **Resume at:** a fresh session with this prompt:
+
+> I approved docs/plans/2026-12-13/possession-team-score-preflight.md on 2026-12-13, including the 70%/50% support rule. You are Terra. Use .agent/skills/implement-plan to implement exactly that contract: the coverage audit and the overtime discrepancy receipt. No forecast, no ledger look, no 2026 row, no edit to repeatable_signals.py, build_overtime_facts.py or src/. Commit locally; do not push.

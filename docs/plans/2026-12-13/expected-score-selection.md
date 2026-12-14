@@ -264,6 +264,12 @@ Neither test involves the placebos, so neither bears on the pause.
 
 The retained parent V5 is **eligible** on fold count (3, 4, 5 and 6 earlier seasons for 2022–2025). The paused composite is `blocked`, as is any arm containing R1 (no earlier folds for 2022). F5 still waits for the finalist freeze, and this pause does not freeze anything.
 
-### Next
+### Owner decision, 2026-12-13
 
-V5 stays in place until a dated owner decision on the pause. Diagnosis may use the saved outputs. No further look is authorized.
+**Retain V5. The diagnosis is concluded.** The recorded outcome stays **paused for diagnosis, V5 retained**. No new look follows, and the runner-up does not move into the parent slot.
+
+Reasons:
+
+- Over V5, the composite (P3 margin, R1 total) gained +0.367 on team score. The same margin paired with the shuffled-control total gained +0.396. Head to head, the real composite was −0.029 (block 95% −0.070 to +0.009). The pairing did well on these games, but nothing credits success-rate information for it.
+- Look 6's narrower finding stands: under that experiment's declared rule, the correction improved plain ridge.
+- The deciding season/week block interval is a separate calculation from the team-clustered sensitivity that printed the warnings. The matched recalculation supports that sensitivity result only.

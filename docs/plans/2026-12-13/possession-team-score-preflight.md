@@ -1,9 +1,9 @@
 # V6 F3: possession team-score preflight
 
-- **Status:** Draft
+- **Status:** Approved
 - **Created:** 2026-12-13
 - **Planner:** Sol
-- **Approval source:** Pending. Separate from the [Increment 4 ridge contract](success-rate-ridge-comparison.md), which this work does not gate.
+- **Approval source:** owner, 2026-12-13: approved this contract (`docs/plans/2026-12-13/possession-team-score-preflight.md`), including its support rule (usable rows at least 70% of FBS team-units pooled and at least 50% in the band), for a fresh Terra session. Deliverables: the coverage table and the game-level overtime discrepancy receipt. A decision on a possession forecast follows those results. Separate from the [Increment 4 ridge contract](success-rate-ridge-comparison.md), which this work does not gate.
 - **Implementation log:** Pending. Planning: `session_logs/2026-12-13/09-v6-increment4-planning.md`.
 - **Commit policy:** Separate planning commit. Terra commits code, receipts and Results on local `dev`.
 
@@ -40,11 +40,11 @@ Inspected: local `dev` at `a21ad321`.
 - Season-to-date opportunity creation, finishing and starting field position at **every week cutoff**, for 2015–2019 and 2021–2025. The cutoff and availability rules are Increment 3's (earliest kickoff of the week; kickoff + 6 h).
 - Reuse `repeatable_signals.season_team_games` for the per-game values and missing causes. The runner supplies its own game loaders, because Increment 3's stop at 2021.
 - **Inputs only.** Final scores are used for score reconciliation and for nothing else.
-- Silver `byplay` for 2015–2019 and 2021 comes from the Increment 3 mirror. For 2022–2025, use the Increment 4 mirror if it exists; otherwise create it with the same read-only, SHA-checked, create-once step. This task does not wait for Increment 4.
+- Silver `byplay` for 2015–2019 and 2021 comes from the Increment 3 mirror. For 2022–2025, use the Increment 4 mirror if it exists; otherwise create it with the same read-only, SHA-checked, create-once step. This task does not wait for Increment 4. (At approval that mirror exists: stage `success-rate-ridge-silver-mirror-13dabb0193ec9da0`, [preflight receipt 1](success-rate-ridge-comparison.md#results), built by `scripts/research/success_rate_ridge.py`.)
 - Break down by season, unit, prior-game band (0–1, 2–3, 4–5, 6–7, 8+) and population.
 - Report coverage under both finishing missing-value rules: the game-drop rule (Increment 3 owner decision 1) and the November cumulative rule.
 
-**Output:** a table marking which comparisons each band supports. **Proposed support rule**, carried from Increment 3: usable rows are at least 70% of FBS team-units pooled and at least 50% in the band. Finishing for the defense is reported for coverage only, because Increment 3 closed it.
+**Output:** a table marking which comparisons each band supports. **Approved support rule**, carried from Increment 3: usable rows are at least 70% of FBS team-units pooled and at least 50% in the band. Finishing for the defense is reported for coverage only, because Increment 3 closed it.
 
 ### Task B: overtime discrepancy receipt (evidence only)
 
@@ -80,7 +80,7 @@ Record three independent facts per game, each as yes, no or undetermined, with i
 
 ## Handoff/amendments
 
-- **Approval gate:** the owner approves this exact path. Then a fresh Terra session implements it with the repository's implement-plan skill.
+- **Approval gate:** met on 2026-12-13 (see the approval source above). A fresh Terra session implements it with the repository's implement-plan skill.
 - **Exit:** the coverage table, the discrepancy receipt, then an owner decision on the overtime stage and on drafting the T3 contract.
 - **Amendments:** none.
 
