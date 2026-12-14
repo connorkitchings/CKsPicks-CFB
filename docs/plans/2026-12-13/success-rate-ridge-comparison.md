@@ -186,7 +186,7 @@ Terra owns it, following the [checkpoint template](../../planning/v6-checkpoints
 ## Handoff/amendments
 
 - **Approval gate:** the owner approves this exact path, including δ = 0.05. Then a fresh Terra session implements it with the repository's implement-plan skill.
-- **Independent work:** the [holdout export amendment](../2026-11-12/05-holdout-replay-readiness.md) and the F3 preflight (`docs/plans/2026-12-13/possession-team-score-preflight.md`) have their own approvals and do not gate this contract.
+- **Independent work:** the [holdout export amendment](../2026-11-12/05-holdout-replay-readiness.md) and the [F3 preflight](possession-team-score-preflight.md) have their own approvals and do not gate this contract.
 - **Prerequisite note:** this experiment scores certified final points. It does not wait on the historical overtime quarantines, which affect regulation-score and play-level uses only.
 - **Amendments:** none.
 
