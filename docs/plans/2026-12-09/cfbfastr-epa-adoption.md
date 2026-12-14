@@ -548,7 +548,22 @@ Run 2026-12-13 on local `dev` (`afcb26f8`), after the fumble rule re-rehearsal.
 - A read-only query of `season_releases` on Preview shows the active `preview-season-2026-85c47f754f2351405181a679` holds the `resume_v2` tables, built from `fac3a691`.
 - PR #40 is mergeable. Its failing web dependency audit is non-blocking and comes from development dependencies only (`npm audit --omit=dev`: 0 vulnerabilities).
 
-Production (Increment 10 step 5) has not started.
+CI then failed on PR #40: `test_epa_build_measurements_unchanged` hashed raw float sums captured on macOS. On x86 Linux the EPA sums differ by at most 3.6e-15, and the pre-EPA code and current code give identical digests there. The test now rounds to 9 decimals, with the baseline recaptured from the same pre-EPA commit `825ff70f` (`8c01e375`).
+
+## Production activation results
+
+Run 2026-12-13 on the owner's approval. **Passed.** Production serves the EPA release.
+
+- **Migration 0030:** applied with the owner login; it was the only pending migration.
+- **Web release:** PR #40 merged into `main` (`f736b41c`) and deployed.
+- **Rollback evidence (a):** with `production-season-2026-82cd9df485bdbb2333cfff20` still active, the new reader served it with PPA labels in the browser. Page text before and after the deploy showed the same PPA values; the differences were the yards per play rows, the method page's expected-points section, and Army team unit stats that had shown dashes on the old reader.
+- **Storage (Neon logical size):** Production 357.6 MB before release; projected 435.3 MB with the Preview delta of 77.7 MB. Limit 716.8 MB.
+- **Release:** `production-season-2026-85c47f754f2351405181a679`, `resume_v2`, released from a detached worktree at `fac3a691` with the Preview proof. Readback SHA-256 `256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14`, identical to Preview's.
+- **Coverage:** `season_release_team_game_epa` 1,548 rows, `season_release_team_epa_snapshots` 19,030 rows, 17,020 complete and 37 incomplete offensive possessions.
+- **Live site:** `/api/health` reports the new release at Week 15, 1 of 1 predicted and lined. Team, matchup and graph pages show EPA labels and no PPA; the Model and Ratings pages return 200.
+- **Rollback target:** `82cd9df4`, `49d16064` and `98cfabfd` are retained. The owner can return to the PPA release with `make season-rollback` to `production-season-2026-82cd9df485bdbb2333cfff20`; this was not exercised on Production.
+- **Automation:** `plan-only` run `49186030830` skipped with "the final regular-season close (week 15) is already live".
+
 
 ## Validation
 
