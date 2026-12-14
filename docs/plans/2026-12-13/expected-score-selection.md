@@ -1,0 +1,190 @@
+# V6 Increment 5: expected-score selection
+
+- **Status:** Draft
+- **Created:** 2026-12-13
+- **Planner:** Sol
+- **Approval source:** Pending
+- **Implementation log:** Pending. Planning: `session_logs/2026-12-13/12-v6-increment5-selection-planning.md`.
+- **Commit policy:** Separate planning commit. Terra commits code, receipts, a dated declaration and then Results on local `dev`.
+
+## Goal and acceptance
+
+**Question.** Does pairing frozen forecasts produce a better eligible pair of home and away expected scores than Operational V5?
+
+**Done when** one registered look records one outcome (provisional parent X, fallback V5, or paused for diagnosis), the parent is saved, its Increment 6 status is recorded, and the roadmap, exposure table and [plan index](../index.md) are updated.
+
+The winner is a **provisional** parent. Nothing is adopted, served or published.
+
+[Roadmap](../../planning/v6-roadmap.md) · [Research program](../../planning/v6-research-program.md) · [Research protocol](../2026-11-12/02-offseason-research-protocol.md) · [Increment 4 results](success-rate-ridge-comparison.md#results)
+
+## Baseline and constraints
+
+Inspected: local `dev` at `a105385a`, ledger at 6 looks. [Increment 4](success-rate-ridge-comparison.md#results) advanced the success-rate correction to the frozen ridge (**R1**) as an exploratory candidate. **R1 stays frozen.** Its weak 2024–2025 seasons and the missed four-game pattern are selection evidence, never tuning input.
+
+### Candidates (frozen; nothing is fitted)
+
+H and A are the home and away expected scores, M = H − A and T = H + A.
+
+| Id | Pair | Role |
+| --- | --- | --- |
+| `v5` | `v5_home`, `v5_away` | Comparator and fallback |
+| `r1` | Increment 4's saved `r1` | Candidate (F2) |
+| `blend_eq` | ½(R1 + V5) per team | Candidate (F4) |
+| `p3_r1_composite` | M = `p3_margin`, T = R1 total, H = (T+M)/2, A = (T−M)/2 | Candidate (F4) |
+| `r0`, `p3` | Increment 4's saved `r0`; `p3_margin` | References only |
+
+All three candidates claim **team-score MAE**, the one target that is new for each.
+
+### Limits on the composite's claims
+
+- Exact per-game tests: composite margin equals `p3_margin`, and composite total equals the R1 total (tolerance 1e-9).
+- It makes no new margin or total claim. Its margin result is P3's and its total result is R1's, both already known from Increment 4's look and disclosed as such.
+- P3 is compared on margin only. For the composite that comparison is an identity.
+- No clipping. Negative team means are counted and reported.
+- It is **not** a 2026 finalist: P3's 2026 Weeks 0–6 were already scored, and [Amendment 14](../2026-11-12/02-offseason-research-protocol.md) as applied excludes P3. The registered 2027 P3 test (`conf/research/offseason_2027/protocol.yaml`, `frozen_candidates`: stages 0–3, margin only) is evidence about the composite's margin component only. Confirming its team scores or totals in 2027 needs its own frozen criteria.
+
+### Deferred
+
+F1 estimators, F3 possession forecasts, further F2 arms, a fitted F4 weight (R1 has no out-of-fold rows before 2022) and F5.
+
+### Population, exposure and pinned inputs
+
+- FBS-vs-FBS, 2022–2025, 2,998 games, both team rows of a game. FBS-vs-FCS is reported and does not gate.
+- Excluded: 2020, postseason, markets and every 2026 row.
+- All four seasons were already examined, so the result is **exploratory**. It is not independent confirmation.
+- The look reads only pinned files from `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6`, each verified by SHA-256 before opening:
+
+| Input | Pin |
+| --- | --- |
+| `team_rows.parquet` of run `success-rate-ridge-ff40b1ab17d0` (R0, R1, control, V5, `p3_margin`, actual) | `a2d1cdeb…` |
+| Increment 2 headline predictions | `82313a93…` |
+| Frozen P3 predictions, `source/model-head-start-evidence/p3/predictions.parquet` | `4a60ff04…` |
+
+Earlier-fold files are read for availability only.
+
+### Eligibility
+
+Season/week block bootstrap: 2,000 replicates, seed `20260928`, one index matrix shared by every arm. Gates are all against V5:
+
+| Gate | Rule | Source |
+| --- | --- | --- |
+| **E1** | Team-score MAE gain with block 95% interval above zero | Protocol adoption rule, applied to the claimed target |
+| **E2** | No season's team-score, margin or total MAE more than 0.10 worse | **Proposed selection choice** |
+| **E3** | On weeks ≤ 4 (the data has no week 0), none of the three worse on the point estimate | **Proposed selection choice** |
+
+The protocol states the season and early-week limits for adoption. Applying them to all three targets at selection is this contract's proposal. Interval coverage gates belong to Increment 6.
+
+### Winner rule
+
+Among eligible candidates:
+
+1. The leader has the lowest team-score MAE.
+2. Candidates whose block 95% interval against the leader includes zero are tied with it.
+3. Among the tied, take the lowest margin MAE, then the lowest total MAE.
+4. If still equal within 1e-9, take the first in the fixed order `r1`, `blend_eq`, composite.
+5. If none is eligible, the outcome is the V5 fallback.
+
+**Tradeoff to accept or change at approval:** an interval containing zero means the comparison did not resolve a team-score difference; it is not evidence of equality. An imprecisely estimated candidate can therefore win on margin despite a worse team-score point estimate. The composite, which carries P3's margin, is the likely beneficiary.
+
+### Negative control for this family
+
+**What it detects:** a selection win that does not need the success-rate information. A shuffled-feature arm still carries the ridge's baseline skill, which already beats V5 on some targets.
+
+**Arms:** Increment 4's saved `control` forecasts substituted for R1: `control`, ½(control + V5), and the composite built from P3's margin and the control total. Nothing is fitted.
+
+**Passage:** the placebo set goes through the same gates and winner rule against V5, separately from the real set. Every placebo gate result and the placebo "winner" are reported.
+
+**Pause rule:** the real winner W must beat its own placebo counterpart on team-score MAE with the block 95% interval above zero. Otherwise the outcome is **paused for diagnosis** from the saved outputs, and V5 stays in place until a dated owner decision. A V5 fallback needs no test.
+
+**[Amendment 16](../2026-11-12/02-offseason-research-protocol.md) still applies unchanged:** if any placebo clears the V5 gates, the result cannot support adoption. It can only name a provisional research parent. The pause rule adds a requirement and loosens none.
+
+**Limits:**
+
+- There is one shuffle realization.
+- The control cannot test P3's margin.
+- R1 against control is nearly known from Increment 4. The blend and composite comparisons are new.
+- **A composite win would probably pause.** Per game, mean team-score error is max(|total error|, |margin error|) / 2, and the composite differs from its placebo only in the total. Increment 4 found R1's totals slightly worse than R0's (MAE gain −0.088, block 95% −0.189 to +0.012), and the control is close to R0. The composite is therefore unlikely to beat its placebo on team-score MAE. That would be a correct reading of the rule: its advantage over V5 would not depend on success rate.
+
+### Declared locus and power
+
+Diagnostic only, fixed before the look. Minimum detectable effect (MDE) is 2.8 × block standard error (SE).
+
+| Arm | Expected location of team-score gain | Proxy SE vs V5 → MDE | Proxy SE vs placebo → MDE |
+| --- | --- | --- | --- |
+| `r1` | Home-team rows (V5 home bias +1.49, R1 +0.53) | 0.0697 → 0.195 (Increment 4, realized) | 0.0202 → 0.057 (Increment 4, R1 vs R0) |
+| `blend_eq` | Games where V5 and R1 disagree most | 0.035 → 0.098 (half of R1's; assumption) | 0.010 → 0.028 (same assumption) |
+| composite | Weeks ≤ 4 and cross-tier games (P3's documented gain) | 0.0697 → 0.195 (borrowed; unmeasured) | 0.0202 → 0.057 (borrowed; unmeasured) |
+
+### Family tests: SPA and MCS
+
+The protocol requires both. No code exists and `arch` is not installed.
+
+- New module `src/cks_picks_cfb/ratings_lab/multiple_comparisons.py` on the shared block indices: Hansen's superior predictive ability test (SPA, consistent p-value; null: no candidate beats V5 on team score) and the model confidence set (MCS, Tmax, α = 0.10) over {V5, R1, blend, composite}.
+- Zero variance: identical losses give statistic 0 and stay together. A constant nonzero difference eliminates the worse arm in MCS and rejects in SPA.
+- Tests: reference values generated once from a pinned `arch` version (`uv run --with arch==<version>`) in the one-observation-per-block case, stored as fixtures with the generating script and matched within a stated Monte Carlo tolerance; plus hand-computed zero-variance and dominance cases.
+- These are reported. They do not change the winner rule.
+
+### Selection output and Increment 6 qualification
+
+The look saves an immutable `provisional_parent.parquet` (season, week, game_id, teams, population, H, A, margin, total) with the candidate id, formula, source SHA-256s, stage hash and control outcome.
+
+Qualification is a separate recorded status, `blocked` or `eligible`:
+
+- Preflight records, per component, which of 2015–2019, 2021 and 2022–2025 have out-of-fold rows in pinned files. Nothing is manufactured.
+- [F5](../2026-11-29/f5-predictive-distributions.md#1-establish-the-parent-and-folds) needs at least three eligible earlier seasons for each headline season, with 2022 checked explicitly.
+- **All three candidates contain R1, which has no out-of-fold rows before 2022, so any candidate that wins is `blocked`** until a separately approved earlier-fold export.
+- F5 also waits for the finalist freeze, which follows the last declared round.
+
+**Later F1/F3 rounds:** the incumbent competes as a candidate with each new entrant, on the same game keys, under this same frozen rule, in a new declared look. An entrant missing keys is compared on the intersection, which is disclosed, and cannot replace the incumbent.
+
+### Evidence spent
+
+- One look: family `v6_expected_score_selection`, protocol `offseason_2027_v1`.
+- 2026 stays reserved: at most 3 finalists per target, with a Holm correction. `r1` and `blend_eq` are eligible; the composite is not.
+
+### Reported, not deciding
+
+Each candidate against V5 and R0 on all three targets (P3 on margin only); results by season, weeks ≤ 4 and prior-game band; signed bias by role; total-error cancellation; game-level and team-clustered intervals; FBS-vs-FCS.
+
+## Ordered changes
+
+**Terra write set:** `scripts/research/expected_score_selection.py`, `src/cks_picks_cfb/ratings_lab/multiple_comparisons.py`, `tests/ratings_lab/test_expected_score_selection.py`, `tests/ratings_lab/test_multiple_comparisons.py` and its fixtures, and `conf/research/offseason_2027/expected_score_selection.json`, plus the post-scoring documents below. Nothing under `web/`, `contracts/` or `scripts/pipeline/`.
+
+Reuse `game_table`, `_losses` and the `run` resume pattern from `scripts/research/success_rate_ridge.py` without editing it; `paired_summary`, `block_index_matrix` and `mde` from `ratings_lab/scoring.py`; and `_verified_file`.
+
+1. **SPA and MCS module** with its reference and zero-variance tests.
+2. **Runner** (candidates, placebo set, gates, winner rule, parent output, qualification status) with its tests.
+3. **Preflight, no candidate scored:** verify pins, key parity across inputs, coherence and composite identities, earlier-fold availability, and input and code hashes. Then a dated **declaration commit** pinning inputs, module SHA-256s, seeds, gates and the preflight stage.
+4. **One registered scoring look** from a clean tree. The runner reads the ledger position from the verified chain. Outputs are create-once with their SHA-256s in the stage manifest; a report-only command recomputes from them and registers no look; a second scoring look for the same declaration is refused.
+5. **Post-scoring checkpoint** ([template](../../planning/v6-checkpoints.md)): Results in this contract, the roadmap's Increment 5 row, an exposure-table row and the plan index.
+
+## Validation
+
+Required tests:
+
+- coherence (H − A = M, H + A = T) and both composite identities
+- each gate at its boundary
+- the winner rule: a tie, the final tie-break and the V5 fallback
+- the placebo pause in both directions
+- the season guard refuses 2020 and 2026
+- a second look is refused, and report-only registers none
+- SPA and MCS cases, including zero variance
+- qualification status
+
+Then `make check`, `git diff --check` and `uv run mkdocs build --strict`. A deterministic preflight rerun yields identical hashes.
+
+**Stop gates:**
+
+- Any change to a formula, claim, gate, winner rule or control returns to Sol.
+- A parity or coherence failure means no look is registered.
+- Out of scope: the `forecast_parent_v1` export and any earlier-fold export.
+
+## Handoff/amendments
+
+- **Approval gate:** the owner approves this exact path, including the two proposed gates (E2, E3) and the stated tradeoff in the winner rule. Then a fresh Terra session implements it with the repository's implement-plan skill.
+- **Independent work:** the [holdout export amendment](../2026-11-12/05-holdout-replay-readiness.md) and the [F3 preflight](possession-team-score-preflight.md) have their own approvals and do not gate this contract.
+- **Amendments:** none.
+
+## Results
+
+Pending.

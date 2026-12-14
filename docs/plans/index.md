@@ -10,6 +10,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
+| [V6 Increment 5: expected-score selection](2026-12-13/expected-score-selection.md) | One look comparing the success-rate ridge, its equal blend with V5 and a P3-margin/ridge-total composite against Operational V5 on team scores, naming a provisional parent. | Draft. Awaiting owner approval; no look registered. |
 | [V6 F3: possession team-score preflight](2026-12-13/possession-team-score-preflight.md) | Input coverage audit and overtime discrepancy receipt for a possession-based team-score forecast. No forecast and no scoring look. | Draft. Awaiting its own owner approval. |
 | [V6 Increment 4: success rate on the scores-only ridge](2026-12-13/success-rate-ridge-comparison.md) | One linear offensive success-rate correction to the frozen scores-only ridge, scored once on 2022–2025 team-score MAE. | Implemented. Scored December 13 (ledger look 6): advance, exploratory; gain +0.057 (block 95% +0.016 to +0.097). Goes to increment 5 selection; nothing adopted. |
 | [cfbfastR EPA adoption: descriptive contract](2026-12-09/cfbfastr-epa-adoption.md) | Increments 6–10: complete-possession EPA aggregation, opponent adjustment, a frozen `resume_v2` serving set, the 2026 Preview rehearsal and the website migration from PPA. | Approved. Increments 6, 7 and 8 done 2026-12-09. Increment 9 local code landed 2026-12-10; its rehearsal waits for the verified close. |
