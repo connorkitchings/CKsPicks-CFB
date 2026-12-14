@@ -1,10 +1,10 @@
 # V6 F3: possession team-score preflight
 
-- **Status:** Approved
+- **Status:** In Progress
 - **Created:** 2026-12-13
 - **Planner:** Sol
 - **Approval source:** owner, 2026-12-13: approved this contract (`docs/plans/2026-12-13/possession-team-score-preflight.md`), including its support rule (usable rows at least 70% of FBS team-units pooled and at least 50% in the band), for a fresh Terra session. Deliverables: the coverage table and the game-level overtime discrepancy receipt. A decision on a possession forecast follows those results. Separate from the [Increment 4 ridge contract](success-rate-ridge-comparison.md), which this work does not gate.
-- **Implementation log:** Pending. Planning: `session_logs/2026-12-13/09-v6-increment4-planning.md`.
+- **Implementation log:** `session_logs/2026-12-14/04-possession-preflight.md`. Planning: `session_logs/2026-12-13/09-v6-increment4-planning.md`.
 - **Commit policy:** Separate planning commit. Terra commits code, receipts and Results on local `dev`.
 
 ## Goal and acceptance

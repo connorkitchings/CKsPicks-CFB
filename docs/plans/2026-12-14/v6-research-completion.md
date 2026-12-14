@@ -1,13 +1,13 @@
 # V6 research completion plan — Structural experiments through 2026 confirmation
 
-- **Status:** Draft
+- **Status:** Approved
 - **Created:** 2026-12-14
 - **Planner:** Sol
 - **Baseline:** Local `dev` at `4934d334`.
-- **Approval source:** Pending: the program and the section 4 proposed defaults need the owner's explicit approval. The three section 4 confirmed items are owner decisions of 2026-12-14.
+- **Approval source:** Owner, 2026-12-14: "I approve the amended V6 research completion program … This approval includes Amendment 1, the revised six-phase research sequence, and all four proposed defaults in Section 4." The program approval sets direction and sequence only; each scored experiment still needs its own approved contract. The holdout Task 4 amendment stays separately pending.
 - **Implementation log:** Each increment records its own under its own contract. Planning: `session_logs/2026-12-14/01-v6-research-completion-planning.md`.
 - **Commit policy:** Separate planning commit. Each scored research increment uses its own approved execution contract.
-- **Amendments:** [Amendment 1 (2026-12-14)](#amendment-1-2026-12-14-align-with-the-v6-model-specification) aligns this program with the [V6 model specification](../../planning/v6-model-specification.md) under the approved [model direction contract](v6-model-direction.md). Status stays Draft and approval stays pending.
+- **Amendments:** [Amendment 1 (2026-12-14)](#amendment-1-2026-12-14-align-with-the-v6-model-specification) aligns this program with the [V6 model specification](../../planning/v6-model-specification.md) under the approved [model direction contract](v6-model-direction.md). The owner approved the amended program on 2026-12-14.
 
 ## 1. Objective and research boundaries
 
@@ -247,7 +247,7 @@ The program is complete when every structural family has a documented dispositio
 - A power rating construction and validation stage precedes expected-score selection.
 - A simpler qualifying architecture, a separate validated rating and forecast, or keeping V5 are each legitimate outcomes.
 
-**Proposed defaults requiring approval**
+**Defaults (proposed during planning, approved by the owner on 2026-12-14)**
 
 - Bound the initial F3 research to efficiency, opportunity creation and supported offensive finishing.
 - Bound F1 to the three solver variants described above.
@@ -302,4 +302,4 @@ experiment and decide whether shared overtime facts need amendment.
 - F5 sequencing, now Phase E, which waits on the Phase D handoff.
 - The registered statistical thresholds and the selection safeguards.
 - The proposed defaults in section 4.
-- This contract's Draft status and pending approval.
+- This amendment did not itself change the contract's status; the owner approved the amended program later on 2026-12-14.
