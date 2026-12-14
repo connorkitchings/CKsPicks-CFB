@@ -1,6 +1,6 @@
 # V6 F3: possession team-score preflight
 
-- **Status:** In Progress
+- **Status:** Implemented
 - **Created:** 2026-12-13
 - **Planner:** Sol
 - **Approval source:** owner, 2026-12-13: approved this contract (`docs/plans/2026-12-13/possession-team-score-preflight.md`), including its support rule (usable rows at least 70% of FBS team-units pooled and at least 50% in the band), for a fresh Terra session. Deliverables: the coverage table and the game-level overtime discrepancy receipt. A decision on a possession forecast follows those results. Separate from the [Increment 4 ridge contract](success-rate-ridge-comparison.md), which this work does not gate.
@@ -86,4 +86,162 @@ Record three independent facts per game, each as yes, no or undetermined, with i
 
 ## Results
 
-Not run.
+Run 2026-12-14. No forecast, no scoring look, no ledger entry, no 2026 row and no provider call. External reads were the Preview lake only.
+
+**What these results mean.** They measure *availability*: whether a value exists for a team at a forecast cutoff. They say nothing about whether that value predicts scoring. Passing the coverage thresholds makes a measurement **eligible for experimentation only**.
+
+### Coverage
+
+A row is one scheduled FBS team-game and unit (offense or defense). A value is the season-to-date opponent-adjusted value (Increment 3's adjuster) from inputs available at the week's cutoff.
+
+**What "prior games" counts.** Only earlier-week **FBS-vs-FBS** games of the same season whose kickoff + 6 h is at or before the week's earliest kickoff. Games against FCS opponents never count and never supply values. A team that opened against an FCS opponent therefore has one fewer counted game than it has played: after one FCS game it still has no input, and it sits in the 0–1 band longer. The band is a count of usable evidence, not of games played. The FBS-vs-FCS population is the population of the *forecast* game; its inputs follow the same FBS-vs-FBS rule.
+
+**Approved rule, FBS-vs-FBS:** usable rows at least 70% pooled and at least 50% in the band. Shares are percentages. [Immutable evidence](#evidence): `coverage.json`, keys `<population>.<rule>.<unit>`.
+
+| Rule and unit | Rows | Pooled | 0–1 | 2–3 | 4–5 | 6–7 | 8+ | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opportunity creation, offense | 14,752 | 90.9 | 48.6 | 100.0 | 100.0 | 100.0 | 100.0 | Eligible from 2–3; 0–1 not supported |
+| Opportunity creation, defense | 14,752 | 90.9 | 48.6 | 100.0 | 100.0 | 100.0 | 100.0 | Eligible from 2–3; 0–1 not supported |
+| Finishing, game-drop rule, offense | 14,752 | 90.1 | 44.8 | 99.6 | 100.0 | 100.0 | 100.0 | Eligible from 2–3; 0–1 not supported |
+| Finishing, game-drop rule, defense | 14,752 | 90.2 | 45.0 | 99.6 | 100.0 | 100.0 | 100.0 | Coverage only (closed) |
+| Finishing, November cumulative rule, offense | 14,752 | 68.4 | 44.8 | 85.6 | 78.6 | 72.1 | 63.8 | **Not supported** (pooled below 70%) |
+| Finishing, November cumulative rule, defense | 14,752 | 68.5 | 45.0 | 85.5 | 78.9 | 72.3 | 63.8 | Coverage only (closed) |
+| Starting field position (context), offense | 14,752 | 90.9 | 48.6 | 100.0 | 100.0 | 100.0 | 100.0 | Eligible from 2–3; 0–1 not supported |
+| Starting field position (context), defense | 14,752 | 90.9 | 48.6 | 100.0 | 100.0 | 100.0 | 100.0 | Eligible from 2–3; 0–1 not supported |
+
+**FBS-vs-FCS, reported separately** (no support verdict; the approved rule is applied to the headline population). Same evidence file.
+
+| Rule and unit | Rows | Pooled | 0–1 | 2–3 | 4–5 | 6–7 | 8+ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Opportunity creation, offense | 1,144 | 60.0 | 39.5 | 100.0 | 100.0 | 100.0 | 100.0 |
+| Opportunity creation, defense | 1,144 | 60.0 | 39.5 | 100.0 | 100.0 | 100.0 | 100.0 |
+| Finishing, game-drop rule, offense | 1,144 | 57.9 | 37.0 | 98.1 | 100.0 | 100.0 | 100.0 |
+| Finishing, game-drop rule, defense | 1,144 | 58.0 | 37.0 | 98.5 | 100.0 | 100.0 | 100.0 |
+| Finishing, November cumulative rule, offense | 1,144 | 50.3 | 37.0 | 77.5 | 71.0 | 64.7 | 76.6 |
+| Finishing, November cumulative rule, defense | 1,144 | 50.3 | 37.0 | 78.6 | 71.0 | 64.7 | 74.0 |
+| Starting field position (context), offense | 1,144 | 60.0 | 39.5 | 100.0 | 100.0 | 100.0 | 100.0 |
+| Starting field position (context), defense | 1,144 | 60.0 | 39.5 | 100.0 | 100.0 | 100.0 | 100.0 |
+
+**Pooled share by season.** The season × band cells for every rule, unit and population are in `coverage.json`, keys `<population>.<rule>.<unit>.seasons`.
+
+| Population, rule and unit | 2015 | 2016 | 2017 | 2018 | 2019 | 2021 | 2022 | 2023 | 2024 | 2025 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| FBS-vs-FBS: Opportunity creation, offense | 91.0 | 90.9 | 90.9 | 90.9 | 91.1 | 90.8 | 90.5 | 90.8 | 90.9 | 90.9 |
+| FBS-vs-FBS: Opportunity creation, defense | 91.0 | 90.9 | 90.9 | 90.9 | 91.1 | 90.8 | 90.5 | 90.8 | 90.9 | 90.9 |
+| FBS-vs-FBS: Finishing, game-drop rule, offense | 90.5 | 90.5 | 90.7 | 90.7 | 90.7 | 89.0 | 89.4 | 89.8 | 90.2 | 89.7 |
+| FBS-vs-FBS: Finishing, game-drop rule, defense | 90.6 | 90.7 | 90.7 | 90.8 | 90.7 | 89.3 | 89.1 | 89.7 | 90.3 | 89.8 |
+| FBS-vs-FBS: Finishing, November cumulative rule, offense | 81.3 | 82.5 | 83.2 | 81.9 | 84.1 | 51.2 | 47.9 | 61.8 | 63.0 | 48.6 |
+| FBS-vs-FBS: Finishing, November cumulative rule, defense | 81.2 | 82.5 | 83.2 | 81.9 | 84.1 | 51.9 | 48.0 | 62.4 | 62.7 | 48.5 |
+| FBS-vs-FBS: Starting field position (context), offense | 91.0 | 90.9 | 90.9 | 90.9 | 91.1 | 90.8 | 90.5 | 90.8 | 90.9 | 90.9 |
+| FBS-vs-FBS: Starting field position (context), defense | 91.0 | 90.9 | 90.9 | 90.9 | 91.1 | 90.8 | 90.5 | 90.8 | 90.9 | 90.9 |
+| FBS-vs-FCS: Opportunity creation, offense | 55.2 | 57.5 | 52.0 | 60.7 | 64.9 | 66.7 | 65.8 | 64.4 | 48.8 | 61.9 |
+| FBS-vs-FCS: Opportunity creation, defense | 55.2 | 57.5 | 52.0 | 60.7 | 64.9 | 66.7 | 65.8 | 64.4 | 48.8 | 61.9 |
+| FBS-vs-FCS: Finishing, game-drop rule, offense | 55.2 | 56.6 | 51.0 | 60.7 | 64.0 | 59.0 | 63.3 | 60.2 | 47.1 | 60.3 |
+| FBS-vs-FCS: Finishing, game-drop rule, defense | 55.2 | 57.5 | 51.0 | 59.8 | 64.0 | 59.0 | 62.5 | 60.2 | 48.8 | 60.3 |
+| FBS-vs-FCS: Finishing, November cumulative rule, offense | 50.5 | 54.0 | 50.0 | 59.8 | 62.3 | 48.7 | 43.3 | 47.5 | 40.5 | 47.6 |
+| FBS-vs-FCS: Finishing, November cumulative rule, defense | 49.5 | 54.9 | 51.0 | 58.9 | 62.3 | 47.9 | 43.3 | 47.5 | 42.1 | 47.6 |
+| FBS-vs-FCS: Starting field position (context), offense | 55.2 | 57.5 | 52.0 | 60.7 | 64.9 | 66.7 | 65.8 | 64.4 | 48.8 | 61.9 |
+| FBS-vs-FCS: Starting field position (context), defense | 55.2 | 57.5 | 52.0 | 60.7 | 64.9 | 66.7 | 65.8 | 64.4 | 48.8 | 61.9 |
+
+**Missing causes, FBS-vs-FBS offense.** `no_eligible_game` accounts for 1,341 rows (9.1%). Cumulative-rule finishing loses a further 3,205 rows to the cumulative rule itself; its coverage falls from 81–84% in 2015–2019 to 48–63% in 2021–2025. All missing causes by population and unit are in `coverage.json`, keys `...missing_causes`.
+
+### Open research observation: known drives per team-game
+
+Mean drives with known opportunity status per FBS offense team-game (FBS-vs-FBS games, all games of each season) declined across the development seasons. `denominators.json`.
+
+| 2015 | 2016 | 2017 | 2018 | 2019 | 2021 | 2022 | 2023 | 2024 | 2025 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 12.19 | 11.99 | 11.97 | 11.93 | 11.63 | 11.43 | 11.45 | 11.40 | 11.20 | 10.97 |
+
+This is **not yet evidence of a change in football tempo**. Drive coding by the provider, the eligibility and reconciliation rules, and data coverage could each move the number. Measurement consistency and coverage must be evaluated before any interpretation. The audit also does not test whether possession volume predicts scoring.
+
+### Overtime discrepancy receipt
+
+All 24 games of the pinned overtime-facts stage. The receipt certifies nothing and changes no label.
+
+Rules applied: overtime is `yes` or `no` only when line scores are valid (at least four periods, equal length) and reconcile to the certified finals; extra periods without a tied regulation score are `undetermined`. Plays are "available" when any source holds a play after period 4 that is not an administrative row (`End Period`, `End of Half`, `End of Game`, `Timeout`). Sources: Silver `plays`, Silver `byplay`, and every mirrored raw Bronze `plays` capture (the most complete capture counts).
+
+| Season | Game | Quarantine reason | Regulation / final total | Overtime occurred | Regulation recoverable | Overtime plays |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2015 | 400756964 | `overtime_without_tied_regulation` | 52 / 52 | undetermined | undetermined | no |
+| 2015 | 400763569 | `plays_exceed_line_scores` | 45 / 45 | no | yes | no |
+| 2016 | 400869605 | `line_score_period_count_invalid` | – / 35 | undetermined | no | no |
+| 2017 | 400941816 | `line_score_period_count_invalid` | – / 74 | undetermined | no | no |
+| 2018 | 401012767 | `line_score_sum_mismatch` | 37 / 44 | undetermined | no | no |
+| 2018 | 401013174 | `overtime_without_tied_regulation` | 69 / 69 | undetermined | undetermined | no |
+| 2018 | 401015043 | `plays_missing_overtime` | 40 / 49 | yes | yes | no |
+| 2021 | 401282246 | `plays_missing_overtime` | 48 / 54 | yes | yes | no |
+| 2021 | 401309569 | `plays_missing_overtime` | 46 / 49 | yes | yes | no |
+| 2021 | 401309857 | `plays_missing_overtime` | 48 / 55 | yes | yes | no |
+| 2021 | 401310747 | `plays_missing_overtime` | 48 / 80 | yes | yes | no |
+| 2022 | 401416568 | `plays_missing_overtime` | 46 / 53 | yes | yes | no |
+| 2022 | 401416595 | `plays_missing_overtime` | 76 / 116 | yes | yes | no |
+| 2022 | 401416608 | `plays_missing_overtime` | 76 / 82 | yes | yes | no |
+| 2022 | 401426553 | `plays_missing_overtime` | 70 / 79 | yes | yes | yes |
+| 2022 | 401426594 | `plays_missing_overtime` | 54 / 76 | yes | yes | no |
+| 2022 | 401426602 | `plays_missing_overtime` | 62 / 82 | yes | yes | no |
+| 2023 | 401520383 | `plays_missing_overtime` | 84 / 93 | yes | yes | no |
+| 2023 | 401525549 | `plays_missing_overtime` | 72 / 92 | yes | yes | no |
+| 2023 | 401525880 | `plays_missing_overtime` | 34 / 49 | yes | yes | no |
+| 2023 | 401532445 | `plays_missing_overtime` | 34 / 57 | yes | yes | no |
+| 2023 | 401532612 | `plays_missing_overtime` | 34 / 56 | yes | yes | no |
+| 2024 | 401628324 | `line_score_period_count_invalid` | – / 31 | undetermined | no | no |
+| 2025 | 401754618 | `plays_missing_overtime` | 40 / 47 | yes | yes | no |
+
+| Fact | Yes | No | Undetermined |
+| --- | --- | --- | --- |
+| Overtime occurred | 17 | 1 | 6 |
+| Regulation score recoverable | 18 | 4 | 2 |
+| Overtime plays available | 1 | 23 | 0 |
+
+- **All 24 games keep a valid final-score label.** A missing overtime play sequence never discards a certified final.
+- Of the 17 games where overtime occurred, all have recoverable regulation scores and 16 have no overtime play in any source.
+- Games `400756964` (2015) and `401013174` (2018) carry an extra 0–0 period without a tied regulation score and hold no overtime plays. The rules leave overtime `undetermined`; a human review would likely conclude none was played, but this contract does not decide that.
+- Game `400763569` (2015) has one period-5 row in `plays`, an administrative `End of OT` marker, with four line-score periods.
+
+**Additional read-only check, outside the pinned receipt: game `401426553` (2022).** The receipt reports overtime plays available from the Bronze source. A per-capture look at the same mirrored captures shows that only the older per-game export (`legacy_cfbd_export`, object `5a17c4d5…`, 192 plays, 12 after period 4) holds them. All seven CFBD recaptures of that game hold 147 plays and none after period 4, matching Silver and `byplay`. This check is not part of the hashed outputs.
+
+**Consumer map** (as approved):
+
+| Calculation | Needs | Games usable of 24 |
+| --- | --- | --- |
+| Final-score labels | Certified final points | 24 |
+| Regulation-score targets | Fact 2 | 18 |
+| Overtime-conditioned fits | Fact 1, plus fact 2 | 18 |
+| Play-level overtime features | Fact 3 | 1 |
+
+The shared overtime facts stage is unchanged. A new stage identity needs the owner's review and a dated amendment stating its meaning for both F3 and F5.
+
+### Evidence
+
+Create-once outputs in the local research lab (`CFB_LAB_LOCAL_ROOT`), under `ratings-lab/v1/runs/`. Durable lab storage is not provisioned, so these exist on this machine only. Two runs from commit `b3b9bc8a` produced identical hashes.
+
+| Object | SHA-256 |
+| --- | --- |
+| `possession-preflight-b3b9bc8a82fa/preflight.json` (stage) | `cb4ff44c3aafcfbb5c76ac69f990a19180b6dfacc852058245182beffa362cc9` |
+| `.../coverage.json` | `cf5c66cc4c756649735b3dae63d5b8c22a111f886880f3bf29b89f3926055809` |
+| `.../support.json` | `2352941a069e4aa0f6980fc6c5b4054e1c2351c858c69451b0fa5ace2f55dda2` |
+| `.../denominators.json` | `29ededdb1410573e32a36b2e4c04a0a191a78b4ba17cc46a5dddf36afad64395` |
+| `.../overtime_receipt.json` | `ca953292417e54220462ef2464877c4af43137d8387ec24069c92e2123f807f5` |
+| `.../parity.json` | `843d14d1dd7da8bafa38f54fc34995dc51263e1d81a34179b0d56b6469e8eabc` |
+| `.../input_hashes.json` | `56bfe47ec6d7873f45eb18e4dc1ef67da696329a92a12da80f24fa4c1844f161` |
+| `possession-preflight-mirror-ac5a84993c005755/overtime-mirror.json` (159 Bronze captures, Silver plays refs) | `ac10baaa136c339c9bd547cc68e0493c4dc3323565f3d1977dd872f19dfcfe2b` |
+
+**Checks:** rebuilt per-game values equal Increment 3's saved values and missing causes for 2015–2019 and 2021 (20,148 rows, 28 columns, exact). The receipt lists exactly the stage's 24 games.
+
+### Implementation choices
+
+- Rows are scheduled FBS team-games, the rows a forecast would need. FCS teams have no row.
+- Season-to-date values are Increment 3's opponent-adjusted values.
+- The runner imports Increment 4's game loader and the overtime builder's read-only Preview source; it edits neither.
+- `mirror` added local create-once copies of Silver `plays` (2022–2025) and the raw Bronze captures of the 24 games.
+
+### Decision pending
+
+The owner decides on the overtime facts stage and on drafting the F3 team-score (T3) contract. Preliminary direction recorded 2026-12-14, **not an authorization to run anything**:
+
+- use the game-drop finishing rule;
+- keep defensive finishing closed;
+- require an explicit early-season fallback that uses only information available at the forecast cutoff;
+- keep the shared overtime facts unchanged for F3;
+- keep possession volume an open research question, preferably investigated separately from underlying team strength.
