@@ -69,8 +69,12 @@ INCREMENT3_PREFLIGHT = {
     "key": f"{benchmarks.RUNS}/repeatable-signals-preflight-e33afbc09588/preflight.json",
     "sha256": "640f068eb74e0398d29291ef17779f1ac00c5d3787c96f51f5b69496778578a0",
 }
-# Set from the `mirror` command's output before `run`.
-MIRROR_STAGE: dict[str, str] | None = None
+# Raw Bronze captures and Silver plays mirrored by `mirror` on 2026-12-14.
+MIRROR_STAGE: dict[str, str] | None = {
+    "key": f"{benchmarks.RUNS}/possession-preflight-mirror-ac5a84993c005755/"
+    "overtime-mirror.json",
+    "sha256": "ac10baaa136c339c9bd547cc68e0493c4dc3323565f3d1977dd872f19dfcfe2b",
+}
 BRONZE_MIRROR = "source/bronze-mirror"
 MODULES = (
     "scripts/research/possession_preflight.py",
