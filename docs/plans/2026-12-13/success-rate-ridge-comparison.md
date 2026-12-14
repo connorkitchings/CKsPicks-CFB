@@ -1,9 +1,9 @@
 # V6 Increment 4: success rate on the scores-only ridge
 
-- **Status:** Draft
+- **Status:** Approved
 - **Created:** 2026-12-13
 - **Planner:** Sol
-- **Approval source:** Pending. The owner fixed the recipe (Increment 2's scores-only ridge), the sole primary metric (team-score MAE) and one scoring look in the December 13 planning chat. The threshold δ is still proposed.
+- **Approval source:** The owner approved this exact path on 2026-12-13, including δ = 0.05 team-score points. The approval covers the ridge experiment only. The owner accepts that the result will likely be labelled exploratory and that the one look may end inconclusive, and directed that the implementation session score in the same session if every preflight check passes. Record: `session_logs/2026-12-13/10-v6-ridge-approval.md`.
 - **Implementation log:** Pending. Planning: `session_logs/2026-12-13/09-v6-increment4-planning.md`.
 - **Commit policy:** Separate planning commit. Terra commits code, receipts, a dated declaration and then Results on local `dev`.
 
@@ -43,7 +43,7 @@ The sole primary metric is FBS-vs-FBS **team-score MAE gain**, the mean of |e_R0
 
 The interval is a paired season/week block bootstrap: 2,000 replicates, seed `20260928`, the same indices for every arm. **Both team rows of a game always resample together**, because season/week blocks keep them in one block.
 
-**Threshold (proposed, awaiting owner approval): δ = 0.05 team-score points.** This is the proposed minimum gain for keeping this cheap arm in Increment 5, about 0.5% of the ridge's 9.458 MAE on 2022–2025. Approving this contract approves δ on that basis.
+**Threshold (approved 2026-12-13): δ = 0.05 team-score points.** This is the minimum gain for keeping this cheap arm in Increment 5, about 0.5% of the ridge's 9.458 MAE on 2022–2025. The owner approved δ on that basis.
 
 | Decision | Rule |
 | --- | --- |
@@ -185,7 +185,7 @@ Terra owns it, following the [checkpoint template](../../planning/v6-checkpoints
 
 ## Handoff/amendments
 
-- **Approval gate:** the owner approves this exact path, including δ = 0.05. Then a fresh Terra session implements it with the repository's implement-plan skill.
+- **Approval gate:** passed; the owner approved this exact path, including δ = 0.05, on 2026-12-13. Next, a fresh Terra session implements it with the repository's implement-plan skill.
 - **Independent work:** the [holdout export amendment](../2026-11-12/05-holdout-replay-readiness.md) and the [F3 preflight](possession-team-score-preflight.md) have their own approvals and do not gate this contract.
 - **Prerequisite note:** this experiment scores certified final points. It does not wait on the historical overtime quarantines, which affect regulation-score and play-level uses only.
 - **Amendments:** none.
