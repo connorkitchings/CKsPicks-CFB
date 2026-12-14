@@ -29,6 +29,8 @@
 ## Close-out
 
 - The push covers local `dev` since the last one: the V6 Increment 4 and 5 contracts, runners, tests and declarations, the F3 draft, the holdout Task 4 amendment draft and these records.
+- CI on the first push (`1da3fc9b`, run `49211315656`) failed: 8 errors in `tests/ratings_lab/test_success_rate_ridge.py`, whose fixture read `HEAD~1` while CI checks out one commit. The fixture now needs no history; `tests/ratings_lab` passed in a one-commit clone (305 passed, 3 skipped). No runner, gate or result changed.
+- The non-blocking web dependency audit also failed in that run; it was not investigated.
 - Week state and selected runs are unchanged, so `docs/status.md` is untouched.
 
 ## Handoff Notes
