@@ -1,0 +1,88 @@
+{
+  "candidates": [
+    "r1",
+    "blend_eq",
+    "p3_r1_composite"
+  ],
+  "family": "v6_expected_score_selection",
+  "gates": {
+    "early_max_week": 4,
+    "mcs_alpha": 0.1,
+    "season_limit": 0.1,
+    "tolerance": 1e-09
+  },
+  "inputs": {
+    "output/ratings-lab/v1/runs/simple-benchmarks-early-ee58a69bd768/predictions.parquet": "549723d1834b945f9a5a945001e9db2922e5623b7199f03cf551b5c3b846f6da",
+    "output/ratings-lab/v1/runs/simple-benchmarks-headline-7db2931302ce/predictions.parquet": "82313a933e31cf3f6d08fcaccba32ac017b632436dbc54b2a606dee6a98686ea",
+    "output/ratings-lab/v1/runs/success-rate-ridge-ff40b1ab17d0/team_rows.parquet": "a2d1cdebe7e4625418aa681ddb7acc946903228543d1faed9423886424fae69c",
+    "output/regular-season-benchmark-2026-11-15/early_predictions_operational_v5.parquet": "d4f5946403f2f12a752abbd246d34f481d4a97c8654ef32b7f03df1d3e918570",
+    "output/regular-season-benchmark-2026-11-15/predictions_operational_v5.parquet": "5651b023a440838b0901863f7629a8ffc913945f9b1768ecb23ce12e82370da2",
+    "source/model-head-start-evidence/p3/predictions.parquet": "4a60ff043e23e1e8acd52c949216c41477898751ef95899bf7e254c3c9ca0e25"
+  },
+  "modules": {
+    "scripts/research/expected_score_selection.py": "eed9e228247ea5b2b389d53893569ac11eea476c5394b70ed5dff2933bbc0698",
+    "scripts/research/repeatable_signals.py": "6cccd7bfdbf174bb7d22d5d974cf73fb1a74278cb183473b41b46c19eb9ce3cf",
+    "scripts/research/replay_frozen_p3.py": "3835baef1a5ccd810c81cb70ff7754c9993a7ac11f3e84b9d581d612e997ab83",
+    "scripts/research/simple_benchmarks.py": "f61b4c50862d9fc47c31d2954ce868f4c087084fb01a3ee29c0545740cb005b5",
+    "scripts/research/success_rate_ridge.py": "4f7f7a90b27a61e2708910cf4df451c71d83836c27247749ac0f1810edeaf287",
+    "src/cks_picks_cfb/ratings_lab/artifacts.py": "1a11db17ff2789c6d547a26acacb7e2dda70a353275c988a251dd434485ca89f",
+    "src/cks_picks_cfb/ratings_lab/ledger.py": "6653cd4f0e664f7a9cc954c965fd78b11765b00059d6d58f03cea18979598d42",
+    "src/cks_picks_cfb/ratings_lab/multiple_comparisons.py": "8a1d95f75e4fe5be4d80bfd47bb9867cdfefb1f0623880b220e64a0e0082be24",
+    "src/cks_picks_cfb/ratings_lab/scoring.py": "5da4cde6d5545527dd05b1986fb6444552116fa61977718fe4f2904b00e85927"
+  },
+  "placebos": [
+    "control",
+    "blend_control",
+    "p3_control_composite"
+  ],
+  "power": {
+    "blend_eq": {
+      "location": "Games where V5 and R1 disagree most",
+      "vs_placebo": {
+        "basis": "same assumption",
+        "mde": 0.028,
+        "proxy_se": 0.01
+      },
+      "vs_v5": {
+        "basis": "half of R1's; assumption",
+        "mde": 0.098,
+        "proxy_se": 0.035
+      }
+    },
+    "p3_r1_composite": {
+      "location": "Weeks <= 4 and cross-tier games (P3's documented gain)",
+      "vs_placebo": {
+        "basis": "borrowed; unmeasured",
+        "mde": 0.057,
+        "proxy_se": 0.0202
+      },
+      "vs_v5": {
+        "basis": "borrowed; unmeasured",
+        "mde": 0.195,
+        "proxy_se": 0.0697
+      }
+    },
+    "r1": {
+      "location": "Home-team rows (V5 home bias +1.49, R1 +0.53)",
+      "vs_placebo": {
+        "basis": "Increment 4, R1 vs R0",
+        "mde": 0.057,
+        "proxy_se": 0.0202
+      },
+      "vs_v5": {
+        "basis": "Increment 4, realized",
+        "mde": 0.195,
+        "proxy_se": 0.0697
+      }
+    },
+    "rule": "MDE = 2.8 x season-week block SE"
+  },
+  "preflight_stage": {
+    "key": "ratings-lab/v1/runs/expected-score-selection-preflight-973f133f220f/preflight.json",
+    "sha256": "3cfd1b9966ad87ab33d97f020955182a088e42514e1d5769f61768a37ebdd71c"
+  },
+  "seeds": {
+    "bootstrap": 20260928,
+    "replicates": 2000
+  }
+}
