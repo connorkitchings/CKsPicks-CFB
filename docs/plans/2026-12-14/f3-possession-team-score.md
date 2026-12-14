@@ -1,11 +1,11 @@
 # V6 F3: possession-based corrections to the scores-only ridge
 
-- **Status:** Draft
+- **Status:** In Progress
 - **Created:** 2026-12-14
 - **Planner:** Sol
-- **Approval source:** none for implementation. On 2026-12-14 the owner approved the experimental direction, the three design choices and clarifications A–D, and asked for this Draft to be persisted. That authorizes documentation only: no implementation, fit, scoring or ledger look.
+- **Approval source:** owner, 2026-12-14: "I approve the F3 possession team-score experiment contract at: docs/plans/2026-12-14/f3-possession-team-score.md. This approval includes the mathematical formulation, fixed k = 4, measurement-specific usable exposure, candidate arms, coverage gates, decision thresholds, statistical controls, survivor rules and exploratory classification." The approval authorizes implementation and one scoring look conditional on every approved gate passing. Implementation clarifications are recorded in [Amendment 1](#amendment-1-2026-12-14-implementation-clarifications).
 - **Parents:** [V6 research completion program](v6-research-completion.md), Phase B1; [possession team-score preflight](../2026-12-13/possession-team-score-preflight.md#results); [V6 model specification](../../planning/v6-model-specification.md).
-- **Implementation log:** not started. Planning: `session_logs/2026-12-14/05-v6-f3-experiment-planning.md`.
+- **Implementation log:** `session_logs/2026-12-14/06-f3-possession-implementation.md`. Planning: `session_logs/2026-12-14/05-v6-f3-experiment-planning.md`.
 - **Commit policy:** separate planning commit. Implementation commits code, receipts and Results on local `dev`.
 
 ## Question and scope
@@ -172,10 +172,18 @@ Preflight receipts recorded and identical on rerun; at most one registered look;
 
 ## Open decisions
 
-- **Implementation approval.** Not given.
-- **Coverage gate outcome.** Activation at `n ≥ 2` has not been measured; the possession preflight measured availability.
 - **After the look.** A paused family or a failed coverage gate needs a dated owner decision.
 
 ## Amendments
 
-None.
+### Amendment 1 (2026-12-14): implementation clarifications
+
+Owner clarifications given with the implementation approval. They fix readings of the contract; no arm, threshold, population or control changes.
+
+1. **PPP coverage.** The possession preflight measured opportunity creation, finishing and starting field position, not `ppp`. `ppp` coverage is established independently from its frozen Increment 3 definition. Availability parity with stage `possession-preflight-08c448d5813e` is required only for the three measurements that stage covered.
+2. **Gate scope.** The activation coverage gate applies to the five predictive measure/unit pairs of F3-A to F3-C: `ppp` offense and defense, opportunity creation offense and defense, finishing offense. Defensive finishing stays closed; starting field position stays diagnostic.
+3. **Gain orientation.** Every gain is comparator MAE minus candidate MAE: A over R0 = MAE(R0) − MAE(A); B over A = MAE(A) − MAE(B); C over B = MAE(B) − MAE(C); a candidate over its placebo = MAE(placebo) − MAE(candidate). A placebo's step gain is taken against the same preceding real arm as its candidate.
+4. **Placebo donors.** Eligible donors are every FBS team with an active term at the cutoff, including teams without a game that week.
+5. **Team identities.** Season-specific ridge entity maps are built from home and away appearances and verified: every FBS entity mapped once, one shared FCS entity, no unmapped or conflicting identity.
+6. **Preflight design checks.** Before any look, every fold, arm and placebo design is checked from inputs only: full column rank, finite values, positive training SDs, usable rows, join integrity and valid permutations. No coefficient is fit and no performance is computed.
+7. **SPA and MCS.** SPA uses R0 as benchmark against A, B, C and V5; MCS covers R0, A, B, C and V5. Every paired comparison uses the same matched games and block assignment.
