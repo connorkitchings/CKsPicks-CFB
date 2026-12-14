@@ -1,6 +1,6 @@
 # V6 F3: possession-based corrections to the scores-only ridge
 
-- **Status:** In Progress
+- **Status:** Implemented. Scored 2026-12-14 (ledger look 8): F3-A retained and is the exploratory survivor; F3-B inconclusive; F3-C closed. Nothing adopted.
 - **Created:** 2026-12-14
 - **Planner:** Sol
 - **Approval source:** owner, 2026-12-14: "I approve the F3 possession team-score experiment contract at: docs/plans/2026-12-14/f3-possession-team-score.md. This approval includes the mathematical formulation, fixed k = 4, measurement-specific usable exposure, candidate arms, coverage gates, decision thresholds, statistical controls, survivor rules and exploratory classification." The approval authorizes implementation and one scoring look conditional on every approved gate passing. Implementation clarifications are recorded in [Amendment 1](#amendment-1-2026-12-14-implementation-clarifications).
@@ -172,7 +172,7 @@ Preflight receipts recorded and identical on rerun; at most one registered look;
 
 ## Open decisions
 
-- **After the look.** A paused family or a failed coverage gate needs a dated owner decision.
+- **After the look.** Neither the pause nor the coverage stop occurred. What follows F3 (the F1 contract, then Phase C) needs its own owner approval.
 
 ## Results
 
@@ -204,6 +204,47 @@ Run twice from clean commit `99dd7d63` with identical stage `f3-possession-prefl
 No term is active at 0–1 eligible games, which is where almost every fallback sits. Across all ten seasons of FBS-vs-FBS team rows (14,752), about 15–16% of forecasts equal R0 in every arm (87% in the 0–1 band, at most 1% from 2–3 up). In FBS-vs-FCS about two thirds equal R0, and no game has a given term active on both sides. Finishing has the largest gap between eligible and usable games. The full tables by season, band and population are in `activation.json`.
 
 **Power:** proxy block SE 0.020174 (n = 2,998) gives a minimum detectable gain of about 0.057 unadjusted and 0.060 at the first Holm step, above every δ. The look is exploratory.
+
+### Scoring (2026-12-14, ledger look 8)
+
+Declaration commit `4d61a107`, run `f3-possession-4d61a107d929`. `score` ran once; `report` reproduced every output byte for byte and added no ledger entry. Stored under local lab storage with SHA-256: `scoring.json` `5674472b…e33662`, `metrics.json` `4a3613be…10e998`, `team_rows.parquet` `1ecbd46c…7ab0b`, `components.parquet` `eeb981d1…a848b`, `folds.json` `1f57f7f8…0facc`, ledger entry `000008.json` `fb2eb82e…c61a16d`.
+
+Component identities held for every arm (largest gap 1.8e-14). NumPy raised divide-by-zero, overflow and invalid-value warnings from matrix multiplication, including inside the unchanged benchmark ridge. All outputs are finite, and an element-wise recomputation without matrix multiplication reproduced the candidate and refit coefficients (6e-15), their forecasts (1.4e-14) and the headline MAEs.
+
+**Outcome: F3-A retain, F3-B inconclusive, F3-C close. No placebo pause. Survivor: F3-A.** The advanced components are `ppp` offense and `ppp` defense. The look is exploratory, on seasons already examined by earlier looks, so this is not independent confirmation and adopts nothing.
+
+FBS-vs-FBS 2022–2025, 2,998 games, 5,996 team rows. Gains are MAE reductions with block 95% intervals.
+
+| Arm | Team-score MAE | Margin MAE | Total MAE | Step gain | Holm p | Gain over R0 | Placebo step gain |
+| --- | ---: | ---: | ---: | --- | ---: | --- | --- |
+| R0 | 9.458 | 13.519 | 12.839 | — | — | — | — |
+| F3-A | 9.359 | 13.304 | 12.870 | +0.099 (+0.061 to +0.138) | 0.0015 | +0.099 (+0.061 to +0.138) | −0.003 (−0.007 to +0.002) |
+| F3-B | 9.347 | 13.299 | 12.865 | +0.012 (−0.004 to +0.029) | 0.175 | +0.111 (+0.069 to +0.152) | −0.003 (−0.007 to +0.003) |
+| F3-C | 9.347 | 13.293 | 12.868 | −0.000 (−0.011 to +0.009) | 0.524 | +0.110 (+0.069 to +0.151) | −0.001 (−0.002 to +0.001) |
+| V5 | 9.585 | 13.345 | 13.490 | — | — | −0.128 (−0.246 to +0.002) | — |
+
+- **F3-A** meets every retention condition: gain 0.099 ≥ 0.05, beats its placebo by 0.101 (+0.063 to +0.140), and improves in all four seasons (2022 +0.132, 2023 +0.100, 2024 +0.027, 2025 +0.138; the 2024 interval spans zero). Team-clustered interval +0.038 to +0.160.
+- **F3-B** is unresolved: the upper bound 0.029 is above δ = 0.02 and the lower bound is below zero. Over its placebo +0.014 (−0.004 to +0.033).
+- **F3-C** is closed: the upper bound 0.009 is below δ = 0.02. Finishing as specified adds less than the practical threshold on top of F3-B; this is not evidence of zero effect or about other finishing definitions. F3-C's cumulative gain over R0 does not make it eligible, because its own step was not retained.
+- **Negative controls:** every shuffled measurement gained nothing over the preceding arm, so F3-A's gain depends on assigning `ppp` to the right teams and not on added terms. No placebo passed the V5 adoption rule. P-B passes its gain gate, and P-C its gain and season gates, as expected, because both keep the real earlier measurements; all placebos fail the early-season gate.
+
+**Margin and total.** F3-A improves margin MAE over R0 by 0.216 (+0.125 to +0.307) and does not improve totals (−0.031, −0.116 to +0.048). Against V5 it is +0.041 on margin (−0.174 to +0.250, unresolved) and +0.620 on totals (+0.410 to +0.823), of which R0 already supplies 0.651. Frozen P3 margin MAE is 12.938, well below every arm here. Predicted team scores spread more (SD 7.03 against R0's 5.61; actual 13.38). Signed bias (forecast − actual) is +0.55 home and −0.73 away for F3-A, against +0.48 and −0.66 for R0.
+
+**Early season.** Weeks 1–4: F3-A gains +0.098 over R0 (+0.037 to +0.170) but has higher team-score error than V5 (10.080 against 9.922, gain −0.158, −0.436 to +0.124) and higher margin error (15.17 against 14.55). Weeks 5 and later: +0.099 over R0 and +0.371 over V5 (+0.265 to +0.483). Teams with 0–1 earlier games get no correction (10.422 against R0 10.427, V5 10.307); from 2–3 games the gain over R0 is 0.18, then 0.12, 0.03 and 0.14 (4–5, 6–7, 8+).
+
+**Other reporting.** FBS-vs-FCS shows no gain (9.433 against R0 9.422). Against Increment 4's success-rate forecast, F3-A is +0.042 (−0.004 to +0.091), no claim. SPA with R0 as benchmark gives p = 0.000 and MCS keeps F3-A, F3-B and F3-C while eliminating R0 and V5 (report only). F3-A coefficients are stable and positive in every fold (offense 3.1–3.5, defense 2.9–3.5 points per SD at full weight). Offense-only and defense-only refits each reach 9.419 (descriptive). In F3-C the `ppp` offense variance inflation is about 6.8 and the finishing coefficient is negative, so its individual coefficients should not be read.
+
+**Rating movement, F3-A against R0** (descriptive)
+
+| Rating | Median absolute change, all cutoffs | Final cutoffs | Median rank change | Mean SD, F3-A (R0) |
+| --- | ---: | ---: | ---: | --- |
+| `O` | 0.98 | 1.43 | 3 | 5.25 (3.82) |
+| `D` | 0.83 | 1.12 | 3 | 4.71 (3.56) |
+| `R` | 1.57 | 2.19 | 2 | 8.74 (6.49) |
+
+At all cutoffs, 10% of team ratings move 9 or more national places in `R`; the largest changes are about 10 points (Georgia 2022 week 4 +10.4; UMass 2025 final −9.8). F3-B and F3-C move slightly more. Better game forecasts do not validate the wider rating scale; that is Phase C's test.
+
+**What this does not show.** It does not establish adoption, confirmation, a better public power rating, or anything about possession-first rating construction, other scoring translations or possession-based strength estimation. No pace or volume claim is made.
 
 ## Amendments
 

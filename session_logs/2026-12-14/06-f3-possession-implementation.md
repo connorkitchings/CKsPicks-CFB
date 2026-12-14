@@ -3,11 +3,11 @@
 ## TL;DR
 
 - **Worked On:** Implemented the approved F3 contract, ran the preflight and recorded coverage.
-- **Outcome:** Preflight passed; declaration and the single scoring look follow.
+- **Outcome:** Scored (ledger look 8): F3-A retain (survivor), F3-B inconclusive, F3-C close, no placebo pause. Nothing adopted.
 - **Plan Contract:** [`docs/plans/2026-12-14/f3-possession-team-score.md`](../../docs/plans/2026-12-14/f3-possession-team-score.md)
-- **Approval / Status:** In Progress.
+- **Approval / Status:** Implemented.
 - **Blockers:** None.
-- **Next:** `declare`, commit, one `score`, one `report`.
+- **Next:** Owner decides whether to have the F1 rating-solver contract drafted.
 
 **tags:** ["v6", "f3", "implementation"]
 
@@ -19,17 +19,21 @@
 ## Work Completed
 
 - Runner, 51 synthetic tests, preflight (identical on rerun), coverage gate passed. Receipts are summarized in the contract's Results.
+- Declaration committed (`4d61a107`), one `score`, one `report` (byte-identical, no new look). Results, roadmap, exposure table, plan index and navigation updated.
 
 ## Files Modified
 
 - `scripts/research/f3_possession.py`, `tests/ratings_lab/test_f3_possession.py`
-- `docs/plans/2026-12-14/f3-possession-team-score.md`
+- `conf/research/offseason_2027/f3_possession.json`
+- `docs/plans/2026-12-14/f3-possession-team-score.md`, `docs/plans/index.md`, `docs/planning/v6-roadmap.md`, `mkdocs.yml`
 
 ## Validation
 
 - [x] `uv run pytest tests/ratings_lab/test_f3_possession.py` (51 passed)
 - [x] `make check`
 - [x] Preflight stage, modules and 35 pinned inputs re-verified unchanged
+- [x] Element-wise recomputation of candidate coefficients, forecasts and MAEs after NumPy matmul warnings
+- [x] `git diff --check`, `uv run mkdocs build --strict`
 
 ## Amendments and Blockers
 
@@ -37,5 +41,5 @@
 
 ## Handoff Notes
 
-- **Resume at:** `declare`.
-- **Watch out for:** `CFB_LAB_LOCAL_ROOT=~/cfb_ratings_lab_v6` must be set; `score` needs a clean tree.
+- **Resume at:** nothing pending in this contract. No second look is permitted.
+- **Watch out for:** local `dev` commits are not pushed.
