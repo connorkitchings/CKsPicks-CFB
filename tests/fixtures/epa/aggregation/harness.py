@@ -55,8 +55,11 @@ def frame_digest(name: str, frame: pd.DataFrame) -> dict:
     """Row-sorted canonical digest of one result frame."""
     from cks_picks_cfb.data.lake import canonical_frame_digest
 
-    ordered = frame.sort_values(FRAME_SORT[name], kind="mergesort").reset_index(
-        drop=True
+    ordered = (
+        frame.sort_values(FRAME_SORT[name], kind="mergesort")
+        .reset_index(drop=True)
+        # Float sums differ in the last bit between macOS arm64 and Linux x86.
+        .round(9)
     )
     columns = list(ordered.columns)
     return {
