@@ -6,6 +6,8 @@ V6 aims to forecast the final scores of both teams before kickoff. The end produ
 
 **Program sequence (Draft, December 14):** the [V6 research completion program](../plans/2026-12-14/v6-research-completion.md) orders the work from the F3 preflight through the 2026 holdout decision. It needs owner approval.
 
+**Model direction (Draft, December 14):** the [V6 model direction contract](../plans/2026-12-14/v6-model-direction.md) defines the intended end product (point-based power ratings, team profiles, game projections and probabilities) and will amend the research completion program. It needs owner approval.
+
 **Earlier December 13:** Increment 4's success-rate correction was scored (ledger look 6, commit `ff40b1ab`): it advanced as a cheap exploratory candidate, gain +0.057 team-score MAE (block 95% +0.016 to +0.097) against δ = 0.05, mostly from 2022–2023. [Results](../plans/2026-12-13/success-rate-ridge-comparison.md#results).
 
 **December 8:** Increment 3 was scored (ledger look 5, declaration commit `3f8e8fcf`): offensive success rate is nominated for Increment 4, four pairs are closed and nine are deferred, with no integrity failure. [Results](../plans/2026-12-02/repeatable-signals-brief.md#results).
