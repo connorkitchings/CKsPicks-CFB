@@ -564,8 +564,9 @@ def overtime_receipt(root: Path, storage: ResearchStorage) -> tuple[list, dict]:
         source = _verified_file(root, benchmarks._pin(path, digest))
         inputs[path] = digest
         names = pq.read_schema(source).names
-        present = [c for c in [*columns, "provider_record"] if c in names]
+        present = [c for c in [*columns, "quarter", "provider_record"] if c in names]
         frame = normalize_plays(pq.read_table(source, columns=present).to_pandas())
+        frame = frame.rename(columns={"quarter": "period"})  # byplay
         if "game_id" not in frame:  # per-game legacy export
             return frame.assign(game_id=wanted[0])
         return frame.loc[pd.to_numeric(frame.game_id).isin(wanted)]
