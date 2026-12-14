@@ -1,10 +1,10 @@
 # V6 Increment 5: expected-score selection
 
-- **Status:** Draft
+- **Status:** Approved
 - **Created:** 2026-12-13
 - **Planner:** Sol
-- **Approval source:** Pending
-- **Implementation log:** Pending. Planning: `session_logs/2026-12-13/12-v6-increment5-selection-planning.md`.
+- **Approval source:** owner, 2026-12-13: approved this contract with its three selection choices (the 0.10-point per-season limit on all three targets; pooled weeks ≤ 4 non-regression on all three targets; margin MAE as the first tie-break, accepting that it can pick a worse team-score point estimate) and the placebo pause. Scope: implementation, preflight and one registered exploratory look once the checks pass. Any selected challenger stays provisional, and Increment 6 stays blocked until eligible earlier-fold forecasts exist and the finalists are frozen.
+- **Implementation log:** `session_logs/2026-12-13/13-v6-expected-score-selection.md`. Planning: `session_logs/2026-12-13/12-v6-increment5-selection-planning.md`.
 - **Commit policy:** Separate planning commit. Terra commits code, receipts, a dated declaration and then Results on local `dev`.
 
 ## Goal and acceptance
@@ -96,6 +96,8 @@ Among eligible candidates:
 
 **Pause rule:** the real winner W must beat its own placebo counterpart on team-score MAE with the block 95% interval above zero. Otherwise the outcome is **paused for diagnosis** from the saved outputs, and V5 stays in place until a dated owner decision. A V5 fallback needs no test.
 
+**What a pause says:** if the winner fails this test, record **paused for diagnosis**, keep V5, and report that the look did not establish an incremental benefit from success-rate information. That is all the test can say.
+
 **[Amendment 16](../2026-11-12/02-offseason-research-protocol.md) still applies unchanged:** if any placebo clears the V5 gates, the result cannot support adoption. It can only name a provisional research parent. The pause rule adds a requirement and loosens none.
 
 **Limits:**
@@ -120,7 +122,7 @@ Diagnostic only, fixed before the look. Minimum detectable effect (MDE) is 2.8 �
 The protocol requires both. No code exists and `arch` is not installed.
 
 - New module `src/cks_picks_cfb/ratings_lab/multiple_comparisons.py` on the shared block indices: Hansen's superior predictive ability test (SPA, consistent p-value; null: no candidate beats V5 on team score) and the model confidence set (MCS, Tmax, α = 0.10) over {V5, R1, blend, composite}.
-- Zero variance: identical losses give statistic 0 and stay together. A constant nonzero difference eliminates the worse arm in MCS and rejects in SPA.
+- Zero variance: identical losses give statistic 0. In MCS a constant nonzero difference eliminates the worse arm. In SPA (one-sided, gain = V5 loss − candidate loss) a constant positive gain rejects, and a constant negative gain cannot reject by itself.
 - Tests: reference values generated once from a pinned `arch` version (`uv run --with arch==<version>`) in the one-observation-per-block case, stored as fixtures with the generating script and matched within a stated Monte Carlo tolerance; plus hand-computed zero-variance and dominance cases.
 - These are reported. They do not change the winner rule.
 
@@ -169,6 +171,7 @@ Required tests:
 - the season guard refuses 2020 and 2026
 - a second look is refused, and report-only registers none
 - SPA and MCS cases, including zero variance
+- SPA with constant positive, constant negative and identical losses; these must pass before the declaration commit
 - qualification status
 
 Then `make check`, `git diff --check` and `uv run mkdocs build --strict`. A deterministic preflight rerun yields identical hashes.
@@ -181,9 +184,9 @@ Then `make check`, `git diff --check` and `uv run mkdocs build --strict`. A dete
 
 ## Handoff/amendments
 
-- **Approval gate:** the owner approves this exact path, including the two proposed gates (E2, E3) and the stated tradeoff in the winner rule. Then a fresh Terra session implements it with the repository's implement-plan skill.
+- **Approval gate:** met on 2026-12-13 (see the approval source above).
 - **Independent work:** the [holdout export amendment](../2026-11-12/05-holdout-replay-readiness.md) and the [F3 preflight](possession-team-score-preflight.md) have their own approvals and do not gate this contract.
-- **Amendments:** none.
+- **Amendments:** 2026-12-13, at approval: the SPA zero-variance sentence was corrected to match a one-sided test. Before the declaration the owner also required: all 3,483 headline game keys with exactly one home and one away row each (2,998 FBS-vs-FBS select, 485 FBS-vs-FCS are reported); a saved parent that agrees with the placebo outcome (a paused outcome saves V5); and reference fixtures that record the `arch` version and settings and check the game-weighted block means with unequal block sizes. No gate, formula, winner rule or control changed.
 
 ## Results
 
