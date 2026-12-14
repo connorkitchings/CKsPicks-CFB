@@ -348,8 +348,8 @@ def test_cancellation_change_splits_total_error_change():
 
 
 # ------------------------------------------------------------------ one look
-def _head(ref: str = "HEAD") -> str:
-    return runner.benchmarks._git("rev-parse", ref).decode().strip()
+def _head() -> str:
+    return runner.benchmarks._git("rev-parse", "HEAD").decode().strip()
 
 
 @pytest.fixture
@@ -358,8 +358,9 @@ def lab(monkeypatch, tmp_path):
     for name in list(os.environ):
         if name.startswith("CFB_R2_LAB_"):
             monkeypatch.delenv(name)
-    commit, parent = _head(), _head("HEAD~1")
+    commit = _head()
     real_git = runner.benchmarks._git
+    read_protocol = ledger.git_protocol_reader
 
     def git(*args):
         if args[0] == "show":  # the runner under test may be uncommitted
@@ -367,11 +368,13 @@ def lab(monkeypatch, tmp_path):
         return real_git(*args)
 
     monkeypatch.setattr(runner.benchmarks, "_git", git)
+    # CI checks out one commit, so a "different commit" cannot be a real ancestor.
+    monkeypatch.setattr(ledger, "git_protocol_reader", lambda _: read_protocol(commit))
     monkeypatch.setattr(runner.benchmarks, "_require_clean", lambda: commit)
     monkeypatch.setattr(runner, "assemble", lambda root, storage: make_rows())
 
     class Lab:
-        parent_commit = parent
+        other_commit = "0" * 40
 
         def open(self, name: str):
             self.root = tmp_path / name
@@ -476,7 +479,7 @@ def test_resume_with_a_changed_declaration_stops(lab, monkeypatch, change):
 
     if change == "commit":
         monkeypatch.setattr(
-            runner.benchmarks, "_require_clean", lambda: lab.parent_commit
+            runner.benchmarks, "_require_clean", lambda: lab.other_commit
         )
         match = "refusing to resume"
     elif change == "config":
