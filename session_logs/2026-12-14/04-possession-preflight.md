@@ -40,7 +40,14 @@
 
 ## Amendments and Blockers
 
-- No contract amendment. No edit to `repeatable_signals.py`, `build_overtime_facts.py`, `src/`, certified labels, shared overtime facts or Production.
+- [Corrective amendment](../../docs/plans/2026-12-13/possession-team-score-preflight.md#corrective-amendment-2026-12-14) for five Ultrareview findings. No edit to `repeatable_signals.py`, `build_overtime_facts.py`, `src/`, certified labels, shared overtime facts or Production.
+
+## Corrective follow-up
+
+- Owner approved all five Ultrareview fixes; code and tests in `08c448d5`.
+- Two corrected runs, identical hashes (stage `possession-preflight-08c448d5813e`). Only FBS-vs-FCS denominators, module hashes and the commit changed; the original stage is preserved.
+- `mirror` not re-run against the Preview lake.
+- 25 focused tests; `make check` 3,581 passed, 19 skipped.
 
 ## Handoff Notes
 

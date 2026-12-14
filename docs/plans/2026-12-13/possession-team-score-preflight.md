@@ -82,7 +82,7 @@ Record three independent facts per game, each as yes, no or undetermined, with i
 
 - **Approval gate:** met on 2026-12-13 (see the approval source above). A fresh Terra session implements it with the repository's implement-plan skill.
 - **Exit:** the coverage table, the discrepancy receipt, then an owner decision on the overtime stage and on drafting the T3 contract.
-- **Amendments:** none.
+- **Amendments:** [corrective amendment, 2026-12-14](#corrective-amendment-2026-12-14).
 
 ## Results
 
@@ -214,6 +214,8 @@ The shared overtime facts stage is unchanged. A new stage identity needs the own
 
 ### Evidence
 
+These are the original run's objects; the [corrective amendment](#corrective-amendment-2026-12-14) supersedes `denominators.json` and `input_hashes.json`.
+
 Create-once outputs in the local research lab (`CFB_LAB_LOCAL_ROOT`), under `ratings-lab/v1/runs/`. Durable lab storage is not provisioned, so these exist on this machine only. Two runs from commit `b3b9bc8a` produced identical hashes.
 
 | Object | SHA-256 |
@@ -245,3 +247,51 @@ The owner decides on the overtime facts stage and on drafting the F3 team-score 
 - require an explicit early-season fallback that uses only information available at the forecast cutoff;
 - keep the shared overtime facts unchanged for F3;
 - keep possession volume an open research question, preferably investigated separately from underlying team strength.
+
+## Corrective amendment, 2026-12-14
+
+An Ultrareview of `ce79dcdf..cc2473d9` returned five findings. The owner approved fixing all five on 2026-12-14. Code and tests: commit `08c448d5`.
+
+| Finding | Correction | Effect on the recorded results |
+| --- | --- | --- |
+| FCS offenses were counted in the FBS-vs-FCS rows of `denominators.json` | Only FBS offenses count. Both offenses of an FBS-vs-FBS game still count. | FBS-vs-FCS denominators were wrong and are corrected below. |
+| A raw capture naming no game ID was skipped silently | `mirror` now stops and names the capture. | None: all 5,888 observations of the saved survey carry an ID. |
+| The non-play row list was narrower than the repository's | Reuses the period markers and possession non-count types (adds `End of Regulation`, `Uncategorized`, `placeholder`). Penalties still count as evidence that a period was captured. | None: the overtime receipt is byte-identical. |
+| Some setup work ran twice | Removed. | None. |
+| A repeated `mirror` downloaded objects it already held | An existing copy is SHA-verified and not refetched; a mismatch fails. | None. |
+
+`mirror` was not run again against the Preview lake, and its pinned stage is unchanged. The new missing-ID check was run read-only on the observation survey saved locally on 2026-12-14.
+
+### Corrected evidence
+
+Two runs from commit `08c448d5` produced identical hashes. The original stage `possession-preflight-b3b9bc8a82fa` is preserved, and the [table above](#evidence) still describes it.
+
+| Object | Previous SHA-256 | Corrected SHA-256 |
+| --- | --- | --- |
+| `preflight.json` (stage `possession-preflight-08c448d5813e`) | `cb4ff44c3aafcfbb5c76ac69f990a19180b6dfacc852058245182beffa362cc9` | `f2e685ca6e0812db71d078db478a8215eadf56d5c4d64e6e9ef7ec226ab7263b` |
+| `denominators.json` | `29ededdb1410573e32a36b2e4c04a0a191a78b4ba17cc46a5dddf36afad64395` | `12a623c8b9ea6a414e8a968add99eb9565dfdcaee8519a67211420ad4ad15642` |
+| `input_hashes.json` | `56bfe47ec6d7873f45eb18e4dc1ef67da696329a92a12da80f24fa4c1844f161` | `f8c3551b63f43e1990a016d6e3e9fa9567ef30a32195ef1d983367ce5ca4f323` |
+| `coverage.json`, `support.json`, `overtime_receipt.json`, `parity.json` | as recorded above | unchanged |
+
+`input_hashes.json` differs only in module hashes: the runner's, and two repository modules now listed because the runner imports them. Input and stage-pin hashes are unchanged.
+
+### FBS-vs-FCS denominators, previous → corrected
+
+No FBS-vs-FBS value changed, so the known-drives trend above stands.
+
+| Season | Team-games | Mean known drives | Mean opportunities | Team-games without opportunities | Finishing-poisoned team-games |
+| --- | --- | --- | --- | --- | --- |
+| 2015 | 210 → 105 | 10.58 → 10.47 | 4.20 → 5.70 | 12 → 1 | 7 → 4 |
+| 2016 | 226 → 113 | 10.70 → 10.66 | 4.31 → 5.80 | 19 → 3 | 10 → 5 |
+| 2017 | 196 → 98 | 10.57 → 10.46 | 4.35 → 5.69 | 14 → 2 | 4 → 2 |
+| 2018 | 224 → 112 | 10.61 → 10.54 | 4.51 → 6.00 | 15 → 2 | 8 → 4 |
+| 2019 | 228 → 114 | 10.42 → 10.39 | 4.31 → 5.85 | 13 → 1 | 5 → 3 |
+| 2021 | 234 → 117 | 9.88 → 9.81 | 4.11 → 5.35 | 17 → 2 | 34 → 18 |
+| 2022 | 240 → 120 | 10.03 → 10.03 | 4.12 → 5.44 | 14 → 0 | 54 → 29 |
+| 2023 | 236 → 118 | 9.93 → 9.89 | 4.26 → 5.70 | 11 → 0 | 11 → 6 |
+| 2024 | 242 → 121 | 9.87 → 9.78 | 4.04 → 5.45 | 16 → 0 | 17 → 9 |
+| 2025 | 252 → 126 | 9.67 → 9.60 | 4.02 → 5.66 | 18 → 0 | 15 → 8 |
+
+The coverage tables, support decisions, overtime counts and consumer map are unchanged.
+
+**Validation:** focused tests, `make check`, `git diff --check` and `uv run mkdocs build --strict`; per-game parity with Increment 3 is exact in both corrected runs.
