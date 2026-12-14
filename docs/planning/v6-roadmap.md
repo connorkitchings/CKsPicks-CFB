@@ -4,6 +4,8 @@ V6 aims to forecast the final scores of both teams before kickoff. The end produ
 
 **Next action, December 13, 2026: implement the [possession team-score preflight](../plans/2026-12-13/possession-team-score-preflight.md) (F3, approved) in a fresh session.** It makes no forecast and registers no look. Increment 5 is concluded: its one look (ledger look 7) chose a P3-margin/ridge-total composite that did not beat the same composite built from shuffled success rates, and on December 13 the owner kept the paused outcome, retained V5 and closed the diagnosis with no further look. [Results and decision](../plans/2026-12-13/expected-score-selection.md#results). The 2026 holdout export (a Draft amendment to the [holdout replay contract](../plans/2026-11-12/05-holdout-replay-readiness.md)) is a separate approval, and Increment 6 waits for the finalist freeze.
 
+**Program sequence (Draft, December 14):** the [V6 research completion program](../plans/2026-12-14/v6-research-completion.md) orders the work from the F3 preflight through the 2026 holdout decision. It needs owner approval.
+
 **Earlier December 13:** Increment 4's success-rate correction was scored (ledger look 6, commit `ff40b1ab`): it advanced as a cheap exploratory candidate, gain +0.057 team-score MAE (block 95% +0.016 to +0.097) against δ = 0.05, mostly from 2022–2023. [Results](../plans/2026-12-13/success-rate-ridge-comparison.md#results).
 
 **December 8:** Increment 3 was scored (ledger look 5, declaration commit `3f8e8fcf`): offensive success rate is nominated for Increment 4, four pairs are closed and nine are deferred, with no integrity failure. [Results](../plans/2026-12-02/repeatable-signals-brief.md#results).

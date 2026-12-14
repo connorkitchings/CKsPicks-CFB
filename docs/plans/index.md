@@ -10,6 +10,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
+| [V6 research completion program](2026-12-14/v6-research-completion.md) | Program sequence from the F3 preflight through the 2026 holdout decision. | Draft 2026-12-14; needs owner approval; the first step (the F3 preflight) is already separately approved. |
 | [V6 Increment 5: expected-score selection](2026-12-13/expected-score-selection.md) | One look comparing the success-rate ridge, its equal blend with V5 and a P3-margin/ridge-total composite against Operational V5 on team scores, naming a provisional parent. | Implemented. Scored December 13 (ledger look 7): paused for diagnosis, V5 retained; the composite won the rule but did not beat its placebo. Diagnosis concluded; V5 retained (owner, December 13). Nothing adopted. |
 | [V6 F3: possession team-score preflight](2026-12-13/possession-team-score-preflight.md) | Input coverage audit and overtime discrepancy receipt for a possession-based team-score forecast. No forecast and no scoring look. | Approved 2026-12-13; awaiting implementation. |
 | [V6 Increment 4: success rate on the scores-only ridge](2026-12-13/success-rate-ridge-comparison.md) | One linear offensive success-rate correction to the frozen scores-only ridge, scored once on 2022–2025 team-score MAE. | Implemented. Scored December 13 (ledger look 6): advance, exploratory; gain +0.057 (block 95% +0.016 to +0.097). Goes to increment 5 selection; nothing adopted. |
