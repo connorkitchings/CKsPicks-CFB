@@ -7,10 +7,14 @@ later scheduled week. Measurements are NOT supplied, so ``build_measurements``
 derives the real observation columns from the plays. ``App State`` is a provider
 name whose canonical name differs (``Appalachian State``), so name mapping is
 exercised.
+
+The run is of the staging projection set, so for a cfbfastR set the revision also
+pins ``byplay_v2``/``byplay_epa`` derived from the same plays.
 """
 
 from __future__ import annotations
 
+import functools
 import io
 import json
 from collections.abc import Callable
@@ -18,12 +22,16 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pytest
 
+from cks_picks_cfb.data.play_filters import scrimmage_play_mask
 from cks_picks_cfb.forecast.live import DEVELOPMENT_SEASONS
 from cks_picks_cfb.preseason_features import canonical_team
 from cks_picks_cfb.season import projection_common as pc
+from cks_picks_cfb.season import runner
 from cks_picks_cfb.season.inputs import load_inputs
 from cks_picks_cfb.season.manifest import canonical, sha
+from cks_picks_cfb.season.projection import build_projections
 from cks_picks_cfb.season.runner import prepare
 
 #: The pinned V5 bridge bundle (sha256 pinned as ``BRIDGE_SHA256``).
@@ -44,6 +52,7 @@ CAPTURED_AT = "2026-09-13T12:00:00Z"
 PRE_WEEK_CUTOFFS = {"0": "2026-09-05T10:00:00Z", "1": "2026-09-12T10:00:00Z"}
 CODE_SHA = "c" * 40
 HOME_POINTS, AWAY_POINTS = 10, 7
+EPA_MODEL_VERSION = "cfbfastr-ep-1.0.0-0123456789ab"
 
 # (drive offense side, [(play_type, down, distance, yards, ppa, success, st, points)])
 DRIVES = (
@@ -348,6 +357,40 @@ def raw_tables() -> dict[str, pd.DataFrame]:
     }
 
 
+def epa_datasets(byplay: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """``byplay_v2`` and its EPA companion for the given fixture plays."""
+    kind = byplay.play_type
+    v2 = byplay.assign(
+        source_play_id=[
+            f"{p.game_id}{p.drive_number:02}{p.play_number:02}"
+            for p in byplay.itertuples()
+        ],
+        drive_id=(byplay.game_id * 100 + byplay.drive_number).astype(str),
+        drive_ambiguous=False,
+        play_order_unresolved=False,
+        play_order_reason=None,
+        dropback=kind.str.startswith("Pass").astype(int),
+        rush_attempt=kind.str.startswith("Rush").astype(int),
+    )
+    eligible = scrimmage_play_mask(v2).to_numpy(dtype=bool)
+    epa = v2.ppa.astype(float).fillna(0.0) * 2
+    companion = v2[["season", "game_id", "source_play_id"]].assign(
+        ppa=v2.ppa.astype(float),
+        ep_before=1.0,
+        ep_after=1.0 + epa,
+        epa=epa,
+        epa_eligible=eligible,
+        epa_missing_reason=None,
+        epa_model_version=EPA_MODEL_VERSION,
+    )
+    return v2, companion
+
+
+def add_epa(tables: dict) -> None:
+    """Pin EPA datasets derived from ``tables["byplay"]`` beside it."""
+    tables["byplay_v2"], tables["byplay_epa"] = epa_datasets(tables["byplay"])
+
+
 MODEL_INPUTS = ("priors", "terminal", "historical_population", "historical_events")
 
 
@@ -356,14 +399,23 @@ def build_season(
     edit: Callable[[dict[str, pd.DataFrame]], None] | None = None,
     *,
     next_week: int | None = NEXT_WEEK,
+    projection_set: str = pc.STAGING_PROJECTION_SET,
+    epa_inputs: bool | None = None,
 ) -> dict[str, Any]:
     """Prepare the season and return the ``build_football`` keyword arguments.
 
     ``edit`` may change (or delete) any raw table before it is pinned.
+    ``projection_set`` pins the run to a retained set. ``epa_inputs`` says whether
+    the revision pins the EPA datasets (default: only for a cfbfastR set), derived
+    from the edited plays unless ``edit`` supplied them.
     """
     tables = raw_tables()
     if edit is not None:
         edit(tables)
+    if epa_inputs is None:
+        epa_inputs = pc.epa_source(projection_set) == "cfbfastr"
+    if epa_inputs and "byplay_v2" not in tables:
+        add_epa(tables)
     reader = MemoryReader()
     bundle = json.loads(BRIDGE_FIXTURE.read_bytes())
     model = {
@@ -386,16 +438,23 @@ def build_season(
             if name not in MODEL_INPUTS
         },
     }
-    manifest = prepare(
-        model_raw=canonical(model),
-        revision_raw=canonical(revision),
-        reader=reader,
-        through_week=THROUGH_WEEK,
-        next_week=next_week,
-        as_of=AS_OF,
-        output=output,
-        code_sha=CODE_SHA,
-    )
+    with pytest.MonkeyPatch.context() as patch:
+        if projection_set != pc.STAGING_PROJECTION_SET:
+            patch.setattr(
+                runner,
+                "build_projections",
+                functools.partial(build_projections, projection_set=projection_set),
+            )
+        manifest = prepare(
+            model_raw=canonical(model),
+            revision_raw=canonical(revision),
+            reader=reader,
+            through_week=THROUGH_WEEK,
+            next_week=next_week,
+            as_of=AS_OF,
+            output=output,
+            code_sha=CODE_SHA,
+        )
     inputs = load_inputs(
         reader,
         model,

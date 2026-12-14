@@ -1,0 +1,7 @@
+season,game_id,week,kickoff_utc,home_team,away_team,forecast_eligible
+2021,401282081,4,2021-01-01T00:00:00Z,Alabama,Southern Mississippi,True
+2021,401282111,8,2021-01-01T00:00:00Z,Alabama,Tennessee,True
+2021,401282192,2,2021-01-01T00:00:00Z,UT San Antonio,Lamar,True
+2021,401282227,6,2021-01-01T00:00:00Z,Southern Mississippi,UTEP,True
+2021,401309601,1,2021-01-01T00:00:00Z,Georgia State,Army,True
+2021,401310693,1,2021-01-01T00:00:00Z,San Jose State,Southern Utah,True

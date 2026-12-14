@@ -10,6 +10,8 @@ The [weekly runbook](ops/weekly_runbook.md) is the sole operational guide: build
 
 ## Start here
 
+For V6, start with the [pregame forecasting roadmap](planning/v6-roadmap.md), then follow the [first experiment](plans/2026-11-19/pooled-team-score-totals-diagnostic.md) to see how the team-score question will be tested.
+
 - [V5 status guide](modeling/v5_status.md) — accepted model and lineage boundaries.
 - [Weekly runbook](ops/weekly_runbook.md) — environments, revision/prepare/release and rollback.
 - [Repository boundaries](architecture/repository_boundaries.md) — dependency direction and compatibility rules.

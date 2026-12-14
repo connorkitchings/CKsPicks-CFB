@@ -25,7 +25,7 @@ Acceptance: the Protocol section is approved and committed before the diagnostic
 - **Populations:** development seasons 2021 to 2025; headline seasons 2022 to 2025 (the corpus of 7,318 frozen V5 rows); 2021 only through the bridge's rolling-origin errors. Earlier seasons in the lab protocol (2015 to 2019) may be used to fit a candidate but never for the headline.
 - **Targets:** home-minus-away margin and total points, scored separately.
 - **Metrics:** MAE, RMSE, bias, Gaussian CRPS, 90% interval coverage and width, each pooled, by season and by completed-game stage, from `scorecard`.
-- **Comparison:** paired bootstrap against frozen V5 and against `v5-common`, 2,000 replicates, seed `20260928`, resampling games.
+- **Comparison:** paired bootstrap against frozen V5 and against `v5-common`, 2,000 replicates, seed `20260928`, resampling games (superseded 2026-11-19 by amendment 2: two-sided 95% interval from season/week block resampling; see the entry below).
 - **Adoption thresholds (approved):** a candidate is eligible only if, on the 2022 to 2025 headline, the paired 95% interval for the MAE difference versus V5 excludes zero in the candidate's favor on the target it claims; no season's MAE is worse than V5's by more than 0.10 points; 90% interval coverage stays within 87% to 93%; and Weeks 0 to 4 are not worse than V5.
 - **Holdout rule:** a candidate is frozen (code, parameters, hashes recorded) before any 2026 scoring. 2026 is scored once, week by week at the original information time, after the 2026-12-13 final close. A failed 2026 score ends that candidate; it is not tuned and rerun. **Refit after the holdout:** once the 2026 score is recorded, the 2027 model is refit on 2021 to 2026 (plus the earlier years the lab allows), and the refit changes no choice made from 2021 to 2025. 2027 then becomes the next clean holdout.
 - **Market data:** closing-line value (from the [near-kickoff capture](01-near-kickoff-line-capture.md)) and betting results are monitoring views, never selection criteria.
@@ -64,4 +64,89 @@ Source: the baseline audit contract's amendments section. Each item is previous 
 - **6. Benchmark population.** Previous: all games. Revised: regular-season games only (3,483 per target for 2022 to 2025); postseason games are removed from bridge training and calibration as well as scoring.
 - **4 (folded into 7).** The 2026 exposure language is carried by the 2026-11-15 entry above, with the restriction that no candidate beyond those listed there is scored on 2026 until a candidate, or a bounded pre-declared set, is frozen.
 - **11. 2027 offset rule (provisional).** Previous: none. Revised: P3 and the baseline use the serving pipeline's offsets if it produces them before kickoff; otherwise both use zero. The rule is identical for both arms and fixed before the first 2027 game is scored. The owner accepted this for now; it may be revisited before 2027.
-- **Not applied:** amendments 1 (comparator) and 2 (paired-interval method, which needs a `paired_comparison` change) are to be edited before applying.
+- **Not applied:** amendment 1 (comparator) is to be edited before applying.
+
+### Amendment 2026-11-19 (owner approved amendment 2 of the baseline audit contract: paired-interval method)
+
+Source: [V5 baseline audit and model analysis framework](../2026-11-14/01-v5-baseline-audit-and-analysis-framework.md), proposed amendment 2. Previous state, revised state. No numeric adoption threshold changes: the adoption block already required a 95% interval, and the lab code returned 90%, so this brings the code into line with the protocol.
+
+- **2. Paired interval.** Previous: `paired_comparison` returned a 90% interval (5th and 95th percentiles) while the adoption thresholds named a 95% interval. Revised: the comparison interval for the MAE difference is a **two-sided 95% paired bootstrap interval** (2.5th and 97.5th percentiles), taken from season/week block resampling (whole season-week blocks of games are resampled, 2,000 replicates, seed `20260928`). `paired_comparison` takes an explicit `confidence_level` that defaults to 0.95.
+  - **What the block resampling captures:** dependence among games played in the same season-week (shared weather, scheduling and scoring-environment shocks) and the variation in how many games each week contributes.
+  - **What it omits:** dependence from the same teams recurring across weeks and seasons, and any dependence across blocks. The interval is therefore conditional on the sampled seasons and weeks, and may be too narrow if team-level error is persistent. This limitation is documented, not corrected.
+  - **Sensitivity analysis (declared before any candidate is evaluated):** a game-level resampling interval is reported next to the block interval for every comparison. It is reported only; the adoption gate uses the block interval.
+  - **Distinct from prediction intervals:** the 95% comparison interval concerns the difference in MAE between two models. The 90% interval coverage and width metrics describe each model's own predictive intervals and are unchanged.
+- **Still open:** amendment 1 (comparator).
+
+## Proposed amendments 12 to 17 (drafted 2026-11-24, not applied)
+
+Source: [V6 research program](../../planning/v6-research-program.md). Applied on 2026-11-24 in the entry at the end of this file, with the matching `conf/research/offseason_2027/protocol.yaml` change. Each amendment adds a requirement and none relaxes a threshold. YAML shown is the proposed diff only.
+
+- **12. Sigma and minimum detectable effect.**
+  - Previous: sigma was measured after the fact in the survey.
+  - Proposed: before every candidate run, measure sigma against the comparator on the selection seasons and record the minimum detectable effect in the run's contract. If the declared gain bar is below the minimum detectable effect, the contract says so and the result is reported as exploratory.
+  - Why it loosens nothing: the 0.20 gain bar and the 95% interval are unchanged; this only adds disclosure.
+  - YAML: `power_disclosure: {sigma_declared_before_run: true, mde_declared_before_run: true}`
+- **13. Declared families.**
+  - Previous: amendment 3 froze families and the finalist rule in general terms.
+  - Proposed: each family lists its arms (bounded), the predicted locus of each arm's gain, and its minimum detectable effect before any run. Each family reports a Hansen SPA result (or Model Confidence Set where the question is "which are indistinguishable") with common resample indices across arms.
+  - Why it loosens nothing: it adds a family-level test on top of the per-candidate gate.
+  - YAML: `families: {declare_before_run: true, report: [spa, mcs], common_resample_indices: true}`
+- **14. 2026 finalist cap.**
+  - Previous: amendment 4 (folded into 7) restricts 2026 scoring to a candidate or a bounded pre-declared set, with no number.
+  - Proposed: at most 3 frozen finalists per target are scored on 2026, once, with a Holm correction across them.
+  - Why it loosens nothing: it makes the bound explicit and adds a multiplicity correction.
+  - YAML: `holdout_finalists: {max_per_target: 3, multiplicity: holm}`
+- **15. Team-clustered sensitivity interval.**
+  - Previous: only a game-level sensitivity interval is reported (amendment 2).
+  - Proposed: total-MAE comparisons also report a team-clustered interval. It is a sensitivity report; the gate stays the season-week block interval.
+  - Why it loosens nothing: no gate changes. This closes the survey's open question.
+  - YAML: `paired_interval.sensitivity_reported: [game_level, team_clustered_totals]`
+- **16. Negative-control arm.**
+  - Previous: none.
+  - Proposed: each family includes one negative-control arm (shuffled within-season evidence or a placebo input) run through the same procedure, and reports how often it clears the gate.
+  - Why it loosens nothing: it adds a calibration check; a family whose negative control clears the gate is not adoptable on that result.
+  - YAML: `families.negative_control_required: true`
+- **17. Experiment ledger and look count.**
+  - Previous: amendment 3 notes that a ledger records looks.
+  - Proposed: every scoring run is logged with run ID, commit, protocol hash, family, arm and cumulative look count, and each reported result states its look count.
+  - Why it loosens nothing: it adds reporting and does not change any threshold.
+  - YAML: `ledger: {required: true, fields: [run_id, commit, protocol_hash, family, arm, look_count]}`
+
+### Amendment 2026-11-24 (owner approved amendment 1 of the baseline audit contract and amendments 12 to 17)
+
+Source: [V6 research program](../../planning/v6-research-program.md) and the audit's proposed amendment 1. Each item is previous state, revised state. No numeric threshold changes.
+
+- **1. Comparator.** Previous: "frozen V5". Revised: the comparator is **Operational V5**; Historical V5 stays as the reproducibility reference and Closed V6 as a historical comparator; `v5-common` is unchanged. The audit notes this is not uniformly stricter (the repaired model is better pooled but worse at some stages).
+- **12 to 17.** Applied as drafted in the section above ("Proposed amendments 12 to 17"), with this addition to 14: the finalist cap is **3 per target** (owner confirmed 2026-11-24). Finalists exclude B1s, B3 and P1 to P4 (their 2026 weeks 0 to 6 were scored on 2026-11-15) and P3 keeps its 2027 forward test.
+- **Mirror:** `protocol.yaml` records these keys.
+
+## Proposed amendment 18: probabilistic targets (drafted 2026-11-29, not applied)
+
+Source: [probabilistic modeling research](../../research/probabilistic-modeling-2026-11.md) and the [V6 research program](../../planning/v6-research-program.md), family F5. `protocol.yaml` is not changed by this entry. Existing margin and total MAE gates are unchanged, so nothing is loosened.
+
+- **18. New targets `win_prob` and `predictive_distribution`.**
+  - Previous: every gate is MAE on the margin and total. Gaussian CRPS, the calibration slope and 90% coverage are diagnostics only.
+  - Proposed: add two targets, scored on the home-win outcome and on the predictive distribution of the margin. F5 candidates must also pass non-regression on margin and total MAE, which they leave fixed by construction.
+  - Primary metrics: log loss on the home-win outcome (`win_prob`); CRPS, or the ranked probability score over the margin (`predictive_distribution`). Brier is reported alongside.
+  - Bounds: the logistic recalibration slope (outcome on `logit(p)`) must lie within a declared band, set from the P1 baseline before any F5 run (measured baseline 1.06 on FBS-vs-FBS games, 2023 to 2025, n = 2,264, so a provisional band of 0.85 to 1.15 is proposed); 90% interval coverage stays within the existing 0.87 to 0.93.
+  - Population: regular-season FBS-vs-FBS games, with FCS-involved games reported separately, as for amendment 8. Comparator: Operational V5 with its stored sigma.
+  - Resampling: season-week block bootstrap, two-sided 95% (primary), with game-level and team-clustered sensitivity, as in amendments 2 and 15.
+  - Power disclosure (amendment 12) applies. Measured per-game paired SDs on 2023 to 2025: 0.033 (log loss) and 0.0115 (Brier) when only sigma changes, and 0.397 and 0.168 when `mu` changes. Minimum detectable effects at n = 2,998 are 0.0023 and 0.0008 for a sigma-only change, and 0.031 and 0.0135 for a `mu` change.
+  - The 2026 holdout: a **separate Holm family** is proposed for the new targets (at most 3 finalists, as in amendment 14). This raises the total number of 2026 looks, which 2026 scoring has already partly used (weeks 0 to 6, amendment 7). Whether to use a separate family or share the existing one is an **owner decision**.
+  - Inputs stay L1: market lines are never an input. P(cover) and P(over) against lines remain post-forecast L2 views only.
+  - Why it loosens nothing: no existing threshold or population changes, and the new targets add gates without replacing any.
+  - YAML (proposed diff only): `targets: [win_prob, predictive_distribution]`; `win_prob: {primary: log_loss, calibration_slope_band: [0.85, 1.15]}`; `predictive_distribution: {primary: crps, interval_90_coverage: [0.87, 0.93]}`; `holdout_finalists_probabilistic: {max_per_target: 3, multiplicity: holm, separate_family: proposed}`
+
+### Amendment 2026-11-29 (owner approved amendment 18, refined)
+
+Source: the drafted "Proposed amendment 18" above, [probabilistic modeling research](../../research/probabilistic-modeling-2026-11.md) and the [V6 research program](../../planning/v6-research-program.md), Section 10. The draft above stays as the draft record. Each item is previous state, revised state. No existing threshold changes; this adds targets and gates.
+
+- **18. Probabilistic targets `win_prob` and `predictive_distribution`.**
+  - Previous: every gate is MAE on the margin and total; CRPS, the calibration slope and 90% coverage are diagnostics.
+  - Revised targets: `win_prob` (primary log loss; Brier reported) and `predictive_distribution` (primary CRPS; for a discrete-margin arm, CRPS over integer support, which equals the ranked probability score with unit bins). Margin and total MAE gates are unchanged, and every F5 candidate must pass margin and total MAE non-regression.
+  - **Adoption rule (refined from the draft):** the two-sided 95% season-week block interval of the paired gain must exclude zero **and** the mean gain must be at least **0.0025 log loss** (`win_prob`) or **0.025 CRPS points** (`predictive_distribution`). Why: each floor sits at the sigma-only minimum detectable effect at n = 2,998 (probe P6(b)), so it blocks only gains below the detectable size, mirroring `mae_gain_min`. Game-level and team-clustered intervals remain sensitivity reports.
+  - **Bounds:** recalibration slope within 0.85 to 1.15, set from the P1 baseline of 1.059 before any F5 run (a tighter band risks rejecting a calibrated model on single-season noise, about 750 games); 90% coverage within 0.87 to 0.93.
+  - **Population:** regular-season FBS-vs-FBS is the headline, with FCS-involved games reported separately. Displaying FCS-involved win probabilities requires a separate FCS sigma and an FCS mean term first.
+  - **2026 holdout:** a separate Holm family with at most **2 probabilistic finalists in total** across both new targets. F5-R (recalibration) is a measured null and is excluded as a finalist. This adds at most 2 looks to a holdout already partly used (amendment 7).
+  - **Timing:** set before any F5 run and before any probabilistic 2026 residual is viewed. Inputs stay L1: market lines are never an input.
+  - **Mirror:** `protocol.yaml` records these keys (additions only; `targets`, `adoption` and `holdout_finalists` are unchanged).

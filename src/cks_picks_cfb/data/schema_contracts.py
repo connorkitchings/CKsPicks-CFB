@@ -386,6 +386,33 @@ _GOLD_REQUIRED: dict[str, tuple[str, ...]] = {
     "point_in_time_matchups_v5": ("season", "game_id"),
 }
 
+#: Closed vocabulary of ``byplay_epa_v1.epa_missing_reason``; ``cks_picks_cfb.epa.fields``
+#: re-exports it. Defined here because importing the ``epa`` package would import this module.
+EPA_MISSING_REASONS = (
+    "overtime",
+    "not_a_play",
+    "unresolved_order",
+    "unresolved_transition",
+    *(
+        f"missing_input:{field}"
+        for field in (
+            "clock",
+            "play_text",
+            "play_type",
+            "down",
+            "distance",
+            "yards_to_goal",
+            "yards_gained",
+            "offense",
+            "score",
+            "pos_score_diff_start",
+            "new_distance",
+            "new_yardline",
+            "new_pos_score_diff_start",
+        )
+    ),
+)
+
 _DERIVED_SILVER_SCHEMAS: dict[str, DatasetSchema] = {
     "byplay": DatasetSchema(
         dataset="byplay",
@@ -488,6 +515,34 @@ _DERIVED_SILVER_SCHEMAS: dict[str, DatasetSchema] = {
                 "blocking_conflict",
             )
         },
+    ),
+    "byplay_epa": DatasetSchema(
+        dataset="byplay_epa",
+        schema_version="byplay_epa_v1",
+        required=(
+            "season",
+            "game_id",
+            "source_play_id",
+            "ppa",
+            "ep_before",
+            "ep_after",
+            "epa",
+            "epa_eligible",
+            "epa_missing_reason",
+            "epa_model_version",
+        ),
+        keys=("season", "game_id", "source_play_id"),
+        integer_columns=("season", "game_id"),
+        boolean_columns=("epa_eligible",),
+        nonnullable=(
+            "season",
+            "game_id",
+            "source_play_id",
+            "epa_eligible",
+            "epa_model_version",
+        ),
+        allowed_values={"epa_missing_reason": EPA_MISSING_REASONS},
+        identifier_columns=("source_play_id",),
     ),
 }
 
@@ -2179,6 +2234,58 @@ _GOLD_METRIC_SCHEMAS: dict[str, DatasetSchema] = {
             "coverage_status": ("observed", "missing"),
             "timing_class": _GOLD_TIMING,
         },
+    ),
+    "team_game_epa": DatasetSchema(
+        dataset="team_game_epa",
+        schema_version="team_game_epa_v1",
+        required=(
+            "season",
+            "game_id",
+            "week",
+            "team",
+            "opponent",
+            "role",
+            "metric",
+            "numerator",
+            "denominator",
+            "value",
+            "eligible_plays",
+            "valued_plays",
+            "retained_plays",
+            "complete_possessions",
+            "incomplete_possessions",
+            "zero_eligible_possessions",
+        ),
+        keys=("season", "game_id", "team", "role", "metric"),
+        integer_columns=(
+            "season",
+            "game_id",
+            "week",
+            "eligible_plays",
+            "valued_plays",
+            "retained_plays",
+            "complete_possessions",
+            "incomplete_possessions",
+            "zero_eligible_possessions",
+        ),
+        nonnullable=(
+            "season",
+            "game_id",
+            "week",
+            "team",
+            "opponent",
+            "role",
+            "metric",
+            "numerator",
+            "denominator",
+            "eligible_plays",
+            "valued_plays",
+            "retained_plays",
+            "complete_possessions",
+            "incomplete_possessions",
+            "zero_eligible_possessions",
+        ),
+        allowed_values={"role": ("offense", "defense")},
     ),
     "season_level_features": DatasetSchema(
         dataset="season_level_features",

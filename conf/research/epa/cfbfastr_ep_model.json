@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "pinned_on": "2026-12-08",
+  "contract": "docs/plans/2026-12-08/cfbfastr-epa-pilot.md",
+  "model_version": "cfbfastr-ep-3.1.0-44516f561836",
+  "ep_model": {
+    "repo_path": "src/cks_picks_cfb/epa/models/ep_model.ubj",
+    "lab_path": "source/cfbfastr-models/44516f5618363c1d3d935eec74784a46f22010a2b0fde95e4cf2c2b6ed51da6e.ubj",
+    "sha256": "44516f5618363c1d3d935eec74784a46f22010a2b0fde95e4cf2c2b6ed51da6e",
+    "bytes": 9434062,
+    "format": "xgboost UBJSON booster (multi:softprob, 7 classes, 525 rounds)",
+    "upstream": {
+      "repository": "https://github.com/sportsdataverse/sportsdataverse-py",
+      "commit": "05bfcb16414595fe4e025244fddf3a71efea2a7e",
+      "path": "sportsdataverse/cfb/models/ep_model.ubj",
+      "last_shipped_commit": "82c457e1f20d1c85dcfa2f1483689adf3325375c",
+      "superseded_by": {
+        "sha256": "88fb8ceebca9601be076616c241ec96f77806cd4ba3f3c684a0928fc50c6859b",
+        "sportsdataverse_py_commit": "1f618145b7e33db73f56a4d44565a98f505fcc9f",
+        "trained_date": "2026-12-01",
+        "training_seasons": [2004, 2026],
+        "n_training_rows": 2336419,
+        "not_pinned_reason": "Trained in-sample on the 2026 season, which contract decision 1 keeps outside the model window. Owner chose the 2004-2025 booster on 2026-12-08."
+      },
+      "release_bundle": "https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/cfb_model_artifacts",
+      "release_bundle_note": "Release assets are replaced in place on retrain; on 2026-12-08 the bundle served the superseded booster, so this file is pinned from git history instead."
+    },
+    "card": {
+      "repo_path": "src/cks_picks_cfb/epa/models/ep_model.card.json",
+      "sha256": "06c3178c5f154fa67ebd8a146a4e63fb4ed014825281fae2f8e65bad3bb97f80",
+      "trained_date": "2026-08-02",
+      "training_seasons": [2004, 2025],
+      "n_training_rows": 2219971,
+      "xgboost_version_trained": "3.2.0"
+    },
+    "features": [
+      "TimeSecsRem",
+      "yards_to_goal",
+      "distance",
+      "down_1",
+      "down_2",
+      "down_3",
+      "down_4",
+      "pos_score_diff_start"
+    ],
+    "state_to_feature": {
+      "TimeSecsRem": "seconds_left_in_half",
+      "yards_to_goal": "yards_to_goal",
+      "distance": "distance",
+      "down_1": "down == 1",
+      "down_2": "down == 2",
+      "down_3": "down == 3",
+      "down_4": "down == 4",
+      "pos_score_diff_start": "pos_score_diff"
+    },
+    "class_order": ["TD", "Opp_TD", "FG", "Opp_FG", "Safety", "Opp_Safety", "No_Score"],
+    "class_points": [7, -7, 3, -3, 2, -2, 0],
+    "ep_formula": "EP = sum over classes of probability times class_points, in booster output order",
+    "class_order_sources": [
+      "cfb_model_artifacts MANIFEST.json ep_class_contract (sha256 4b557f17b3b2a9332b018bf1abb25157cb18e5499fad137260cb25f3ce874ecd)",
+      "sportsdataverse-py 05bfcb164 sportsdataverse/cfb/model_vars.py:1 ep_class_to_score_mapping",
+      "cfbfastR cd679d31 R/pbp_model_artifacts.R .EP_LEV, .EP_PERM_FALLBACK and weights c(0, 3, -3, -2, -7, 2, 7)"
+    ],
+    "feature_sources": [
+      "booster feature_names",
+      "cfbfastR cd679d31 R/pbp_model_artifacts.R .EP_FEATURES and .ep_feature_matrix()"
+    ]
+  },
+  "fg_model": {
+    "repo_path": "src/cks_picks_cfb/epa/models/fg_model.ubj",
+    "lab_path": "source/cfbfastr-models/0da7e487cbda215447c88c8997e9e3872ad18033ba4115f735b40b4e946ff0a8.ubj",
+    "sha256": "0da7e487cbda215447c88c8997e9e3872ad18033ba4115f735b40b4e946ff0a8",
+    "bytes": 68880,
+    "format": "xgboost UBJSON booster (binary:logistic, 60 rounds)",
+    "upstream_commit": "05bfcb16414595fe4e025244fddf3a71efea2a7e",
+    "card_sha256": "d9c12513dc9d8e38344f2e1ba2205a72503fabacb9c24c5ddb35e35197ef5002",
+    "features": ["yards_to_goal", "era0", "era1", "era2", "era3"],
+    "era_cuts": [2006, 2013, 2020],
+    "era_rule": "era0: season <= 2006; era1: 2007-2013; era2: 2014-2020; era3: season > 2020",
+    "loads_in_xgboost_3_1_1": true,
+    "use_in_epa": "cfbfastR epa_fg_probs() (R/create_epa.R) replaces the EP-before class probabilities of field-goal and extra-point attempts: FG = make_prob + (1 - make_prob) * missed-state Opp_FG; the other classes come from the missed-kick state (opponent ball at 100 - (yards_to_goal + 8), first and 10, clock minus 5.065401 seconds, score difference negated), each times (1 - make_prob). Plays with TimeSecsRem <= 0 get all-zero probabilities. Treatment in this project is decided in Increment 3."
+  },
+  "upstream_code": {
+    "cfbfastr": {
+      "repository": "https://github.com/sportsdataverse/cfbfastR",
+      "commit": "cd679d3112226460ea29214e96fef4714d3b478e",
+      "commit_date": "2026-12-05",
+      "description_version": "3.1.0",
+      "latest_release_tag": "v3.0.0",
+      "latest_release_commit": "3b7874a627db6e9fc7a4261cffe74c7e497cf58d",
+      "cran_version": "3.0.0",
+      "note": "XGBoost EP scoring exists only after v3.0.0 (R/pbp_model_artifacts.R, added in e84d54f68). CRAN 3.0.0 scores EP with the retired nnet::multinom model, so the R reference is installed from this commit."
+    },
+    "sportsdataverse_py": {
+      "repository": "https://github.com/sportsdataverse/sportsdataverse-py",
+      "head_commit_checked": "cb6002c6a314c209feb4e3a297eea280f84f9e63",
+      "head_ep_model_sha256": "88fb8ceebca9601be076616c241ec96f77806cd4ba3f3c684a0928fc50c6859b",
+      "same_file_as_bundle": true,
+      "note": "On 2026-12-08 sportsdataverse-py HEAD and the cfb_model_artifacts release ship byte-identical ep_model.ubj and fg_model.ubj. The pinned booster is the one both shipped from 2026-08-02 to 2026-12-01."
+    }
+  },
+  "licenses": {
+    "cfbfastr": {
+      "spdx": "MIT",
+      "files": {
+        "LICENSE": "d3773e6f4539fd6065af186ea671e648712265a273f692e3e5d3bc0cef9702dd",
+        "LICENSE.md": "b092f30fc5d68fb105c945a366c24935a5a7559bd9e21dc9d6129626b64a55a9"
+      },
+      "commit": "cd679d3112226460ea29214e96fef4714d3b478e"
+    },
+    "sportsdataverse_py": {
+      "spdx": "MIT",
+      "files": {"LICENSE": "0d6dffdb23b511ad0ff68e06a9684e740eef92239eb6610eb1b95238de5c545a"},
+      "commit": "cb6002c6a314c209feb4e3a297eea280f84f9e63"
+    },
+    "sportsdataverse_data": {
+      "spdx": "CC-BY-4.0",
+      "files": {"LICENSE": "5eebefd3682e32d661f307a28539b304e5e52fb1eb33ba214e61d7a57663e4f0"},
+      "commit": "d628be4021f94e908fb7f1f534b6c4b7812cf6e4"
+    }
+  },
+  "artifact_rights": {
+    "local_use": "permitted",
+    "redistribution": "permitted with attribution",
+    "evidence": [
+      "The booster is a tracked file of the MIT-licensed sportsdataverse-py repository and is packaged into its distributions (MANIFEST.in: recursive-include sportsdataverse/cfb/models *).",
+      "The same boosters are published in a release of sportsdataverse-data, whose repository license is CC-BY-4.0.",
+      "Attribution and the MIT text are committed next to the file (src/cks_picks_cfb/epa/models/NOTICE.md, LICENSE-sportsdataverse-py.txt)."
+    ],
+    "committed_to_repo": true,
+    "committed_reason": "Redistribution permitted and ep_model.ubj is 9,434,062 bytes (under the 10 MiB limit)."
+  },
+  "claims": [
+    {
+      "claim": "Multiclass XGBoost",
+      "status": "verified",
+      "evidence": "Booster objective multi:softprob, num_class 7, loaded with xgboost 3.1.1."
+    },
+    {
+      "claim": "2,219,607 training plays, 2004-2025 (owner)",
+      "status": "refuted for the pinned booster",
+      "evidence": "The pinned card records 2,219,971 rows, 2004-2025. The figure 2,219,607 appears only in sportsdataverse-py tools/models/model_ledger.json and CHANGELOG.md, which describe the earlier booster of commit 03b6458ac (2026-06-17, sha256 f28ed7a9...), whose card does not exist."
+    },
+    {
+      "claim": "2,219,971 training plays, 2004-2025 (cfbfastR vignette)",
+      "status": "verified for the pinned booster",
+      "evidence": "ep_model.card.json n_training_rows 2219971, training_seasons [2004, 2025]; cfbfastR cd679d31 vignettes/college-football-expected-points-model-fundamentals-part-i.Rmd:69,169-170."
+    },
+    {
+      "claim": "Training window 2004-2025",
+      "status": "verified for the pinned booster; false for the live bundle booster (2004-2026)",
+      "evidence": "Pinned card training_seasons [2004, 2025]; live card training_seasons [2004, 2026], trained 2026-12-01."
+    },
+    {
+      "claim": "sportsdataverse-py ships the same model file",
+      "status": "verified",
+      "evidence": "Equal SHA-256 for ep_model.ubj between sportsdataverse-py and the bundle on 2026-12-08 (88fb8cee...), and the pinned booster was shipped by sportsdataverse-py from 05bfcb164 to 82c457e1."
+    },
+    {
+      "claim": "cfbfastR and sportsdataverse-py are MIT licensed",
+      "status": "verified",
+      "evidence": "License files hashed above; cfbfastR DESCRIPTION 'MIT + file LICENSE'."
+    },
+    {
+      "claim": "xgboost 3.1.1 loads the file",
+      "status": "verified",
+      "evidence": "xgboost 3.1.1 Booster.load_model reads both pinned UBJ files without conversion."
+    },
+    {
+      "claim": "Training rows and fitting code are reproducible",
+      "status": "unverified",
+      "evidence": "The training code is public (sportsdataverse/cfbfastR-cfb-data, python/cfb_model_build/model_training), but the training frame named on the card (artifacts/pbp_full_v2.parquet) is not tracked there, and no retrain was attempted. The booster is in-sample on every 2004-2025 season."
+    }
+  ]
+}

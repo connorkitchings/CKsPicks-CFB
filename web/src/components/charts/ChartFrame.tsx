@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BRAND_FULL, SITE_URL } from "@/lib/brand";
 import { footnoteLines } from "@/lib/chart-config";
-import { conferenceOptions, type ConferenceFilter, type NotCharted, type RosterRow } from "@/lib/charts";
+import { conferenceOptions, type ConferenceFilter, type MetricSource, type NotCharted, type RosterRow } from "@/lib/charts";
 import { ChartExportButton } from "./ChartExportButton";
 import { MobileChartSettings } from "./MobileChartSettings";
 import { TeamHighlightCombobox } from "./TeamHighlightCombobox";
@@ -17,6 +17,8 @@ const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
  */
 export type SharedChartProps = {
   season: number;
+  /** The release's EPA model, which words every EPA/PPA label; `ppa` when absent. */
+  source?: MetricSource;
   /** The chart's week, or the N of "Through Week N". */
   week: number;
   roster: RosterRow[];

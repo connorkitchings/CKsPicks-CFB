@@ -26,8 +26,8 @@ export function DownsView({
       kind="downs"
       side={side}
       data={data}
-      config={downsConfig(side)}
-      describe={(point) => describeDownsPoint(point, side)}
+      config={downsConfig(side, shared.source)}
+      describe={(point) => describeDownsPoint(point, side, shared.source)}
     />
   );
 }

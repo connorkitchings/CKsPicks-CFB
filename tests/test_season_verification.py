@@ -13,9 +13,10 @@ from cks_picks_cfb.season.manifest import canonical, sha
 from cks_picks_cfb.season.projection_common import (
     MARKET_POLICY_VERSION,
     MEASUREMENT_OUTPUTS,
-    PROJECTION_ORDER,
+    PROJECTION_SETS,
     RATING_OUTPUTS,
     SELECTION_POLICY_VERSION,
+    STAGING_PROJECTION_SET,
     benchmark_grading_version,
     weekly_run_id,
 )
@@ -740,9 +741,29 @@ def passing_prepare(payload: dict) -> dict:
     }
 
 
+#: The staging set and the retained PPA set with the same football tables.
+SETS = ("resume_v2", "resume_v1")
+
+
+def payload_of(projection_set: str) -> dict[str, list[dict]]:
+    """``synthetic_payload`` (the PPA form) as ``projection_set`` carries it."""
+    from tests.season_candidates import as_resume_v2
+
+    payload = synthetic_payload()
+    return as_resume_v2(payload) if projection_set == "resume_v2" else payload
+
+
+def _set_of(payload) -> str:
+    """The payload's set; an unrecognized payload is checked as the staging set."""
+    try:
+        return v.payload_set(payload)
+    except v.VerificationError:
+        return STAGING_PROJECTION_SET
+
+
 def failing(payload, manifest=MANIFEST) -> set[str]:
     checks = v.derive_checks(payload, manifest)
-    assert set(checks) == v.REQUIRED_PROJECTION_CHECKS
+    assert set(checks) == v.REQUIRED_CHECK_SETS[_set_of(payload)][0]
     return {name for name, entry in checks.items() if not entry["passed"]}
 
 
@@ -758,9 +779,9 @@ def _row(payload, table, **match):
     )
 
 
-@pytest.fixture
-def payload():
-    return synthetic_payload()
+@pytest.fixture(params=SETS)
+def payload(request):
+    return payload_of(request.param)
 
 
 def test_synthetic_payload_passes_every_projection_check(payload):
@@ -773,12 +794,15 @@ def test_synthetic_payload_passes_every_projection_check(payload):
 
 
 @pytest.mark.parametrize(
-    "projection_set", ["core_v1", "charts_v1", "charts_v2", "resume_v1"]
+    "projection_set", sorted(set(PROJECTION_SETS) - {STAGING_PROJECTION_SET})
 )
-def test_retained_reports_validate_with_their_frozen_checks(payload, projection_set):
+def test_retained_reports_validate_with_their_frozen_checks(projection_set):
     """Legacy reports neither require nor acquire checks introduced by later sets."""
-    from cks_picks_cfb.season.projection_common import PROJECTION_SETS
-
+    payload = payload_of(
+        "resume_v2"
+        if "team_game_epa" in PROJECTION_SETS[projection_set]
+        else "resume_v1"
+    )
     tables = PROJECTION_SETS[projection_set]
     retained = {name: payload[name] for name in ("prediction_runs", *tables)}
     projection_names, prepare_names = v.REQUIRED_CHECK_SETS[projection_set]
@@ -808,7 +832,7 @@ def test_retained_reports_validate_with_their_frozen_checks(payload, projection_
 def test_report_is_deterministic_and_canonical(payload):
     first = canonical(report_for(payload))
     assert first == canonical(report_for(copy.deepcopy(payload)))
-    assert set(json.loads(first)["checks"]) == v.REQUIRED_CHECKS
+    assert set(json.loads(first)["checks"]) == v.required_checks(v.payload_set(payload))
 
 
 def _set(table, match, **values):
@@ -1042,6 +1066,10 @@ NEGATIVES = {
         _set("team_game_stats", {"game_id": 1, "team": "A"}, def_epa_sum=9.9),
         {"team_chart_reconciliation"},
     ),
+    "chart_def_success_not_mirrored": (
+        _set("team_game_stats", {"game_id": 1, "team": "A"}, def_success_sum=9.9),
+        {"team_chart_reconciliation"},
+    ),
     "chart_points_not_mirrored": (
         _set("team_game_stats", {"game_id": 2, "team": "C"}, points_for=99),
         {"team_chart_reconciliation"},
@@ -1176,13 +1204,58 @@ NEGATIVES = {
 }
 
 
-@pytest.fixture(params=sorted(NEGATIVES))
+#: Negatives that only one set's tables can express.
+SET_NEGATIVES = {
+    "resume_v1": {
+        "chart_unexpected_adjusted_row": NEGATIVES.pop("chart_unexpected_adjusted_row"),
+    },
+    "resume_v2": {
+        "epa_snapshot_value": (
+            lambda p: p["team_epa_snapshots"][0].update(raw=9.0),
+            {"team_epa_reconciliation"},
+        ),
+        "epa_team_game_not_mirrored": (
+            _set("team_game_epa", {"game_id": 1, "team": "A"}, def_epa_sum=9.9),
+            {"team_epa_reconciliation"},
+        ),
+        "epa_ppa_row": (
+            _set("team_season_stats", {"team": "A"}, metric="ppa_per_play"),
+            {"team_epa_reconciliation"},
+        ),
+    },
+}
+#: Where the cfbfastR set adds or moves the failing check of a shared mutation.
+_EPA_EXPECTED = {
+    # The PPA EPA columns are NULL in this set, so a value is refused as PPA data.
+    "chart_def_not_mirrored": {"team_epa_reconciliation"},
+    "chart_single_row_game": {"team_chart_reconciliation", "team_epa_reconciliation"},
+    "chart_site_not_mirrored": {
+        "team_chart_reconciliation",
+        "team_epa_reconciliation",
+    },
+}
+
+
+def negatives_of(projection_set: str) -> dict:
+    cases = {**NEGATIVES, **SET_NEGATIVES[projection_set]}
+    if projection_set == "resume_v2":
+        for name, expected in _EPA_EXPECTED.items():
+            cases[name] = (cases[name][0], expected)
+    return cases
+
+
+@pytest.fixture(
+    params=[(s, name) for s in SETS for name in sorted(negatives_of(s))],
+    ids=lambda case: "-".join(case),
+)
 def negative(request):
     return request.param
 
 
-def test_each_mutation_fails_exactly_its_checks_and_is_refused(payload, negative):
-    mutate, expected = NEGATIVES[negative]
+def test_each_mutation_fails_exactly_its_checks_and_is_refused(negative):
+    projection_set, name = negative
+    payload = payload_of(projection_set)
+    mutate, expected = negatives_of(projection_set)[name]
     good_report = report_for(payload)
     mutate(payload)
     failed = failing(payload)
@@ -1200,9 +1273,11 @@ def test_each_mutation_fails_exactly_its_checks_and_is_refused(payload, negative
         v.validate_report(good_report, projections=payload)
 
 
-def test_every_projection_check_has_a_negative_test():
-    covered = set().union(*(e for _, e in NEGATIVES.values() if e))
-    assert covered == v.REQUIRED_PROJECTION_CHECKS
+@pytest.mark.parametrize("projection_set", SETS)
+def test_every_projection_check_has_a_negative_test(projection_set):
+    cases = negatives_of(projection_set).values()
+    covered = set().union(*(e for _, e in cases if e))
+    assert covered == v.REQUIRED_CHECK_SETS[projection_set][0]
 
 
 def test_quote_without_link_target_point_fails(payload):
@@ -1332,8 +1407,9 @@ def test_manifest_identities_must_match_derivation(payload):
 
 def test_projection_digests_equal_release_projection_check(payload):
     digests = v.projection_digests(payload)
-    assert list(digests) == list(PROJECTION_ORDER)
-    for table in PROJECTION_ORDER:
+    tables = PROJECTION_SETS[v.payload_set(payload)]
+    assert list(digests) == list(tables)
+    for table in tables:
         assert digests[table] == release.projection_check(payload[table])
 
 

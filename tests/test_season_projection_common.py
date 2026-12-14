@@ -7,7 +7,7 @@ import pytest
 
 from cks_picks_cfb.season import projection_common as pc
 from cks_picks_cfb.season import release
-from cks_picks_cfb.season.projection_charts import CHART_KEYS
+from cks_picks_cfb.season.projection_charts import chart_keys
 from cks_picks_cfb.season.projection_football import FOOTBALL_KEYS
 from cks_picks_cfb.season.projection_serving import SERVING_KEYS
 
@@ -16,16 +16,18 @@ MEASUREMENT_SHAS = {name: name * 2 for name in pc.MEASUREMENT_OUTPUTS}
 
 
 def test_projection_order_matches_release_keys():
-    assert list(pc.PROJECTION_ORDER) == list(release.PROJECTION_KEYS)
+    for tables in pc.PROJECTION_SETS.values():
+        assert list(tables) == [t for t in release.PROJECTION_KEYS if t in tables]
+    # Every table of every set has a natural key, and no other table does.
+    assert set(release.PROJECTION_KEYS) == set().union(*pc.PROJECTION_SETS.values())
 
 
 def test_builder_keys_partition_projection_tables():
     serving = set(SERVING_KEYS) - {"prediction_runs"}
     assert serving.isdisjoint(FOOTBALL_KEYS)
     resume = {"team_resume"}
-    assert serving | set(FOOTBALL_KEYS) | set(CHART_KEYS) | resume == set(
-        pc.PROJECTION_ORDER
-    )
+    charts = set(chart_keys(pc.STAGING_PROJECTION_SET))
+    assert serving | set(FOOTBALL_KEYS) | charts | resume == set(pc.PROJECTION_ORDER)
 
 
 def test_server_columns_are_release_and_environment():

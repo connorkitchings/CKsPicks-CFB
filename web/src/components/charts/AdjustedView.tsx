@@ -1,6 +1,6 @@
 "use client";
 
-import { ADJUSTED_CONFIG, describeAdjustedPoint } from "@/lib/chart-config";
+import { adjustedConfig, adjustedExportSlug, describeAdjustedPoint } from "@/lib/chart-config";
 import type { AdjustedScatter } from "@/lib/charts";
 import type { SharedChartProps } from "./ChartFrame";
 import { ScatterView } from "./ScatterView";
@@ -13,8 +13,9 @@ export function AdjustedView({ shared, scatter }: { shared: SharedChartProps; sc
       kind="adjusted"
       side="offense"
       data={scatter}
-      config={ADJUSTED_CONFIG}
-      describe={(point) => describeAdjustedPoint(point, scatter.roles)}
+      config={adjustedConfig(shared.source)}
+      exportMetric={adjustedExportSlug(shared.source)}
+      describe={(point) => describeAdjustedPoint(point, scatter.roles, shared.source)}
     />
   );
 }

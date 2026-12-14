@@ -11,8 +11,11 @@ import pytest
 from cks_picks_cfb.season import projection_football, projection_resume
 from cks_picks_cfb.season import verification as v
 from cks_picks_cfb.season.projection import build_projections
-from cks_picks_cfb.season.projection_charts import CHART_KEYS
-from cks_picks_cfb.season.projection_common import PROJECTION_ORDER
+from cks_picks_cfb.season.projection_charts import chart_keys
+from cks_picks_cfb.season.projection_common import (
+    PROJECTION_ORDER,
+    STAGING_PROJECTION_SET,
+)
 from cks_picks_cfb.season.projection_serving import SERVING_KEYS
 from cks_picks_cfb.season.release import PROJECTION_KEYS
 from tests.season_fixtures import build_season
@@ -54,14 +57,16 @@ def _served_periods(payload) -> set[str]:
 def test_payload_tables_are_exactly_the_registered_set(built):
     _, payload = built
     assert set(payload) == {"prediction_runs", *PROJECTION_ORDER}
-    assert list(PROJECTION_KEYS) == list(PROJECTION_ORDER)
+    assert [t for t in PROJECTION_KEYS if t in PROJECTION_ORDER] == list(
+        PROJECTION_ORDER
+    )
 
 
 def test_every_builder_key_is_registered():
     built_keys = {
         *SERVING_KEYS,
         *projection_football.FOOTBALL_KEYS,
-        *CHART_KEYS,
+        *chart_keys(STAGING_PROJECTION_SET),
         "team_resume",
     }
     assert built_keys - {"prediction_runs"} == set(PROJECTION_ORDER)

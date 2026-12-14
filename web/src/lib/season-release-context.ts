@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { rowsOf } from "./db-result.ts";
+import type { MetricSource } from "./charts.ts";
 import { CHART_SETS, CHART_SET_PROJECTIONS, RECORDED_PROJECTION_SETS, RELEASE_PROJECTIONS, type ChartSet } from "./season-release-query.ts";
 
 /** Release identity is pinned for the whole request, including fallback before cutover. */
@@ -15,7 +16,10 @@ export type SeasonReleaseContext = {
 };
 
 export const chartsAvailable = (chartSet: ChartSet | null) => chartSet !== null;
-export const explosivenessAvailable = (chartSet: ChartSet | null) => chartSet === "charts_v2";
+/** Yardage (`team_game_yardage`) is served by `charts_v2` and its successor `charts_v3`. */
+export const explosivenessAvailable = (chartSet: ChartSet | null) => chartSet === "charts_v2" || chartSet === "charts_v3";
+/** The cfbfastR EPA tables replace the PPA ones from `charts_v3`; every earlier set serves PPA. */
+export const metricSource = (chartSet: ChartSet | null): MetricSource => (chartSet === "charts_v3" ? "cfbfastr" : "ppa");
 
 export function releaseEnvironment(env: Record<string, string | undefined>): ReleaseEnvironment {
   const explicit = env.CFB_ARTIFACT_ENV;
@@ -63,32 +67,21 @@ function isUndefinedTable(error: unknown): boolean {
   return false;
 }
 
-/**
- * One round trip: the active release row plus its chart-relation and missing-projection
- * checks. A database without `season_releases` (error 42P01) is the legacy state, `null`.
- */
-export async function loadReleaseContext(
-  execute: (query: SQL) => Promise<unknown>,
-  season: number, environment: ReleaseEnvironment,
-): Promise<SeasonReleaseContext | null> {
-  let rows: Array<Record<string, unknown>>;
-  try {
-    rows = rowsOf(await execute(sql`
-      SELECT release_id, environment, season, active_week, activated_at,
+/** The release rows matching `where`, each with its chart-relation and missing-projection checks. */
+async function releaseRows(execute: (query: SQL) => Promise<unknown>, where: SQL) {
+  return rowsOf(await execute(sql`
+      SELECT release_id, environment, season, active_week, activated_at, status,
         ARRAY(SELECT jsonb_object_keys(projection_checks) ORDER BY 1) AS projection_keys,
         ${sql.join(CHART_SETS.map((set) => sql`(SELECT bool_and(to_regclass('public.' || name) IS NOT NULL)
            FROM unnest(${sql.param(CHART_SET_PROJECTIONS[set])}::text[]) AS names(name)) AS ${sql.identifier(relationsColumn(set))}`), sql`, `)},
         ARRAY(SELECT name FROM unnest(${sql.param(RELEASE_PROJECTIONS)}::text[]) AS names(name)
           WHERE to_regclass('public.' || name) IS NULL) AS missing_projections
-      FROM season_releases WHERE environment = ${environment} AND season = ${season} AND status = 'active'
+      FROM season_releases WHERE ${where}
     `));
-  } catch (error) {
-    if (isUndefinedTable(error)) return null;
-    throw error;
-  }
-  if (rows.length === 0) return null;
-  if (rows.length !== 1) throw new Error("Multiple active season releases");
-  const row = rows[0];
+}
+
+/** Validates one release row against the environment and season it must belong to. */
+function contextOf(row: Record<string, unknown>, environment: ReleaseEnvironment, season: number): SeasonReleaseContext {
   if (Array.isArray(row.missing_projections) && row.missing_projections.length) {
     throw new Error("Active season release has missing serving projections");
   }
@@ -101,4 +94,38 @@ export async function loadReleaseContext(
     releaseId: String(row.release_id), environment, season, activeWeek: Number(row.active_week), activatedAt,
     chartSet: chartSetOf(row),
   };
+}
+
+/**
+ * One round trip: the active release row plus its chart-relation and missing-projection
+ * checks. A database without `season_releases` (error 42P01) is the legacy state, `null`.
+ */
+export async function loadReleaseContext(
+  execute: (query: SQL) => Promise<unknown>,
+  season: number, environment: ReleaseEnvironment,
+): Promise<SeasonReleaseContext | null> {
+  let rows: Array<Record<string, unknown>>;
+  try {
+    rows = await releaseRows(execute, sql`environment = ${environment} AND season = ${season} AND status = 'active'`);
+  } catch (error) {
+    if (isUndefinedTable(error)) return null;
+    throw error;
+  }
+  if (rows.length === 0) return null;
+  if (rows.length !== 1) throw new Error("Multiple active season releases");
+  return contextOf(rows[0], environment, season);
+}
+
+/**
+ * One release by its exact ID, whatever its status. Used to read back a retained release;
+ * it never falls back to the active one.
+ */
+export async function loadReleaseById(
+  execute: (query: SQL) => Promise<unknown>,
+  releaseId: string, environment: ReleaseEnvironment,
+): Promise<SeasonReleaseContext & { status: string }> {
+  const [row] = await releaseRows(execute, sql`release_id = ${releaseId}`);
+  if (!row) throw new Error(`Unknown season release ${releaseId}`);
+  if (row.environment !== environment) throw new Error(`Release ${releaseId} is not a ${environment} release`);
+  return { ...contextOf(row, environment, Number(row.season)), status: String(row.status) };
 }

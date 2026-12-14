@@ -316,6 +316,23 @@ def test_stop_gate_reports_a_lost_completed_game_and_finals_change():
     ]
 
 
+def test_stop_gate_ignores_the_score_dtype_change_of_the_final_close():
+    """The last unplayed game gaining a score turns the columns from float to int."""
+    games = games_frame([(1, 7, 10), (2, 8, 11)])
+    previous = outcomes_frame([(1, 31, 24), (2, None, None)])
+    new = outcomes_frame([(1, 31, 24), (2, 27, 24)])
+    assert previous["home_points"].dtype != new["home_points"].dtype
+
+    assert (
+        gate.compare_completed_weeks(games, games.copy(), new, previous, through_week=7)
+        == []
+    )
+    changed = outcomes_frame([(1, 31, 23), (2, 27, 24)])
+    assert gate.compare_completed_weeks(
+        games, games.copy(), changed, previous, through_week=7
+    ) == ["game_outcomes: game 1 changed columns ['away_points']"]
+
+
 def test_stop_gate_reports_a_new_completed_game():
     new = games_frame([(1, 7, 10), (3, 7, 12)])
     previous = games_frame([(1, 7, 10)])

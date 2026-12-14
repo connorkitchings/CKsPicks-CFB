@@ -645,6 +645,69 @@ def test_scheduled_runs_skip_cleanly_once_the_final_close_is_live(harness):
     assert h.calls == []
 
 
+def _derived_final_live(h, *, derived_sha=None, live_sha=None, name="epa_v1"):
+    """Commit the final manifest plus a derived manifest; make the derived one live."""
+    final = h.root / wa.CONF / f"revision_manifest_w{FINAL + 1}_v1.json"
+    final.write_text(json.dumps({"pre_week_cutoffs": {str(FINAL + 1): wa.iso_z(NOW)}}))
+    final_sha = hashlib.sha256(final.read_bytes()).hexdigest()
+    derived = h.root / wa.CONF / f"revision_manifest_w{FINAL + 1}_{name}.json"
+    derived.write_text(
+        json.dumps(
+            {
+                "derived_from": {
+                    "path": f"conf/season/2026/{final.name}",
+                    "sha256": derived_sha or final_sha,
+                },
+                "byplay_epa": {},
+            }
+        )
+    )
+    h.manifest_sha = live_sha or hashlib.sha256(derived.read_bytes()).hexdigest()
+    return h
+
+
+def test_final_released_when_a_derived_manifest_of_the_final_one_is_live(harness):
+    h = _derived_final_live(_final_harness(harness))
+    c = h.controller()
+    assert c.final_released("production-season-2026-old", FINAL) is True
+
+
+def test_derived_manifest_live_skips_a_plan_only_run_as_final_already_live(harness):
+    h = _derived_final_live(_final_harness(harness))
+    _with_preview_login(h, "cks_preview_pipeline")
+    c = h.controller(mode="plan-only")
+    assert c.run() == 0
+    assert c.summary["result"] == (
+        "skipped: the final regular-season close (week 15) is already live"
+    )
+    assert h.calls == []
+
+
+def test_derived_manifest_with_a_wrong_source_hash_is_not_the_final_release(harness):
+    h = _derived_final_live(_final_harness(harness), derived_sha="1" * 64)
+    assert not h.controller().final_released("production-season-2026-old", FINAL)
+
+
+def test_unrelated_live_manifest_is_not_the_final_release(harness):
+    h = _derived_final_live(_final_harness(harness), live_sha="2" * 64)
+    assert not h.controller().final_released("production-season-2026-old", FINAL)
+
+
+def test_derived_manifest_pointing_at_another_file_is_not_the_final_release(harness):
+    h = _derived_final_live(_final_harness(harness))
+    derived = h.root / wa.CONF / f"revision_manifest_w{FINAL + 1}_epa_v1.json"
+    body = json.loads(derived.read_text())
+    body["derived_from"]["path"] = "conf/season/2026/revision_manifest_w16_v9.json"
+    derived.write_text(json.dumps(body))
+    h.manifest_sha = hashlib.sha256(derived.read_bytes()).hexdigest()
+    assert not h.controller().final_released("production-season-2026-old", FINAL)
+
+
+def test_derived_manifest_is_ignored_before_the_final_week(harness):
+    h = _derived_final_live(_final_harness(harness))
+    assert not h.controller().final_released("production-season-2026-old", FINAL - 1)
+
+
 def test_final_week_in_progress_still_runs_market_refresh_not_a_close(harness):
     h = _final_harness(harness)
     h.week_games[FINAL] = games(FUTURE, final=False)

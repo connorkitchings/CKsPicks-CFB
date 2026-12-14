@@ -33,6 +33,8 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: ['--maxkb=1000']
+        # Pinned cfbfastR boosters (SHA-256 in conf/research/epa/cfbfastr_ep_model.json).
+        exclude: ^src/cks_picks_cfb/epa/models/.*\.ubj$
       - id: check-json
       - id: check-yaml
       - id: check-toml

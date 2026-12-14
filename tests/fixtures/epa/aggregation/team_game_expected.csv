@@ -1,0 +1,25 @@
+game_id,team,opponent,role,eligible_plays,valued_plays,retained_plays,epa_sum,complete_possessions,incomplete_possessions,zero_eligible_possessions
+401282081,Alabama,Southern Mississippi,defense,27,27,27,-2.300849728169851,7,0,9
+401282081,Alabama,Southern Mississippi,offense,32,32,32,22.484794007090386,6,0,15
+401282081,Southern Mississippi,Alabama,defense,32,32,32,22.484794007090386,6,0,15
+401282081,Southern Mississippi,Alabama,offense,27,27,27,-2.300849728169851,7,0,9
+401282111,Alabama,Tennessee,defense,49,49,49,0.0844262427999638,13,0,6
+401282111,Alabama,Tennessee,offense,87,87,87,17.6797689627856,13,0,10
+401282111,Tennessee,Alabama,defense,87,87,87,17.6797689627856,13,0,10
+401282111,Tennessee,Alabama,offense,49,49,49,0.0844262427999638,13,0,6
+401282192,Lamar,UT San Antonio,defense,28,28,28,11.665721175028011,5,0,15
+401282192,Lamar,UT San Antonio,offense,28,28,28,-0.3613662894349545,7,0,5
+401282192,UT San Antonio,Lamar,defense,28,28,28,-0.3613662894349545,7,0,5
+401282192,UT San Antonio,Lamar,offense,28,28,28,11.665721175028011,5,0,15
+401282227,Southern Mississippi,UTEP,defense,49,49,49,2.8066836875805166,11,0,6
+401282227,Southern Mississippi,UTEP,offense,62,62,62,-11.84636807802599,12,0,4
+401282227,UTEP,Southern Mississippi,defense,62,62,62,-11.84636807802599,12,0,4
+401282227,UTEP,Southern Mississippi,offense,49,49,49,2.8066836875805166,11,0,6
+401309601,Army,Georgia State,defense,29,29,29,-6.151147061260417,6,0,6
+401309601,Army,Georgia State,offense,51,51,51,13.559273359482177,8,0,9
+401309601,Georgia State,Army,defense,51,51,51,13.559273359482177,8,0,9
+401309601,Georgia State,Army,offense,29,29,29,-6.151147061260417,6,0,6
+401310693,San Jose State,Southern Utah,defense,42,42,42,-7.057407677872106,7,0,2
+401310693,San Jose State,Southern Utah,offense,47,47,47,25.5018597728631,9,0,1
+401310693,Southern Utah,San Jose State,defense,47,47,47,25.5018597728631,9,0,1
+401310693,Southern Utah,San Jose State,offense,42,42,42,-7.057407677872106,7,0,2

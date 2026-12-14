@@ -24,8 +24,11 @@ from cks_picks_cfb.preseason_features import TEAM_LOGO_MAP
 from cks_picks_cfb.ratings.possession_intended_update import CANDIDATE_ID
 from cks_picks_cfb.season.manifest import utc
 from cks_picks_cfb.season.projection_common import (
+    PPA_ROWS,
+    STAGING_PROJECTION_SET,
     canonical_bytes,
     clean_rows,
+    epa_source,
     sha256_hex,
 )
 
@@ -175,10 +178,12 @@ def build_football(
     identity: Mapping[str, str],
     ratings_id: str,
     measurement_id: str,
+    projection_set: str = STAGING_PROJECTION_SET,
 ) -> dict[str, list[dict]]:
     """Return ``{key: rows}`` for exactly :data:`FOOTBALL_KEYS`.
 
-    Arguments are as for ``projection_serving.build_serving_core``.
+    Arguments are as for ``projection_serving.build_serving_core``. A cfbfastR
+    ``projection_set`` omits the PPA rows (:data:`projection_common.PPA_ROWS`).
     """
     tables, _ = _build(
         frames=frames,
@@ -187,6 +192,7 @@ def build_football(
         identity=identity,
         ratings_id=ratings_id,
         measurement_id=measurement_id,
+        projection_set=projection_set,
     )
     return tables
 
@@ -199,6 +205,7 @@ def football_report(
     identity: Mapping[str, str],
     ratings_id: str,
     measurement_id: str,
+    projection_set: str = STAGING_PROJECTION_SET,
 ) -> dict[str, Any]:
     """Coverage facts of the same build: venue coverage and team-stats reports."""
     _, report = _build(
@@ -208,6 +215,7 @@ def football_report(
         identity=identity,
         ratings_id=ratings_id,
         measurement_id=measurement_id,
+        projection_set=projection_set,
     )
     return report
 
@@ -228,6 +236,7 @@ def _build(
     identity: Mapping[str, Any],
     ratings_id: str,
     measurement_id: str,
+    projection_set: str = STAGING_PROJECTION_SET,
 ) -> tuple[dict[str, list[dict]], dict[str, Any]]:
     for name, value in (("ratings_id", ratings_id), ("measurement_id", measurement_id)):
         if len(str(value)) != 64:
@@ -240,6 +249,9 @@ def _build(
     stats, stats_report = _team_season_stats(
         inputs, revision, fbs, active_week, captured_at
     )
+    cfbfastr = epa_source(projection_set) == "cfbfastr"
+    if cfbfastr:
+        stats = _without_ppa("team_season_stats", stats)
     matchup = _matchup_tables(
         frames=frames,
         inputs=inputs,
@@ -250,6 +262,7 @@ def _build(
         code_sha=identity.get("code_sha"),
         revision=revision,
         captured_at=captured_at,
+        cfbfastr=cfbfastr,
     )
     tables = {
         "game_venues": venues,
@@ -455,6 +468,12 @@ def _team_season_stats(
 # --------------------------------------------------------------------------
 # matchup data tables and their publication receipt
 # --------------------------------------------------------------------------
+def _without_ppa(table: str, frame: pd.DataFrame) -> pd.DataFrame:
+    """``frame`` without the PPA rows a cfbfastR set omits (``PPA_ROWS[table]``)."""
+    column, ids = PPA_ROWS[table]
+    return frame[~frame[column].isin(ids)].reset_index(drop=True)
+
+
 def _component_priors(priors: pd.DataFrame, teams: set[str]) -> pd.DataFrame:
     selected = priors[priors.season.eq(SEASON) & priors.team.isin(teams)].copy()
     for column in PRIOR_DETAIL_COLUMNS:
@@ -481,6 +500,7 @@ def _matchup_tables(
     code_sha: str | None,
     revision: Mapping[str, Any],
     captured_at: pd.Timestamp,
+    cfbfastr: bool = False,
 ) -> dict[str, pd.DataFrame]:
     observations = frames["measurements"]
     schedule = inputs.schedule
@@ -531,6 +551,15 @@ def _matchup_tables(
         rating_manifest_sha256=ratings_id,
         measurement_manifest_sha256=measurement_id,
     )
+    if cfbfastr:  # before the publication hashes and counts the matchup tables
+        log, stats, adjusted = (
+            _without_ppa(name, frame)
+            for name, frame in (
+                ("team_game_measurements", log),
+                ("team_possession_stats", stats),
+                ("team_possession_adjusted", adjusted),
+            )
+        )
     components = md.build_rating_components(
         run_id=run_id,
         manifest_sha256=ratings_id,

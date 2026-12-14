@@ -3,7 +3,8 @@
 ``digests`` hashes the prepared V5 rating and forecast frames (numeric content;
 release identity and provenance columns are excluded and listed in
 ``EXCLUDED_PROVENANCE``) and the byte payload of the existing football
-projection tables built with the fixture's fixed identity.
+projection tables built with the fixture's fixed identity, in their PPA form
+(``resume_v1``, the baseline the golden was computed on).
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ def digests(season: dict[str, Any]) -> dict[str, str]:
         out[f"frame:{name}"] = pc.sha256_hex(
             pc.canonical_bytes(pc.clean_rows(frame, columns))
         )
-    payload = build_football(**season)
+    payload = build_football(**season, projection_set="resume_v1")
     for key in FOOTBALL_KEYS:
         out[f"core_v1:{key}"] = pc.sha256_hex(pc.canonical_bytes(payload[key]))
     return out

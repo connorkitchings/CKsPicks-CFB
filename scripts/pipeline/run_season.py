@@ -46,6 +46,11 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--expected-previous-release-id")
         command.add_argument("--initial", action="store_true")
         if verb == "release":
+            command.add_argument(
+                "--stage-only",
+                action="store_true",
+                help="stage and commit the candidate without activating it (Preview only)",
+            )
             command.add_argument("--run-manifest", type=Path, required=True)
             command.add_argument(
                 "--projection-payload-sha256",
@@ -58,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--decision-ref", required=True)
             command.add_argument("--owner-authorized", action="store_true")
     args = parser.parse_args(argv)
+    if getattr(args, "stage_only", False) and args.environment == "production":
+        raise ValueError("--stage-only is Preview only")
     if args.command == "status":
         print(json.dumps(status(args.output), sort_keys=True))
         return 0
@@ -171,6 +178,12 @@ def _release(args: argparse.Namespace) -> int:
                 decision_ref=args.decision_ref,
             )
         else:
+            # Without activation, staging itself must check the reviewed pointer.
+            expected = (
+                {"expected_active_release_id": args.expected_previous_release_id}
+                if args.stage_only
+                else {}
+            )
             release_id = stage_release(
                 conn,
                 manifest_raw=raw,
@@ -184,8 +197,11 @@ def _release(args: argparse.Namespace) -> int:
                     manifest["output_refs"]["revision_manifest"]["uri"]
                 ).read_bytes(),
                 environment=args.environment,
+                **expected,
             )
-            if args.environment == "production":
+            if args.stage_only:
+                result = {"release_id": release_id, "stage_only": True}
+            elif args.environment == "production":
                 preview_url = os.getenv("PREVIEW_DATABASE_URL")
                 if not preview_url:
                     raise ValueError(

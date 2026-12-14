@@ -7,6 +7,7 @@ import {
   cohortSizeOf,
   formatMetric,
   gamesBehind,
+  firstNonEmptyWeek,
   groupUnitRows,
   hasMissingValue,
   rankLabel,
@@ -17,7 +18,7 @@ import {
   mismatchSummary,
   topMismatches,
   SECTION_LABELS,
-  UNIT_METRICS,
+  unitMetrics,
   type TeamStatRow,
   type UnitMatchupRow,
 } from "./team-stats.ts";
@@ -38,6 +39,8 @@ test("formatMetric formats each kind and shows a dash for missing values", () =>
   assert.equal(formatMetric("epa", -0.05), "−0.05");
   assert.equal(formatMetric("pct", 0.4567), "45.7%");
   assert.equal(formatMetric("pts", 4.1), "4.10");
+  assert.equal(formatMetric("yds", 6.8421), "6.84");
+  assert.equal(formatMetric("yds", 0), "0.00");
   assert.equal(formatMetric("field", 31.25), "Own 31.3");
   assert.equal(formatMetric("pct", null), "—");
   assert.equal(formatMetric("pct", Number.NaN), "—");
@@ -59,7 +62,7 @@ test("buildUnitRows pairs the offense with the OPPOSING defense, never the same 
 
 test("buildUnitRows returns every metric and tolerates a team with no rows", () => {
   const out = buildUnitRows([], "A", "B");
-  assert.equal(out.length, UNIT_METRICS.length);
+  assert.equal(out.length, unitMetrics("ppa").length - 2); // the two yards-per-play rows are hidden without data
   assert.equal(out.length, 12);
   assert.ok(out.every((r) => r.offenseValue === "—" && r.offenseRank === null && r.defenseRank === null));
 });
@@ -93,17 +96,21 @@ test("buildMatchupStats is null with no rows and pairs each offense with the opp
   assert.equal(stats?.cohortSize, 130);
 });
 
+function allMetricRows() {
+  return unitMetrics("ppa").map((m) => row("A", "offense", m.key, 1, 1));
+}
+
 test("metrics are grouped into three sections in display order", () => {
-  const groups = groupUnitRows(buildUnitRows([], "A", "B"));
+  const groups = groupUnitRows(buildUnitRows(allMetricRows(), "A", "B"));
   assert.deepEqual(groups.map((g) => g.section), ["possession", "situational", "drive"]);
   assert.deepEqual(groups.map((g) => g.label), [
     SECTION_LABELS.possession,
     SECTION_LABELS.situational,
     SECTION_LABELS.drive,
   ]);
-  assert.deepEqual(groups.map((g) => g.rows.length), [3, 6, 3]);
-  assert.equal(groups.flatMap((g) => g.rows).length, UNIT_METRICS.length);
-  assert.equal(new Set(UNIT_METRICS.map((m) => m.key)).size, UNIT_METRICS.length);
+  assert.deepEqual(groups.map((g) => g.rows.length), [5, 6, 3]);
+  assert.equal(groups.flatMap((g) => g.rows).length, unitMetrics("ppa").length);
+  assert.equal(new Set(unitMetrics("ppa").map((m) => m.key)).size, unitMetrics("ppa").length);
 });
 
 test("possession metrics format and pair like the others", () => {
@@ -117,8 +124,34 @@ test("possession metrics format and pair like the others", () => {
   assert.equal(out.epa_per_possession.offenseValue, "−0.25");
 });
 
+test("yards per play rows sit after PPA/play and format to two decimals", () => {
+  const keys = unitMetrics("ppa").map((m) => m.key);
+  const at = keys.indexOf("ppa_per_play");
+  assert.deepEqual(keys.slice(at + 1, at + 3), ["ypp", "adj_ypp"]);
+  assert.equal(unitMetrics("ppa").find((m) => m.key === "ypp")?.label, "Yards/play");
+  assert.equal(unitMetrics("ppa").find((m) => m.key === "adj_ypp")?.label, "Adj. yards/play");
+  const rows = [row("A", "offense", "ypp", 6.8421, 12), row("B", "defense", "adj_ypp", 5.5, 30)];
+  const out = Object.fromEntries(buildUnitRows(rows, "A", "B").map((r) => [r.key, r]));
+  assert.deepEqual([out.ypp.offenseValue, out.ypp.offenseRank], ["6.84", 12]);
+  assert.deepEqual([out.adj_ypp.defenseValue, out.adj_ypp.defenseRank], ["5.50", 30]);
+});
+
+test("yards per play rows are hidden when no loaded row has a value, shown when any side does", () => {
+  const base = [row("A", "offense", "ppp", 2, 10), row("B", "defense", "ppp", 2, 10)];
+  const hidden = buildUnitRows([...base, row("A", "offense", "ypp", null, null)], "A", "B").map((r) => r.key);
+  assert.ok(!hidden.includes("ypp") && !hidden.includes("adj_ypp"));
+  assert.equal(hidden.length, 12);
+  const defenseOnly = buildUnitRows([...base, row("B", "defense", "adj_ypp", 5.5, 30)], "A", "B");
+  assert.equal(defenseOnly.length, 13);
+  // A null for one team still renders a dash while the other team has a value.
+  const ypp = defenseOnly.find((r) => r.key === "adj_ypp");
+  assert.deepEqual([ypp?.offenseValue, ypp?.defenseValue], ["—", "5.50"]);
+  assert.ok(!defenseOnly.some((r) => r.key === "ypp"));
+  assert.equal(buildUnitRows([...base, row("A", "offense", "ypp", 6, 1), row("A", "offense", "adj_ypp", 6, 1)], "A", "B").length, 14);
+});
+
 test("plays per possession and non-offense points are stored but not shown on the matchup", () => {
-  const keys = UNIT_METRICS.map((m) => m.key);
+  const keys = unitMetrics("ppa").map((m) => m.key);
   assert.ok(!keys.includes("plays_per_possession"));
   assert.ok(!keys.includes("non_offense_points_per_game"));
   // PPA/play is read from team stats (punt plays excluded), not the V5 epa_per_play companion.
@@ -277,6 +310,46 @@ test("formatMetric shows a PPA that rounds to zero without a sign", () => {
   assert.equal(formatMetric("epa", -0.005), "−0.01");
   assert.equal(formatMetric("epa", 0.12), "+0.12");
   assert.equal(formatMetric("epa", -0.3), "−0.30");
+});
+
+test("firstNonEmptyWeek returns the requested week's rows without querying the week before", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(16, async (week) => {
+    queried.push(week);
+    return [row("A", "offense", "ppp", 2, 10)];
+  });
+  assert.equal(rows.length, 1);
+  assert.deepEqual(queried, [16]);
+});
+
+test("firstNonEmptyWeek falls back to the previous week when the requested week is empty", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(16, async (week) => {
+    queried.push(week);
+    return week === 15 ? [row("A", "offense", "ppp", 2, 10)] : [];
+  });
+  assert.equal(rows.length, 1);
+  assert.deepEqual(queried, [16, 15]);
+});
+
+test("firstNonEmptyWeek returns empty when both the requested and previous week are empty", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(16, async (week) => {
+    queried.push(week);
+    return [];
+  });
+  assert.deepEqual(rows, []);
+  assert.deepEqual(queried, [16, 15]);
+});
+
+test("firstNonEmptyWeek never queries week -1 when the week is 0", async () => {
+  const queried: number[] = [];
+  const rows = await firstNonEmptyWeek(0, async (week) => {
+    queried.push(week);
+    return [];
+  });
+  assert.deepEqual(rows, []);
+  assert.deepEqual(queried, [0]);
 });
 
 test("hasMissingValue is true only when a row shows a dash value", () => {

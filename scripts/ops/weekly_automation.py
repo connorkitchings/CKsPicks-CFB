@@ -716,8 +716,28 @@ class Controller:
         if not versions:
             return False
         top = versions[max(versions)]
+        final_sha = hashlib.sha256(top.read_bytes()).hexdigest()
         live = self.active_manifest_sha(release_id)
-        return live == hashlib.sha256(top.read_bytes()).hexdigest()
+        if live == final_sha:
+            return True
+        return live is not None and self.derived_from_final(live, top, final_sha)
+
+    def derived_from_final(self, live: str, final: Path, final_sha: str) -> bool:
+        """Is the live manifest a committed EPA derivation of the final manifest?"""
+        pattern = f"revision_manifest_w{FINAL_REGULAR_WEEK + 1}_epa_v*.json"
+        for path in self.conf().glob(pattern):
+            raw = path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != live:
+                continue
+            try:
+                source = json.loads(raw)["derived_from"]
+                return (
+                    source["sha256"] == final_sha
+                    and Path(source["path"]).name == final.name
+                )
+            except (ValueError, KeyError, TypeError):
+                return False
+        return False
 
     def plan_cutoffs(self, decision: Decision) -> None:
         now = self.deps.now()

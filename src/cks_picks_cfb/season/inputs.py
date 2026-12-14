@@ -59,9 +59,35 @@ class SeasonInputs:
     score_exceptions: dict = field(default_factory=dict)
     #: sha256 of the bridge bytes ``bridge`` was parsed from (checked by ``read_ref``).
     bridge_sha256: str | None = None
+    #: cfbfastR team-game EPA metrics (``epa.team_metrics.team_game_metrics``, provider
+    #: team names); ``None`` unless the revision pins ``byplay_v2`` and ``byplay_epa``.
+    epa_team_games: pd.DataFrame | None = None
 
 
 OPTIONAL_REVISION_INPUTS = ("venue_games", "venues", "teams")
+
+
+def epa_team_games(
+    reader: Reader, refs: dict, completed: pd.DataFrame
+) -> pd.DataFrame | None:
+    """Team-game EPA of the completed regular-season games through week 15.
+
+    ``None`` when the revision pins neither EPA dataset; pinning only one is an error.
+    """
+    if not {"byplay_v2", "byplay_epa"} & set(refs):
+        return None
+    # Imported here so revisions without EPA inputs never load the EPA package.
+    from cks_picks_cfb.epa.candidate import NEW_INPUTS, THROUGH_WEEK, in_scope_game_ids
+    from cks_picks_cfb.epa.team_input import build_epa_team_games
+
+    if missing := [name for name in NEW_INPUTS if name not in refs]:
+        raise ValueError(f"revision pins EPA inputs but lacks {missing}")
+    in_scope = in_scope_game_ids(completed, THROUGH_WEEK)
+    return build_epa_team_games(
+        frame(reader, refs["byplay_v2"]),
+        frame(reader, refs["byplay_epa"]),
+        completed[completed.game_id.isin(in_scope)],
+    )
 
 
 def score_exceptions(revision: dict) -> dict[tuple[int, str], str]:
@@ -405,4 +431,5 @@ def load_inputs(
         ),
         score_exceptions=exceptions,
         bridge_sha256=sha(bridge_raw),
+        epa_team_games=epa_team_games(reader, r, completed),
     )

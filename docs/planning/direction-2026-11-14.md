@@ -11,8 +11,12 @@ The model is what limits the product, so the model is the focus. The site gets n
 Owner answers that shaped it:
 
 - The audience is mostly the owner and friends, so site polish has little payoff.
-- Model research starts after the 2026-12-13 final close. This replaces the backlog's earlier 2027-01-01 start.
+- On November 14 the owner moved the research start from January 1 to the December 13 final close. The December 2 amendment below brings the first historical experiment forward.
 - The ambition level for the 2027 model (repair V5, or reopen the architecture) is decided after the first measured candidate results.
+
+### December 2 amendment
+
+Historical V6 research starts with a pooled team-score comparison using regular-season games from 2015–2019 and 2021–2025. Its approved contract specifies the fitting and evaluation windows. The December 13 final close still precedes the 2026 holdout export and the deferred weekly-controller work. Later experiments follow their own contracts. [V6 roadmap](v6-roadmap.md) · [First experiment](../plans/2026-11-19/pooled-team-score-totals-diagnostic.md)
 
 ## Why
 

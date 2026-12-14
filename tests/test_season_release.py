@@ -23,6 +23,7 @@ from tests.season_candidates import (
     manifest_uri,
     payload_for,
     seal,
+    staged_payload,
 )
 from tests.test_season_verification import REVISION_RAW
 
@@ -209,22 +210,30 @@ def _types(row: dict) -> dict:
 
 
 def schema_for(db, payload):
-    """Teach the fake database the 0025 columns of ``payload``'s tables."""
-    db.columns = {
-        base: _types(rows[0]) if rows else {key: "text" for key in keys}
-        for base, keys in r.PROJECTION_KEYS.items()
-        for rows in [payload[base]]
+    """Teach the fake database the columns of ``payload``'s tables.
+
+    Tables of earlier releases keep theirs, as a migrated database would.
+    """
+    db.columns |= {
+        base: _types(rows[0])
+        if rows
+        else {key: "text" for key in r.PROJECTION_KEYS[base]}
+        for base, rows in payload.items()
+        if base != "prediction_runs"
     }
     db.run_columns = _types(payload["prediction_runs"][0])
 
 
-def stage(db, label="candidate", sealed=None):
-    sealed = sealed or candidate(label)
+def stage(db, label="candidate", sealed=None, projection_set=None):
+    """Stage as the staging set; ``projection_set`` declares a retained one."""
+    declared = {"projection_set": projection_set} if projection_set else {}
+    sealed = sealed or candidate(label, **declared)
     schema_for(db, json.loads(sealed["projection_raw"]))
     return r.stage_release(
         db,
         run_manifest_uri=manifest_uri(sealed),
         environment=db.environment,
+        **declared,
         **sealed,
     )
 
@@ -428,13 +437,15 @@ def test_stage_refuses_unverified_or_incomplete_candidate(fault):
     elif fault == "identity_differs":
         _edit_manifest(sealed, code_sha="b" * 40)
     elif fault == "missing_projection":
-        payload = payload_for("candidate")
+        payload = staged_payload("candidate")
         payload.pop("market_quotes")
-        sealed = seal("candidate", payload, reported_payload=payload_for("candidate"))
+        sealed = seal(
+            "candidate", payload, reported_payload=staged_payload("candidate")
+        )
     else:
         sealed = candidate(edit_payload=PAYLOAD_FAULTS[fault])
     db = Database()
-    schema_for(db, payload_for("candidate"))
+    schema_for(db, staged_payload("candidate"))
     with pytest.raises(r.SeasonReleaseError):
         r.stage_release(
             db,
@@ -586,7 +597,7 @@ def test_additive_schema_projects_all_legacy_columns_and_has_one_active_pointer(
     from cks_picks_cfb.season.projection_resume import RESUME_COLUMNS
 
     tables = extract_sql_table_columns(root / "contracts/schema.sql")
-    for base in r.PROJECTION_KEYS:
+    for base in r.PROJECTION_ORDER:
         if base == "team_resume":  # release-only projection: no live copy
             expected = set(RESUME_COLUMNS) | {"release_id"}
         else:
@@ -708,7 +719,7 @@ def test_release_refuses_unpinned_or_changed_prepared_outputs(tmp_path, fault):
 
 def retained_release(db, label, projection_set):
     """Turn a staged resume_v1 release into a retained one of an older set."""
-    release_id = stage(db, label)
+    release_id = stage(db, label, projection_set="resume_v1")
     dropped = set(PROJECTION_SETS["resume_v1"]) - set(PROJECTION_SETS[projection_set])
     for table in dropped:
         db.projections.pop((release_id, table), None)
@@ -721,17 +732,49 @@ def retained_core_release(db, label="core"):
     return retained_release(db, label, "core_v1")
 
 
-def test_staging_requires_resume_v1_and_records_its_checks():
+def test_staging_requires_resume_v2_and_records_its_checks():
     db = Database()
     release_id = stage(db)
     checks = db.rows[release_id]["projection_checks"]
-    assert set(checks) == set(PROJECTION_SETS["resume_v1"])
-    assert recognized_projection_set(checks) == "resume_v1"
+    assert set(checks) == set(PROJECTION_SETS["resume_v2"])
+    assert recognized_projection_set(checks) == "resume_v2"
+    assert db.projections[(release_id, "team_game_epa")]
+    assert db.projections[(release_id, "team_epa_snapshots")]
     assert db.projections[(release_id, "team_game_yardage")]
     assert db.projections[(release_id, "team_resume")]
     with db.cursor() as cur:
         assert r._readback(cur, release_id, checks, "preview") == checks
     assert activate(db, release_id)["release_id"] == release_id
+
+
+def test_retained_resume_v1_release_reads_back_activates_and_rolls_back():
+    db = Database()
+    old = stage(db, "old-resume", projection_set="resume_v1")
+    checks = db.rows[old]["projection_checks"]
+    assert recognized_projection_set(checks) == "resume_v1"
+    activate(db, old)
+    original = copy.deepcopy(
+        {key: rows for key, rows in db.projections.items() if key[0] == old}
+    )
+    new = stage(db, "new")
+    activate(db, new, old)
+    with db.cursor() as cur:
+        assert r._readback(cur, old, checks, "preview") == checks
+    db.owner = True
+    db.role = "cks_preview_migrator"
+    receipt = r.rollback_release(
+        db,
+        environment="preview",
+        season=2026,
+        release_id=old,
+        expected_previous_release_id=new,
+        owner_authorized=True,
+        decision_ref="owner rollback",
+    )
+    assert receipt["action"] == "rollback"
+    assert db.rows[old]["status"] == "active"
+    assert {k: v for k, v in db.projections.items() if k[0] == old} == original
+    assert (old, "team_game_epa") not in original
 
 
 def test_charts_v1_set_is_frozen_and_charts_v2_only_adds_yardage():
@@ -808,7 +851,7 @@ def test_readback_compares_only_the_recorded_set_and_detects_drift_in_it():
         r._readback(cur, release_id, checks, "preview")
 
 
-@pytest.mark.parametrize("drop", ["games", "team_adjusted_epa"])
+@pytest.mark.parametrize("drop", ["games", "team_game_epa"])
 def test_partial_and_unknown_recorded_sets_fail_readback(drop):
     db = Database()
     release_id = stage(db)
@@ -821,7 +864,9 @@ def test_partial_and_unknown_recorded_sets_fail_readback(drop):
         r._readback(cur, release_id, checks, "preview")
 
 
-@pytest.mark.parametrize("projection_set", ["core_v1", "charts_v1", "charts_v2"])
+@pytest.mark.parametrize(
+    "projection_set", ["core_v1", "charts_v1", "charts_v2", "resume_v1"]
+)
 def test_older_set_candidates_are_refused_at_staging(projection_set):
     db = Database()
     full = payload_for("old-candidate")
@@ -841,8 +886,8 @@ def test_older_set_candidates_are_refused_at_staging(projection_set):
 
 def test_partial_set_candidates_are_refused_at_staging():
     db = Database()
-    full = payload_for("partial")
-    partial = {k: v for k, v in full.items() if k != "team_adjusted_epa"}
+    full = staged_payload("partial")
+    partial = {k: v for k, v in full.items() if k != "team_epa_snapshots"}
     sealed = seal("partial", partial, reported_payload=full)
     schema_for(db, full)
     with pytest.raises(r.SeasonReleaseError, match="complete fixed"):

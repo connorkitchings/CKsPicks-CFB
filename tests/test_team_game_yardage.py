@@ -26,7 +26,7 @@ from cks_picks_cfb.season import projection_charts
 from cks_picks_cfb.season import release as r
 from cks_picks_cfb.season import verification as v
 from cks_picks_cfb.season.manifest import canonical
-from tests.season_candidates import candidate
+from tests.season_candidates import as_resume_v2, candidate
 from tests.season_fixtures import build_season
 from tests.test_season_release import Database, stage
 from tests.test_season_verification import MANIFEST, synthetic_payload
@@ -219,7 +219,7 @@ STRUCTURAL_NEGATIVES = {
 
 @pytest.mark.parametrize("fault", sorted(STRUCTURAL_NEGATIVES))
 def test_structural_fault_fails_reconciliation_and_is_refused_at_staging(fault):
-    payload = synthetic_payload()
+    payload = as_resume_v2(synthetic_payload())
     STRUCTURAL_NEGATIVES[fault](payload)
     assert _failed_projection_checks(payload) == {"team_chart_reconciliation"}
     with pytest.raises(ValueError):
@@ -231,7 +231,7 @@ def test_negative_success_yards_sum_is_accepted():
         _yardage_row(payload, 2, "C")["off_success_yards_sum"] = -4.0
         _yardage_row(payload, 2, "D")["def_success_yards_sum"] = -4.0
 
-    payload = synthetic_payload()
+    payload = as_resume_v2(synthetic_payload())
     loss_on_success(payload)
     assert _failed_projection_checks(payload) == set()
     db = Database()

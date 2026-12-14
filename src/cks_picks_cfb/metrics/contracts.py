@@ -446,3 +446,69 @@ def require(problems: Iterable[str], label: str) -> None:
         raise GoldContractError(
             f"{label}: {len(items)} problem(s): " + "; ".join(items[:5])
         )
+
+
+TEAM_GAME_EPA_COLUMNS = (
+    "season",
+    "game_id",
+    "week",
+    "team",
+    "opponent",
+    "role",
+    "metric",
+    "numerator",
+    "denominator",
+    "value",
+    "eligible_plays",
+    "valued_plays",
+    "retained_plays",
+    "complete_possessions",
+    "incomplete_possessions",
+    "zero_eligible_possessions",
+)
+_TEAM_GAME_EPA_COUNTS = TEAM_GAME_EPA_COLUMNS[10:]
+
+
+def team_game_epa_problems(frame: pd.DataFrame) -> list[str]:
+    """Semantic problems of a ``team_game_epa_v1`` frame (cfbfastr metrics only)."""
+    missing = [c for c in TEAM_GAME_EPA_COLUMNS if c not in frame.columns]
+    if missing:
+        return [f"missing columns: {missing}"]
+    problems: list[str] = []
+    for column in ("numerator", "denominator", "value", *_TEAM_GAME_EPA_COUNTS):
+        if not pd.api.types.is_numeric_dtype(frame[column]):
+            problems.append(f"{column} is not numeric")
+    for column in ("season", "game_id", "week", *_TEAM_GAME_EPA_COUNTS):
+        numbers = pd.to_numeric(frame[column], errors="coerce")
+        if numbers.isna().any() or not (numbers % 1 == 0).all():
+            problems.append(f"{column} must be integral and non-null")
+    if problems:
+        return problems
+    if frame.duplicated(["season", "game_id", "team", "role", "metric"]).any():
+        problems.append("duplicate metric identity")
+    for name in sorted(set(frame["metric"]) - set(reg.CFBFASTR_BY_NAME)):
+        problems.append(f"{name}: metric not in the cfbfastr registry")
+    for role in sorted(set(frame["role"]) - {"offense", "defense"}):
+        problems.append(f"role {role!r} is not offense or defense")
+    for column in ("numerator", "denominator"):
+        if frame[column].isna().any() or not frame[column].map(math.isfinite).all():
+            problems.append(f"{column} must be finite and non-null")
+    if problems:
+        return problems
+    for key, group in frame.groupby(["game_id", "team", "role"]):
+        if set(group["metric"]) != set(reg.CFBFASTR_BY_NAME):
+            problems.append(f"{key}: must hold exactly the five cfbfastr metrics")
+    num, den, value = frame["numerator"], frame["denominator"], frame["value"]
+    zero = den == 0
+    bad_null = zero != value.isna()
+    if bad_null.any():
+        problems.append(
+            f"{int(bad_null.sum())} rows: value must be null iff the denominator is 0"
+        )
+    nonzero = ~zero & value.notna()
+    off = nonzero & ((value - num / den.where(~zero)).abs() > 1e-9)
+    if off.any():
+        problems.append(
+            f"{int(off.sum())} rows: value differs from numerator / denominator"
+        )
+    return problems

@@ -1,0 +1,9 @@
+season,game_id,source_play_id,offense,defense,play_type,play_text,text_side,text_yard_line,text_gain,expected_start_yards_to_goal,expected_bin,silver_yards_to_goal
+2021,401282081,401282081101896901,Alabama,Southern Mississippi,Pass Reception,Bryce Young pass complete to John Metchie III for no gain to the SoMis 17,opponent,17,0,17,opponent_red_zone,17
+2021,401282081,401282081101899201,Alabama,Southern Mississippi,Rush,Jase McClellan run for 1 yd to the SoMis 16,opponent,16,1,17,opponent_red_zone,17
+2021,401282081,401282081101886901,Alabama,Southern Mississippi,Rush,Jase McClellan run for 6 yds to the SoMis 42,opponent,42,6,48,opponent_territory,48
+2021,401282081,401282081101888901,Alabama,Southern Mississippi,Pass Reception,Bryce Young pass complete to Jahleel Billingsley for 25 yds to the SoMis 17 for a 1ST down,opponent,17,25,42,opponent_territory,42
+2021,401282081,401282081101975401,Southern Mississippi,Alabama,Rush,Frank Gore Jr. run for a loss of 2 yards to the SoMis 16,own,16,-2,82,own_deep,82
+2021,401282081,401282081101989101,Southern Mississippi,Alabama,Rush,Ty Keyes run for 8 yds to the SoMis 14,own,14,8,94,own_deep,94
+2021,401282081,401282081101874401,Alabama,Southern Mississippi,Pass Reception,Bryce Young pass complete to John Metchie III for a loss of 5 yards to the Alab 35,own,35,-5,60,own_territory,60
+2021,401282081,401282081101876401,Alabama,Southern Mississippi,Rush,Jase McClellan run for 2 yds to the Alab 37,own,37,2,65,own_territory,65

@@ -14,8 +14,9 @@ import { RatingTrend } from "@/components/teams/RatingTrend";
 import { UnitProfile } from "@/components/teams/UnitProfile";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { getTeamPossessionStats, getTeamSeasonStats } from "@/lib/queries";
-import { buildUnitRows, type UnitMatchupRow } from "@/lib/team-stats";
-import { fixtureRows } from "@/test/fixtures/matchup";
+import { buildUnitRows, firstNonEmptyWeek, type UnitMatchupRow } from "@/lib/team-stats";
+import { getMetricSource } from "@/lib/season-release";
+import { YPP_KEYS, fixtureRows } from "@/test/fixtures/matchup";
 import { teamAbbr } from "@/lib/team-logos";
 import { getTeamGameStats, getTeamSeasonRoster } from "@/lib/chart-queries";
 import { analysisPeriod, boundedRatingHistory, nationalRanks, type RatingHistoryPeriod } from "@/lib/team-analysis";
@@ -34,7 +35,7 @@ import { TeamSection } from "@/components/teams/TeamSection";
 import { pageNow, isUiTestMode, type SlateSearchParams } from "@/lib/slate-page";
 import { gameLogBars } from "@/lib/team-game-log";
 import { isFinal, nextUpcomingGame } from "@/lib/team-games";
-import type { RosterRow, TeamGameRow } from "@/lib/charts";
+import type { MetricSource, RosterRow, TeamGameRow } from "@/lib/charts";
 
 export const revalidate = 300;
 
@@ -49,17 +50,18 @@ export async function generateMetadata({ params }: { params: Promise<{ team: str
 }
 
 /**
- * The team's offense and defense stats as of `week`, or the week before when that snapshot is not published
- * yet. Null when they cannot be read or none are published.
+ * The team's offense and defense stats as of `week`. Each source (season stats, possession stats) falls back
+ * to the week before independently when its snapshot is not published yet, since a team can have one source
+ * at `week` and not the other. Null when they cannot be read or neither source has rows.
  */
-async function loadUnitRows(season: number, team: string, week: number): Promise<UnitMatchupRow[] | null> {
+async function loadUnitRows(season: number, team: string, week: number, source: MetricSource): Promise<UnitMatchupRow[] | null> {
   try {
-    for (const asOfWeek of week > 0 ? [week, week - 1] : [week]) {
-      const [seasonRows, possession] = await Promise.all([getTeamSeasonStats(season, asOfWeek, [team]), getTeamPossessionStats(season, asOfWeek, [team])]);
-      const rows = [...seasonRows, ...possession];
-      if (rows.length > 0) return buildUnitRows(rows, team, team);
-    }
-    return null;
+    const [seasonRows, possession] = await Promise.all([
+      firstNonEmptyWeek(week, (asOfWeek) => getTeamSeasonStats(season, asOfWeek, [team])),
+      firstNonEmptyWeek(week, (asOfWeek) => getTeamPossessionStats(season, asOfWeek, [team])),
+    ]);
+    const rows = [...seasonRows, ...possession];
+    return rows.length > 0 ? buildUnitRows(rows, team, team, source) : null;
   } catch (error) {
     console.error("Team unit stats query failed", error);
     return null;
@@ -116,9 +118,13 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   // before the next game does not ask for a snapshot that is not published yet.
   const played = games.filter(isFinal);
   const statsWeek = played.length > 0 ? played[played.length - 1].week + 1 : nextGame ? nextGame.week : null;
+  // `?fixture=epa` stands in for a `charts_v3` release in UI-test mode.
+  const source: MetricSource = process.env.CFB_UI_TEST_MODE === "1"
+    ? (query?.fixture === "epa" ? "cfbfastr" : "ppa")
+    : await getMetricSource(season).catch((): MetricSource => "ppa");
   const unitRows = statsWeek === null ? null
-    : process.env.CFB_UI_TEST_MODE === "1" ? buildUnitRows(fixtureRows([team], ""), team, team)
-    : await loadUnitRows(season, team, statsWeek);
+    : process.env.CFB_UI_TEST_MODE === "1" ? buildUnitRows(fixtureRows([team], "", query?.fixture === "no-ypp" ? YPP_KEYS : [], source), team, team, source)
+    : await loadUnitRows(season, team, statsWeek, source);
   const rankHistory = analysisHistory.flatMap((entry) => {
     const row = entry.ratings.find((rating) => rating.team === ratingName);
     const rank = nationalRanks(entry.ratings, "overall").get(ratingName);
@@ -153,7 +159,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
             <RatingTrend team={ratingName} history={analysisHistory} />
             {evidence.length > 0 && <TeamRatingEvidence units={evidence} />}
             {summary && <TeamResume summary={summary} />}
-            {unitRows ? <UnitProfile rows={unitRows} /> : (
+            {unitRows ? <UnitProfile rows={unitRows} source={source} /> : (
               <TeamSection id="team-unit-profile" title="Unit profile"><Notice tone="empty">Unit stats are not available right now.</Notice></TeamSection>
             )}
             {history.length > 0 && (

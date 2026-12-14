@@ -2,7 +2,7 @@
 
 import { useChartMetric } from "./useChartMetric";
 
-import { EFFICIENCY_METRICS, EXPLOSIVENESS_METRICS, describeEfficiencyPoint, efficiencyConfig } from "@/lib/chart-config";
+import { EFFICIENCY_METRICS, EXPLOSIVENESS_METRICS, SOURCE_TEXT, describeEfficiencyPoint, efficiencyConfig } from "@/lib/chart-config";
 import type { EfficiencyMetric, ScatterData, Side } from "@/lib/charts";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { SharedChartProps } from "./ChartFrame";
@@ -16,11 +16,11 @@ export type EfficiencyViewProps = {
   side: Side;
   data: EfficiencyData;
   initialMetric: EfficiencyMetric;
-  /** The release serves yardage (`charts_v2`): offer the 20+ rate / yards-per-success toggle. */
+  /** The release serves yardage (`charts_v2` or later): offer the 20+ rate / yards-per-success toggle. */
   explosiveness: boolean;
 };
 
-/** Cumulative success rate against PPA/play, or an explosiveness metric when yardage is served. */
+/** Cumulative success rate against EPA or PPA per play, or an explosiveness metric when yardage is served. */
 export function EfficiencyView({ shared, side, data: byMetric, initialMetric, explosiveness }: EfficiencyViewProps) {
   const [metric, setMetric] = useChartMetric<EfficiencyMetric>(explosiveness ? initialMetric : "ppa", explosiveness ? ["ppa", "explosive_rate", "yards_per_success"] : ["ppa"]);
   const data = byMetric[metric] ?? byMetric.ppa!;
@@ -31,9 +31,9 @@ export function EfficiencyView({ shared, side, data: byMetric, initialMetric, ex
       kind="efficiency"
       side={side}
       data={data}
-      config={efficiencyConfig(side, metric)}
-      description={metric === "ppa" ? "Each team's success rate against its PPA/play." : undefined}
-      describe={(point) => describeEfficiencyPoint(point, metric)}
+      config={efficiencyConfig(side, metric, shared.source)}
+      description={metric === "ppa" ? `Each team's success rate against its ${SOURCE_TEXT[shared.source ?? "ppa"].perPlay}.` : undefined}
+      describe={(point) => describeEfficiencyPoint(point, metric, shared.source)}
       controls={explosiveness && (
         <SegmentedControl
           size="sm"

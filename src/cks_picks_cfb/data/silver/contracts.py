@@ -139,6 +139,25 @@ SILVER_CONTRACTS: dict[str, SilverContract] = {
         ),
         ("game_id", "drive_number", "play_number"),
     ),
+    "byplay_epa": SilverContract(
+        "byplay_epa",
+        "byplay_epa_v1",
+        frozenset(
+            {
+                "season",
+                "game_id",
+                "source_play_id",
+                "ppa",
+                "ep_before",
+                "ep_after",
+                "epa",
+                "epa_eligible",
+                "epa_missing_reason",
+                "epa_model_version",
+            }
+        ),
+        ("season", "game_id", "source_play_id"),
+    ),
     "drives": SilverContract(
         "drives",
         "drives_v1",

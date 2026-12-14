@@ -28,7 +28,8 @@ counts. Report schema (see also :mod:`cks_picks_cfb.season.projection_common`)::
 Required checks are versioned with the projection set (:data:`REQUIRED_CHECK_SETS`):
 ``core_v1`` and ``charts_v1`` keep their original sets; ``charts_v2`` adds the
 prepare check ``chart_yardage_recomputed``, whose evidence staging binds to the
-candidate's ``team_game_yardage`` digest and the revision's pinned byplay.
+candidate's ``team_game_yardage`` digest and the revision's pinned byplay. The
+cfbfastR sets (``charts_v3``, ``resume_v2``) add ``team_epa_reconciliation``.
 
 Derivation context
 ------------------
@@ -143,6 +144,8 @@ _RESUME_PREPARE_CHECKS: frozenset[str] = frozenset(
         "resume_record_recount",
     }
 )
+#: Check of the cfbfastR EPA tables; only sets that carry them require it.
+_EPA_PROJECTION_CHECKS: frozenset[str] = frozenset({"team_epa_reconciliation"})
 #: Required ``(projection, prepare)`` checks per projection set, frozen per set
 #: like :data:`projection_common.PROJECTION_SETS`.
 REQUIRED_CHECK_SETS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
@@ -155,8 +158,16 @@ REQUIRED_CHECK_SETS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         _PROJECTION_CHECKS_V1,
         _PREPARE_CHECKS_V1 | {"chart_yardage_recomputed"},
     ),
+    "charts_v3": (
+        _PROJECTION_CHECKS_V1 | _EPA_PROJECTION_CHECKS,
+        _PREPARE_CHECKS_V1 | {"chart_yardage_recomputed"},
+    ),
     "resume_v1": (
         _PROJECTION_CHECKS_V1 | _RESUME_PROJECTION_CHECKS,
+        _PREPARE_CHECKS_V1 | {"chart_yardage_recomputed"} | _RESUME_PREPARE_CHECKS,
+    ),
+    "resume_v2": (
+        _PROJECTION_CHECKS_V1 | _RESUME_PROJECTION_CHECKS | _EPA_PROJECTION_CHECKS,
         _PREPARE_CHECKS_V1 | {"chart_yardage_recomputed"} | _RESUME_PREPARE_CHECKS,
     ),
 }
@@ -1095,10 +1106,11 @@ def _team_chart_reconciliation(p: _Payload) -> tuple[list[str], dict]:
     from cks_picks_cfb.charts.reconciliation import chart_problems
 
     yardage = "team_game_yardage" in p.tables
+    ppa = "team_adjusted_epa" in p.tables
     return chart_problems(
         roster=p.rows("team_season_roster"),
         game_rows=p.rows("team_game_stats"),
-        adjusted_rows=p.rows("team_adjusted_epa"),
+        adjusted_rows=p.rows("team_adjusted_epa") if ppa else None,
         stats_rows=p.rows("team_season_stats"),
         games=p.rows("games"),
         results=p.rows("game_results"),
@@ -1106,6 +1118,12 @@ def _team_chart_reconciliation(p: _Payload) -> tuple[list[str], dict]:
         season=p.season,
         active_week=p.active,
     )
+
+
+def _team_epa_reconciliation(p: _Payload) -> tuple[list[str], dict]:
+    from cks_picks_cfb.charts.reconciliation import epa_problems
+
+    return epa_problems(p.raw, season=p.season, active_week=p.active)
 
 
 _SOS_FIELDS = (
@@ -1320,8 +1338,11 @@ _PROJECTION_CHECKS: dict[str, Callable[[_Payload], tuple[list[str], dict]]] = {
     "resume_values": _resume_values,
     "resume_reference": _resume_reference,
     "resume_no_tied_finals": _resume_no_tied_finals,
+    "team_epa_reconciliation": _team_epa_reconciliation,
 }
-assert set(_PROJECTION_CHECKS) == REQUIRED_PROJECTION_CHECKS
+assert set(_PROJECTION_CHECKS) == frozenset().union(
+    *(projection for projection, _ in REQUIRED_CHECK_SETS.values())
+)
 
 
 def derive_checks(

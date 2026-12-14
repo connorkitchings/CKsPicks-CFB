@@ -1,0 +1,1158 @@
+{
+  "compared": {
+    "possession_change": "v2 offense differs from next play's within the game (ordered by drive_number, play_number, source_play_id) vs engine change_of_pos_team",
+    "scoring": "v2 scoring vs engine scoring_play",
+    "turnover": "v2 turnover/interception_turnover/fumble_turnover vs engine turnover/turnover_vec"
+  },
+  "games": [
+    401282081,
+    401282111,
+    401282192,
+    401282227,
+    401309601,
+    401310693
+  ],
+  "plays_compared": 877,
+  "possession_change": {
+    "by_category": {
+      "engine_change_not_v2_offense": 53,
+      "v2_offense_change_not_engine": 71
+    },
+    "list": [
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 64 yds , Camron Harrell return for 20 yds to the SoMis 21",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081101855303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young pass complete to Jahleel Billingsley for 16 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081101905801"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081101905803"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Cameron Latu 1 Yd pass from Bryce Young (Will Reichard Kick)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081101969901"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 64 yds , Camron Harrell return for 17 yds to the SoMis 18",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081101969903"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Roydell Williams run for 1 yd for a TD, (Will Reichard KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282081102857301"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081102857303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young pass complete to Jameson Williams for 81 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081102876301"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081102876303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Ty Keyes pass complete to Chandler Pittman for 14 yds for a TD, (Briggs Bourgeois KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081102947301"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Briggs Bourgeois kickoff for 56 yds , Jameson Williams return for a loss of 6 yards to the Alab 3",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081102947303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young pass complete to Jase McClellan for 9 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081102998401"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 58 yds , Antavious Willis return for 22 yds to the SoMis 29",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081102998403"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "End of 2nd Quarter",
+        "play_type": "End of Half",
+        "source_play_id": "401282081102999902"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081103849901"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young pass complete to Cameron Latu for 11 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081103877701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081103877703"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Ty Keyes pass complete to Demarcus Jones for 11 yds for a TD, (Briggs Bourgeois KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081104867001"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Will Reichard kickoff for 59 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081104868303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282081,
+        "next_offense": "Alabama",
+        "play_text": "Jalen Milroe pass complete to Javon Baker for 24 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282081104975001"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282081,
+        "next_offense": "Southern Miss",
+        "play_text": "Jack Martin kickoff for 63 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282081104975003"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 64 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111101849902"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Brian Robinson Jr. run for 8 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282111101919401"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111101919403"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Hendon Hooker pass complete to Velus Jones Jr. for 8 yds for a TD, (Chase McGrath KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282111101938401"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Toby Wilson kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111101938403"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Hendon Hooker pass complete to JaVonta Payton for 57 yds for a TD, (Chase McGrath KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282111101997301"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Toby Wilson kickoff for 36 yds fair catch by Cameron Latu at the Alab 29",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111101997303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young run for 5 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282111102907201"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111102907203"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young pass complete to John Metchie III for 6 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282111102976501"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 62 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111102976503"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Jabari Small run for 6 yds to the Tenn 28",
+        "play_type": "Rush",
+        "source_play_id": "401282111102999801"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "End of 2nd Quarter",
+        "play_type": "End of Half",
+        "source_play_id": "401282111102999802"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Toby Wilson kickoff for 39 yds fair catch by Dallas Turner at the Alab 26",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111103849901"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Chase McGrath 32 yd FG GOOD",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282111103905501"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Toby Wilson kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111103905502"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Will Reichard 45 yd FG GOOD",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282111103937701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111103937702"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young run for 6 yds Bryce Young fumbled, forced by Jaylen McCollough, recovered by Alab Bryce Young for a TD, (Will Reichard KICK)",
+        "play_type": "Fumble Recovery (Own)",
+        "source_play_id": "401282111104854801"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111104854803"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Hendon Hooker pass complete to Cedric Tillman for 70 yds for a TD, (Chase McGrath KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282111104856901"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Toby Wilson kickoff for 50 yds , Slade Bolden return for 10 yds to the Alab 25",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111104856903"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Brian Robinson Jr. run for 15 yds for a TD (Will Reichard KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282111104875701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 61 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111104875703"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Brian Robinson Jr. run for 1 yd for a TD (Will Reichard KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282111104914801"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111104914803"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282111,
+        "next_offense": "Alabama",
+        "play_text": "Bryce Young pass complete to John Metchie III for 19 yds for a TD (Will Reichard KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282111104949801"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282111,
+        "next_offense": "Tennessee",
+        "play_text": "Will Reichard kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282111104949803"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192101849903"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 63 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192101884101"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Hunter Duplessis 46 Yd Field Goal",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282192101918101"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 63 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192101918801"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Hunter Duplessis 46 Yd Field Goal ",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282192101968801"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 65 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192101968802"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Sincere McCormick 18 Yd Run (Hunter Duplessis Kick)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282192102859501"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 56 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192102859503"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Charles Wiley 8 Yd Run (Hunter Duplessis Kick)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282192102908502"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192102908503"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Sincere McCormick 6 Yd Run (Hunter Duplessis Kick)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282192102994401"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 65 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192102994901"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "James Jones run for 1 yd to the Lamar 15",
+        "play_type": "Rush",
+        "source_play_id": "401282192102999901"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "End of 2nd Quarter",
+        "play_type": "End of Half",
+        "source_play_id": "401282192102999902"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "kickoff for 64 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192103854701"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Zakhari Franklin 32 Yd pass from Josh Adkins (Hunter Duplessis Kick)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282192103865701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 63 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192103866501"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Hunter Duplessis 41 Yd Field Goal ",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282192103927001"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Hunter Duplessis kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192103927003"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "De'Corian Clark 16 Yd pass from Josh Adkins (Hunter Duplessis Kick)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282192104859301"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Everett Ornstein kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192104859303"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Everett Ornstein 23 Yd Field Goal ",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282192104954101"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "Lamar",
+        "play_text": "Everett Ornstein kickoff for 64 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282192104955201"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282192,
+        "next_offense": "UTSA",
+        "play_text": "Sheldon Jones 76 Yd Punt Return (Hunter Duplessis Kick)",
+        "play_type": "Punt Return Touchdown",
+        "source_play_id": "401282192104999903"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "Briggs Bourgeois kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227101849910"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "Ronald Awatt run for 17 yds for a TD, (Gavin Baechle KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282227101907701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Gavin Baechle kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227101907703"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Jake Lange pass complete to Jason Brownlee for 31 yds for a TD, (Briggs Bourgeois KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282227101945701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "Briggs Bourgeois kickoff for 65 yds , Dennis Barnes return for 16 yds to the UTEP 16",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227101946201"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "Jacob Cowing run for 53 yds for a TD, (Gavin Baechle KICK)",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "401282227102937901"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Gavin Baechle kickoff for 65 yds , Camron Harrell return for 21 yds to the SoMis 21",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227102938501"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "End of 2nd Quarter",
+        "play_type": "End of Half",
+        "source_play_id": "401282227102999903"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Gavin Baechle kickoff for 63 yds , Camron Harrell return for 27 yds to the SoMis 29",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227103854601"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "SOUTHERN MISS Penalty, Delay Of Game (TEAM) to the SoMis 20",
+        "play_type": "Penalty",
+        "source_play_id": "401282227103888503"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Gavin Baechle kickoff for 65 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227103888504"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "Gavin Baechle 38 yd FG GOOD",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401282227104954401"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Gavin Baechle kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401282227104954402"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401282227,
+        "next_offense": "Southern Miss",
+        "play_text": "Demarcus Jones 3 Yd pass from Jake Lange (Two-Point Pass Conversion Failed)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401282227104979701"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401282227,
+        "next_offense": "UTEP",
+        "play_text": "kickoff for 4 yds ,  return for no gain to the SoMis 39",
+        "play_type": "Kickoff Return (Offense)",
+        "source_play_id": "401282227104979702"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Destin Coates run for 2 yds to the GeoSt 42",
+        "play_type": "Rush",
+        "source_play_id": "401309601101849913"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Cole Talley kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601101849914"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Cornelious Brown IV pass incomplete",
+        "play_type": "Pass Incompletion",
+        "source_play_id": "401309601101908209"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Cole Talley kickoff for 64 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601101908210"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Cornelious Brown IV sacked by Andre Carter II for 0 yards to the GeoSt 20",
+        "play_type": "Sack",
+        "source_play_id": "401309601101984006"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Cole Talley kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601101984007"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Cornelious Brown IV pass complete to Jamari Thrash for 18 yds to the Army 16 for a 1ST down",
+        "play_type": "Pass Reception",
+        "source_play_id": "401309601102918713"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Cole Talley kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601102918714"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Christian Anderson run for 3 yds to the Army 43",
+        "play_type": "Rush",
+        "source_play_id": "401309601102959607"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Noel Ruiz kickoff for 65 yds for a touchback",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601102959609"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Christian Anderson pass incomplete",
+        "play_type": "Pass Incompletion",
+        "source_play_id": "401309601103849914"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Noel Ruiz kickoff for 64 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601103849915"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Christian Anderson pass complete to Tyrell Robinson for 40 yds for a TD (C. Talley Run For Two-point Conversion)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401309601103906601"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Quinn Maretzki kickoff for 58 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601103906616"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Noel Ruiz 33 yd FG GOOD",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401309601103949001"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Noel Ruiz kickoff for 63 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601103949005"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Cole Talley 22 yd FG GOOD",
+        "play_type": "Field Goal Good",
+        "source_play_id": "401309601104879201"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Cole Talley kickoff for 60 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601104879206"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401309601,
+        "next_offense": "Army",
+        "play_text": "Jemel Jones pass complete to Braheam Murphy for 32 yds for a TD (Cole Talley KICK)",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "401309601104947001"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401309601,
+        "next_offense": "Georgia State",
+        "play_text": "Cole Talley kickoff for 64 yds",
+        "play_type": "Kickoff",
+        "source_play_id": "401309601104947007"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "San Jos\u00e9 State",
+        "play_text": "C.Reed kicks 65 yards from SUT 35 to the SJS End Zone. S.Garrett returns the kickoff. Tackled by B.Hutchings at SJS 20.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14576"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "N.Starkel rushed to SUT End Zone for 1 yards. N.Starkel for 1 yards, TOUCHDOWN.",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "-14583"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Schive kicks 61 yards from SJS 35 to the SUT 4. J.Cockett returns the kickoff. Tackled by S.Garrett at SUT 16.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14585"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Nevens rushed to SUT End Zone for 12 yards. T.Nevens for 12 yards, TOUCHDOWN.",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "-14610"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Schive kicks 59 yards from SJS 35 to the SUT 6. J.Cockett returns the kickoff. Tackled by J.Balderas at SUT 23.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14612"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401310693,
+        "next_offense": "San Jos\u00e9 State",
+        "play_text": "PENALTY on SJS-L.Grey, Defensive Offside, 1 yards, declined. No Play.",
+        "play_type": "Penalty",
+        "source_play_id": "-14627"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "San Jos\u00e9 State",
+        "play_text": "C.Reed kicks 56 yards from SUT 35 to the SJS 9. S.Garrett returns the kickoff. Tackled by SJS at SJS 35. PENALTY on SJS-M.Tago, Offensive Holding, 10 yards, accepted.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14629"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "N.Starkel pass complete to SJS 35. Catch made by C.Ross at SJS 35. Gain of 65 yards. C.Ross for 65 yards, TOUCHDOWN.",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "-14634"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Schive kicks 65 yards from SJS 35 to the SUT End Zone. Touchback.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14636"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "San Jos\u00e9 State",
+        "play_text": "N.Starkel pass INTERCEPTED at SJS End Zone. Intercepted by K.Singleton at SJS End Zone. K.Singleton for 0 yards, TOUCHDOWN.",
+        "play_type": "Interception Return Touchdown",
+        "source_play_id": "-14646"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "San Jos\u00e9 State",
+        "play_text": "C.Reed kicks 40 yards from SUT 35 to the SJS 25. M.Tago returns the kickoff. Tackled by D.Atencio at SJS 37.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14648"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "M.Mercurio 41 yard field goal attempt is good, Center-A.Gonneville, Holder-W.Hart.",
+        "play_type": "Field Goal Good",
+        "source_play_id": "-14657"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Schive kicks 65 yards from SJS 35 to the SUT End Zone. Touchback.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14658"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Schive kicks 65 yards from SJS 35 to the SUT End Zone. Touchback.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14664"
+      },
+      {
+        "category": "v2_offense_change_not_engine",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "N.Starkel pass complete to SUT 14. Catch made by D.Deese at SUT 14. Gain of 14 yards. D.Deese for 14 yards, TOUCHDOWN.",
+        "play_type": "Passing Touchdown",
+        "source_play_id": "-14675"
+      },
+      {
+        "category": "engine_change_not_v2_offense",
+        "game_id": 401310693,
+        "next_offense": "Southern Utah",
+        "play_text": "T.Schive kicks 65 yards from SJS 35 to the SUT End Zone. Touchback.",
+        "play_type": "Kickoff",
+        "source_play_id": "-14677"
+      }
+    ],
+    "mismatches": 124
+  },
+  "scoring": {
+    "by_category": {
+      "engine_scoring_not_v2": 1,
+      "v2_scoring_not_engine": 3
+    },
+    "list": [
+      {
+        "category": "v2_scoring_not_engine",
+        "game_id": 401282081,
+        "play_text": "Briggs Bourgeois kickoff for 65 yds , Jameson Williams return for 100 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Kickoff Return Touchdown",
+        "source_play_id": "401282081101855301"
+      },
+      {
+        "category": "v2_scoring_not_engine",
+        "game_id": 401282081,
+        "play_text": "Briggs Bourgeois kickoff for 48 yds , Jameson Williams return for 83 yds for a TD, (Will Reichard KICK)",
+        "play_type": "Kickoff Return Touchdown",
+        "source_play_id": "401282081104868301"
+      },
+      {
+        "category": "v2_scoring_not_engine",
+        "game_id": 401282111,
+        "play_text": "Bryce Young run for 6 yds Bryce Young fumbled, forced by Jaylen McCollough, recovered by Alab Bryce Young for a TD, (Will Reichard KICK)",
+        "play_type": "Fumble Recovery (Own)",
+        "source_play_id": "401282111104854801"
+      },
+      {
+        "category": "engine_scoring_not_v2",
+        "game_id": 401310693,
+        "play_text": "K.Robinson rushed to SUT End Zone for yards. K.Robinson for yards, TOUCHDOWN. PENALTY on SJS-T.Ostrom, Offensive Holding, 10 yards, accepted. No Play.",
+        "play_type": "Rushing Touchdown",
+        "source_play_id": "-14654"
+      }
+    ],
+    "mismatches": 4
+  },
+  "turnover": {
+    "by_category": {
+      "engine_turnover_not_v2": 12
+    },
+    "list": [
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401282111,
+        "play_text": "Will Reichard 54 yd FG MISSED",
+        "play_type": "Field Goal Missed",
+        "source_play_id": "401282111101975501"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401282111,
+        "play_text": "Bryce Young pass complete to Jameson Williams for 16 yds Jameson Williams fumbled, forced by Kamal Hadden, recovered by Tenn",
+        "play_type": "Pass Reception",
+        "source_play_id": "401282111102858601"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401282111,
+        "play_text": "James Burnip punt blocked by De'Shawn Rucker blocked by De'Shawn Rucker, recovered by ALA Henry To'oTo'o at ALA 16",
+        "play_type": "Blocked Punt",
+        "source_play_id": "401282111103897201"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover",
+        "game_id": 401282111,
+        "play_text": "Hendon Hooker run for 1 yd to the Tenn 30",
+        "play_type": "Rush",
+        "source_play_id": "401282111104924601"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover_vec",
+        "game_id": 401282192,
+        "play_text": "Sheldon Jones 76 Yd Punt Return (Hunter Duplessis Kick)",
+        "play_type": "Punt Return Touchdown",
+        "source_play_id": "401282192104999903"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401282227,
+        "play_text": "Gavin Baechle 32 yd FG MISSED",
+        "play_type": "Field Goal Missed",
+        "source_play_id": "401282227102915601"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover",
+        "game_id": 401282227,
+        "play_text": "Jack Walker run for 1 yd to the UTEP 1",
+        "play_type": "Rush",
+        "source_play_id": "401282227103935501"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover",
+        "game_id": 401309601,
+        "play_text": "Destin Coates run for 1 yd to the GeoSt 40",
+        "play_type": "Rush",
+        "source_play_id": "401309601103905801"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401310693,
+        "play_text": "C.Reed 34 yard field goal attempt is no good, Center-SUT, Holder-SUT.",
+        "play_type": "Field Goal Missed",
+        "source_play_id": "-14596"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401310693,
+        "play_text": "C.Reed yard field goal attempt is blocked, Center-SUT, Holder-SUT. N.Shelton blocked the kick. PENALTY on SJS-K.Reed, Defensive Offside, 4 yards, accepted. No Play.",
+        "play_type": "Blocked Field Goal",
+        "source_play_id": "-14624"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover,turnover_vec",
+        "game_id": 401310693,
+        "play_text": "C.Reed 53 yard field goal attempt is no good, Center-SUT, Holder-SUT.",
+        "play_type": "Field Goal Missed",
+        "source_play_id": "-14692"
+      },
+      {
+        "category": "engine_turnover_not_v2",
+        "flags": "v2: engine:turnover",
+        "game_id": 401310693,
+        "play_text": "J.Miller steps back to pass. J.Miller pass incomplete intended for P.Brown.",
+        "play_type": "Pass Incompletion",
+        "source_play_id": "-14721"
+      }
+    ],
+    "mismatches": 12
+  }
+}

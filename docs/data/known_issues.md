@@ -127,6 +127,18 @@ The [period-label diagnostic](../plans/2026-10-08/repair-track-evidence/period-l
 
 Nothing is excluded on this basis: the game clock is diagnostic only. Period-dependent features (half, fourth quarter, garbage time) can be wrong for the affected plays. No fix is planned inside the byplay_v2 contract.
 
+### 19. Postseason play captures lose the game clock (opened 2026-12-08)
+
+In every mirrored season (2015–2019, 2021), the postseason Silver `plays` capture has every `clock_minutes` and `clock_seconds` null; regular-season captures are unaffected. Postseason plays were captured as flat CFBD records (`scripts/pipeline/capture_data_first_phase2.py:49`, `to_dict()`), so `clock` is a nested `{minutes, seconds}` dict. `parquet_bytes` (`src/cks_picks_cfb/data/lake.py:515-537`) stringifies object columns with `str(value)`, and `normalize_plays` (`src/cks_picks_cfb/data/silver/builders.py:291-295`) keeps `clock` only when it is a `Mapping`, so the text is dropped. Regular-season captures wrap the record in `provider_record`, which is re-parsed with `ast.literal_eval`, so their clocks survive. It is not a provider gap: the raw Bronze captures hold every clock (43,755 postseason rows across the six seasons, all parsed, none out of range; [clock-recovery evidence](../plans/2026-12-08/cfbfastr-epa-evidence/clock-recovery.md)).
+
+**Status:** open in Silver and V5 lineage. The EPA pilot recovers the clocks read-only from the raw captures in its own layer ([EPA contract, Amendment 4](../plans/2026-12-08/cfbfastr-epa-pilot.md)); Silver `plays`, `byplay` and their descendants are unchanged. The fix (parse the stringified clock in the Silver builder, or stop stringifying nested values in `parquet_bytes`, then rebuild affected partitions) is in the [deferred backlog](../status.md#deferred-backlog). Check the 2026 postseason capture path before EPA Increment 9.
+
+### 20. v2 `field_position_bin` is `unknown` on every eligible play (opened 2026-12-09)
+
+`byplay_v2` `field_position_bin` (`enrichment.py:666`) bins `yard_line`, not `yards_to_goal`, so every EPA-eligible regular-season play is `unknown` and any table split by it carries no information. The EPA possession stage does not use it: it computes `epa_field_position_bin` from Silver `yards_to_goal` (1–20 opponent red zone, 21–49 opponent territory, 50–79 own territory, 80–99 own deep; 0, 100 and out-of-range are `invalid`; null is `unknown`) and checks it against v2 `red_zone` with zero disagreements on 144,096 valid rows ([evidence](../plans/2026-12-09/cfbfastr-epa-adoption-evidence/possession/report.md)).
+
+**Status:** open in v2 enrichment; no fix is planned inside the `byplay_v2` contract. Downstream EPA work reads the Silver-derived bin.
+
 ## Resolved
 
 ### 4. Two Week 5 games have NULL venue city/state (opened 2026-10-03; CLOSED 2026-10-07)

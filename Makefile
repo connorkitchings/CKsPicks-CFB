@@ -42,7 +42,7 @@ help:
 	@echo "  make season-close-week WEEK=8 AS_OF=<post-week cutoff> PRE_WEEK_CUTOFF=... RUN_ID=... [DRY=1]  - Build conf/season/2026/revision_manifest_w<WEEK>_v1.json (Preview)"
 	@echo "  make season-market-revision WEEK=<upcoming> FROM=... TO=... REVISION_ID=... CUTOFF=...  - Market-only mid-week line refresh manifest"
 	@echo "  make season-prepare WEEK=8 AS_OF=... [MANIFEST=...] [RECONSTRUCT=1]  - Prepare the candidate from a clean committed tree"
-	@echo "  make season-release ENV=preview|production RELEASE_ID=season-2026-... PROJECTION_SHA=... EXPECTED_PREVIOUS=...|INITIAL=1"
+	@echo "  make season-release ENV=preview|production RELEASE_ID=season-2026-... PROJECTION_SHA=... EXPECTED_PREVIOUS=...|INITIAL=1 [STAGE_ONLY=1: stage without activating, Preview only]"
 	@echo "  make season-rollback RELEASE_ID=... EXPECTED_PREVIOUS=... DECISION_REF=... OWNER_AUTHORIZED=1  - Production, owner credential"
 	@echo ""
 
@@ -275,11 +275,14 @@ season-prepare:
 	fi
 	$(SEASON_ENV) zsh scripts/ops/with_preview_env.sh uv run python scripts/pipeline/run_season.py prepare --model-manifest conf/season/2026/model_manifest_v1.json --revision-manifest $(or $(MANIFEST),conf/season/2026/revision_manifest_w$(WEEK)_v1.json) --through-week $$(( $(WEEK) - 1 )) --next-week $(WEEK) $(if $(RECONSTRUCT),--reconstruct-next-week,) --as-of $(AS_OF) --output $(SEASON_OUTPUT) --environment preview
 
+SEASON_RELEASE_USAGE := Usage: make season-release ENV=preview|production RELEASE_ID=season-2026-... PROJECTION_SHA=<sha256> EXPECTED_PREVIOUS=<active release id> (or INITIAL=1) [STAGE_ONLY=1: stage without activating, Preview only]
+
 season-release:
+	$(if $(STAGE_ONLY),$(if $(filter-out x1x,x$(STAGE_ONLY)x),$(error STAGE_ONLY must be 1 or unset. $(SEASON_RELEASE_USAGE))))
 	@if [ "$(ENV)" != "preview" ] && [ "$(ENV)" != "production" ] || [ -z "$(RELEASE_ID)" ] || [ -z "$(PROJECTION_SHA)" ] || { [ -z "$(EXPECTED_PREVIOUS)" ] && [ -z "$(INITIAL)" ]; }; then \
-		echo "Usage: make season-release ENV=preview|production RELEASE_ID=season-2026-... PROJECTION_SHA=<sha256> EXPECTED_PREVIOUS=<active release id> (or INITIAL=1)" >&2; exit 1; \
+		echo "$(SEASON_RELEASE_USAGE)" >&2; exit 1; \
 	fi
-	$(SEASON_ENV) zsh scripts/ops/with_preview_env.sh $(if $(filter production,$(ENV)),zsh scripts/ops/with_production_pipeline_env.sh,) uv run python scripts/pipeline/run_season.py release --environment $(ENV) $(if $(INITIAL),--initial,--expected-previous-release-id $(EXPECTED_PREVIOUS)) --run-manifest $(SEASON_OUTPUT)/$(patsubst production-%,%,$(patsubst preview-%,%,$(RELEASE_ID)))/run-manifest.json --projection-payload-sha256 $(PROJECTION_SHA)
+	$(SEASON_ENV) zsh scripts/ops/with_preview_env.sh $(if $(filter production,$(ENV)),zsh scripts/ops/with_production_pipeline_env.sh,) uv run python scripts/pipeline/run_season.py release --environment $(ENV) $(if $(INITIAL),--initial,--expected-previous-release-id $(EXPECTED_PREVIOUS)) --run-manifest $(SEASON_OUTPUT)/$(patsubst production-%,%,$(patsubst preview-%,%,$(RELEASE_ID)))/run-manifest.json --projection-payload-sha256 $(PROJECTION_SHA)$(if $(STAGE_ONLY), --stage-only)
 
 season-rollback:
 	@if [ -z "$(RELEASE_ID)" ] || [ -z "$(EXPECTED_PREVIOUS)" ] || [ -z "$(DECISION_REF)" ] || [ "$(OWNER_AUTHORIZED)" != "1" ]; then \

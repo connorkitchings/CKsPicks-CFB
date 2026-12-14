@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import psycopg
@@ -349,3 +350,63 @@ def test_db_gates_write_verify_idempotency_stale_and_conflicts(monkeypatch):
             == 1
         )
         assert mp.compare_db_to_payload(cur, built, 2026) != []
+
+
+class _GamesGateCursor:
+    """Answers the database gates; only the Silver game counts matter here."""
+
+    def __init__(self, silver):
+        self.silver = silver
+        self.rows = []
+
+    def execute(self, sql, params=None):
+        if "team_season_stats" in sql:
+            self.rows = [(w, t, g) for (w, t), g in self.silver.items()]
+        elif "site_week_selections" in sql:
+            self.rows = [("r" * 64,)]
+        else:
+            self.rows = []
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
+def _games_gate(metric, games, silver_games):
+    stats = pd.DataFrame(
+        [
+            {
+                "as_of_week": 3,
+                "team": "A",
+                "role": "offense",
+                "metric": metric,
+                "games": games,
+                "games_excluded": 1,
+            }
+        ]
+    )
+    comps = pd.DataFrame({"v5_snapshot_id": pd.Series([], dtype=object)})
+    built = SimpleNamespace(
+        payload=SimpleNamespace(
+            frames={"team_possession_stats": stats, "team_rating_components": comps}
+        )
+    )
+    artifacts = SimpleNamespace(rating_sha256="r" * 64)
+    cur = _GamesGateCursor({(3, "A"): silver_games})
+    results = mp.run_db_gates(cur, built, artifacts, 2026)
+    return next(g for g in results if g.name.startswith("per-team games"))
+
+
+def test_games_gate_counts_ppp_rows_when_epa_rows_are_absent():
+    assert _games_gate("ppp", 3, 4).ok
+
+
+def test_games_gate_flags_a_ppp_game_count_that_disagrees_with_silver():
+    assert not _games_gate("ppp", 3, 5).ok
+
+
+def test_games_gate_ignores_epa_only_rows_so_mismatches_there_go_unchecked():
+    # Same vacuous result as before for a team with no offense ppp row.
+    assert _games_gate("epa_per_play", 3, 5).ok

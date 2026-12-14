@@ -30,16 +30,19 @@ test.describe("model section", () => {
     }
     await expect(page.locator("#elite-reference")).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "Elite reference" })).toBeVisible();
+    await expect(page.locator("#expected-points")).toContainText("2004 through 2025");
+    await expect(page.locator("#expected-points")).toContainText("Only complete possessions count.");
+    await expect(page.locator("#expected-points")).toContainText("PPA and EPA come from different models");
     await expectUniqueIds(page);
     await tabs.getByRole("link", { name: "Record" }).click();
     await expect(page).toHaveURL(/\/model$/);
   });
 
-  test("method page has a nine-link contents nav and no stale or internal wording", async ({ page }) => {
+  test("method page has a ten-link contents nav and no stale or internal wording", async ({ page }) => {
     await page.goto("/model/method");
     const contents = page.getByText("Contents", { exact: true });
     if (await contents.isVisible()) await contents.click();
-    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveCount(9);
+    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveCount(10);
     const body = page.locator("body");
     await expect(body).not.toContainText("ppp__rho");
     await expect(body).not.toContainText("not shown in the ratings table");
@@ -55,7 +58,7 @@ test.describe("model section", () => {
     const nav = page.getByRole("navigation", { name: "On this page" });
     await expect(nav).toBeHidden();
     await summary.click();
-    await expect(nav.getByRole("link")).toHaveCount(9);
+    await expect(nav.getByRole("link")).toHaveCount(10);
     await nav.getByRole("link", { name: "Grading the record" }).click();
     await expect(page).toHaveURL(/#grading$/);
     await expect(page.locator("#grading")).toBeInViewport();
@@ -65,7 +68,7 @@ test.describe("model section", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoHydrated(page, "/model/method");
     await expect(page.getByText("Contents", { exact: true })).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveCount(9);
+    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveCount(10);
   });
 
   test("method page fits the viewport at 320px", async ({ page }) => {

@@ -6,6 +6,9 @@ that built it, so the check cannot drift from the builder. The ``charts_v2``
 yardage table holds play-level counts the payload cannot reproduce, so here it
 gets structural checks only (key set, mirrors, bounds); its recomputation from
 the pinned plays is the ``chart_yardage_recomputed`` prepare check.
+
+cfbfastR sets (``charts_v3``, ``resume_v2``) carry no PPA values; their EPA tables
+are verified by :func:`epa_problems` (``team_epa_reconciliation``).
 """
 
 from __future__ import annotations
@@ -20,8 +23,16 @@ from cks_picks_cfb.charts.adjusted_epa import (
     FIRST_ADJUSTED_WEEK,
     build_team_adjusted_epa,
 )
+from cks_picks_cfb.charts.team_epa import (
+    ROLE_FIELDS,
+    SNAPSHOT_COLUMNS,
+    SUM_FIELDS,
+    TEAM_GAME_EPA_COLUMNS,
+    build_team_epa_snapshots,
+)
 from cks_picks_cfb.charts.team_game_stats import STAT_FIELDS
 from cks_picks_cfb.charts.team_game_yardage import YARDAGE_COLUMNS, YARDAGE_FIELDS
+from cks_picks_cfb.season.projection_common import PPA_ROWS, clean_rows
 
 TOLERANCE = 1e-9
 #: Float columns compare within tolerance; every other column compares exactly.
@@ -153,11 +164,203 @@ def yardage_differences(
     return problems
 
 
+def _adjusted_problems(
+    adjusted_rows: Sequence[Mapping[str, Any]],
+    game_rows: Sequence[Mapping[str, Any]],
+    team_set: set,
+    season: int,
+    active_week: int,
+    observed: dict[str, Any],
+) -> list[str]:
+    """``team_adjusted_epa`` (PPA sets) against a full recomputation."""
+    problems: list[str] = []
+    expected_rows: list[dict[str, Any]] = []
+    if game_rows and active_week >= FIRST_ADJUSTED_WEEK:
+        try:
+            expected_rows = build_team_adjusted_epa(
+                list(game_rows), team_set, season=season, active_week=active_week
+            )
+        except ValueError as error:
+            problems.append(f"adjusted recomputation failed: {error}")
+    keyed = {(r["as_of_week"], r["team"], r["role"]): r for r in adjusted_rows}
+    if len(keyed) != len(adjusted_rows):
+        problems.append("adjusted rows repeat a natural key")
+    wanted = {(r["as_of_week"], r["team"], r["role"]): r for r in expected_rows}
+    for key in sorted(set(wanted) - set(keyed)):
+        problems.append(f"adjusted row missing: {key}")
+    for key in sorted(set(keyed) - set(wanted)):
+        problems.append(f"adjusted row unexpected: {key}")
+    for key in sorted(set(wanted) & set(keyed)):
+        stored, fresh = keyed[key], wanted[key]
+        if set(stored) != set(ADJUSTED_COLUMNS):
+            problems.append(f"adjusted {key}: columns differ")
+            continue
+        for column in ADJUSTED_COLUMNS:
+            same = (
+                _close(stored[column], fresh[column])
+                if column in _FLOATS
+                else stored[column] == fresh[column]
+            )
+            if not same:
+                problems.append(
+                    f"adjusted {key} {column}: {stored[column]} != {fresh[column]}"
+                )
+    observed["adjusted_rows"] = len(adjusted_rows)
+    observed["adjusted_windows"] = len({k[0] for k in wanted})
+    return problems
+
+
+def ppa_problems(tables: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[str]:
+    """PPA values a cfbfastR payload must not carry: the ``PPA_ROWS`` rows and any
+    non-NULL ``team_game_stats`` EPA column."""
+    problems = []
+    for table, (column, ids) in PPA_ROWS.items():
+        found = sorted({row.get(column) for row in tables[table]} & set(ids))
+        if found:
+            problems.append(f"{table}: PPA rows present: {', '.join(found)}")
+    columns = [f"{role}_{f}" for role in ("off", "def") for f in ("epa_n", "epa_sum")]
+    held = sum(
+        any(row.get(c) is not None for c in columns)
+        for row in tables["team_game_stats"]
+    )
+    if held:
+        problems.append(f"team_game_stats: {held} rows hold PPA EPA values")
+    return problems
+
+
+def _team_game_epa_problems(
+    rows: Sequence[Mapping[str, Any]], game_rows: Sequence[Mapping[str, Any]]
+) -> list[str]:
+    """Key set, game facts, off/def mirror and count bounds of ``team_game_epa``."""
+
+    def key(row: Mapping[str, Any]) -> tuple:
+        return (row["season"], row["game_id"], row["team"])
+
+    stats = {key(row): row for row in game_rows}
+    keyed = {key(row): row for row in rows}
+    problems = []
+    if len(keyed) != len(rows):
+        problems.append("team_game_epa rows repeat a natural key")
+    problems += [
+        f"team_game_epa row missing: {k}" for k in sorted(set(stats) - set(keyed))
+    ]
+    problems += [
+        f"team_game_epa row unexpected: {k}" for k in sorted(set(keyed) - set(stats))
+    ]
+    by_game: dict[Any, list[Mapping[str, Any]]] = defaultdict(list)
+    for k, row in sorted(keyed.items()):
+        if set(row) != set(TEAM_GAME_EPA_COLUMNS):
+            problems.append(f"team_game_epa {k}: columns differ")
+            continue
+        by_game[row["game_id"]].append(row)
+        game = stats.get(k)
+        if game is not None and any(
+            row[c] != game[c] for c in ("week", "opponent", "site")
+        ):
+            problems.append(f"team_game_epa {k}: differs from team_game_stats")
+        for role in ("off", "def"):
+            values = {f: row[f"{role}_{f}"] for f in ROLE_FIELDS}
+            if not all(
+                _is_finite(v) if f in SUM_FIELDS else _is_count(v)
+                for f, v in values.items()
+            ):
+                problems.append(f"team_game_epa {k}: {role} values are invalid")
+                continue
+            subsets = (values[f"{s}_retained_plays"] for s in ("pass", "rush", "early"))
+            if not (
+                all(n <= values["retained_plays"] for n in subsets)
+                and values["retained_plays"]
+                <= values["valued_plays"]
+                <= values["eligible_plays"]
+            ):
+                problems.append(
+                    f"team_game_epa {k}: {role} play counts are inconsistent"
+                )
+    for game_id, pair in sorted(by_game.items()):
+        if len(pair) != 2:
+            continue  # reported above as a missing/unexpected key
+        a, b = pair
+        for field in ROLE_FIELDS:
+            if not (
+                _close(a[f"off_{field}"], b[f"def_{field}"])
+                and _close(b[f"off_{field}"], a[f"def_{field}"])
+            ):
+                problems.append(f"team_game_epa game {game_id}: {field} not mirrored")
+    return problems
+
+
+def epa_problems(
+    tables: Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
+    season: int,
+    active_week: int,
+) -> tuple[list[str], dict[str, Any]]:
+    """Problems of a cfbfastR payload's EPA tables plus observed counts.
+
+    PPA values are absent, ``team_game_epa`` matches ``team_game_stats``, and every
+    ``team_epa_snapshots`` value, coverage counts included, equals its recomputation
+    from ``team_game_epa``.
+    """
+    rows = tables["team_game_epa"]
+    snapshots = tables["team_epa_snapshots"]
+    problems = ppa_problems(tables)
+    game_problems = _team_game_epa_problems(rows, tables["team_game_stats"])
+    problems += game_problems
+    observed = {"team_game_epa_rows": len(rows), "snapshot_rows": len(snapshots)}
+    if game_problems:
+        return problems, observed
+
+    def key(row: Mapping[str, Any]) -> tuple:
+        return (
+            row["season"],
+            row["as_of_week"],
+            row["team"],
+            row["role"],
+            row["metric"],
+        )
+
+    expected: list[dict] = []
+    if rows:
+        expected = clean_rows(
+            build_team_epa_snapshots(rows, season=season, active_week=active_week),
+            SNAPSHOT_COLUMNS,
+        )
+    stored = {key(row): row for row in snapshots}
+    wanted = {key(row): row for row in expected}
+    if len(stored) != len(snapshots):
+        problems.append("snapshot rows repeat a natural key")
+    problems += [
+        f"snapshot row missing: {k}" for k in sorted(set(wanted) - set(stored))
+    ]
+    problems += [
+        f"snapshot row unexpected: {k}" for k in sorted(set(stored) - set(wanted))
+    ]
+    for k in sorted(set(stored) & set(wanted)):
+        row, want = stored[k], wanted[k]
+        if set(row) != set(SNAPSHOT_COLUMNS):
+            problems.append(f"snapshot {k}: columns differ")
+            continue
+        for column in SNAPSHOT_COLUMNS:
+            same = (
+                _close(row[column], want[column])
+                if isinstance(want[column], float)
+                else row[column] == want[column]
+            )
+            if not same:
+                problems.append(
+                    f"snapshot {k} {column}: {row[column]} != {want[column]}"
+                )
+    observed["adjusted_rows"] = sum(
+        row.get("adjusted") is not None for row in snapshots
+    )
+    return problems, observed
+
+
 def chart_problems(
     *,
     roster: Sequence[Mapping[str, Any]],
     game_rows: Sequence[Mapping[str, Any]],
-    adjusted_rows: Sequence[Mapping[str, Any]],
+    adjusted_rows: Sequence[Mapping[str, Any]] | None,
     stats_rows: Sequence[Mapping[str, Any]],
     games: Sequence[Mapping[str, Any]] | None = None,
     results: Sequence[Mapping[str, Any]] | None = None,
@@ -168,8 +371,12 @@ def chart_problems(
     """Problems of the chart tables plus observed counts.
 
     ``yardage_rows`` is ``None`` for a ``charts_v1`` payload (no yardage table),
-    so its observed summary is unchanged.
+    so its observed summary is unchanged. ``adjusted_rows`` is ``None`` for a
+    cfbfastR set, which has no PPA adjusted table or PPA EPA values.
     """
+    stat_fields = STAT_FIELDS
+    if adjusted_rows is None:
+        stat_fields = tuple(f for f in STAT_FIELDS if not f.startswith("epa_"))
     problems: list[str] = []
     teams = [row["team"] for row in roster]
     team_set = set(teams)
@@ -204,7 +411,7 @@ def chart_problems(
             problems.append(f"game {game_id}: points are not mirrored")
         if _SITE_MIRROR.get(a["site"]) != b["site"]:
             problems.append(f"game {game_id}: sites are not mirrored")
-        for field in STAT_FIELDS:
+        for field in stat_fields:
             if not (
                 _close(a[f"off_{field}"], b[f"def_{field}"])
                 and _close(b[f"off_{field}"], a[f"def_{field}"])
@@ -262,15 +469,14 @@ def chart_problems(
                 if row["team"] == team and row["week"] < as_of_week:
                     totals["games"] += 1
                     for role in ("off", "def"):
-                        for field in STAT_FIELDS:
+                        for field in stat_fields:
                             totals[f"{role}_{field}"] += row[f"{role}_{field}"]
             window_cache[key] = totals
         return window_cache[key]
 
-    metric_fields = {
-        "success_rate": ("success_sum", "success_n"),
-        "ppa_per_play": ("epa_sum", "epa_n"),
-    }
+    metric_fields = {"success_rate": ("success_sum", "success_n")}
+    if adjusted_rows is not None:
+        metric_fields["ppa_per_play"] = ("epa_sum", "epa_n")
     for row in stats_rows:
         totals = window(row["as_of_week"], row["team"])
         label = (
@@ -290,45 +496,15 @@ def chart_problems(
             if not _close(row["value"], expected):
                 problems.append(f"{label}: value {row['value']} != {expected}")
 
-    # ------------------------------------------ adjusted: full recomputation
-    expected_rows: list[dict[str, Any]] = []
-    if game_rows and active_week >= FIRST_ADJUSTED_WEEK:
-        try:
-            expected_rows = build_team_adjusted_epa(
-                list(game_rows), team_set, season=season, active_week=active_week
-            )
-        except ValueError as error:
-            problems.append(f"adjusted recomputation failed: {error}")
-    keyed = {(r["as_of_week"], r["team"], r["role"]): r for r in adjusted_rows}
-    if len(keyed) != len(adjusted_rows):
-        problems.append("adjusted rows repeat a natural key")
-    wanted = {(r["as_of_week"], r["team"], r["role"]): r for r in expected_rows}
-    for key in sorted(set(wanted) - set(keyed)):
-        problems.append(f"adjusted row missing: {key}")
-    for key in sorted(set(keyed) - set(wanted)):
-        problems.append(f"adjusted row unexpected: {key}")
-    for key in sorted(set(wanted) & set(keyed)):
-        stored, fresh = keyed[key], wanted[key]
-        if set(stored) != set(ADJUSTED_COLUMNS):
-            problems.append(f"adjusted {key}: columns differ")
-            continue
-        for column in ADJUSTED_COLUMNS:
-            same = (
-                _close(stored[column], fresh[column])
-                if column in _FLOATS
-                else stored[column] == fresh[column]
-            )
-            if not same:
-                problems.append(
-                    f"adjusted {key} {column}: {stored[column]} != {fresh[column]}"
-                )
-    observed = {
+    observed: dict[str, Any] = {
         "roster": len(team_set),
         "team_game_rows": len(game_rows),
         "games": len(by_game),
-        "adjusted_rows": len(adjusted_rows),
-        "adjusted_windows": len({k[0] for k in wanted}),
     }
+    if adjusted_rows is not None:
+        problems += _adjusted_problems(
+            adjusted_rows, game_rows, team_set, season, active_week, observed
+        )
     if yardage_rows is not None:
         problems += yardage_problems(yardage_rows, game_rows)
         observed["yardage_rows"] = len(yardage_rows)

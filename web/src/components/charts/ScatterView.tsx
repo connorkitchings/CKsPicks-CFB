@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { teamHref } from "@/lib/team-routes";
 import { ChartTable, type TableColumn } from "./ChartTable";
-import { CHART_REGISTRY, chartSubtitle, exportFilename, groupLabel, type ScatterConfig } from "@/lib/chart-config";
+import { CHART_REGISTRY, chartDefinition, chartSubtitle, exportFilename, groupLabel, type ScatterConfig } from "@/lib/chart-config";
 import { domainFor, matchesConference, scatterRanks, type ChartKind, type ScatterData, type ScatterPoint, type Side } from "@/lib/charts";
 import { chartSummary } from "@/components/ui/SummaryLine";
 import { ChartFrame, EXPORT_CHART_HEIGHT, EXPORT_SIZE, ExportCard, HighlightStatus, type SharedChartProps } from "./ChartFrame";
@@ -30,6 +30,8 @@ export type ScatterViewProps = {
   exportMetric?: string;
   /** Replaces the registry sentence when it depends on the metric. */
   description?: string;
+  /** Replaces the registry population line when it depends on the metric. */
+  population?: string;
   /** Note under the figure, e.g. the defense inversion. */
 };
 
@@ -48,13 +50,14 @@ export function useScatterViewport() {
 }
 
 /** A team scatter in the shared frame: national geometry, conference filter, highlight and export. */
-export function ScatterView({ shared, kind, side, data, config, describe, controls, exportMetric, description }: ScatterViewProps) {
+export function ScatterView({ shared, kind, side, data, config, describe, controls, exportMetric, description, population }: ScatterViewProps) {
   const { mobile, fitRef, view } = useScatterViewport();
   const [detailsContainer, setDetailsContainer] = useState<HTMLDivElement | null>(null);
   const { season, week, roster, filter, highlight, onHighlight, compare, onCompare } = shared;
   const ranks = useMemo(() => scatterRanks(data), [data]);
-  const title = CHART_REGISTRY[kind].title;
-  const subtitle = chartSubtitle(kind, season, week, side);
+  const definition = chartDefinition(kind, shared.source);
+  const title = definition.title;
+  const subtitle = chartSubtitle(kind, season, week, side, population);
   const eligibleRoster = roster.filter((r) => matchesConference(filter, r.team, r.conference));
   const points = data.points.filter((p) => matchesConference(filter, p.team, p.conference));
   const unavailable = data.unavailable.filter((team) => eligibleRoster.some((r) => r.team === team));
@@ -142,7 +145,7 @@ export function ScatterView({ shared, kind, side, data, config, describe, contro
       shared={shared}
       title={title}
       subtitle={subtitle}
-      description={description ?? CHART_REGISTRY[kind].description}
+      description={description ?? definition.description}
       controls={controls}
       summary={chartSummary({ side: CHART_REGISTRY[kind].controls.side ? side : null, week: { n: week, through: CHART_REGISTRY[kind].controls.week === "through-week" }, filter, metric: config.metricLabel })}
       highlightTeams={roster}

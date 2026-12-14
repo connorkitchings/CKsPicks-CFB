@@ -1,0 +1,13 @@
+{
+  "silver_mirror_stage": {
+    "key": "ratings-lab/v1/runs/repeatable-signals-silver-mirror-94018b597e0f7bd2/silver-mirror.json",
+    "sha256": "b4713213f281d917249aaf8aae2241635d1ebed664ae18cf18bd3bab3ff134b1"
+  },
+  "preflight_stage": {
+    "key": "ratings-lab/v1/runs/repeatable-signals-preflight-e33afbc09588/preflight.json",
+    "sha256": "640f068eb74e0398d29291ef17779f1ac00c5d3787c96f51f5b69496778578a0"
+  },
+  "modules": {
+    "scripts/research/repeatable_signals.py": "6cccd7bfdbf174bb7d22d5d974cf73fb1a74278cb183473b41b46c19eb9ce3cf"
+  }
+}

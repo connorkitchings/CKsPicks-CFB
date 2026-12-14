@@ -1,0 +1,447 @@
+{
+  "repository": {
+    "code_sha": "24a37a07541a0ecc79a05f90d3c44c31043c7394",
+    "modules": {
+      "scripts/research/epa/recover_postseason_clock.py": "3653caa8c095ec055e29e220fc4b534d6db04ce25f466efbfa51824e89afc353",
+      "src/cks_picks_cfb/epa/clock.py": "86587087bf65e840dc6e1119ad3560c54abaa1d0282e411797079da9a17b61a4"
+    },
+    "tree_clean": false
+  },
+  "schema_version": "epa_postseason_clock_recovery_evidence_v1",
+  "seasons": {
+    "2015": {
+      "capture": {
+        "capture_id": "c1890243997b4e2b97dc833b39b10ca0",
+        "captured_at": "2026-09-06T04:03:22.513534+00:00",
+        "content_sha": "180dd7e2cb2c18232bdc9a5fa8e3247daa75e193b30858ee3b8a0947b6d1d0f3",
+        "object_sha256": "380342f56a37bddfbaefc1bd33649ae7090360001bb317b7728895dd63bf0d16",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=180dd7e2cb2c18232bdc9a5fa8e3247daa75e193b30858ee3b8a0947b6d1d0f3/observations/c1890243997b4e2b97dc833b39b10ca0.json",
+        "request": {
+          "endpoint": "PlaysApi.get_plays",
+          "entity": "plays",
+          "parameters": {
+            "classification": "fbs",
+            "season_type": "postseason",
+            "week": 1,
+            "year": 2015
+          },
+          "provider": "cfbd"
+        },
+        "row_count": 7771,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=180dd7e2cb2c18232bdc9a5fa8e3247daa75e193b30858ee3b8a0947b6d1d0f3/data.parquet"
+      },
+      "join": {
+        "after_fill": {
+          "clock_source": {
+            "raw_capture": 7771,
+            "silver": 152409
+          },
+          "still_null": 0
+        },
+        "matched": 7771,
+        "matched_outside_capture": 0,
+        "one_to_one": true,
+        "recovered_unmatched": 0,
+        "silver_capture_rows": 7771,
+        "silver_capture_unmatched": 0
+      },
+      "output": {
+        "path": "source/clock-recovery/2015-c1890243997b4e2b97dc833b39b10ca0.parquet",
+        "recovered": 7771,
+        "rows": 7771,
+        "sha256": "8aa532557b157ffc0587452fd16da86eacd7d13379a26837faa9aa509d08c13f",
+        "still_null": 0
+      },
+      "regular_captures": {
+        "captures": 15,
+        "null_clock_rows": 0,
+        "rows": 152409
+      },
+      "season": 2015,
+      "silver_plays": {
+        "content_sha": "051bb4147922894a140e6b412355c5ae32efae8803ec48ac8bd52cc2631c0275",
+        "mirror": "source/silver-mirror/plays/051bb4147922894a140e6b412355c5ae32efae8803ec48ac8bd52cc2631c0275.parquet",
+        "row_count": 160180,
+        "uri": "lake/silver/dataset=plays/version=3f9a66519bdf8432dec92ba2/data.parquet",
+        "version_id": "3f9a66519bdf8432dec92ba2"
+      },
+      "stats": {
+        "clock_column_present": true,
+        "out_of_range": {
+          "minutes_outside_0_15": 0,
+          "rows": 0,
+          "seconds_outside_0_59": 0,
+          "total_over_900": 0
+        },
+        "parse_failure_examples": [],
+        "parse_failures": 0,
+        "raw_clock_null": 0,
+        "recovered": 7771,
+        "rows": 7771,
+        "still_null": 0
+      }
+    },
+    "2016": {
+      "capture": {
+        "capture_id": "02b81ffef6964a39a4d9719eb31131f5",
+        "captured_at": "2026-09-06T04:03:33.296555+00:00",
+        "content_sha": "b2f5a911683986fb865db7f61ea413d3f60ac567212c9f12c90641053f35f161",
+        "object_sha256": "17051c0ea00c8a6977546fb5f6fbb2108ac881eb977a1e830d163ea829765464",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=b2f5a911683986fb865db7f61ea413d3f60ac567212c9f12c90641053f35f161/observations/02b81ffef6964a39a4d9719eb31131f5.json",
+        "request": {
+          "endpoint": "PlaysApi.get_plays",
+          "entity": "plays",
+          "parameters": {
+            "classification": "fbs",
+            "season_type": "postseason",
+            "week": 1,
+            "year": 2016
+          },
+          "provider": "cfbd"
+        },
+        "row_count": 7540,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=b2f5a911683986fb865db7f61ea413d3f60ac567212c9f12c90641053f35f161/data.parquet"
+      },
+      "join": {
+        "after_fill": {
+          "clock_source": {
+            "raw_capture": 7540,
+            "silver": 150978
+          },
+          "still_null": 0
+        },
+        "matched": 7540,
+        "matched_outside_capture": 0,
+        "one_to_one": true,
+        "recovered_unmatched": 0,
+        "silver_capture_rows": 7540,
+        "silver_capture_unmatched": 0
+      },
+      "output": {
+        "path": "source/clock-recovery/2016-02b81ffef6964a39a4d9719eb31131f5.parquet",
+        "recovered": 7540,
+        "rows": 7540,
+        "sha256": "788f231b00b74a7ebc6a2429bc3587297cb5bdf2925c7ed6fddcd782e3bb2fdb",
+        "still_null": 0
+      },
+      "regular_captures": {
+        "captures": 15,
+        "null_clock_rows": 0,
+        "rows": 150978
+      },
+      "season": 2016,
+      "silver_plays": {
+        "content_sha": "3868214ad644c8cfa425acb955db097c01647a241ec0205999c070ab28abd084",
+        "mirror": "source/silver-mirror/plays/3868214ad644c8cfa425acb955db097c01647a241ec0205999c070ab28abd084.parquet",
+        "row_count": 158518,
+        "uri": "lake/silver/dataset=plays/version=4f44169a36791a47ca2ee3f4/data.parquet",
+        "version_id": "4f44169a36791a47ca2ee3f4"
+      },
+      "stats": {
+        "clock_column_present": true,
+        "out_of_range": {
+          "minutes_outside_0_15": 0,
+          "rows": 0,
+          "seconds_outside_0_59": 0,
+          "total_over_900": 0
+        },
+        "parse_failure_examples": [],
+        "parse_failures": 0,
+        "raw_clock_null": 0,
+        "recovered": 7540,
+        "rows": 7540,
+        "still_null": 0
+      }
+    },
+    "2017": {
+      "capture": {
+        "capture_id": "1d227f467c4247e883492cc9ac217edd",
+        "captured_at": "2026-09-06T04:03:10.383033+00:00",
+        "content_sha": "98c31b4bdaf4b9f9b768ebfa69db2f0cc2c441bc09e932385bbcbdeb8c1489ee",
+        "object_sha256": "75b4ea48d6c1c655094af73bdbd2114ea95c0252660f04a3b0e16221522b5ce3",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=98c31b4bdaf4b9f9b768ebfa69db2f0cc2c441bc09e932385bbcbdeb8c1489ee/observations/1d227f467c4247e883492cc9ac217edd.json",
+        "request": {
+          "endpoint": "PlaysApi.get_plays",
+          "entity": "plays",
+          "parameters": {
+            "classification": "fbs",
+            "season_type": "postseason",
+            "week": 1,
+            "year": 2017
+          },
+          "provider": "cfbd"
+        },
+        "row_count": 7427,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=98c31b4bdaf4b9f9b768ebfa69db2f0cc2c441bc09e932385bbcbdeb8c1489ee/data.parquet"
+      },
+      "join": {
+        "after_fill": {
+          "clock_source": {
+            "raw_capture": 7427,
+            "silver": 151147
+          },
+          "still_null": 0
+        },
+        "matched": 7427,
+        "matched_outside_capture": 0,
+        "one_to_one": true,
+        "recovered_unmatched": 0,
+        "silver_capture_rows": 7427,
+        "silver_capture_unmatched": 0
+      },
+      "output": {
+        "path": "source/clock-recovery/2017-1d227f467c4247e883492cc9ac217edd.parquet",
+        "recovered": 7427,
+        "rows": 7427,
+        "sha256": "694f1b28afebb5dae38396457d0dca0e68d3e9c341de11a27243342c67dbb838",
+        "still_null": 0
+      },
+      "regular_captures": {
+        "captures": 15,
+        "null_clock_rows": 0,
+        "rows": 151147
+      },
+      "season": 2017,
+      "silver_plays": {
+        "content_sha": "a27d3bf18993cc43cc80f3260bd8b2eac80739d103c6eb86e49b8bad66c3254d",
+        "mirror": "source/silver-mirror/plays/a27d3bf18993cc43cc80f3260bd8b2eac80739d103c6eb86e49b8bad66c3254d.parquet",
+        "row_count": 158574,
+        "uri": "lake/silver/dataset=plays/version=cbbb83533432f8637ffc979a/data.parquet",
+        "version_id": "cbbb83533432f8637ffc979a"
+      },
+      "stats": {
+        "clock_column_present": true,
+        "out_of_range": {
+          "minutes_outside_0_15": 0,
+          "rows": 0,
+          "seconds_outside_0_59": 0,
+          "total_over_900": 0
+        },
+        "parse_failure_examples": [],
+        "parse_failures": 0,
+        "raw_clock_null": 0,
+        "recovered": 7427,
+        "rows": 7427,
+        "still_null": 0
+      }
+    },
+    "2018": {
+      "capture": {
+        "capture_id": "b99975eef14d4f6fb2ddb5e98319d376",
+        "captured_at": "2026-09-06T04:02:41.668527+00:00",
+        "content_sha": "6a95c84eb909bc8fb676c3f9df0242deef619d74e08c09870b0f8db52628439d",
+        "object_sha256": "d4cdaaf0d65ca911c52286e11b730d41f61f74643f987de0bcdd877239326607",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=6a95c84eb909bc8fb676c3f9df0242deef619d74e08c09870b0f8db52628439d/observations/b99975eef14d4f6fb2ddb5e98319d376.json",
+        "request": {
+          "endpoint": "PlaysApi.get_plays",
+          "entity": "plays",
+          "parameters": {
+            "classification": "fbs",
+            "season_type": "postseason",
+            "week": 1,
+            "year": 2018
+          },
+          "provider": "cfbd"
+        },
+        "row_count": 6968,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=6a95c84eb909bc8fb676c3f9df0242deef619d74e08c09870b0f8db52628439d/data.parquet"
+      },
+      "join": {
+        "after_fill": {
+          "clock_source": {
+            "raw_capture": 6968,
+            "silver": 153544
+          },
+          "still_null": 0
+        },
+        "matched": 6968,
+        "matched_outside_capture": 0,
+        "one_to_one": true,
+        "recovered_unmatched": 0,
+        "silver_capture_rows": 6968,
+        "silver_capture_unmatched": 0
+      },
+      "output": {
+        "path": "source/clock-recovery/2018-b99975eef14d4f6fb2ddb5e98319d376.parquet",
+        "recovered": 6968,
+        "rows": 6968,
+        "sha256": "766dac3b504986ba29d1f4f801debda317cb157720cebaeaced776a36ae49b3e",
+        "still_null": 0
+      },
+      "regular_captures": {
+        "captures": 15,
+        "null_clock_rows": 0,
+        "rows": 153544
+      },
+      "season": 2018,
+      "silver_plays": {
+        "content_sha": "5d3b41d470ae0c7ff850127627575e3fca001969e5b915237e2f01a4313921ce",
+        "mirror": "source/silver-mirror/plays/5d3b41d470ae0c7ff850127627575e3fca001969e5b915237e2f01a4313921ce.parquet",
+        "row_count": 160512,
+        "uri": "lake/silver/dataset=plays/version=4709987c41cc3ad53174ba76/data.parquet",
+        "version_id": "4709987c41cc3ad53174ba76"
+      },
+      "stats": {
+        "clock_column_present": true,
+        "out_of_range": {
+          "minutes_outside_0_15": 0,
+          "rows": 0,
+          "seconds_outside_0_59": 0,
+          "total_over_900": 0
+        },
+        "parse_failure_examples": [],
+        "parse_failures": 0,
+        "raw_clock_null": 0,
+        "recovered": 6968,
+        "rows": 6968,
+        "still_null": 0
+      }
+    },
+    "2019": {
+      "capture": {
+        "capture_id": "4087144007304cbe96824debb6b1732d",
+        "captured_at": "2026-09-06T04:03:15.683096+00:00",
+        "content_sha": "d34b53d4e16db8bd81271d197376914c05292826c2e09bca204e0e0d18e9f6a2",
+        "object_sha256": "11ba33f6a4fd7751d2a39d06978a4835e80b181d7f93bd605f7c99e051f5c01d",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=d34b53d4e16db8bd81271d197376914c05292826c2e09bca204e0e0d18e9f6a2/observations/4087144007304cbe96824debb6b1732d.json",
+        "request": {
+          "endpoint": "PlaysApi.get_plays",
+          "entity": "plays",
+          "parameters": {
+            "classification": "fbs",
+            "season_type": "postseason",
+            "week": 1,
+            "year": 2019
+          },
+          "provider": "cfbd"
+        },
+        "row_count": 7184,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=d34b53d4e16db8bd81271d197376914c05292826c2e09bca204e0e0d18e9f6a2/data.parquet"
+      },
+      "join": {
+        "after_fill": {
+          "clock_source": {
+            "raw_capture": 7184,
+            "silver": 152731
+          },
+          "still_null": 0
+        },
+        "matched": 7184,
+        "matched_outside_capture": 0,
+        "one_to_one": true,
+        "recovered_unmatched": 0,
+        "silver_capture_rows": 7184,
+        "silver_capture_unmatched": 0
+      },
+      "output": {
+        "path": "source/clock-recovery/2019-4087144007304cbe96824debb6b1732d.parquet",
+        "recovered": 7184,
+        "rows": 7184,
+        "sha256": "a288a56c20c1ceb1339d5e9ccaf87bcf3313e61a342c44a7ce5c49f9fcfefd75",
+        "still_null": 0
+      },
+      "regular_captures": {
+        "captures": 15,
+        "null_clock_rows": 0,
+        "rows": 152731
+      },
+      "season": 2019,
+      "silver_plays": {
+        "content_sha": "e976f402689ae72c9cc0284b0e1e0b77dda587e357ee1f981539a74b08609132",
+        "mirror": "source/silver-mirror/plays/e976f402689ae72c9cc0284b0e1e0b77dda587e357ee1f981539a74b08609132.parquet",
+        "row_count": 159915,
+        "uri": "lake/silver/dataset=plays/version=c012fe1be4f53f03f0beef28/data.parquet",
+        "version_id": "c012fe1be4f53f03f0beef28"
+      },
+      "stats": {
+        "clock_column_present": true,
+        "out_of_range": {
+          "minutes_outside_0_15": 0,
+          "rows": 0,
+          "seconds_outside_0_59": 0,
+          "total_over_900": 0
+        },
+        "parse_failure_examples": [],
+        "parse_failures": 0,
+        "raw_clock_null": 0,
+        "recovered": 7184,
+        "rows": 7184,
+        "still_null": 0
+      }
+    },
+    "2021": {
+      "capture": {
+        "capture_id": "abc0e7a8515344a7a8ed246347faeae8",
+        "captured_at": "2026-09-06T04:03:26.668676+00:00",
+        "content_sha": "dd70a54efe3a4a0e2ed7aead28c91d53ddabd28183c0f7bd531cb432788f3bbf",
+        "object_sha256": "d0e924aae86f797fdd1ab33fed71657fdab3547037ee85a2d24d41cbc056767c",
+        "observation_key": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=dd70a54efe3a4a0e2ed7aead28c91d53ddabd28183c0f7bd531cb432788f3bbf/observations/abc0e7a8515344a7a8ed246347faeae8.json",
+        "request": {
+          "endpoint": "PlaysApi.get_plays",
+          "entity": "plays",
+          "parameters": {
+            "classification": "fbs",
+            "season_type": "postseason",
+            "week": 1,
+            "year": 2021
+          },
+          "provider": "cfbd"
+        },
+        "row_count": 6865,
+        "uri": "lake/bronze/provider=cfbd/entity=data_first_plays/content_sha=dd70a54efe3a4a0e2ed7aead28c91d53ddabd28183c0f7bd531cb432788f3bbf/data.parquet"
+      },
+      "join": {
+        "after_fill": {
+          "clock_source": {
+            "raw_capture": 6865,
+            "silver": 151633
+          },
+          "still_null": 0
+        },
+        "matched": 6865,
+        "matched_outside_capture": 0,
+        "one_to_one": true,
+        "recovered_unmatched": 0,
+        "silver_capture_rows": 6865,
+        "silver_capture_unmatched": 0
+      },
+      "output": {
+        "path": "source/clock-recovery/2021-abc0e7a8515344a7a8ed246347faeae8.parquet",
+        "recovered": 6865,
+        "rows": 6865,
+        "sha256": "922c33013f8ac6ff8cfd83f5ff18a08f63511cd6d876dc5ce6c4606f519cb9d7",
+        "still_null": 0
+      },
+      "regular_captures": {
+        "captures": 15,
+        "null_clock_rows": 0,
+        "rows": 151633
+      },
+      "season": 2021,
+      "silver_plays": {
+        "content_sha": "3a3d34bd58138306ab5cdc64b3debe8c4108567017a1a588466467a5242f4d1d",
+        "mirror": "source/silver-mirror/plays/3a3d34bd58138306ab5cdc64b3debe8c4108567017a1a588466467a5242f4d1d.parquet",
+        "row_count": 158498,
+        "uri": "lake/silver/dataset=plays/version=0a3314a3d48c77c0141077c5/data.parquet",
+        "version_id": "0a3314a3d48c77c0141077c5"
+      },
+      "stats": {
+        "clock_column_present": true,
+        "out_of_range": {
+          "minutes_outside_0_15": 0,
+          "rows": 0,
+          "seconds_outside_0_59": 0,
+          "total_over_900": 0
+        },
+        "parse_failure_examples": [],
+        "parse_failures": 0,
+        "raw_clock_null": 0,
+        "recovered": 6865,
+        "rows": 6865,
+        "still_null": 0
+      }
+    }
+  },
+  "status": "recovered",
+  "stop_gates": []
+}

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { and, eq, inArray } from "drizzle-orm";
 import { schema } from "./db.ts";
-import { getSeasonDb } from "./season-release";
+import { getMetricSource, getSeasonDb } from "./season-release";
 import { releaseCached } from "./release-cache.ts";
 import { getRatingsAsOf } from "./v5.ts";
 import { ratingName } from "./rating-names.ts";
@@ -371,7 +371,7 @@ export const getMatchupData = cache(async (gameId: number): Promise<MatchupData 
     homeRating: summarize(game.homeTeam),
     stats: statRows.unavailable
       ? null
-      : buildMatchupStats(statRows.rows, week, game.awayTeam, game.homeTeam),
+      : buildMatchupStats(statRows.rows, week, game.awayTeam, game.homeTeam, await getMetricSource(season)),
     statsUnavailable: statRows.unavailable,
     lineageStatus: lineage.status,
     lineageReason: lineage.reason,

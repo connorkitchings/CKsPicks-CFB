@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import clsx from "clsx";
 import { pageMetadata } from "@/lib/metadata";
 import Link from "next/link";
-import { getSeasonReleaseContext } from "@/lib/season-release";
+import { getMetricSource, getSeasonReleaseContext } from "@/lib/season-release";
 import { getGamesForWeek, getMarketGamesForWeek } from "@/lib/queries";
 import { nextMatchupByTeam } from "@/lib/team-games";
 import { isMatchupEnabled } from "@/lib/matchup-gate";
@@ -20,6 +20,7 @@ import {
   type AdjustedRow,
   type ChartKind,
   type EfficiencyMetric,
+  type MetricSource,
   type PossessionRow,
   type RatingSnapshotRow,
   type RosterRow,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/charts";
 import {
   CHART_REGISTRY,
+  chartDefinition,
   chartEmptyMessage,
   chartHref,
   parseChartKind,
@@ -64,6 +66,10 @@ import {
 import {
   chartsAdjustedFixture,
   chartsAdjustedWeeksFixture,
+  chartsEpaAdjustedFixture,
+  chartsEpaGameRowsFixture,
+  chartsEpaPossessionFixture,
+  chartsEpaSeasonStatsFixture,
   chartsGameRowsFixture,
   chartsPossessionFixture,
   chartsPossessionWeeksFixture,
@@ -90,14 +96,22 @@ import { WeekNav } from "@/components/WeekNav";
 export const revalidate = 300;
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
-  const kind = parseChartKind((await searchParams).chart);
-  const { tabLabel, description } = CHART_REGISTRY[kind];
+  const params = await searchParams;
+  const kind = parseChartKind(params.chart);
+  const { tabLabel, description } = chartDefinition(kind, await loadSource(publicationScope.season, params.fixture));
   // "V5" is internal wording; public titles and descriptions drop it.
   const name = kind === "rating-trajectory" ? "Rating trajectory" : tabLabel;
   return pageMetadata(`${name} graph`, description.replaceAll("V5 ", ""), `/stats?chart=${kind}`);
 }
 
 type SearchParams = Promise<{ chart?: string; side?: string; week?: string; fixture?: string; metric?: string; team?: string }>;
+
+/** The release's EPA model; `?fixture=epa` stands in for a `charts_v3` release in UI-test mode. */
+async function loadSource(season: number, fixture: string | undefined): Promise<MetricSource> {
+  if (process.env.CFB_UI_TEST_MODE === "1") return fixture === "epa" ? "cfbfastr" : "ppa";
+  // A failed pointer read surfaces through the data loaders; the labels fall back to PPA.
+  return getMetricSource(season).catch((): MetricSource => "ppa");
+}
 
 type Loaded =
   | { state: "unsupported" }
@@ -106,7 +120,7 @@ type Loaded =
       state: "ready";
       roster: RosterRow[];
       rows: TeamGameRow[];
-      /** The release serves `team_game_yardage` (`charts_v2`), joined onto `rows`. */
+      /** The release serves `team_game_yardage` (`charts_v2` or later), joined onto `rows`. */
       explosiveness: boolean;
       adjustedWeeks: number[];
       /** Null: the query failed or the window is not stored. */
@@ -149,22 +163,24 @@ async function load(season: number, fixture: string | undefined): Promise<Loaded
         seasonStatsFor: async (asOfWeek) => (fixture === "slate" ? chartsSlateSeasonStatsFixture(asOfWeek) : null),
       };
     }
-    // `v1`: a retained `charts_v1` release (no yardage); otherwise `charts_v2`.
+    // `v1`: a retained `charts_v1` release (no yardage); `epa`: `charts_v3`; otherwise `charts_v2`.
     const explosiveness = fixture !== "v1";
+    const epa = fixture === "epa";
+    const gameRows = epa ? chartsEpaGameRowsFixture : chartsGameRowsFixture;
     return {
       state: "ready",
       roster: chartsRosterFixture,
-      rows: explosiveness ? withYardage(chartsGameRowsFixture, chartsYardageFixture) : chartsGameRowsFixture,
+      rows: explosiveness ? withYardage(gameRows, chartsYardageFixture) : gameRows,
       explosiveness,
       adjustedWeeks: chartsAdjustedWeeksFixture,
       adjustedFor: async (asOfWeek) => {
         if (fixture === "adjusted-error") throw new Error("adjusted window failed");
-        return chartsAdjustedFixture(asOfWeek);
+        return epa ? chartsEpaAdjustedFixture(asOfWeek) : chartsAdjustedFixture(asOfWeek);
       },
       possessionWeeks: chartsPossessionWeeksFixture,
       possessionFor: async (asOfWeek) => {
         if (fixture === "adjusted-error") throw new Error("possession window failed");
-        return chartsPossessionFixture(asOfWeek);
+        return epa ? chartsEpaPossessionFixture(asOfWeek) : chartsPossessionFixture(asOfWeek);
       },
       ratingSnapshots: async () => {
         if (fixture === "adjusted-error") throw new Error("rating snapshots failed");
@@ -173,7 +189,7 @@ async function load(season: number, fixture: string | undefined): Promise<Loaded
       seasonStatsWeeks: chartsSeasonStatsWeeksFixture,
       seasonStatsFor: async (asOfWeek) => {
         if (fixture === "adjusted-error") throw new Error("season stats window failed");
-        return chartsSeasonStatsFixture(asOfWeek);
+        return epa ? chartsEpaSeasonStatsFixture(asOfWeek) : chartsSeasonStatsFixture(asOfWeek);
       },
       teamResume: async () => {
         if (fixture === "adjusted-error") throw new Error("team resume failed");
@@ -198,7 +214,7 @@ async function load(season: number, fixture: string | undefined): Promise<Loaded
     ]);
     // Null: no active release, or one staged before the chart projections existed.
     if (!roster || !rows || !adjustedWeeks || !possessionWeeks) return { state: "unsupported" };
-    // Yardage is null unless the release's chart set is `charts_v2`.
+    // Yardage is null unless the release's chart set is `charts_v2` or later.
     return {
       state: "ready",
       roster,
@@ -266,7 +282,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
   const side: Side = parseSide(params.side);
   const requested = params.week !== undefined && /^\d{1,2}$/.test(params.week) ? Number(params.week) : null;
 
-  const [loaded, upcomingMatchups] = await Promise.all([load(season, params.fixture), nextMatchups(season)]);
+  const [loaded, upcomingMatchups, source] = await Promise.all([load(season, params.fixture), nextMatchups(season), loadSource(season, params.fixture)]);
 
   let body: React.ReactNode;
   let tabs: React.ReactNode = null;
@@ -317,7 +333,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
                       "inline-flex min-h-11 items-center whitespace-nowrap pointer-fine:min-h-10 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                       target === kind ? "bg-accent-solid text-on-accent-solid shadow-2xs" : "border border-line bg-surface-card text-ink-muted hover:bg-surface-inset",
                     )}
-                  >{CHART_REGISTRY[target].tabLabel}</ChartLink>
+                  >{chartDefinition(target, source).tabLabel}</ChartLink>
                 ))}
               </div>
             </div>
@@ -331,8 +347,8 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
               label: group.label,
               options: group.kinds.map((target) => ({
                 href: chartHref(target, { side, week: coerceWeek(week ?? requested, weeksFor(target)) }),
-                label: CHART_REGISTRY[target].tabLabel,
-                shortLabel: CHART_REGISTRY[target].shortTabLabel,
+                label: chartDefinition(target, source).tabLabel,
+                shortLabel: chartDefinition(target, source).shortTabLabel,
               })),
             }))}
           />
@@ -358,7 +374,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
       </div>
     );
     const view = (viewWeek: number, chart: ChartPayload, weekNav: React.ReactNode = null) => (
-      <ChartsView season={season} week={viewWeek} roster={roster} chart={chart} nextMatchups={upcomingMatchups} settings={<>{sideNav}{weekNav}</>} />
+      <ChartsView season={season} source={source} week={viewWeek} roster={roster} chart={chart} nextMatchups={upcomingMatchups} settings={<>{sideNav}{weekNav}</>} />
     );
 
     if (requested !== null && CHART_REGISTRY[kind].controls.week && !available.includes(requested)) {
@@ -392,7 +408,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
         ? notice("No completed games are published yet.")
         : view(charted[charted.length - 1], { kind, rows, adjusted, initialMetric: parseGameLogMetric(params.metric, explosiveness), explosiveness });
     } else if (week === null) {
-      body = notice(chartEmptyMessage(kind));
+      body = notice(chartEmptyMessage(kind, source));
     } else {
       const weekNav = (
         <WeekNav
@@ -408,7 +424,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
         const { bars, notCharted } = netSuccessBars(rows, week);
         body = view(week, { kind, bars, notCharted }, weekNav);
       } else if (kind === "efficiency") {
-        // Without yardage the chart is success rate vs PPA/play, with no metric toggle.
+        // Without yardage the chart is success rate vs the per-play value, with no metric toggle.
         const initialMetric = parseEfficiencyMetric(params.metric, explosiveness);
         const metrics: EfficiencyMetric[] = explosiveness ? ["ppa", "explosive_rate", "yards_per_success"] : ["ppa"];
         const data = Object.fromEntries(metrics.map((metric) => [metric, efficiencyPoints(roster, rows, week, side, metric)]));
@@ -504,7 +520,8 @@ export default async function ChartsPage({ searchParams }: { searchParams: Searc
           <PageHeading title="Team graphs" eyebrow="Explore the football">
             {season}
             <span className="text-ink-faint"> · </span>
-            {CHART_REGISTRY[kind].population}
+            {/* The possession metric toggles on the client, and the cfbfastR EPA counts fewer games than points. */}
+            {kind === "possession" && source === "cfbfastr" ? "FBS teams" : CHART_REGISTRY[kind].population}
           </PageHeading>
         </div>
         {unhonored && <Notice tone="info" className="mt-3">{unhonored}</Notice>}

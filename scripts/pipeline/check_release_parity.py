@@ -734,17 +734,36 @@ def load_candidate(candidate_dir: Path) -> Tables:
 
 def read_active_preview(conn) -> Tables:
     """Rows of the active Preview release's recorded tables, release columns dropped."""
+    return read_preview_release(conn)
+
+
+def read_preview_release(conn, release_id: str | None = None) -> Tables:
+    """``read_active_preview`` for the retained Preview release ``release_id``, any status.
+
+    ``None`` reads the active release.
+    """
     from psycopg import sql
 
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT release_id, projection_checks FROM season_releases "
-            "WHERE environment = 'preview' AND status = 'active' "
-            "ORDER BY season DESC LIMIT 1"
-        )
+        if release_id is None:
+            cur.execute(
+                "SELECT release_id, projection_checks FROM season_releases "
+                "WHERE environment = 'preview' AND status = 'active' "
+                "ORDER BY season DESC LIMIT 1"
+            )
+        else:
+            cur.execute(
+                "SELECT release_id, projection_checks FROM season_releases "
+                "WHERE environment = 'preview' AND release_id = %s",
+                (release_id,),
+            )
         found = cur.fetchone()
         if found is None:
-            raise SystemExit("no active Preview release")
+            raise SystemExit(
+                "no active Preview release"
+                if release_id is None
+                else f"no Preview release {release_id}"
+            )
         release_id, checks = found
         release: Tables = {}
         for table in sorted(set(checks) & set(PROJECTION_KEYS)):

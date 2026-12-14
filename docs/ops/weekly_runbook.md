@@ -350,6 +350,78 @@ Verify the local web app on Preview (`make web-local ENV=preview`, then `http://
 
 ---
 
+### EPA candidate parity (post-close)
+
+Before releasing a `resume_v2` EPA candidate to Preview, while the PPA final close is still active, compare the two. Migration `0030` must already be applied. See the [adoption contract](../plans/2026-12-09/cfbfastr-epa-adoption.md).
+
+```bash
+DATABASE_URL=<preview url> uv run python -m scripts.pipeline.check_epa_parity \
+  --candidate-dir artifacts/season/2026/epa-candidate/<run id> --report <path>.json
+```
+
+Once an EPA candidate is the active Preview release, a later candidate is still compared with the PPA final close: add `--base-release-id <PPA release id>`. That release is read whatever its status, and must have been built from the manifest named in the candidate's `derived_from`.
+
+#### Preview sequence: stage, check storage, then activate
+
+Preview has no rollback, so the storage limits are checked while the candidate is staged and the PPA release is still active. Run the steps in order, from the commit that prepared the candidate. `<EPA id>` is `preview-<run id>`; `<PPA id>` is the active final-close release.
+
+Branch size means Neon's **logical size**: `logical_size` (bytes; 1 MB = 1048576) from the Neon console or API, project `red-cloud-34959964`. Record each reading with its `updated_at`. `pg_database_size` is recorded beside it as a diagnostic and never decides a gate.
+
+1. **Baseline, before the first staging attempt.** Record `<EPA id>`, `<PPA id>`, the logical size of the Preview branch (`br-noisy-cell-at4kpmbc`) with its `updated_at`, and `pg_database_size` in `artifacts/season/2026/epa-candidate/storage-baseline.json`:
+   ```bash
+   zsh scripts/ops/with_preview_env.sh zsh -c 'psql "$PREVIEW_DATABASE_URL" -At \
+     -c "SELECT release_id FROM season_releases WHERE environment = '\''preview'\'' AND season = 2026 AND status = '\''active'\''" \
+     -c "SELECT pg_database_size(current_database())" \
+     -c "SELECT status FROM season_releases WHERE release_id = '\''<EPA id>'\''"'
+   ```
+   The last query prints nothing before the first staging attempt. If it prints a status, reuse the recorded baseline. If that file is missing, stop before activation: staging again adds no bytes, so a new measurement would hide the first call's cost. Never overwrite the file.
+2. **Final-close row footprint, before staging.** Save the query below as `artifacts/season/2026/epa-candidate/release-footprint.sql` and run it for `<PPA id>`. Running it now finds a Neon query failure (such as missing XML support) while the original baseline is still usable:
+   ```sql
+   WITH per_table AS (
+       SELECT c.relname AS table_name,
+              query_to_xml(format(
+                  'SELECT count(*) AS n, coalesce(sum(pg_column_size(t.*)), 0) AS b FROM public.%I t WHERE release_id = %L',
+                  c.relname, :'release_id'), false, true, '') AS result
+       FROM pg_class c
+       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'release_id' AND NOT a.attisdropped
+       WHERE c.relnamespace = 'public'::regnamespace
+         AND c.relkind = 'r'
+         AND c.relname LIKE 'season\_release%'
+   ), sized AS (
+       SELECT table_name,
+              (xpath('/row/n/text()', result))[1]::text::bigint AS row_count,
+              (xpath('/row/b/text()', result))[1]::text::bigint AS bytes
+       FROM per_table
+   )
+   SELECT coalesce(table_name, 'TOTAL') AS table_name,
+          sum(row_count) AS row_count,
+          sum(bytes) AS bytes
+   FROM sized
+   GROUP BY ROLLUP (table_name)
+   ORDER BY grouping(table_name), table_name;
+   ```
+   ```bash
+   zsh scripts/ops/with_preview_env.sh zsh -c 'psql "$PREVIEW_DATABASE_URL" -v release_id=<PPA id> \
+     -f artifacts/season/2026/epa-candidate/release-footprint.sql'
+   ```
+3. **Stage only.** This commits the candidate and leaves `<PPA id>` active. `STAGE_ONLY=1` is refused for Production.
+   ```bash
+   make season-release ENV=preview STAGE_ONLY=1 SEASON_OUTPUT=artifacts/season/2026/epa-candidate \
+     RELEASE_ID=<EPA id> PROJECTION_SHA=<PROJECTION_PAYLOAD_SHA256> EXPECTED_PREVIOUS=<PPA id>
+   ```
+4. **Measure again.**
+   - Preview: read the logical size again, and repeat the `pg_database_size` query from step 1. The staging delta is this logical size minus the baseline recorded before the **first** staging attempt, including on retries. Neon's value can lag the database by 30 minutes or more, even while `updated_at` advances; a value that does not yet show the staged rows is not a measurement.
+   - Production: read the current logical size of `br-winter-forest-atfe6qal`.
+   - Run the footprint query for `<EPA id>`. The footprint is the `TOTAL` row's bytes: row data only, without indexes or page overhead, so it is not the database growth.
+5. **Apply both gates.**
+   - **Branch capacity:** Preview's measured post-stage logical size < 716.8 MB (70% of 1024 MB, strict), and Production's measured current logical size + the Preview staging delta < 716.8 MB.
+   - **Release footprint:** the `<EPA id>` `TOTAL` bytes ≤ 1.10 × the `<PPA id>` `TOTAL` bytes, from the same release-scoped query.
+
+   If either gate fails, stop. If a required Neon branch measurement is unavailable or the footprint query fails, pause before activation and report which measurement is missing. In both cases the PPA release stays active. Record the measurements in the session log and the adoption contract.
+6. **Activate.** While `<PPA id>` is still active, capture `pre.json` ([adoption contract](../plans/2026-12-09/cfbfastr-epa-adoption.md), Increment 10 step 4). Then run the step 3 command without `STAGE_ONLY=1`: it stages the identical candidate again, returns the same ID and activates it only if `<PPA id>` is still active. Capture `post.json` and run `compare` with `--successor <EPA id>`.
+
+---
+
 ### 3. Production Release
 
 Once the Preview release is verified, still with no new commits:

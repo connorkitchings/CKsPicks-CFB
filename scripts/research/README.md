@@ -17,3 +17,21 @@ Existing rating and successor scripts remain at their current paths as named
 benchmark compatibility entry points. New program commands must use the
 `artifacts/research/data-first-football-v1/` artifact namespace and the
 `conf/research/data_first_football_v1/` configuration root.
+
+## Probabilistic probes
+
+`CFB_LAB_LOCAL_ROOT=<lab-root> uv run python scripts/research/run_probabilistic_probes.py` runs read-only win-probability and score-distribution probes (P1 to P4, P6) on the Operational V5 replay and writes a JSON report under `<lab-root>/output/probabilistic-probes-2026-11-29/`. `--check` verifies the input hash and reproduces margin MAE 13.34; `--p5` (through `scripts/ops/with_preview_env.sh`) reads the Preview lake read-only. See the [probabilistic modeling research](../../docs/research/probabilistic-modeling-2026-11.md).
+
+## 2026 weather pilot
+
+Capture a slate with `python scripts/research/capture_weather_pilot.py capture
+--week 13 --output <new-evidence-directory>`. The script uses `CFBD_API_KEY`
+from the environment or dotenv. An isolated worktree can point
+`CFB_WEATHER_ENV_FILE` at the existing project dotenv. The output directory
+holds a receipt and raw NWS response bodies.
+
+Once the initial weekly revision is available, run
+`python scripts/research/capture_weather_pilot.py report <receipt.json> <revision.json>`
+to classify forecast coverage at its certified cutoff. See the
+[model preparation contract](../../docs/plans/2026-11-19/model-head-start.md)
+for the two capture dates and the archive check.

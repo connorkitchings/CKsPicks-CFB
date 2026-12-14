@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { db } from "./db";
 import { publicationScope } from "./publication.ts";
-import { releaseEnvironment, createReleaseContextResolver, loadReleaseContext, type SeasonReleaseContext, type ReleaseEnvironment } from "./season-release-context.ts";
+import { releaseEnvironment, createReleaseContextResolver, loadReleaseContext, metricSource, type SeasonReleaseContext, type ReleaseEnvironment } from "./season-release-context.ts";
 import { seasonReleaseDb, type ChartSet } from "./season-release-query.ts";
 import { requestNow } from "./request-clock.ts";
 import { cacheDisabled, decodeCacheValue, encodeCacheValue, pointerCacheKey } from "./release-cache.ts";
@@ -39,6 +39,11 @@ export function getSeasonReleaseContext(
 ): Promise<SeasonReleaseContext | null> {
   if (process.env.CFB_UI_TEST_MODE === "1") return Promise.resolve(null);
   return requestResolver()(season, environment);
+}
+
+/** Which EPA model the active release serves; `ppa` without a `charts_v3` release. */
+export async function getMetricSource(season = publicationScope.season) {
+  return metricSource((await getSeasonReleaseContext(season))?.chartSet ?? null);
 }
 
 // Query cache keys carry the resolved identity, rather than only a season number.

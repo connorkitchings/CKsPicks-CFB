@@ -16,7 +16,10 @@ from cks_picks_cfb.season import (
     projection_resume,
     projection_serving,
 )
-from cks_picks_cfb.season.projection_common import PROJECTION_ORDER
+from cks_picks_cfb.season.projection_common import (
+    PROJECTION_SETS,
+    STAGING_PROJECTION_SET,
+)
 from cks_picks_cfb.season.verification import lineage_identities, run_id_for
 
 
@@ -25,8 +28,10 @@ def build_projections(
     inputs: Any,
     revision: Mapping[str, Any],
     manifest_context: Mapping[str, Any],
+    projection_set: str = STAGING_PROJECTION_SET,
 ) -> dict[str, list[dict]]:
-    """Return the full payload: ``prediction_runs`` then :data:`PROJECTION_ORDER`.
+    """Return the full payload: ``prediction_runs`` then the tables of ``projection_set``
+    (default the staging set; any registered set is built when named explicitly).
 
     ``manifest_context`` holds the run ``identity`` and the prepared
     ``output_refs`` (the written frames, at least the rating, measurement and
@@ -53,24 +58,39 @@ def build_projections(
         "ratings_id": lineage["rating"],
         "measurement_id": lineage["measurement"],
     }
+    set_arguments = {**arguments, "projection_set": projection_set}
     parts = (
-        (projection_serving.SERVING_KEYS, projection_serving.build_serving_core),
-        (projection_football.FOOTBALL_KEYS, projection_football.build_football),
-        (projection_charts.CHART_KEYS, projection_charts.build_charts),
+        (
+            projection_serving.SERVING_KEYS,
+            projection_serving.build_serving_core,
+            arguments,
+        ),
+        (
+            projection_football.FOOTBALL_KEYS,
+            projection_football.build_football,
+            set_arguments,
+        ),
+        (
+            projection_charts.chart_keys(projection_set),
+            projection_charts.build_charts,
+            set_arguments,
+        ),
     )
     tables: dict[str, list[dict]] = {}
-    for keys, build in parts:
-        built = build(**arguments)
+    for keys, build, kwargs in parts:
+        built = build(**kwargs)
         if set(built) != set(keys):
             raise ValueError(f"{build.__name__} returned tables {sorted(built)}")
         tables.update(built)
-    resume = projection_resume.build_resume(
-        frames=frames, inputs=inputs, ratings_id=lineage["rating"]
-    )
-    if set(resume) != {"team_resume"}:
-        raise ValueError(f"build_resume returned tables {sorted(resume)}")
-    tables.update(resume)
-    unregistered = sorted(set(tables) - set(PROJECTION_ORDER) - {"prediction_runs"})
+    order = PROJECTION_SETS[projection_set]
+    if "team_resume" in order:
+        resume = projection_resume.build_resume(
+            frames=frames, inputs=inputs, ratings_id=lineage["rating"]
+        )
+        if set(resume) != {"team_resume"}:
+            raise ValueError(f"build_resume returned tables {sorted(resume)}")
+        tables.update(resume)
+    unregistered = sorted(set(tables) - set(order) - {"prediction_runs"})
     if unregistered:
-        raise ValueError(f"built tables missing from PROJECTION_ORDER: {unregistered}")
-    return {name: tables[name] for name in ("prediction_runs", *PROJECTION_ORDER)}
+        raise ValueError(f"built tables missing from {projection_set}: {unregistered}")
+    return {name: tables[name] for name in ("prediction_runs", *order)}
