@@ -7,6 +7,7 @@
 - **Approval source:** Pending: the program and the section 4 proposed defaults need the owner's explicit approval. The three section 4 confirmed items are owner decisions of 2026-12-14.
 - **Implementation log:** Each increment records its own under its own contract. Planning: `session_logs/2026-12-14/01-v6-research-completion-planning.md`.
 - **Commit policy:** Separate planning commit. Each scored research increment uses its own approved execution contract.
+- **Amendments:** [Amendment 1 (2026-12-14)](#amendment-1-2026-12-14-align-with-the-v6-model-specification) aligns this program with the [V6 model specification](../../planning/v6-model-specification.md) under the approved [model direction contract](v6-model-direction.md). Status stays Draft and approval stays pending.
 
 ## 1. Objective and research boundaries
 
@@ -25,6 +26,8 @@ All experiments will follow the registered research protocol (`conf/research/off
 - Make no changes to Production, Neon activation, V5 bundles or public predictions.
 
 The program succeeds when it produces a defensible model-selection decision, including a documented V5 fallback if challengers fail.
+
+**What the program builds (Amendment 1).** The [V6 model specification](../../planning/v6-model-specification.md) defines the end product: point-based predictive power ratings (`R = O + D`, with the standard neutral margin equal to `R_A − R_B` exactly), team profiles, coherent game projections and calibrated distributions. Forecast accuracy against V5 remains necessary but is not sufficient. The program must also show whether the power ratings are independently useful (Phase C), and how much predictive accuracy, if any, the rating constraints cost (Phase D).
 
 ## 2. Implementation sequence
 
@@ -66,6 +69,8 @@ No 2026 forecasts, residuals, performance comparisons or candidate metrics may b
 
 **B1. F3 — Possession-based expected team scores.**
 
+*Responsibility (Amendment 1):* F3 owns scoring translation. It decides how opponent-adjusted efficiency and scoring opportunities become expected team points, totals and the joint team-score distribution, and where possession volume lives (in `O` and `D`, or in a separate scoring-environment adjustment; specification section 6.1). The additive team-score reference `μ + O_A − D_B` is the mandatory baseline architecture for comparison.
+
 After reviewing the coverage and overtime receipts, prepare a dated execution contract for a bounded efficiency experiment.
 
 The proposed initial comparison is:
@@ -88,6 +93,8 @@ Only consider clock tempo after completing the efficiency comparison. Venue, wea
 If coverage prevents a defensible possession experiment, record F3 as coverage-limited with the evidence and owner decision before closing that branch. Do not silently substitute a different experiment.
 
 **B2. F1 — Rating-solver architecture.**
+
+*Responsibility (Amendment 1):* F1 owns underlying strength estimation. It decides how offensive and defensive ability are estimated from observations, priors and recency, with uncertainty, at every cutoff. Its survivors supply the `O` and `D` estimators that Phase C turns into point-based power ratings.
 
 Prepare a separate contract that isolates changes to rating estimation from changes to football measurements.
 
@@ -117,9 +124,20 @@ Before each scoring look:
 
 Record advance, close, defer or amend decisions for each family. A passing placebo prevents adoption on that evidence.
 
-### Phase C — Select and freeze expected scores
+### Phase C — Construct and validate power ratings (added by Amendment 1)
 
-Begin after both structural families have recorded their dispositions.
+Begin after both structural families have recorded their dispositions. Prepare a dated execution contract for the Power Rating Construction and Validation stage defined in the [specification](../../planning/v6-model-specification.md#9-acceptance-criteria).
+
+1. **Simple benchmarks first.** Establish scores-only power-rating benchmarks: a regularized margin-based rating and, where feasible, an offensive/defensive decomposition. First assess whether the frozen scores-only ridge from the [simple benchmarks](../2026-12-02/simple-benchmarks.md) already qualifies once re-expressed as centered, points-prevented components. It already fits intercept + own offense + opponent defense + home role. Avoid duplicate work.
+2. **Construct candidate ratings** from the eligible F1 and F3 survivors. Use point-in-time weekly snapshots (`team_power_rating_v1`), centered on the contemporaneous FBS population, with uncertainty.
+3. **Validate the ratings** with the specification's scorecard: margin MAE and signed bias, gap calibration slope and intercept, close-game and mismatch bands, offensive and defensive validity, early-season accuracy, stability and responsiveness, preseason-prior dependence, the predictive value of updates, uncertainty calibration, season robustness, and comparison with Operational V5, frozen P3 and the simple benchmarks. Measure what sophisticated measurements and solvers add over the simple benchmarks.
+4. **Freeze before evaluation:** thresholds, practical non-inferiority margins, the numerical definition of "materially better", uncertainty methods, eligibility, tie-breaking and controls. Failing to detect a difference does not establish equivalence.
+
+Record a disposition for the ratings: validated, not validated (continue rating research and do not publish as validated ratings), or not attempted with a reason. A rating that fails validation does not by itself block the expected-score selection in Phase D, but it removes constructions A and B from the unified-architecture path.
+
+### Phase D — Select and freeze expected scores
+
+Begin after Phase C has recorded the rating disposition.
 
 Run one newly declared expected-score selection round containing eligible F1 and F3 survivors, Operational V5 and a bounded F4 blending comparison.
 
@@ -127,6 +145,7 @@ Run one newly declared expected-score selection round containing eligible F1 and
 - Permit a fitted blend only when its weights are estimated entirely from earlier folds.
 - Keep frozen P3 as a historical comparator and preserve its separate 2027 forward test.
 - Do not reopen the rejected look 7 composite or automatically advance its runner-up.
+- Evaluate the three forecast constructions of the specification separately (Amendment 1): construction A, the pure rating difference plus validated venue; construction B, construction A plus validated context; and construction C, the best eligible unrestricted football-only forecast. Apply the specification's decision table. Prefer a unified construction that is non-inferior under the frozen rule. Keep a separate forecast only when it is materially better and the ratings passed Phase C.
 
 Use team-score MAE as the development selection objective. Carry forward the previous selection round's proposed safeguards into the new contract.
 
@@ -146,7 +165,7 @@ Produce the versioned `forecast_parent_v1` handoff with keyed pregame forecasts,
 
 Verify the identities between team scores, margin and total. Keep scoring outcomes in a separate keyed dataset.
 
-### Phase D — Evaluate predictive distributions
+### Phase E — Evaluate predictive distributions
 
 Execute the existing [F5 predictive-distribution contract](../2026-11-29/f5-predictive-distributions.md) after the expected-score freeze.
 
@@ -167,7 +186,7 @@ Apply the registered 0.025 CRPS improvement floor, positive paired interval, cal
 
 Freeze up to two eligible probabilistic finalists under the existing ranking rule. Exclude the recalibration null.
 
-### Phase E — Confirm on the 2026 holdout
+### Phase F — Confirm on the 2026 holdout
 
 Prepare and approve a separate one-time scoring contract after development concludes.
 
@@ -179,6 +198,7 @@ Require all of the following before accessing candidate performance.
 - At most two probabilistic finalists across the separate probability family.
 - Documented prior Weeks 0–6 exposure and exclusion of previously exposed B1s, B3 and P1–P4 candidates, including contaminated composites.
 - Verified deterministic execution and a scoring receipt that prevents accidental repeat evaluation.
+- If the rating scorecard is to be confirmed on 2026, a dated protocol amendment registering that target before any holdout scoring (the registered targets are margin, total, win probability and predictive distribution).
 
 Score eligible finalists once. Apply Holm correction within the registered target families. Report paired uncertainty, calibration, seasonal and early-week constraints, coverage and candidate-specific failures.
 
@@ -204,10 +224,14 @@ Required cross-program tests include:
 | Missing holdout football timing evidence | Confirmation blocked |
 | Repeated holdout scoring attempt | Refused |
 | No qualifying challenger | V5 retained |
+| Rating snapshot whose components do not sum to `R`, or whose FBS means are not zero | Refused |
+| Game forecast whose margin differs from `R_A − R_B` without an attributed context, environment or separate-model term | Refused |
+| `μ` or conversion parameters fitted with information after the cutoff | Refused |
+| Ratings fail the Phase C scorecard | Not published as validated ratings |
 
 Update the research roadmap, relevant contract Results, experiment ledger and session log after each increment. Preserve original declarations and require dated approval for material amendments.
 
-The program is complete when every structural family has a documented disposition, the expected-score parent is frozen, probability candidates are evaluated, and the one-time holdout decision is recorded or explicitly blocked by unresolved evidence.
+The program is complete when every structural family has a documented disposition, the power ratings have a validation disposition, the expected-score parent is frozen, probability candidates are evaluated, and the one-time holdout decision is recorded or explicitly blocked by unresolved evidence.
 
 ## 4. Decisions and assumptions
 
@@ -216,6 +240,12 @@ The program is complete when every structural family has a documented dispositio
 - Both F3 and F1 must be investigated before expected-score selection closes.
 - The 2026 inventory should be prepared early after separate amendment approval.
 - This planning horizon extends through finalist selection and holdout testing.
+
+**Owner direction (2026-12-14, approved in the [model direction contract](v6-model-direction.md))**
+
+- V6 is defined by the [model specification](../../planning/v6-model-specification.md). This program executes the research that builds it.
+- A power rating construction and validation stage precedes expected-score selection.
+- A simpler qualifying architecture, a separate validated rating and forecast, or keeping V5 are each legitimate outcomes.
 
 **Proposed defaults requiring approval**
 
@@ -249,3 +279,27 @@ locally. Do not push.
 Conclude with the evidence needed to design the F3 team-score
 experiment and decide whether shared overtime facts need amendment.
 ```
+
+## 6. Amendments
+
+### Amendment 1 (2026-12-14): align with the V6 model specification
+
+**Rationale.** After this Draft was written, the owner approved the [model direction contract](v6-model-direction.md). It defines V6 as a point-based rating and forecasting system rather than only a more accurate forecast. The original sequence would have selected an expected-score parent without ever testing whether the ratings mean what they claim, so this amendment adds that test and the architecture comparison.
+
+**Changes.**
+- Section 1 states what the program builds.
+- B1 and B2 now state the F3 and F1 responsibilities.
+- A new Phase C, power rating construction and validation, comes after the F1 and F3 dispositions.
+- Expected-score selection evaluates constructions A, B and C separately.
+- Validation scenarios and completion criteria cover the rating identities.
+- The holdout requirements note that confirming the rating scorecard on 2026 would need a protocol amendment.
+
+**Phase relabel.** Old Phase C (expected-score selection) is now Phase D. Old Phase D (predictive distributions) is now Phase E. Old Phase E (2026 holdout) is now Phase F. Phases A and B keep their letters. Forecast constructions are always written "construction A/B/C" so they are not confused with phase letters.
+
+**Unchanged.**
+- Phase A, including the approved F3 possession preflight and its handoff in section 5.
+- The Task 4 amendment path.
+- F5 sequencing, now Phase E, which waits on the Phase D handoff.
+- The registered statistical thresholds and the selection safeguards.
+- The proposed defaults in section 4.
+- This contract's Draft status and pending approval.

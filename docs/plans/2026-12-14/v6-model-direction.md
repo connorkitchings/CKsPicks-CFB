@@ -1,11 +1,11 @@
 # V6 direction and model specification
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Created:** 2026-12-14
 - **Planner:** Sol
 - **Baseline:** Local `dev` at `61a1e9a0`.
-- **Approval source:** Pending. The owner set the direction on 2026-12-14: the V6 mission, the objective hierarchy and the four products below. The owner then authorized persisting this Draft, and only this Draft. The [V6 research completion program](v6-research-completion.md) and the holdout [Task 4 amendment](../2026-11-12/05-holdout-replay-readiness.md#task-4-amendment-full-2026-export-draft-2026-12-13) remain separately pending. The approved [F3 possession preflight](../2026-12-13/possession-team-score-preflight.md) is unaffected and stays the next executable research task.
-- **Implementation log:** Pending. Planning: `session_logs/2026-12-14/02-v6-model-direction-planning.md`.
+- **Approval source:** Owner, 2026-12-14: "I approve `docs/plans/2026-12-14/v6-model-direction.md`, including all five final refinements" (centering; product identities separate from the reference architecture; simple power-rating benchmarks; rating update validation; legitimate simpler outcomes). The owner explicitly authorized implementation of the section 10 documentation work only. The [V6 research completion program](v6-research-completion.md) and the holdout [Task 4 amendment](../2026-11-12/05-holdout-replay-readiness.md#task-4-amendment-full-2026-export-draft-2026-12-13) remain separately pending. The approved [F3 possession preflight](../2026-12-13/possession-team-score-preflight.md) is unaffected and stays the next executable research task.
+- **Implementation log:** `session_logs/2026-12-14/03-v6-model-specification.md`. Planning: `session_logs/2026-12-14/02-v6-model-direction-planning.md`.
 - **Commit policy:** Separate planning commit (this Draft). After approval, a separate documentation commit for the specification and amendments on local `dev`.
 - **Authority:** Once it exists, `docs/planning/v6-model-specification.md` is the canonical definition of V6 product requirements. This dated contract remains the record of how that specification was authorized and created. There must not be two competing definitions of V6.
 
@@ -399,3 +399,22 @@ Text version: football data feeds measurements, then opponent adjustment, then t
 | [V6 research completion contract](v6-research-completion.md) | Ordered execution of the remaining research |
 | Individual experiment contracts | Exactly how each experiment is conducted |
 | `conf/research/offseason_2027/protocol.yaml` | Statistical and adoption requirements |
+
+## Implementation results (2026-12-14)
+
+- Created the canonical [V6 model specification](../../planning/v6-model-specification.md).
+- Aligned these documents with it:
+  - the [roadmap](../../planning/v6-roadmap.md): objective, research-to-product mapping, the new stage row and the revised sequence;
+  - the [research program](../../planning/v6-research-program.md): direction note, Phase 3b and the mapping rows;
+  - the [inputs and outputs](../../planning/v6-inputs-and-outputs.md): `team_power_rating_v1`, with `forecast_parent_v1` unchanged;
+  - the [checkpoints](../../planning/v6-checkpoints.md): the five specification questions;
+  - the [ratings architecture design](../../research/v6-ratings-architecture-design.md): historical-status note.
+- Amended the [research completion contract](v6-research-completion.md) in place as its Amendment 1. It stays Draft, with approval pending.
+- **Implementation choice:** inserting the new stage as Phase C relabels the old Phases C–E to D–F. The amendment records the mapping, so section 10.2's "expand Phase C" now refers to Phase D, expected-score selection.
+- **Open questions recorded rather than decided** (specification section 11):
+  - where possession volume lives;
+  - the home-field form;
+  - the absence of a rating-scale target in the registered protocol for 2026 confirmation;
+  - which forecast feeds F5 when two are maintained;
+  - FCS rating form.
+- No experiment, data access, protocol threshold, model code or Production change.

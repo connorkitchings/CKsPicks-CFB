@@ -1,5 +1,7 @@
 # V6 Ratings Architecture & Methodology Design
 
+> **Historical design (note added 2026-12-14).** This document records proposals from September 2026: the four-factor profile, Kalman state updates, retrospective re-anchoring and a decoupled bridge. They are candidate ideas for research, not current requirements. For what V6 must deliver, including point-based ratings, `R = O + D`, a standard neutral margin equal to the rating difference, and independent rating validation, see the [V6 model specification](../planning/v6-model-specification.md). Any proposal here enters V6 only through an approved experiment contract.
+
 ## Status & Lineage
 - **Status:** Conceptual Design Document
 - **Created:** 2026-09-30

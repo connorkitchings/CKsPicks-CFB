@@ -6,6 +6,8 @@
 
 **December 2 execution order.** The owner selected pregame team scores as the V6 goal and brought forward the historical pooled team-score diagnostic from family F3. Increment 1 can use the existing V5 states once the contract's preflight passes. The roadmap sequences later work and records dependencies. The registered adoption rules and the December 13 holdout close continue to apply. [V6 roadmap](v6-roadmap.md) · [Increment 1 contract](../plans/2026-11-19/pooled-team-score-totals-diagnostic.md)
 
+**December 14 model direction.** The owner approved the [V6 model specification](v6-model-specification.md) as the authoritative definition of what V6 must deliver: point-based power ratings, team profiles, game projections and probabilities, with independent rating validation. This page keeps the methodology and rationale. Where they differ on product requirements, the specification governs. It adds a power rating construction and validation stage (Phase 3b below) and leaves every family, registered threshold and owner decision on this page unchanged.
+
 ## 1. Purpose and authority
 
 This page sequences work that already exists and supersedes none of it. Every experiment still needs its own approved contract under `docs/plans/` before it runs. If this page and a source below disagree, the source wins and this page is corrected.
@@ -165,6 +167,10 @@ Each family is declared with bounded arms, predicted locus and minimum detectabl
   F5-C is intentionally unused: the joint team-score distribution moved to F3. Every F5 candidate must also pass non-regression on margin and total MAE (unchanged by construction) and keep 90% coverage in 0.87 to 0.93. The new targets and gates are in protocol amendment 18 (applied 2026-11-29). The 2026 holdout allows at most 2 probabilistic finalists in total. Under F5-B, displaying FCS-involved win probabilities requires a separate FCS sigma and an FCS mean term first.
 - **G1, postgame win expectancy (deserved-win probability):** a box-score model fit strictly on prior seasons (point-in-time), run first as a **diagnostic**. Its benchmark is the CFBD postgame win probability (log loss 0.24 to 0.29, accuracy 87 to 90%, 2022 to 2025, all completed games), whose spread use is unclear, so it is a diagnostic benchmark and never an input (approved diagnostic-only; CFBD postgame win probability is a benchmark, never an input). Any use as a rating input goes through the F2 turnover-luck arm under the same leakage guard.
 
+### Phase 3b: power rating construction and validation (added 2026-12-14)
+
+After the F1 and F3 dispositions and before expected-score selection, this phase does four things. It establishes scores-only power-rating benchmarks; the Phase 1 ridge comes first if it qualifies. It constructs point-in-time power ratings from the survivors. It runs the specification's rating scorecard. And it compares construction A (pure rating plus venue), construction B (with validated context) and construction C (unrestricted forecast). Thresholds and non-inferiority margins are frozen in its own contract before evaluation. [Specification](v6-model-specification.md) · [Research completion Phase C](../plans/2026-12-14/v6-research-completion.md)
+
 ### Phase 4: checkpoint
 
 The direction memo's "repair V5 or reopen the architecture" decision, taken from the family-level SPA results. Then freeze at most 3 finalists per target.
@@ -191,6 +197,9 @@ Score 2026 once with Holm across the finalists (the probabilistic targets form a
 | Postgame win expectancy | G1, diagnostic first; rating input only through the F2 turnover-luck arm |
 | In-game win probability | Not in this program; deferred in the [backlog](offseason-2027-backlog.md) |
 | Frozen P3 | Comparator in every family; forward test in 2027 |
+| [V6 model specification](v6-model-specification.md) (2026-12-14) | Product requirements every phase serves |
+| Power rating construction and validation (2026-12-14) | Phase 3b |
+| Special teams (reserved, 2026-12-14) | Deferred; needs its own investigation before any rating component |
 | Backlog section B items (priors, venue, garbage-time rule, offense-evidence input) | Phase 2 and F1/F2 arms; venue stays closed per step 4D |
 
 ## 9. Owner decisions (2026-11-24)

@@ -10,6 +10,18 @@ Use this page when drafting an increment and when interpreting a run. The contra
 
 The roadmap exposure table and experiment ledger serve different readers. The table explains which periods informed design or evaluation, including historical looks and overlap between increments. The ledger identifies the individual scored runs and their frozen inputs. A forecast-only replay has a preflight receipt and spends zero candidate-scoring looks.
 
+## Link every experiment to the model specification
+
+From 2026-12-14, every experiment contract states, before scoring:
+
+1. which finished capability of the [V6 model specification](v6-model-specification.md) it informs: power ratings, team profiles, game projections, or probabilities and uncertainty;
+2. which component it changes: strength estimation, measurements, scoring translation, context, style or scoring environment, blending, or distributions;
+3. what evidence would justify retaining that change;
+4. whether it affects independent ratings, game forecasting, or both;
+5. which later research decision depends on its result.
+
+A change that affects the ratings is also judged against the specification's rating scorecard. Lower rating movement is not treated as better in itself.
+
 ## Worked checkpoint for the pooled team-score experiment
 
 | Observation | Decision and consequence |
