@@ -174,6 +174,37 @@ Preflight receipts recorded and identical on rerun; at most one registered look;
 
 - **After the look.** A paused family or a failed coverage gate needs a dated owner decision.
 
+## Results
+
+### Preflight (2026-12-14, non-scoring)
+
+Run twice from clean commit `99dd7d63` with identical stage `f3-possession-preflight-99dd7d637344` (SHA-256 `9dd3b6a385f4aa92b23949df57c32c125cb6b1465c4e85b72753c06c3394aad6`), local lab storage. No correction was fit on real targets, no candidate forecast or performance was computed, and no look was registered. Before `declare`, the stage, its child receipts, the module hashes and all 35 pinned inputs were re-verified as unchanged.
+
+**Integrity checks, all passed**
+
+| Check | Result |
+| --- | --- |
+| R0 replay against pinned forecasts | 0.0 maximum difference on 3,483 headline and 2,542 training-window games |
+| Coefficient capture | 162 fits captured (152 weekly, 10 season-end), original function restored, maximum R0 reconstruction gap 1.4e-14 on 12,050 team rows |
+| Increment 3 parity | 28 columns on 20,148 per-game rows; `ppp`, opportunity creation and finishing on 6,160 checkpoint rows |
+| Availability parity with the possession preflight | equal for opportunity creation, game-drop finishing and starting field position, both populations |
+| Component identities (R0) | forecast, neutral margin, zero mean and `R = O + D` within 1.4e-14 on 8,280 team cutoffs |
+| Design checks | full column rank and positive training SDs in every fold of every arm, placebo and refit; largest condition number 5.3 (F3-C) |
+
+**Coverage gate: passed** (FBS-vs-FBS 2022–2025, 5,996 team rows; floors 70% pooled, 50% per band from 2–3 up)
+
+| Term | Available | Active pooled | Lowest gated band |
+| --- | ---: | ---: | ---: |
+| `ppp` offense | 90.4% | 81.1% | 94.0% (2–3) |
+| `ppp` defense | 90.4% | 81.2% | 94.2% (2–3) |
+| Opportunity creation offense | 90.8% | 82.2% | 99.9% (2–3) |
+| Opportunity creation defense | 90.8% | 82.2% | 100% |
+| Finishing offense | 89.8% | 79.8% | 86.6% (2–3) |
+
+No term is active at 0–1 eligible games, which is where almost every fallback sits. Across all ten seasons of FBS-vs-FBS team rows (14,752), about 15–16% of forecasts equal R0 in every arm (87% in the 0–1 band, at most 1% from 2–3 up). In FBS-vs-FCS about two thirds equal R0, and no game has a given term active on both sides. Finishing has the largest gap between eligible and usable games. The full tables by season, band and population are in `activation.json`.
+
+**Power:** proxy block SE 0.020174 (n = 2,998) gives a minimum detectable gain of about 0.057 unadjusted and 0.060 at the first Holm step, above every δ. The look is exploratory.
+
 ## Amendments
 
 ### Amendment 1 (2026-12-14): implementation clarifications
