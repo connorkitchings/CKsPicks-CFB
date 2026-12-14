@@ -1,6 +1,6 @@
 # V6 Increment 5: expected-score selection
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-12-13
 - **Planner:** Sol
 - **Approval source:** owner, 2026-12-13: approved this contract with its three selection choices (the 0.10-point per-season limit on all three targets; pooled weeks ≤ 4 non-regression on all three targets; margin MAE as the first tie-break, accepting that it can pick a worse team-score point estimate) and the placebo pause. Scope: implementation, preflight and one registered exploratory look once the checks pass. Any selected challenger stays provisional, and Increment 6 stays blocked until eligible earlier-fold forecasts exist and the finalists are frozen.
@@ -198,4 +198,72 @@ Then `make check`, `git diff --check` and `uv run mkdocs build --strict`. A dete
 
 ## Results
 
-Pending.
+**Outcome: paused for diagnosis. V5 is retained.** The winner rule chose the P3-margin/R1-total composite, and it did not beat its own placebo. The look did not establish an incremental benefit from success-rate information. Exploratory; nothing is adopted, served or published.
+
+### Run identity
+
+| Item | Value |
+| --- | --- |
+| Preflight | stage `expected-score-selection-preflight-973f133f220f` (`3cfd1b99…`), identical on rerun |
+| Code and declaration commits | `973f133f`, `de412658` |
+| Run | `expected-score-selection-de4126589ae4`, ledger look 7 (the family's only look) |
+| Saved parent | `provisional_parent.parquet` (`129698f6…`): V5 means, `candidate_id = v5`, `outcome = paused_for_diagnosis`, 3,483 games |
+| Other outputs | `pairs.parquet` `4468a817…`, `provisional_parent.json` `48ad5b4b…`, `metrics.json` `f639759a…`, `scoring.json` `7b41472e…` |
+| Reproduction | `report` returned byte-identical output and registered no look |
+
+Preflight parity was exact (maximum difference 0.0) on all 3,483 keys: 2,998 FBS-vs-FBS and 485 FBS-vs-FCS. Composite identities held within 1.5e-14.
+
+### Candidates against V5 (2,998 FBS-vs-FBS games)
+
+MAE in points. Gain is V5 minus candidate, so positive favors the candidate.
+
+| Arm | Team-score MAE | Margin MAE | Total MAE | Team-score gain, block 95% | E1 | E2 | E3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `v5` | 9.586 | 13.345 | 13.490 | — | — | — | — |
+| `r1` | 9.401 | 13.294 | 12.927 | +0.185 (+0.042 to +0.316) | pass | **fail** | **fail** |
+| `blend_eq` | 9.339 | 13.066 | 13.022 | +0.247 (+0.174 to +0.317) | pass | pass | pass |
+| `p3_r1_composite` | 9.218 | 12.938 | 12.927 | +0.367 (+0.267 to +0.472) | pass | pass | pass |
+
+- `r1` failed E2 on 2025 margin (0.242 worse) and E3 on weeks ≤ 4 (margin 0.465 and team score 0.166 worse).
+- The composite led on team-score MAE and no other eligible candidate tied it, so the margin tie-break never applied.
+
+### Negative control
+
+| Placebo | Team-score gain vs V5, block 95% | Passes all V5 gates |
+| --- | --- | --- |
+| `control` | +0.125 (−0.005 to +0.243) | no |
+| `blend_control` | +0.215 (+0.144 to +0.277) | **yes** |
+| `p3_control_composite` (placebo winner) | +0.396 (+0.320 to +0.480) | **yes** |
+
+**Pause test:** composite against `p3_control_composite`, team-score gain −0.029 (block 95% −0.070 to +0.009; minimum detectable effect 0.057). The lower bound is not above zero, so the rule pauses. Amendment 16 also applies: two placebos cleared the V5 gates, so this look cannot support adoption. The contract had predicted that a composite win would probably pause.
+
+### Family tests (reported, not deciding)
+
+- **SPA:** consistent, lower and upper p-values all 0.0 (no bootstrap maximum reached the statistic, 7.13). It rejects the null that no candidate beats V5 on team score.
+- **MCS (α = 0.10):** only the composite is included. V5 (p = 0.000), `r1` and `blend_eq` (both p = 0.017) are eliminated.
+
+Neither test involves the placebos, so neither bears on the pause.
+
+### Other reported results
+
+| Slice (team-score MAE) | `v5` | `r0` | `r1` | `blend_eq` | composite |
+| --- | --- | --- | --- | --- | --- |
+| 2022 | 9.757 | 9.594 | 9.474 | 9.478 | 9.223 |
+| 2023 | 9.733 | 9.509 | 9.434 | 9.437 | 9.299 |
+| 2024 | 9.533 | 9.443 | 9.444 | 9.346 | 9.319 |
+| 2025 | 9.326 | 9.290 | 9.255 | 9.102 | 9.034 |
+| Weeks ≤ 4 (815 games) | 9.922 | 10.178 | 10.088 | 9.771 | 9.367 |
+| FBS-vs-FCS (485 games) | 10.219 | 9.422 | 9.364 | 9.431 | 9.316 |
+
+- Signed bias (home, away): V5 +1.49, +0.28; `r1` +0.53, −0.66; `blend_eq` +1.01, −0.19; composite −0.09, −0.04.
+- Against frozen P3 on margin: `r1` is worse (gain −0.356, block 95% −0.677 to −0.090); `blend_eq` is not resolved (−0.128, −0.337 to +0.051); the composite equals it by construction.
+- Negative team means, not clipped: composite 1 FBS-vs-FBS and 18 FBS-vs-FCS; its placebo 1 and 20; V5 3 FBS-vs-FCS.
+- Scoring printed NumPy floating-point warnings from the team-clustered standard error. An explicit-sum recomputation of the pause comparison's clustered standard error matched it (0.01768).
+
+### Increment 6 qualification
+
+The retained parent V5 is **eligible** on fold count (3, 4, 5 and 6 earlier seasons for 2022–2025). The paused composite is `blocked`, as is any arm containing R1 (no earlier folds for 2022). F5 still waits for the finalist freeze, and this pause does not freeze anything.
+
+### Next
+
+V5 stays in place until a dated owner decision on the pause. Diagnosis may use the saved outputs. No further look is authorized.
