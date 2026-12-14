@@ -1,10 +1,10 @@
 # V6 Increment 4: success rate on the scores-only ridge
 
-- **Status:** Approved
+- **Status:** In Progress
 - **Created:** 2026-12-13
 - **Planner:** Sol
 - **Approval source:** The owner approved this exact path on 2026-12-13, including δ = 0.05 team-score points. The approval covers the ridge experiment only. The owner accepts that the result will likely be labelled exploratory and that the one look may end inconclusive, and directed that the implementation session score in the same session if every preflight check passes. Record: `session_logs/2026-12-13/10-v6-ridge-approval.md`.
-- **Implementation log:** Pending. Planning: `session_logs/2026-12-13/09-v6-increment4-planning.md`.
+- **Implementation log:** `session_logs/2026-12-13/11-v6-success-rate-ridge.md`. Planning: `session_logs/2026-12-13/09-v6-increment4-planning.md`.
 - **Commit policy:** Separate planning commit. Terra commits code, receipts, a dated declaration and then Results on local `dev`.
 
 ## Goal and acceptance
