@@ -126,6 +126,14 @@ The protocol requires both. No code exists and `arch` is not installed.
 - Tests: reference values generated once from a pinned `arch` version (`uv run --with arch==<version>`) in the one-observation-per-block case, stored as fixtures with the generating script and matched within a stated Monte Carlo tolerance; plus hand-computed zero-variance and dominance cases.
 - These are reported. They do not change the winner rule.
 
+**Fixed at implementation, before the declaration:**
+
+- Reference values: `arch==8.0.0` (numpy 2.2.6), circular bootstrap with `block_size=1` (the iid bootstrap), 40,000 replicates, seed 20261213, SPA `studentize=True, nested=True`, MCS `method="max", size=0.10`, 120 observations from data seed 5. P-values match within 0.015 absolute, four Monte Carlo standard errors of the difference between two estimates at p = 0.5. Script and inputs: `tests/ratings_lab/fixtures/multiple_comparisons/`.
+- That `arch` version compares unstudentized gains in SPA, so the SPA reference cases have equal-variance arms. Studentization with unequal variances and unequal block sizes is checked by hand-computed tests.
+- SPA's consistent-recentering threshold √(2 log log n) takes n as the number of season/week blocks.
+- The sentence that a constant nonzero difference eliminates the worse arm is exact for a two-arm set. With more arms, Tmax tests each against the set average, so a very noisy third arm can keep a constantly worse arm in the set. The worse arm of such a pair is still never removed after the better one.
+- Prior-game bands assign a game the smaller of its two teams' `prior_games`, so these band results are not comparable row for row with Increment 4's team-row bands.
+
 ### Selection output and Increment 6 qualification
 
 The look saves an immutable `provisional_parent.parquet` (season, week, game_id, teams, population, H, A, margin, total) with the candidate id, formula, source SHA-256s, stage hash and control outcome.
