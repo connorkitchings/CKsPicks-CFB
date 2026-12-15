@@ -173,6 +173,7 @@ Preflight receipts recorded and identical on rerun; at most one registered look;
 ## Open decisions
 
 - **After the look.** Neither the pause nor the coverage stop occurred. What follows F3 (the F1 contract, then Phase C) needs its own owner approval.
+- **Owner disposition (accepted 2026-12-14).** F3-A advances as an exploratory research candidate; F3-B is inconclusive; F3-C is closed for this formulation; V5 remains operational; possession-first rating construction stays open; no further F3 look is authorized. The next session starts F1 planning.
 
 ## Results
 

@@ -7,7 +7,7 @@
 - **Plan Contract:** [`docs/plans/2026-12-14/f3-possession-team-score.md`](../../docs/plans/2026-12-14/f3-possession-team-score.md)
 - **Approval / Status:** Implemented.
 - **Blockers:** None.
-- **Next:** Owner decides whether to have the F1 rating-solver contract drafted.
+- **Next:** Plan the F1 rating-solver experiment (Phase B2).
 
 **tags:** ["v6", "f3", "implementation"]
 
@@ -15,6 +15,7 @@
 
 - Implementation started while the session was still in Plan Mode (the owner's approval reply rejected the exit request): contract commit `3817d7b8`, runner and tests commit `99dd7d63`, and two preflight runs written to local lab storage. The runner was written by the orchestrator because the delegated worker was blocked by Plan Mode. The owner was told, then retained the commits and preflight and approved completion.
 - Before the official preflight, the scoring path was crash-tested in memory with random noise in place of every measurement and scoring target (`actual`, V5, P3 margin, Increment 4 `r1`). It wrote no artifact and registered no look, and no correction was fit on real targets.
+- Owner accepted the disposition (2026-12-14): F3-A advances as an exploratory research candidate, F3-B is inconclusive, F3-C is closed for this formulation, V5 remains operational, possession-first construction stays open, and there is no further F3 look.
 
 ## Work Completed
 
@@ -41,5 +42,6 @@
 
 ## Handoff Notes
 
-- **Resume at:** nothing pending in this contract. No second look is permitted.
+- **Resume at:** F1 planning, emphasizing early-season performance, preseason priors, opponent adjustment and point-based team strength. Nothing is pending in the F3 contract; no second look is permitted.
+- **Still pending:** the 2026 holdout amendment (separate approval).
 - **Watch out for:** local `dev` commits are not pushed.
