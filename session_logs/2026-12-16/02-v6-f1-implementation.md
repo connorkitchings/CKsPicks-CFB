@@ -33,7 +33,8 @@
 
 - [x] `make test` (3,721 passed, 37 skipped), `uv run ruff check`, `uv run mkdocs build --strict`, `git diff --check` before the preflight.
 - [x] `preflight` run twice with byte-identical receipts.
-- [ ] `make check` on `dev` after the merge.
+- [x] `make check` on `dev` after the merge (3,739 passed, 19 skipped).
+- [x] `git diff --check`.
 
 ## Amendments and Blockers
 
@@ -42,5 +43,5 @@
 ## Handoff Notes
 
 - **Resume at:** owner review of the preflight.
-- **Watch out for:** `declare` needs a preflight stage from the current module hashes, so any code change means a new preflight. `score` registers look 9 and cannot be repeated.
+- **Watch out for:** later docs commits moved `HEAD`, so pass `declare --preflight-stage ratings-lab/v1/runs/f1-solver-preflight-1296008ac2bc/preflight.json`. A change to any pinned module needs a new preflight. `score` registers look 9 and cannot be repeated.
 - Lab commands need `CFB_LAB_LOCAL_ROOT=$HOME/cfb_ratings_lab_v6`.
