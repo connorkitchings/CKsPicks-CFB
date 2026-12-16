@@ -360,7 +360,7 @@ def build_inputs(
             certified, season, season_teams(games, season)
         )
         if added:
-            fallbacks[str(season)] = list(added)
+            fallbacks[str(season)] = [f"{team}:{role}" for team, role in added]
     return Inputs(
         games=games,
         frame=frame,

@@ -510,10 +510,24 @@ def test_with_neutral_fallbacks_adds_no_predecessor_prior_for_absent_team():
     priors = js.v5_priors(2022, [*TEAMS, "New"], result, _tiers())
 
     i = priors.teams.index("New")
-    assert added == ("New",)
+    assert added == (("New", "offense"), ("New", "defense"))
     assert (priors.z0_off[i], priors.v0_off[i]) == (0.0, 1.0)
     with pytest.raises(js.JointSolverError, match="no certified"):
         js.v5_priors(2022, [*TEAMS, "New"], certified, _tiers())
+
+
+def test_with_neutral_fallbacks_fills_only_the_missing_role():
+    certified = _certified(2022)
+    missing = certified.team.eq("F0") & certified.unit_role.eq("defense")
+
+    result, added = js.with_neutral_fallbacks(certified[~missing], 2022, TEAMS)
+    priors = js.v5_priors(2022, TEAMS, result, _tiers())
+
+    i = priors.teams.index("F0")
+    offense = certified.loc[certified.team.eq("F0") & ~missing, "prior_mean"]
+    assert added == (("F0", "defense"),)
+    assert (priors.z0_def[i], priors.v0_def[i]) == (0.0, 1.0)
+    assert priors.z0_off[i] == offense.item()
 
 
 def test_learn_tiers_recovers_bounded_carryover():

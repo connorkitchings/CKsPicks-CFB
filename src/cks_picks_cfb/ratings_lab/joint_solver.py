@@ -224,13 +224,20 @@ def _certified(priors: pd.DataFrame, season: int) -> dict[str, dict[str, tuple]]
 
 def with_neutral_fallbacks(
     priors: pd.DataFrame, season: int, teams: Iterable[str]
-) -> tuple[pd.DataFrame, tuple[str, ...]]:
-    """Add V5's no-predecessor prior (0, 1) for teams absent from the certified table.
+) -> tuple[pd.DataFrame, tuple[tuple[str, str], ...]]:
+    """Add V5's no-predecessor prior (0, 1) for team-units absent from the table.
 
-    The added team names are returned so the caller can record them.
+    The certified table can lack one role of a team as well as both. The added
+    ``(team, role)`` pairs are returned so the caller can record them.
     """
-    have = set(priors.loc[priors.season.eq(season), "team"])
-    added = tuple(sorted(set(teams) - have))
+    selected = priors[priors.season.eq(season)]
+    have = set(zip(selected.team, selected.unit_role))
+    added = tuple(
+        (team, role)
+        for team in sorted(set(teams))
+        for role in ROLES
+        if (team, role) not in have
+    )
     rows = pd.DataFrame(
         [
             {
@@ -240,8 +247,7 @@ def with_neutral_fallbacks(
                 "prior_mean": 0.0,
                 "prior_variance": 1.0,
             }
-            for team in added
-            for role in ROLES
+            for team, role in added
         ]
     )
     return (pd.concat([priors, rows], ignore_index=True) if added else priors), added
