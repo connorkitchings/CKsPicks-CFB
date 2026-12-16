@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import replace
 from itertools import permutations
 
@@ -10,6 +12,9 @@ import pandas as pd
 import pytest
 
 from cks_picks_cfb.ratings_lab import joint_solver as js
+from cks_picks_cfb.ratings_lab import ledger
+from cks_picks_cfb.ratings_lab.artifacts import canonical_json, sha256
+from scripts.research import f1_rating_solver as runner
 
 CONFIG = js.Config(16, 32, 0.95)
 SCALES = js.Scales(1.9, 0.6, 2.1, 0.7)
@@ -936,3 +941,537 @@ def test_eligible_arms_failed_cumulative_condition_excludes_b_and_c(bad):
     cumulative = {"A": GOOD, "B": bad, "C": GOOD}
 
     assert js.eligible_arms(outcomes, cumulative, 0.1) == ("A",)
+
+
+# ------------------------------------------------------------ runner fixtures
+LEAGUE_FBS = [f"T{i:02d}" for i in range(12)]
+LEAGUE_FCS = [f"S{i}" for i in range(4)]
+PAIR = (js.Config(8, 8, 1.0), js.Config(64, 64, 0.95))
+
+
+def _league(weeks=6, seed=11):
+    """A small league over every development season, with one postseason game."""
+    rng = np.random.default_rng(seed)
+    games, observations = [], []
+    for season in js.SEASONS:
+        start = pd.Timestamp(f"{season}-09-03 18:00", tz="UTC")
+        for week in range(1, weeks + 2):
+            post = week == weeks + 1
+            fbs = list(rng.permutation(LEAGUE_FBS))
+            pairs = [(fbs[i], team) for i, team in enumerate(LEAGUE_FCS)]
+            pairs += list(zip(fbs[4::2], fbs[5::2]))
+            for number, (home, away) in enumerate(pairs[-1:] if post else pairs):
+                game = season * 1000 + week * 20 + number
+                row = {
+                    "season": season,
+                    "week": 1 if post else week,
+                    "game_id": game,
+                    "kickoff_utc": start + pd.Timedelta(weeks=week - 1),
+                }
+                for team, opponent in ((home, away), (away, home)):
+                    n = float(rng.integers(9, 15))
+                    num = float(rng.poisson(2 * n))
+                    for unit, other, role in (
+                        (team, opponent, "offense"),
+                        (opponent, team, "defense"),
+                    ):
+                        observations.append(
+                            row
+                            | {
+                                "team": str(unit),
+                                "opponent": str(other),
+                                "unit_role": role,
+                                "measurement_id": "ppp",
+                                "coverage_status": "observed",
+                                "numerator": num,
+                                "denominator": n,
+                                "raw_value": num / n,
+                            }
+                        )
+                games.append(
+                    row
+                    | {
+                        "home_team": str(home),
+                        "away_team": str(away),
+                        "neutral": bool(rng.random() < 0.2),
+                        "population": "fbs_fcs" if away in LEAGUE_FCS else "fbs_fbs",
+                        "post": post,
+                    }
+                )
+    return pd.DataFrame(games), pd.DataFrame(observations)
+
+
+def _inputs(seed=11):
+    rng = np.random.default_rng(seed)
+    games, raw = _league(seed=seed)
+    postseason = list(zip(games.season[games.post], games.game_id[games.post]))
+    games = games.loc[~games.post].drop(columns="post")
+    teams = LEAGUE_FBS + LEAGUE_FCS
+    tiers = {
+        (s, t): "FCS/other" if t in LEAGUE_FCS else ("P4" if t < "T06" else "G5")
+        for s in js.SEASONS
+        for t in teams
+    }
+    priors = pd.concat(_certified(s, teams, seed=s) for s in js.SEASONS).assign(
+        candidate_id=runner.PRIOR_CANDIDATE
+    )
+    exposure = raw.groupby(["season", "team", "unit_role"]).denominator.sum()
+    terminal = exposure.rename("primary_exposure").reset_index()
+    terminal = terminal.assign(
+        measurement_id="ppp", adjusted_value=rng.normal(2.0, 0.4, len(terminal))
+    )
+    size = len(games)
+    frame = games[
+        ["season", "game_id", "kickoff_utc", "home_team", "away_team"]
+    ].assign(
+        completed_game_stage=games.week - 1,
+        home_host=1.0,
+        venue_unknown=1.0,
+        actual_margin=rng.normal(3, 14, size),
+        actual_total=rng.normal(52, 14, size),
+        offset_margin=rng.normal(0, 1, size),
+        offset_total=rng.normal(4, 1, size),
+        FCS=games.population.eq("fbs_fcs").astype(float),
+        **{column: rng.normal(size=size) for column in runner.STATE_COLUMNS},
+    )
+    saved = games[["season", "game_id"]].assign(
+        v5_margin=rng.normal(3, 8, size),
+        v5_total=rng.normal(52, 4, size),
+        ridge_home=rng.normal(28, 4, size),
+        ridge_away=rng.normal(24, 4, size),
+        p3=rng.normal(3, 8, size),
+    )
+    return runner.build_inputs(
+        games, frame, raw, priors, terminal, tiers, saved, postseason
+    )
+
+
+@pytest.fixture(scope="module")
+def league():
+    return _inputs()
+
+
+def test_look_on_fixture_inputs_runs_every_arm_end_to_end(league):
+    tables, summary = runner.look(league, PAIR)
+
+    evaluation = summary["evaluation"]
+    assert set(evaluation["outcomes"]) == set(js.STEPS)
+    assert set(evaluation["controls"]) == {"P-A", "P-B", "P-C"}
+    assert set(summary["selection"]) == {"a", "b", "p_a", "p_b"}
+    assert set(summary["selection"]["a"]) == {"2022", "2023", "2024", "2025"}
+    assert set(tables["games"].season) == set(runner.SCORED)
+    ratings = tables["ratings"]
+    assert set(ratings.team) == set(LEAGUE_FBS)
+    assert ratings.loc[ratings.season.gt(2015), "var_O"].gt(0).all()
+    canonical_json(summary)  # JSON-safe
+
+
+def test_arm_states_match_a_direct_uncached_solve_and_exclude_h(league):
+    priors = runner.arm_priors(league, "v5")
+    config = PAIR[1]
+
+    values = runner.arm_states(league, league.observations, priors, [config])
+
+    for season, data, systems, _ in runner.season_passes(
+        league, league.observations, priors, [(config.k_off, config.k_def)]
+    ):
+        row = np.flatnonzero(league.frame.season.to_numpy() == season)[-1]
+        game = league.frame.iloc[row]
+        week = int(game.week)
+        mask = js.evidence_mask(
+            data, week=week, cutoff=game.kickoff_utc, game_id=int(game.game_id)
+        )
+        theta = js.solve(
+            data, mask, systems[config.k_off, config.k_def], config, week=week
+        )
+        states = js.rating_states(theta, priors[season], league.scales[season])
+        states = states.set_index("team")
+        expected = [
+            states.z_off[game.home_team],
+            states.z_def[game.home_team],
+            states.z_off[game.away_team],
+            states.z_def[game.away_team],
+        ]
+        assert values[row, 0] == pytest.approx(expected, abs=1e-12)
+
+
+def test_rs_predict_uses_only_earlier_seasons(league):
+    changed = league.frame.copy()
+    changed.loc[changed.season.ge(2023), "actual_margin"] += 100
+
+    before = runner.rs_predict(league.frame, [2023], targets=("margin",))
+    after = runner.rs_predict(changed, [2023], targets=("margin",))
+
+    pd.testing.assert_frame_equal(before, after)
+
+
+def test_input_receipts_pass_on_fixture_inputs(league):
+    structure = runner.structure_receipt(league)
+    identities = runner.identity_receipt(league)
+    signs = runner.sign_checks(league)
+
+    assert structure["controls"]["P-C"]["total"] == len(league.frame)
+    assert structure["venue_features"]["home_host"] == [1.0]
+    assert max(identities["A"].values()) <= 1e-12
+    assert signs["offense_z_gain"] > 0 and signs["venue_h"] > 0
+
+
+def test_synthetic_receipts_never_see_real_outcomes(league):
+    other = replace(
+        league,
+        frame=league.frame.assign(actual_margin=1.0, actual_total=2.0),
+    )
+
+    first, timing = runner.synthetic_run(league, PAIR)
+
+    assert canonical_json(first) == canonical_json(runner.synthetic_run(other, PAIR)[0])
+    assert timing["full_look_seconds"] > 0
+    assert canonical_json(runner.warmup_receipt(league, PAIR)) == canonical_json(
+        runner.warmup_receipt(other, PAIR)
+    )
+
+
+def test_synthetic_run_over_budget_stops(league, monkeypatch):
+    monkeypatch.setattr(runner, "BUDGET_SECONDS", 0)
+
+    with pytest.raises(ValueError, match="budget"):
+        runner.synthetic_run(league, PAIR)
+
+
+def _audit_inputs(league):
+    keys = set(league.postseason)
+    frame = league.raw_observations.drop_duplicates(["season", "game_id"])
+    kickoffs = frame[["season", "game_id", "kickoff_utc"]]
+    states = league.frame[["season", "game_id"]].assign(evidence_game_ids="[]")
+    return keys, states, kickoffs
+
+
+def test_postseason_audit_passes_and_counts_previous_season_exposure(league):
+    _, states, kickoffs = _audit_inputs(league)
+
+    result = runner.postseason_audit(league, states, kickoffs)
+
+    played = result["terminal_team_units_with_postseason_games"]
+    assert played == result["terminal_exposure_equals_all_games"] > 0
+    assert result["terminal_exposure_equals_regular_only"] == 0
+
+
+def test_postseason_audit_same_season_leak_stops(league):
+    keys, states, kickoffs = _audit_inputs(league)
+    season, game = sorted(keys)[0]
+    leaked = states.copy()
+    leaked.loc[leaked.season.eq(season), "evidence_game_ids"] = json.dumps([int(game)])
+
+    with pytest.raises(ValueError, match="same-season postseason"):
+        runner.postseason_audit(league, leaked, kickoffs)
+
+    early = kickoffs.copy()
+    early.loc[early.game_id.eq(game), "kickoff_utc"] = early.kickoff_utc.min()
+    with pytest.raises(ValueError, match="precedes"):
+        runner.postseason_audit(league, states, early)
+
+
+def test_power_receipt_reports_joint_probability_per_step():
+    rng = np.random.default_rng(3)
+    games = _scored_games({}).assign(population="fbs_fbs")
+    size = len(games)
+    games = games.assign(
+        home_points=games.actual_home,
+        away_points=games.actual_away,
+        ridge_home=games.actual_home + rng.normal(0, 3, size),
+        ridge_away=games.actual_away + rng.normal(0, 3, size),
+        p3_margin=games.actual_home - games.actual_away + rng.normal(0, 14, size),
+    )
+
+    result = runner.power_receipt(games)
+
+    for step in js.STEPS:
+        cell = result["steps"][step]["at_true_gain"]
+        low, high = (cell[k]["team_gain_half"] for k in ("1.0x", "2.0x"))
+        assert low["joint_pass_unadjusted"] <= high["joint_pass_unadjusted"]
+        assert cell["1.0x"]["true_gain"] == js.DELTA[step]
+    assert canonical_json(result) == canonical_json(runner.power_receipt(games))
+
+
+# ------------------------------------------------------------ decisions end to end
+MODELS = ("v5", "v5_rs", "a", "b", "c", "p_a", "p_b", "p_c")
+
+
+def _scored_games(factors, *, weeks=14, per_week=5, seed=5):
+    """Margin error = one shared draw times a per-model factor; totals are exact."""
+    rng = np.random.default_rng(seed)
+    rows = [
+        {"season": s, "week": w, "game_id": s * 1000 + w * 20 + g}
+        for s in runner.SCORED
+        for w in range(1, weeks + 1)
+        for g in range(per_week)
+    ]
+    games = pd.DataFrame(rows)
+    size = len(games)
+    games = games.assign(
+        home_team=[f"H{i % 9}" for i in range(size)],
+        away_team=[f"A{i % 7}" for i in range(size)],
+        population="fbs_fbs",
+        actual_home=rng.normal(28, 8, size),
+        actual_away=rng.normal(24, 8, size),
+    )
+    margin = games.actual_home - games.actual_away
+    total = games.actual_home + games.actual_away
+    error = rng.normal(0, 14, size)
+    for model in MODELS:
+        factor = factors.get(model, 1.0)
+        factor = factor(games) if callable(factor) else factor
+        predicted = margin + error * factor
+        games[f"{model}_home"] = (total + predicted) / 2
+        games[f"{model}_away"] = (total - predicted) / 2
+    return games
+
+
+RETAIN_A_B = {"a": 0.95, "b": 0.90, "p_b": 0.95, "c": 0.90, "p_c": 0.90}
+
+
+def test_evaluate_retains_a_and_b_closes_c_and_b_survives():
+    result = runner.evaluate(_scored_games(RETAIN_A_B))
+
+    assert result["outcomes"] == {"A": "retain", "B": "retain", "C": "close"}
+    assert result["eligible"] == ["A", "B"] and result["survivor"] == "B"
+    assert not result["family_paused"]
+    assert result["controls_clearing_v5_gates"] == ["p_b", "p_c"]
+    assert result["amendment_16_blocks_adoption"]
+
+
+def test_evaluate_control_beating_its_comparator_pauses_every_arm():
+    result = runner.evaluate(_scored_games(RETAIN_A_B | {"p_a": 0.90}))
+
+    assert result["paused_controls"] == ["P-A"]
+    assert set(result["outcomes"].values()) == {"paused"}
+    assert result["eligible"] == [] and result["survivor"] is None
+
+
+def test_evaluate_a_closes_and_b_still_qualifies():
+    factors = {"b": 0.90, "c": 0.90, "p_c": 0.90}
+
+    result = runner.evaluate(_scored_games(factors))
+
+    assert result["outcomes"]["A"] == "close"
+    assert result["eligible"] == ["B"] and result["survivor"] == "B"
+
+
+def test_evaluate_c_needs_an_eligible_b():
+    factors = RETAIN_A_B | {"c": 0.85}
+    assert runner.evaluate(_scored_games(factors))["survivor"] == "C"
+
+    # Operational V5 is better than every arm: steps Retain, nothing is eligible.
+    result = runner.evaluate(_scored_games(factors | {"v5": 0.80}))
+
+    assert result["outcomes"] == {"A": "retain", "B": "retain", "C": "retain"}
+    assert result["eligible"] == [] and result["survivor"] is None
+
+
+def test_evaluate_early_only_gain_is_a_specialist_never_a_survivor():
+    factors = {"a": lambda g: np.where(g.week <= 4, 0.96, 1.0)}
+
+    result = runner.evaluate(_scored_games(factors))
+
+    assert result["outcomes"]["A"] == "early_specialist"
+    assert "A" not in result["eligible"]
+
+
+def test_evaluate_noisy_null_arm_is_inconclusive():
+    def noisy(games):
+        rng = np.random.default_rng(17)
+        _, block = np.unique(
+            games.season.astype(str) + "-" + games.week.astype(str),
+            return_inverse=True,
+        )
+        draw = rng.normal(0, 0.1, block.max() + 1)
+        return 1 + (draw - draw.mean())[block]
+
+    result = runner.evaluate(_scored_games({"a": noisy, "p_a": noisy}))
+
+    overall = result["steps"]["A"]["overall"]
+    assert overall["lower"] < 0 < js.DELTA["A"] < overall["upper"]
+    assert result["outcomes"]["A"] == "inconclusive"
+
+
+@pytest.mark.parametrize("season", [2020, 2026, 2021])
+def test_evaluate_refuses_unscored_seasons(season):
+    games = _scored_games({})
+    games.loc[0, "season"] = season
+
+    with pytest.raises(js.JointSolverError):
+        runner.evaluate(games)
+
+
+def test_evaluate_refuses_postseason_games():
+    games = _scored_games({})
+
+    with pytest.raises(js.JointSolverError, match="postseason"):
+        runner.evaluate(games, [(2022, int(games.game_id.iloc[0]))])
+
+
+# ------------------------------------------------------------ mirror and one look
+def test_mirror_fetches_missing_lineage_objects_once(tmp_path, monkeypatch):
+    for name in list(os.environ):
+        if name.startswith("CFB_R2_LAB_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("CFB_LAB_LOCAL_ROOT", str(tmp_path))
+    table = pd.DataFrame({"season": [2015, 2025]}).to_parquet()
+    summary = json.dumps(
+        {"rows": {"observations": 2, "priors": 2, "terminal": 2}}
+    ).encode()
+    prefix = "rebuild/6a/run-1"
+    lake = {
+        f"{prefix}/ratings/{name}": table
+        for name in ("observations.parquet", "priors.parquet", "terminal.parquet")
+    } | {f"{prefix}/ratings/summary.json": summary}
+    root_manifest = canonical_json(
+        {"run_id": "run-1", "objects": {k: sha256(v) for k, v in lake.items()}}
+    )
+    bridge = canonical_json(
+        {
+            "parents": {
+                "corrected_rebuild": {
+                    "uri": f"{prefix}/root-manifest.json",
+                    "raw_sha256": sha256(root_manifest),
+                }
+            }
+        }
+    )
+    for path, data in (
+        ("bridge.json", bridge),
+        (f"source/{prefix}/root-manifest.json", root_manifest),
+        (f"source/{prefix}/ratings/summary.json", summary),
+    ):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_bytes(data)
+    monkeypatch.setattr(
+        runner, "BRIDGE_MANIFEST", {"path": "bridge.json", "sha256": sha256(bridge)}
+    )
+    monkeypatch.setattr(
+        runner.signals,
+        "ROOT_MANIFEST",
+        {
+            "path": f"source/{prefix}/root-manifest.json",
+            "sha256": sha256(root_manifest),
+        },
+    )
+    monkeypatch.setattr(
+        runner, "MIRROR_ROWS", {"observations": 2, "priors": 2, "terminal": 2}
+    )
+    reads = []
+
+    class Source:
+        def read_bytes(self, key):
+            reads.append(key)
+            return lake[key]
+
+    first = runner.mirror(tmp_path, Source())
+    second = runner.mirror(tmp_path, Source())
+
+    assert len(reads) == 3 and second["fetched"] == []
+    assert (first["key"], first["sha256"]) == (second["key"], second["sha256"])
+
+
+def test_missing_lab_root_fails_loudly(monkeypatch):
+    monkeypatch.delenv("CFB_LAB_LOCAL_ROOT", raising=False)
+
+    with pytest.raises(RuntimeError, match="CFB_LAB_LOCAL_ROOT"):
+        runner._root()
+
+
+@pytest.fixture
+def lab(monkeypatch, tmp_path):
+    """Preflight, declaration and the real ledger over a temporary lab."""
+    for name in list(os.environ):
+        if name.startswith("CFB_R2_LAB_"):
+            monkeypatch.delenv(name)
+    commit = runner.benchmarks._git("rev-parse", "HEAD").decode().strip()
+    real_git = runner.benchmarks._git
+    read_protocol = ledger.git_protocol_reader
+
+    def git(*args):
+        if args[0] == "show":  # the runner under test may be uncommitted
+            return (ledger.REPO_ROOT / args[1].split(":", 1)[1]).read_bytes()
+        return real_git(*args)
+
+    monkeypatch.setattr(runner.benchmarks, "_git", git)
+    monkeypatch.setattr(ledger, "git_protocol_reader", lambda _: read_protocol(commit))
+    monkeypatch.setattr(runner.benchmarks, "_require_clean", lambda: commit)
+    monkeypatch.setenv("CFB_LAB_LOCAL_ROOT", str(tmp_path))
+    (tmp_path / "input.bin").write_bytes(b"pinned")
+    receipts = {"input_hashes.json": {"inputs": {"input.bin": sha256(b"pinned")}}}
+    result = {
+        "evaluation": {
+            "family_paused": False,
+            "outcomes": {"A": "close"},
+            "survivor": None,
+            "amendment_16_blocks_adoption": False,
+        }
+    }
+    for name, value in {
+        "CONFIG": tmp_path / "config.json",
+        "EXPECTED_LOOK": 1,
+        "preflight_receipts": lambda root, storage: (receipts, {"seconds": 1.0}),
+        "assemble": lambda root, storage: None,
+        "look": lambda data: ({"games": pd.DataFrame({"a": [1]})}, result),
+    }.items():
+        monkeypatch.setattr(runner, name, value)
+    storage = runner.benchmarks._local_storage()
+    return type(
+        "Lab", (), {"root": tmp_path, "storage": storage, "receipts": receipts}
+    )()
+
+
+def _looks(lab):
+    return ledger.read_all(lab.storage, "offseason_2027_v1")
+
+
+def test_preflight_rerun_must_reproduce_the_receipts(lab):
+    first = runner.preflight(lab.root)
+    assert runner.preflight(lab.root)["stage_sha256"] == first["stage_sha256"]
+
+    lab.receipts["input_hashes.json"]["inputs"]["input.bin"] = "changed"
+    with pytest.raises(ValueError, match="differs on rerun"):
+        runner.preflight(lab.root)
+
+
+def test_declare_score_and_report_register_one_look(lab):
+    runner.declare(runner.preflight(lab.root)["stage_key"])
+    with pytest.raises(ValueError, match="no registered look"):
+        runner.run(lab.root, report=True)
+    assert _looks(lab) == []
+
+    first = runner.run(lab.root, report=False)
+    with pytest.raises(ValueError, match="second scoring look is refused"):
+        runner.run(lab.root, report=False)
+
+    assert runner.run(lab.root, report=True) == first
+    assert [(e["family"], e["look_count"]) for e in _looks(lab)] == [(runner.FAMILY, 1)]
+
+
+def test_interrupted_run_resumes_the_registered_look(lab, monkeypatch):
+    runner.declare(runner.preflight(lab.root)["stage_key"])
+    working = runner.look
+
+    def interrupted(data):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runner, "look", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        runner.run(lab.root, report=False)
+    monkeypatch.setattr(runner, "look", working)
+
+    assert runner.run(lab.root, report=False)["look_count"] == 1
+    assert len(_looks(lab)) == 1
+
+
+def test_wrong_ledger_position_or_changed_input_registers_nothing(lab, monkeypatch):
+    runner.declare(runner.preflight(lab.root)["stage_key"])
+    monkeypatch.setattr(runner, "EXPECTED_LOOK", 9)
+    with pytest.raises(ValueError, match="Expected ledger look 9"):
+        runner.run(lab.root, report=False)
+    (lab.root / "input.bin").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        runner.run(lab.root, report=False)
+    assert _looks(lab) == []
