@@ -1,10 +1,11 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** Draft. Direction, architecture and the five owner decisions (§15) are approved. Persisting this Draft is approved. **Not approved:** implementation, the preflight, candidate scoring, declaration or look 9.
+- **Status:** Approved (2026-12-16) for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
   - Owner, 2026-12-15, second review: approved persisting the revised Draft subject to corrections A–G, and recorded decisions 1–5.
+  - Owner, 2026-12-16: approved implementation and the non-scoring preflight, subject to three technical clarifications ([Amendment 1](#amendment-1-2026-12-16-implementation-clarifications)), and authorized the read-only mirror described there.
   - The authorizations still to come are listed in §14.
 - **Parents:** [research completion program](../2026-12-14/v6-research-completion.md) Phase B2; [V6 specification](../../planning/v6-model-specification.md); [Track 1 design](../../research/v6-alternative-tracks-2026-11.md#track-1-unified-prior-anchored-rating-solver-spread); [research protocol](../2026-11-12/02-offseason-research-protocol.md) (`conf/research/offseason_2027/protocol.yaml`); [F3 contract](../2026-12-14/f3-possession-team-score.md) (decision template).
 - **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation in a later session.
@@ -107,14 +108,14 @@ y_g = μ_s + o_i − d_j + h_s · v_g + ε_g,      Var(ε_g) = σ²_s / n_g
 
 Tests:
 
-- synthetic equal-strength teams with a pure home effect recover `h` and give equal `o` and `d`;
+- a balanced synthetic schedule with a pure home effect matches the analytical penalized solution (Amendment 1, item 3);
 - a state frame with `h_s` added is rejected by an explicit check: states must equal the venue-free transform of `θ`.
 
 ### 3.5 Evidence cutoffs (game-specific)
 
 For a target game at kickoff `t`, the evidence set is every regular-season observation with `source_week < target_week`, `kickoff + 6h ≤ t`, and `game_id ≠ target`, which is V5's intended-update rule.
 
-- Games are grouped by an identical evidence set (by its hash), with one solve per distinct set. This is exact, so no weekly equivalence proof is needed.
+- Solves are reused only between games with the same solve key (Amendment 1, item 2). An identical evidence set alone is not enough.
 - Recency age `a_g = target_week − source_week`, in weeks, counted within the season only.
 - **Weight:** `W_g = n_g · γ^(a_g) · w_fcs`, with `w_fcs = 1` fixed.
 
@@ -153,6 +154,8 @@ Every parameter has a finite prior, so `A = XᵀWX + Λ` is symmetric positive d
 - `κ_μ = 0`: μ is identified through the priors on o and d;
 - `m_h = 0`;
 - o and d prior means of `s · z0` around μ.
+
+At a 2015 cutoff with no evidence, the prior-only initialization of Amendment 1, item 1 applies.
 
 2015 is warm-up only: it supplies bridge-training rows and is never scored or tuned on.
 
@@ -421,8 +424,47 @@ Then this contract's Results, the roadmap, the exposure table and the plan index
 4. Venue stays in the solver. Ratings are venue-neutral, and double adjustment is explicitly prevented (§3.4).
 5. Keep the six-hypothesis Holm family.
 
-**Open for the approval review:** if any Operational V5 lineage input (raw PPP observations, priors or terminal values) is not mirrored locally, may the preflight make a one-time **read-only** mirror from Preview R2? This is the same lineage, not a new source, and the Track 1 design anticipated it.
+**Decided 2026-12-16:** the one-time read-only mirror of missing Operational V5 lineage inputs from Preview R2 is authorized, on the terms in Amendment 1, item 4.
+
+## Amendment 1 (2026-12-16): implementation clarifications
+
+Recorded before any code, on the owner's approval. Arms, controls, thresholds, grid, population, statistical rules and survivor requirements are unchanged.
+
+### 1. 2015 initialization (§3.6)
+
+With `κ_μ = 0` and no observations, `μ_2015` is unidentified and the normal matrix is singular.
+
+- **When:** a 2015 cutoff whose evidence set is empty. No solve is run.
+- **Intercept fallback:** `μ_2015 = c_off,2015 = 0`, the centre of the `standardization` no-predecessor fallback (c, s) = (0, 1).
+- **Other parameters:** prior means, which with that intercept are `o_i = z0_i,off`, `d_j = z0_j,def` and `h = 0`. The §3.8 transform then returns each prior z exactly.
+- **Working covariance:** undefined and recorded as null at this cutoff. 2015 covariances already enter no diagnostic.
+- **With evidence:** the normal solver is used from the first observation; the priors on o, d and h then identify μ.
+- **Tests:** first-cutoff states equal the prior z within 1e-12; adding or changing any observation not yet available at that cutoff leaves them byte-identical.
+
+### 2. Solve reuse (§3.5)
+
+Identical evidence sets give different weighted systems when target weeks differ and γ < 1. The solve or cache key is (target season, target week, configuration, prior identity, control identity, evidence identity).
+
+- **Test:** consecutive target weeks with identical evidence are solved separately, and each matches a direct uncached solve. With γ < 1 their weighted systems differ.
+
+### 3. Venue recovery (§3.4)
+
+The penalties shrink `h`, `o` and `d`, so exact recovery of a synthetic `h` is not required.
+
+- **Recovery test:** on a balanced synthetic schedule of equal-strength teams with a pure home effect, the solver matches the analytical penalized solution, computed independently in the test.
+- **Exclusion test:** rating states are built without `h` and equal the venue-free transform of θ.
+- **No double application:** venue reaches a forecast only through the bridge's own intercept and `home_host`/`venue_unknown` features; `ĥ` is never a bridge input.
+
+### 4. Lineage mirror (§3.1, §10)
+
+A one-time **read-only** mirror from Preview R2 is authorized for Operational V5 lineage inputs that are missing locally.
+
+- Check local availability first and retrieve only what is missing, from the existing pinned lineage.
+- Verify parent manifests and SHA-256 hashes, preserve existing artifacts and write only to the configured local research lab.
+- Record the retrieval in the preflight receipts.
+- No Production access, remote writes, new datasets or 2026 research inputs.
+- If lineage or integrity cannot be established, stop.
 
 ## Results
 
-None. Draft.
+None. Not yet implemented.
