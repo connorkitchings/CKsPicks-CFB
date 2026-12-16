@@ -1,6 +1,6 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** In Progress (2026-12-16). Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
+- **Status:** In Progress (2026-12-16): implemented and preflighted, awaiting owner review of the [preflight](#preflight-results-2026-12-16-non-scoring). Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
@@ -467,4 +467,107 @@ A one-time **read-only** mirror from Preview R2 is authorized for Operational V5
 
 ## Results
 
-None. Not yet implemented.
+No scoring look. No candidate was fitted to a real outcome, and no candidate metric exists. The ledger still ends at look 8, and `conf/research/offseason_2027/f1_rating_solver.json` does not exist (`declare` writes it).
+
+### Preflight results (2026-12-16, non-scoring)
+
+**Status: all §12 stop gates passed. Awaiting owner review (§14, approval 2).** Two findings below need an owner decision before any declaration: joint power and the 2015 scale.
+
+#### Identity
+
+| Item | Value |
+|---|---|
+| Commit | `1296008ac2bc` |
+| Preflight stage | `ratings-lab/v1/runs/f1-solver-preflight-1296008ac2bc/preflight.json` |
+| Stage SHA-256 | `d9f4bb8ec56d8908b54aedc4f142a6e9b7e3b65dda36842e039ca18a8a383d54` |
+| Rerun | All 10 deterministic receipts byte-identical |
+| Mirror stage | `ratings-lab/v1/runs/f1-solver-mirror-e75498442bd163ba/mirror.json`, SHA-256 `86bca1aeb4715aefa579cc00851650e4d1d0bf65e96ea9dd1ff09880591b10d3` |
+
+The one-time read-only Preview R2 mirror (Amendment 1, item 4) fetched `ratings/observations.parquet` (285,952 rows), `priors.parquet` (4,537) and `terminal.parquet` (8,694) through the bridge manifest and the rebuild root manifest. Hashes and row counts matched, and every row is a development season.
+
+#### Gates
+
+| Check | Result |
+|---|---|
+| Frozen V5 against the full-population common bridge | Maximum difference 0.0 (7,318 rows) |
+| V5-RS against Operational V5, margin and total | 0.0 (6,025 games) |
+| Composed regular-season bridge against `replay_frozen_p3` baseline | 0.0 (7,691 games) |
+| Priors-only limit and z ↔ PPP round trip, A and B/C | 0.0 |
+| Synthetic sign checks | Passed; venue loads on `h` only |
+| Defense-row mirror check | Passed; 16,374 usable regular-season possession sets |
+| Unpermuted control observations (limit 5%) | P-A 31 of 16,374 (0.19%); P-B 0 of 1,310; P-C 9 of 8,520 (0.11%) |
+| Full 75-configuration look on synthetic targets | 32 s (budget 2 h) |
+
+The synthetic look ends with all three steps `paused`, because P-A beats V5-RS. Synthetic outcomes are unrelated to the real games behind the V5-RS states, so this exercises the pause path and says nothing about the real controls.
+
+**Postseason audit (§2.4): passed.** None of 34,080 regular-season V5 states used same-season postseason evidence, and every postseason kickoff follows that season's last regular game. All 1,547 team-units with postseason games have terminal values that include them. That is previous-season information, which §2.4 permits. All 3,910 priors with a previous terminal value equal its carryover.
+
+#### Joint power (§7.5): near zero
+
+Joint Retain pass probability at the strict first Holm step (p < 0.05/6):
+
+| Step (δ) | True gain δ | 1.5δ | 2δ |
+|---|---|---|---|
+| A (0.15) | 0.6% / 1.9% | 2.0% / 6.2% | 3.7% / 11.5% |
+| B (0.10) | 0.1% / 0.4% | 0.6% / 1.9% | 1.4% / 4.3% |
+| C (0.05) | 0.0% / 0.0% | 0.1% / 0.1% | 0.1% / 0.4% |
+
+Each cell is (team-score true gain 0) / (team-score true gain half the margin gain); total true gain is 0.
+
+- The margin MDE is 0.23 overall and 0.53 early, so every step is exploratory.
+- The non-inferiority bounds drive the result. Pooled team score (> −0.05) has a proxy standard error of 0.063 and passes 12% of the time at zero team gain. Pooled total (> −0.10, standard error 0.087) passes 20% of the time.
+- The proxies (V5 against P3 and R0, all already examined) compare very different models. An F1 arm and its comparator are likely more correlated, so these figures are probably pessimistic. The preflight cannot measure how much.
+- Thresholds change only by a dated amendment made before the declaration.
+
+#### 2015 warm-up investigation
+
+2015 standardizes with (c, s) = (0, 1), so its terminal "z" is raw points per possession. Targets here are synthetic; V5-RS features are the real benchmark states.
+
+**Initialization and transition.** First-cutoff 2015 states equal the prior z (all 0). From the next week, with evidence, mean offense and defense z move to about +2.0 and −2.0, the raw-PPP level.
+
+**Scale.** V5-RS mean offense/defense z is about 1.62/−1.42 in 2015, 0.74/−0.01 in 2016 and 0.4/0.5 from 2017, so V5 itself carries the artifact. 2016 priors inherit it (mean FBS prior z +1.26/−1.21).
+
+**F1-B tier learning** (input-only). This channel was not anticipated in the design. Learned values for 2022, with 2015 → without 2015:
+
+| Unit and tier | Carryover ρ | Prior variance v0 |
+|---|---|---|
+| Offense P4 | 0.22 → 0.62 | 0.47 → 0.33 |
+| Offense G5 | 0.23 → 0.49 | 0.45 → 0.33 |
+| Defense P4 | 0.06 → 0.61 | 0.42 → 0.18 |
+| Defense G5 | 0.01 → 0.57 | 0.42 → 0.20 |
+
+For 2025, ρ is still 0.08–0.30 with 2015 against 0.43–0.55 without. Tier means and the FCS composite variance are shifted the same way. As written, step B would mostly test priors with very little carryover, for a reason unrelated to football.
+
+**Bridge.** Keeping 2015 raises the pooled feature SD from about 0.4–0.6 to about 0.8–0.9. Mean absolute change in 2022–2025 forecasts when rows are dropped from training, on synthetic outcomes (points; a forecast change, not an MAE change):
+
+| States | Margin, without 2015 | Total, without 2015 | Margin, without 2015–2016 |
+|---|---|---|---|
+| V5-RS | 0.44 | 0.39 | 0.55 |
+| F1-A, across probe configurations | 0.10–0.38 | 0.31–1.56 | 0.29–0.57 |
+| F1-B, across probe configurations | 0.21–0.38 | 0.15–1.14 | 0.37–0.64 |
+
+The shift differs by configuration, so tuning could partly respond to the artifact.
+
+**Recommendation (nothing changed).**
+
+1. Before declaration, consider a dated amendment that excludes 2015 from F1-B tier learning. Consequence: 2018 would then have one season pair and fall back to V5 priors, which changes §3.7's "2015–2017" fallback to 2015–2018. The remaining 2016→2017 pair still carries part of the inflation through 2016.
+2. Leave 2015 in bridge training for every arm and disclose the sensitivity. Dropping it would also have to apply to V5-RS, which would end its parity with Operational V5 and change the step A comparator.
+
+#### Other findings to disclose
+
+- **The bridge has no venue signal.** `home_host` is 1 and `venue_unknown` is true for every game in the pinned frame, so both are dropped. Neutral-site games get the same intercept as home games. This is true of V5 too.
+- **V5 neutral priors by team-unit.** 11 team-units have no certified prior row and use V5's (0, 1), which is what V5's own states used: Incarnate Word offense and Southern Utah defense (2015); North Dakota both and The Citadel defense (2021); Lamar defense and Tarleton State both (2022); Bryant and McNeese defense (2023); South Dakota State defense (2024).
+- **FBS cold starts:** Coastal Carolina and UAB (2017), James Madison (2022), Delaware (2025).
+
+#### Implementation readings for owner review
+
+These are literal or mechanical readings. None changes an arm, threshold, grid or population.
+
+- **P-B** shuffles the P4/G5 labels, then deals each real tier's priors among the teams now carrying that label. This keeps each tier's set of priors exactly, as §6's "stays the same" column requires. Shuffling `z_term` within each permuted tier, read literally, would not.
+- **Control seed** `step` is the decision step (P-A 1, P-B 2, P-C 3); P-B uses week 0. Only P-A redraws.
+- **ρ and v0** are fitted per tier and unit. B1 and B2 keep V5 priors for FCS teams.
+- **Frozen V5 parity** uses the persisted certified V5 corpus `fb0baf90841f51d42958665c`, pinned in the runner.
+- **Reported ratings** for seasons before 2022 use the configuration selected for 2022.
+- **Protocol adoption flag** on controls reuses the F3 runner's V5 gates, so that module is in the pinned hash list.
+- **Power simulation** takes each step's control head-to-head to pass when the overall test does.
+- **Declaration config** is written by `declare`, as in F3, so it is not in the repository yet.
