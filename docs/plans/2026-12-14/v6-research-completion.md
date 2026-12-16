@@ -98,6 +98,8 @@ If coverage prevents a defensible possession experiment, record F3 as coverage-l
 
 Prepare a separate contract that isolates changes to rating estimation from changes to football measurements.
 
+Draft contract (2026-12-15, awaiting owner review): [F1 prior-anchored joint rating solver](../2026-12-15/f1-rating-solver.md).
+
 | Arm | Change |
 |---|---|
 | F1-A | Joint prior-anchored ridge using V5 possession observations and existing priors |

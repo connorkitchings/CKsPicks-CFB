@@ -1,0 +1,428 @@
+# V6 F1: a prior-anchored joint rating solver
+
+- **Status:** Draft. Direction, architecture and the five owner decisions (§15) are approved. Persisting this Draft is approved. **Not approved:** implementation, the preflight, candidate scoring, declaration or look 9.
+- **Created:** 2026-12-15 · **Planner:** Sol
+- **Approval record:**
+  - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
+  - Owner, 2026-12-15, second review: approved persisting the revised Draft subject to corrections A–G, and recorded decisions 1–5.
+  - The authorizations still to come are listed in §14.
+- **Parents:** [research completion program](../2026-12-14/v6-research-completion.md) Phase B2; [V6 specification](../../planning/v6-model-specification.md); [Track 1 design](../../research/v6-alternative-tracks-2026-11.md#track-1-unified-prior-anchored-rating-solver-spread); [research protocol](../2026-11-12/02-offseason-research-protocol.md) (`conf/research/offseason_2027/protocol.yaml`); [F3 contract](../2026-12-14/f3-possession-team-score.md) (decision template).
+- **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation in a later session.
+- **Commit policy:** separate planning commit. Each later stage commits on local `dev` under its own approval.
+
+## 1. Question and scope
+
+Hold V5's raw points-per-possession (PPP) measurement fixed. Then ask two questions:
+
+1. Does replacing V5's estimator improve pregame FBS-vs-FBS margins, especially early in the season? V5's estimator is an unanchored four-pass opponent adjustment followed by an exposure update per team-unit, with `EXPOSURE_K = 8`.
+2. Do the tiered priors (F1-B) and a population-aware bridge (F1-C) add to that?
+
+The bounds:
+
+- Only inputs from the Operational V5 lineage and from pins of earlier contracts are used.
+- No new candidate families, Bayesian state-space models, recruiting, returning-production or coaching inputs, and no further scoring looks.
+- 2020, postseason games and 2026 are refused.
+
+F1 owns strength estimation. F3 owns the translation into points, so F1 ratings stay in PPP and Phase C converts them. A negative result closes only this formulation.
+
+## 2. Populations, comparators and the bridge (correction A)
+
+### 2.1 Population
+
+The research population is regular-season games only (protocol: `postseason: excluded` from training, calibration and scoring).
+
+- Postseason keys come from the pinned `output/operational-v5-historical-2026-11-14/postseason_game_ids.json`, the `postseason` pin in `conf/research/offseason_2027/p3_reference.json`.
+- Headline population: 2022–2025 FBS-vs-FBS, 2,998 games. FBS-vs-FCS is reported separately.
+
+### 2.2 Comparators and their roles
+
+| Model | Definition | Role |
+|---|---|---|
+| **Frozen V5** (historical reproduction) | Certified V5 states through `evaluation.common_bridge_predictions` on the full 8,935-game population, which includes postseason | **Reproducibility receipt only.** It must equal `frozen_v5_predictions` within 1e-9. It governs no decision |
+| **Operational V5** | The pinned regular-season benchmark `output/regular-season-benchmark-2026-11-15/predictions_operational_v5.parquet` | The protocol comparator. It governs **cumulative eligibility** (§8) and the protocol adoption rules |
+| **V5-RS** (regular-season refitted V5 control) | Operational V5 states (`v5-intended-update-corrected-w5-r1/historical-states.parquet`, candidate `v5_game_adjusted_at_cutoff_v1`) through the F1 regular-season bridge (§2.3) | Clean **estimator attribution**: it governs **step A**. Gate: margin and total parity with Operational V5 within 1e-9 (`replay_frozen_p3`'s "baseline" arm covers margin) |
+| **Frozen P3** | `replay_frozen_p3.replay` | Reported head to head. Governs nothing |
+
+### 2.3 Regular-season bridge
+
+`common_bridge_predictions` requires the full population, and earlier runners pin its module hash, so it is **not** edited and **not** used for candidates. The F1 bridge reuses the recipe already proven by `replay_frozen_p3`:
+
+- **Frame:** the rebuild feature frame `source/rebuild/6a/6a-rebuild-w5-20261007-r2/forecast/feature_frame.parquet` (pinned in `p3_reference.json`), with postseason keys removed and the four rating columns swapped for the arm's states.
+- **Fit:** `heads._fit_one` with α = 10 and floor = 1e-6, per target (margin and total), on seasons before the validation season.
+- **Calibration variance:** `evaluation._calibration_variance` on the same regular-season frame.
+- **F1-C** adds P3's `FCS` indicator (either side FCS/other) to the six features. Nothing else changes.
+
+### 2.4 Postseason dependency audit (non-scoring)
+
+Record whether postseason possessions contribute to the inherited inputs:
+
+1. V5 terminal adjusted values;
+2. the previous-season standardization (`possession_ratings.standardization`);
+3. V5 carryover priors;
+4. the non-offense offsets.
+
+**Rule declared now:**
+
+- *Previous-season* postseason information is available before the season's first cutoff and is shared identically by V5-RS and every F1 arm. It is permitted and disclosed.
+- Any *same-season* postseason contribution to an input used before that season's postseason stops the run.
+- F1's own observations and `σ̂²` fits use regular-season games only.
+
+## 3. Mathematical specification
+
+### 3.1 Inputs
+
+F1 uses the Operational V5 lineage inputs of `v5-intended-update-corrected-w5-r1`: raw PPP observations (`numerator`, `denominator`, `coverage_status`), certified priors (`prior_mean`, `prior_variance` in z units) and the terminal table. These are the corrected rebuild `6a-rebuild-w5-20261007-r2` parents.
+
+- The preflight pins them.
+- If any one is not available from already-pinned local sources, stop and return to the owner (§15, open decision).
+
+### 3.2 Observations: each possession set counted once
+
+Observations are the rows that pass `usable_ppp_mask`. For each game g and offense team i facing defense j there is exactly one observation: `y_g = numerator / denominator` (points per usable possession) with `n_g = denominator`.
+
+The matching defense row for j is a **mirror check only**: same game, same possessions, equal numerator and denominator. Any mismatch fails the preflight.
+
+### 3.3 Observation equation
+
+```text
+y_g = μ_s + o_i − d_j + h_s · v_g + ε_g,      Var(ε_g) = σ²_s / n_g
+```
+
+| Symbol | Meaning and sign | Units |
+|---|---|---|
+| `μ_s` | Baseline scoring environment: an average offense against an average defense at a neutral site | points/possession |
+| `o_i` | Offensive strength; higher is better | points/possession |
+| `d_j` | Defensive strength as points **prevented**; higher is better; enters with a minus sign | points/possession |
+| `h_s` | Venue effect per possession for the hosting offense | points/possession |
+| `v_g` | +1 when i hosts, −1 when j hosts, 0 at a neutral site | — |
+| `σ²_s` | Variance of a single possession's outcome (§4) | (pts/poss)² · possession |
+
+`v_g` comes from the pinned neutral-site stage (`success_rate_ridge.load_neutral`). The hosting team comes from the frame.
+
+### 3.4 Venue neutrality and no double adjustment (decision 4)
+
+- `o` and `d` are **venue-neutral**: `h_s` is estimated separately, and the rating states passed to the bridge exclude it (§3.8).
+- The forecast's venue effect comes **only** from the bridge: its intercept and its `home_host`/`venue_unknown` features, used exactly as the pinned frame provides them. The preflight records whether those features vary.
+- `h_s` is never added to bridge inputs or to reported ratings.
+
+Tests:
+
+- synthetic equal-strength teams with a pure home effect recover `h` and give equal `o` and `d`;
+- a state frame with `h_s` added is rejected by an explicit check: states must equal the venue-free transform of `θ`.
+
+### 3.5 Evidence cutoffs (game-specific)
+
+For a target game at kickoff `t`, the evidence set is every regular-season observation with `source_week < target_week`, `kickoff + 6h ≤ t`, and `game_id ≠ target`, which is V5's intended-update rule.
+
+- Games are grouped by an identical evidence set (by its hash), with one solve per distinct set. This is exact, so no weekly equivalence proof is needed.
+- Recency age `a_g = target_week − source_week`, in weeks, counted within the season only.
+- **Weight:** `W_g = n_g · γ^(a_g) · w_fcs`, with `w_fcs = 1` fixed.
+
+### 3.6 Priors and regularization (correction B)
+
+Minimize:
+
+```text
+Σ_g W_g (y_g − x_gᵀθ)²
+  + Σ_t,r (k_r / v0_t,r)(θ_t,r − m_t,r)²
+  + κ_μ (μ_s − m_μ)²
+  + κ_h (h_s − m_h)²
+```
+
+**Interpretation of `k_r / v0`.** This is the **effective prior exposure**, in possessions: the prior counts as `k_r / v0` possessions of evidence, about `k_r / (11.5 · v0)` games. `k_r` is a **tunable generalization of V5's prior strength**. In V5 each possession adds `1/8` to the z precision, which corresponds to `k = 8`.
+
+**Implied working prior variance.** In a Gaussian reading, the penalty corresponds to a prior variance of `τ²_t,r = σ²_s · v0_t,r / k_r`, in PPP². V5's own z-model implies `s_r² · v0` with per-possession noise of `8 s_r²`. The two coincide only when `σ²_s / k_r = s_r²`, i.e. when `k_r = σ²_s / s_r²`.
+
+So F1 keeps V5's **prior means** and **relative** prior precisions (through `v0`). It does **not** claim to preserve V5's priors probabilistically once `k` is tuned independently. `τ / (s · √v0)` is reported by season and unit as a diagnostic.
+
+**Prior means in PPP**, from z, using the previous season's point-in-time centre `c` and scale `s`:
+
+```text
+m_o,i = c_off,s + s_off,s · z0_i,off − m_μ
+m_d,j = m_μ − c_def,s + s_def,s · z0_j,def
+m_μ   = c_off,s
+m_h   = previous season's regular-season end-of-season ĥ
+κ_μ   = 2,000 possessions (fixed)
+κ_h   = 1,000 possessions (fixed)
+```
+
+Every parameter has a finite prior, so `A = XᵀWX + Λ` is symmetric positive definite and `θ̂ = A⁻¹(XᵀWy + Λm)`. It is solved by Cholesky, with a dense `lstsq` reference in tests. **Point estimates do not depend on `σ²`.**
+
+**2015 initialization.** No earlier development season exists. `standardization` falls back to (c, s) = (0, 1), and V5's 2015 priors are its no-predecessor fallbacks. F1 therefore sets, for 2015 only:
+
+- `κ_μ = 0`: μ is identified through the priors on o and d;
+- `m_h = 0`;
+- o and d prior means of `s · z0` around μ.
+
+2015 is warm-up only: it supplies bridge-training rows and is never scored or tuned on.
+
+### 3.7 Arms, priors and cold starts
+
+| Arm | Prior `(z0, v0)` and FCS treatment | Bridge |
+|---|---|---|
+| **F1-A** | Operational V5 certified priors for every team-unit, including V5's own fallbacks for teams without a predecessor and for FCS teams. No other cold-start rule is needed | RS (§2.3) |
+| **F1-B** | Tiered prior (below). All FCS/other teams in a season share one parameter per unit, `FCS_COMPOSITE` | RS |
+| **F1-C** | F1-B's states, **frozen bit for bit** at F1-B's selected hyperparameters per season | RS + `FCS` |
+
+**Tiered prior (F1-B), in z units:**
+
+```text
+z0 = μ_tier(s),r + ρ_r^gap · (z_term,s−gap − μ_tier(s−gap),r)
+```
+
+- Tiers are P4, G5 and FCS/other, from `replay_frozen_p3._tier` and its pinned CFBD team files. The 2019→2021 gap is 2.
+- **Learning:** least squares on season pairs ending before s, separately by unit.
+  - Bounds: `ρ_r` is clipped to [0, 1]; `v0` is the residual variance per tier and unit, clipped to [0.05, 2.0].
+  - A tier with fewer than 10 team pairs uses `ρ` and `v0` pooled across FBS tiers.
+  - Fewer than two season pairs (seasons 2015–2017): F1-B uses F1-A's priors for individual teams.
+- **FCS_COMPOSITE:**
+  - prior mean `μ_FCS,r`, the learned tier mean (in 2015–2017, the mean of that season's V5 FCS priors);
+  - prior variance = the across-season variance of FCS mean terminal z, from at least 3 earlier seasons; otherwise 0.25; clipped to [0.05, 2.0];
+  - no carryover predecessor.
+- **Membership transitions:** a team carries its deviation from its **previous** tier mean onto its **current** tier mean. A team leaving FCS/other uses its own terminal z if V5 has one. Otherwise it is a cold start.
+- **Cold starts:** an FBS team with no predecessor gets `(μ_tier, v0_tier)`. The FCS composite is never a cold start.
+
+### 3.8 Centering and transformation to bridge inputs
+
+**Reported point-scale components**, centred on the contemporaneous FBS teams. Forecasts are unaffected.
+
+```text
+O_i = o_i − mean_FBS(o)
+D_j = d_j − mean_FBS(d)
+μ'  = μ_s + mean_FBS(o) − mean_FBS(d)
+R   = O + D
+```
+
+**Bridge inputs**, in V5's quality-signed z semantics (uncentred, against an average opponent, venue-free):
+
+```text
+z_off,i = (μ_s + o_i − c_off,s) / s_off,s
+z_def,j = −((μ_s − d_j) − c_def,s) / s_def,s
+```
+
+## 4. Uncertainty (correction C)
+
+**Assumptions:**
+
+- independent possessions;
+- `Var(ε_g) = σ²_s / n_g`;
+- a Gaussian working prior with variance `τ²` (§3.6);
+- fixed hyperparameters;
+- a correct linear model.
+
+Decay weights (γ < 1) break the likelihood reading. Everything below is therefore a **working covariance**, not an exact posterior.
+
+**Residual variance.** Fit at γ = 1 to the previous season's regular-season end-of-season solve. Write the augmented system with rows `√n_g x_g` and prior pseudo-rows. Let `H` be the hat matrix of the data rows within the augmented fit, and `N` the number of data rows. Then:
+
+```text
+σ̂²_s = Σ_g n_g r_g² / (N − tr(2H − HHᵀ))
+```
+
+- The denominator is the standard residual degrees of freedom for a linear smoother.
+- Floor: 1.0 (pts/poss)²·possession. Hitting the floor is recorded.
+- 2015 uses its own end-of-season fit, flagged as **not point-in-time and warm-up only**. 2015 working covariances enter no diagnostic.
+
+**Working covariance and propagation:**
+
+- `Σ_θ = σ̂²_s · A⁻¹ (XᵀW D⁻¹ W X + Λ) A⁻¹`, with `D = diag(n_g)`. The `Λ` term carries the working prior's uncertainty. At γ = 1, `W = D` and this reduces to `σ̂²_s A⁻¹`.
+- The end-of-season solve behind `σ̂²_s` and `m_h` uses the same `(k_off, k_def)` as the configuration it serves.
+- All derived quantities are linear in `θ`, so with `L` the matching linear map, `Cov = L Σ_θ Lᵀ`. This includes μ's covariance with o and d:
+  - centred `O`, `D` and `R`;
+  - `z_off` and `z_def`;
+  - the rating difference of a game.
+
+**Two kinds of uncertainty:**
+
+- *Latent rating uncertainty* is the diagonal of those covariances, reported in PPP and z.
+- *Game prediction uncertainty* stays the bridge's earlier-only calibration variance, unchanged. F5 owns predictive distributions.
+
+**Convergence diagnostic.** Comparing a cutoff's ±1.645 working SD with the season-end estimate is labelled a **convergence diagnostic**. Formal uncertainty validation is deferred to Phase C.
+
+## 5. Hyperparameters (decision 3)
+
+| Item | Value |
+|---|---|
+| Grid | `k_off`, `k_def` ∈ {8, 16, 32, 64, 128}; `γ` ∈ {1.00, 0.98, 0.95} per week. **75 configurations** per independently tuned arm (A, B, P-A, P-B). Effective prior exposure at v0 = 1 is about 0.7 to 11 games |
+| Fixed | `κ_μ = 2,000` (0 in 2015), `κ_h = 1,000`, `w_fcs = 1`, bridge α = 10 |
+| Folds for scored season S | V ∈ {2018, 2019, 2021} ∪ {2022 … S−1}. For each configuration: states for every season ≤ V; RS bridge fit on seasons < V; score V |
+| Objective | FBS-vs-FBS regular-season margin MAE, pooled over all fold games, each game weighted equally |
+| Tie-break | Configurations within 0.5% of the best (V5's `select_inner_alpha` tolerance); then the largest γ, the largest `k_def`, the largest `k_off`; then lexicographic order of the configuration ID |
+| Bridge-training states | Scored season S uses its selected configuration for every season ≤ S |
+| Not tuned | F1-C and P-C reuse B's selections. Diagnostics (§9) reuse A's or B's selections |
+| Compute budget | 2 h wall time for the full look on the local machine. The preflight times it on synthetic targets (§10). Exceeding it means no declaration; return to the owner |
+
+## 6. Negative controls (correction D, decision 1)
+
+Every control uses the seed `default_rng([20261215, season, week, step])` and one realization. A and B controls re-tune over the identical grid.
+
+| Control | What is permuted | What stays the same | What changes | Null hypothesis |
+|---|---|---|---|---|
+| **P-A** | Opponent labels, among observations of the same (season, evidence week, opponent stratum FBS or FCS/other), with no self-pairing | Each offense's `y`, `n`, week, venue sign and prior. Each defense's number of appearances per week and stratum. Each defense's prior | Each defense's history of faced `y` values, and the schedule graph that links teams | Real opponent identities add nothing to the joint estimator |
+| **P-B** | P4/G5 labels among FBS teams within each season (counts kept), then carryover `z_term` among teams within each permuted tier | The prior's distribution by tier; FCS_COMPOSITE | The team-to-prior link | Team-specific tier membership and carryover add nothing beyond the prior's distribution |
+| **P-C** | The `FCS` indicator, across games within each (season, week) | The count of FCS games per week | Which games carry it | The bridge gains from extra capacity, not from population information |
+
+**Infeasible permutations.** Redraw up to 1,000 times on the same RNG stream. If a stratum still cannot be permuted (size below 2, or no derangement possible), leave it unpermuted and record its count. If more than 5% of a control's observations stay unpermuted, stop before declaration.
+
+**Two distinct control outcomes:**
+
+1. **Control beats its comparator → integrity pause.** The control's gain over the preceding comparator (V5-RS for P-A, A for P-B, B for P-C) is ≥ δ, with Holm p < 0.05 among the three controls and block 95% lower bound > 0. The **whole family pauses**: no F1 arm survives on this look, step results are recorded, and only a dated owner decision can follow. A pause from P-A means the design could not separate joint opponent adjustment from other sources of gain. **No gain is automatically attributed to prior anchoring.**
+2. **Control matches the real arm.** The real arm fails to beat its own control head to head (block 95% lower bound ≤ 0). That arm cannot be Retained, because its mechanism is not demonstrated. This is not a pause.
+
+**Protocol restrictions kept.** Each control is also run through the protocol's V5 adoption rule. A control that clears it puts a flag on the family, and the family then supports no adoption claim (protocol Amendment 16). All other existing protocol adoption restrictions apply unchanged.
+
+**Diagnostic-only decompositions** (same look; outside Holm, eligibility and selection; no selection route):
+
+- **Independent shrinkage estimator (ISE).** Each team-unit is estimated separately against an average opponent, with no opponent adjustment: `o_i = (k_off/v0 · m_o,i + Σ W_g (y_g − m_μ − m_h v_g)) / (k_off/v0 + Σ W_g)`, and the mirror for `d`. It uses A's priors, exposure, decay and selected configuration. Report ISE − V5-RS (shrinkage) and A − ISE (the increment from joint opponent adjustment), with paired intervals.
+- **F1-B pieces.** B1 = A + learned `ρ`; B2 = B1 + tier means; B = B2 + FCS_COMPOSITE. Each uses B's selected configuration and is reported on FBS-vs-FBS and FBS-vs-FCS.
+
+## 7. Decisions (decisions 2 and 5)
+
+### 7.1 Primary metric
+
+FBS-vs-FBS regular-season margin MAE gain, 2022–2025, using a paired season/week block bootstrap: B = 2,000, seed `20260928`, one index matrix shared by every comparison. One-sided `p = (1 + #{g* ≤ 0}) / (B + 1)`.
+
+### 7.2 Step comparisons and thresholds
+
+Practical thresholds are independent of the MDE. The MDE only labels detectability and exploratory status.
+
+| Step | Comparator | Overall δ | Early δ_E |
+|---|---|---|---|
+| A | V5-RS | 0.15 | 0.30 |
+| B | A | 0.10 | 0.15 |
+| C | B | 0.05 | 0.10 |
+
+**Holm families:**
+
+- the six hypotheses {overall, early} × {A, B, C};
+- separately, the three controls.
+
+### 7.3 Early-season rule
+
+The early window is calendar Weeks 0–4, FBS-vs-FBS.
+
+- **Early non-inferiority:** early block 95% lower bound > −0.20.
+- **Meaningful early improvement:** early gain ≥ δ_E, with early Holm p < 0.05 and lower bound > 0.
+- **Early-season specialist:** the overall step is not Retain, but the arm shows meaningful early improvement, overall lower bound > −0.05 and team-score lower bound > −0.05. A specialist is never a survivor. It may be used later only for early weeks, under its own declaration.
+
+Reporting bands:
+
+- calendar weeks 0–1, 2, 3, 4, 5–8, 9+
+- prior FBS games, `min(home, away)`: 0, 1, 2–3, 4–5, 6–7, 8+
+
+### 7.4 Step outcomes (applied in order)
+
+| Outcome | Rule |
+|---|---|
+| Paused (family) | §6 outcome 1 |
+| Close | Overall upper bound < δ, and not an early specialist |
+| Retain | Gain ≥ δ; Holm p < 0.05; lower bound > 0; beats its control head to head; early non-inferiority; pooled team-score lower bound > −0.05; pooled total lower bound > −0.10; no season's margin gain below −0.20 (point estimate) |
+| Early specialist | §7.3 |
+| Inconclusive | Everything else |
+
+### 7.5 Joint power
+
+The twelve season-by-metric checks were replaced by four per-season margin protections plus pooled non-inferiority for team score and total. A rough check showed that the twelve checks would reject a genuinely good arm about 45% of the time.
+
+The preflight simulates the joint Retain pass probability at a true gain of δ, using proxy paired differences: V5 against P3 for margin, and V5 against R0 for team score and total. The owner reviews it before any declaration. Thresholds change only by a dated amendment made before the declaration.
+
+## 8. Survivor rule (correction F)
+
+- **Integrity pause:** any §6 outcome 1 stops **all** arms.
+- **Eligibility of B:** B is eligible when (1) step B is Retain, (2) its cumulative margin gain over **Operational V5** is ≥ 0.15 with lower bound > 0, and (3) its cumulative early lower bound over Operational V5 is > −0.20. This holds **even if step A is Close or Inconclusive**. A Close for A closes only A's standalone formulation.
+- **Eligibility of A:** step A is Retain, plus the same cumulative conditions (2) and (3).
+- **Eligibility of C:** **B is eligible**, step C is Retain, the cumulative conditions hold, and C beats B (lower bound > 0).
+- **Survivor:** the largest eligible arm. If none is eligible, there is no survivor.
+- **No implied credit:** no predictive value is attributed to a component whose own step was not Retained.
+- **Attribution, reported separately:**
+  - estimator: A − V5-RS and B − A, same RS bridge;
+  - bridge: C − B, same states;
+  - descriptive cross-check: V5-RS states with the C bridge, against V5-RS.
+- **Status:** all of this is exploratory and outside Holm.
+- **Output:** the survivor's estimator becomes a Phase C input: `O`, `D`, `μ'`, `ĥ` and the working covariance per FBS team at each cutoff.
+
+## 9. Diagnostics (same look, outside selection)
+
+- **Frozen priors-only arms:** V5 priors and F1-B tiered priors (states equal the prior, with no evidence), through the RS bridge.
+- **Incremental value of updates:** each arm against its own priors-only arm, by prior-games band.
+- **Decompositions:** ISE and B1/B2 (§6).
+- **Comparators:** P3 head to head; Operational V5 and R0 for team score and total.
+- **Stability:** week-to-week change in `R` and rank churn. **Prior-weight proxy** `(k/v0) / (k/v0 + Σ W)` by cutoff, labelled a **diagnostic proxy**, since the joint solve couples parameters.
+- **Fit quality:** the selected configuration and fold-MAE surface per scored season; `σ̂²`; `τ / (s√v0)`; the convergence diagnostic (§4).
+- **Other:** FBS-vs-FCS slice; signed bias by home and away; per-season tables; SPA (V5-RS benchmark) and MCS over V5-RS, A, B and C.
+
+## 10. Preflight: non-scoring boundary (correction E)
+
+The preflight runs only after it is approved (§14). It fits **no** candidate on evaluation-season outcomes. It produces **no** candidate tuning, selected configuration, evaluation forecast or candidate metric; those belong to the declared look.
+
+**Permitted:**
+
+- **Pins:** every input hash, including the Operational V5 lineage, neutral-site stage, CFBD team files, postseason list and rebuild feature frame.
+- **Benchmark reproduction:** frozen V5 against the full-population common bridge (1e-9); V5-RS against Operational V5 (1e-9); the composed RS bridge against `replay_frozen_p3` "baseline" (1e-12).
+- **Postseason audit** (§2.4).
+- **Input structure:** the mirror check; coverage of tiers, FCS/other and cold starts; evidence-set grouping counts; the unpermuted-stratum counts the controls would produce. These counts use only schedule and membership.
+- **Identities on priors only:** with `k → ∞` and no evidence, states reproduce each arm's prior z within 1e-12; the z ↔ PPP round trip is the identity.
+- **Synthetic-target runs:** the full grid, controls and bridge are executed on **synthetic `y` and synthetic outcomes** with the real schedule and exposure structure. They give timing against the 2 h budget and an end-to-end execution-path test.
+- **Deterministic synthetic sign checks** replace any correlation with V5: a better synthetic offense or defense must have larger quality-signed z, and venue must load on `h` only.
+- **Proxy power and joint pass probability** (§7.5), from already-examined saved forecasts.
+- **Rerun:** a second run gives byte-identical receipts.
+
+**Receipts and telemetry are kept separate:**
+
+- *Deterministic receipts* (hashed; byte-identical on rerun): pins, parity, audit, structure, identities, synthetic-run outputs, power.
+- *Runtime telemetry* (`telemetry.json`, never hashed or compared): wall times, host, library versions, timestamps.
+
+## 11. Implementation scope (later, after approval)
+
+**Write set (new files only):**
+
+- `src/cks_picks_cfb/ratings_lab/joint_solver.py`: solver, evidence grouping, tiered prior, z/PPP maps, working covariance, ISE
+- `scripts/research/f1_rating_solver.py`: `preflight → declare → score → report`
+- `conf/research/offseason_2027/f1_rating_solver.json`
+- `tests/ratings_lab/test_f1_rating_solver.py`
+
+Then this contract's Results, the roadmap, the exposure table and the plan index.
+
+**No edits** to existing modules, including `evaluation.py`, `heads.py`, `priors.py`, `v5_control.py`, `replay_frozen_p3.py` and earlier runners, nor to `src/cks_picks_cfb/season/`, Neon or `web/`.
+
+**Reuse:** `heads._fit_one`; `evaluation._calibration_variance` and `common_bridge_predictions` (frozen-V5 receipt only); `replay_frozen_p3` (`_tier`, frame recipe, `replay`); `possession_ratings.standardization`; `possession_intended_update.usable_ppp_mask`; `success_rate_ridge.load_neutral`; `ratings_lab` (`ledger`, `multiple_comparisons`, `stages`, `scoring`); `repeatable_signals.holm`.
+
+**Tests:** every §10 check; evidence-set grouping; age weighting; the tier fallbacks and bounds; membership transitions; FCS composite; 2015 initialization; the residual-variance denominator against a brute-force smoother; covariance propagation against Monte Carlo; control invariants and infeasible fallbacks; every outcome, specialist and survivor branch, including the integrity pause and "A closes, B qualifies"; 2020, postseason and 2026 refused; a second look refused.
+
+## 12. Validation and stop gates
+
+- Focused tests, `make check`, `git diff --check`, `uv run mkdocs build --strict`.
+- Any of the following means no declaration; report to the owner:
+  - a parity, hash, audit, mirror or identity failure;
+  - more than 5% of a control left unpermuted;
+  - exceeding the budget;
+  - an unavailable lineage input.
+- Changes to arms, grid, thresholds, population or controls return to planning.
+
+## 13. Definition of done (for the eventual look)
+
+- Receipts are identical on rerun.
+- One registered look: family `v6_f1_solver`, expected ledger look 9. Looks 1–8 are untouched.
+- Every step and control has an outcome.
+- A survivor or no-survivor is recorded, with estimator and bridge attribution.
+- Results, roadmap, exposure table and plan index are updated.
+- No change to Production, Neon, V5 bundles or public predictions.
+
+## 14. Approvals still required (in order)
+
+1. This contract → **Approved**, which authorizes implementation and the non-scoring preflight only.
+2. Owner review of the preflight, including joint power (§7.5). Any threshold change is made by dated amendment.
+3. Declaration and scoring of look 9.
+
+## 15. Owner decisions recorded (2026-12-15)
+
+1. Keep the integrity pause for passing controls. P-A is interpreted as in §6. There is no automatic attribution to prior anchoring.
+2. Accept δ and δ_E, pooled non-inferiority and the per-season margin protections. Practical significance is independent of the MDE. Joint power is reviewed before scoring.
+3. The grid is `k` ∈ {8, 16, 32, 64, 128} × three γ values, giving 75 configurations within the compute budget.
+4. Venue stays in the solver. Ratings are venue-neutral, and double adjustment is explicitly prevented (§3.4).
+5. Keep the six-hypothesis Holm family.
+
+**Open for the approval review:** if any Operational V5 lineage input (raw PPP observations, priors or terminal values) is not mirrored locally, may the preflight make a one-time **read-only** mirror from Preview R2? This is the same lineage, not a new source, and the Track 1 design anticipated it.
+
+## Results
+
+None. Draft.
