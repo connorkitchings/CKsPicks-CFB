@@ -1,11 +1,12 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** In Progress (2026-12-16): implemented and preflighted, awaiting owner review of the [preflight](#preflight-results-2026-12-16-non-scoring). Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
+- **Status:** In Progress (2026-12-16): implemented and preflighted. The owner has reviewed the [preflight](#preflight-results-2026-12-16-non-scoring) and accepted the implementation as the research baseline; [Amendment 2](#amendment-2-draft-2015-tier-learning-correction-and-secondary-protections) is drafted and awaits approval. Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
   - Owner, 2026-12-15, second review: approved persisting the revised Draft subject to corrections A–G, and recorded decisions 1–5.
   - Owner, 2026-12-16: approved implementation and the non-scoring preflight, subject to three technical clarifications ([Amendment 1](#amendment-1-2026-12-16-implementation-clarifications)), and authorized the read-only mirror described there.
+  - Owner, 2026-12-16, preflight review: accepted the implementation (preflight stage `f1-solver-preflight-1296008ac2bc`) as the current research baseline, ratified the P-B reading and approved the direction of the 2015 tier-learning correction. [Amendment 2](#amendment-2-draft-2015-tier-learning-correction-and-secondary-protections) is a Draft awaiting approval. Look 9 stays undeclared and unscored.
   - The authorizations still to come are listed in §14.
 - **Parents:** [research completion program](../2026-12-14/v6-research-completion.md) Phase B2; [V6 specification](../../planning/v6-model-specification.md); [Track 1 design](../../research/v6-alternative-tracks-2026-11.md#track-1-unified-prior-anchored-rating-solver-spread); [research protocol](../2026-11-12/02-offseason-research-protocol.md) (`conf/research/offseason_2027/protocol.yaml`); [F3 contract](../2026-12-14/f3-possession-team-score.md) (decision template).
 - **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation and preflight in `session_logs/2026-12-16/02-v6-f1-implementation.md`.
@@ -464,6 +465,52 @@ A one-time **read-only** mirror from Preview R2 is authorized for Operational V5
 - Record the retrieval in the preflight receipts.
 - No Production access, remote writes, new datasets or 2026 research inputs.
 - If lineage or integrity cannot be established, stop.
+
+## Amendment 2 (Draft): 2015 tier-learning correction and secondary protections
+
+**Status: Draft, awaiting owner approval.** Nothing here is in force except the P-B reading (item 2), which the owner has ratified. No code has changed for this amendment. It changes no candidate definition and no retention rule; item 3 puts a choice to the owner.
+
+### 1. 2015 tier-learning correction (direction approved)
+
+2015 standardizes with (c, s) = (0, 1), so its terminal "z" is raw points per possession ([2015 warm-up investigation](#2015-warm-up-investigation)).
+
+**Change:** 2015 terminal values are excluded from the tier means, the carryover ρ, the residual variance `v0` and the FCS composite variance, for F1-B, its decompositions B1 and B2, and the control P-B.
+
+**Unchanged:** the V5 reproduction, V5-RS, bridge training (2015 rows stay) and F1-A's priors.
+
+**Consequences:**
+
+- The first two usable season pairs end at 2018, so individual teams use V5 priors **through 2018**. §3.7's "seasons 2015–2017" becomes 2015–2018.
+- F1-A and F1-B therefore have identical individual FBS preseason priors through 2018. Their **estimated ratings can still differ before 2019**, because F1-B pools FCS opponents into `FCS_COMPOSITE` and the joint opponent graph propagates that difference.
+- The FCS composite variance is the 0.25 default through 2018.
+- The 2016–2018 FCS composite means still come from V5 priors, which inherit part of the 2015 scale. The correction does not remove that channel.
+
+### 2. P-B reading (ratified)
+
+Each tier's joint set of priors is preserved and the team-to-prior link is broken: the P4/G5 labels are shuffled, then each real tier's priors are dealt among the teams now carrying its label. In force now; the implementation already does this.
+
+### 3. Secondary protections (open: Policy A or Policy B)
+
+| | Policy A (current §7.4) | Policy B |
+|---|---|---|
+| Primary margin rules and controls | As §7.4 | Same |
+| Team-score gain | Block 95% lower bound > −0.05 | Point estimate ≥ −0.05 |
+| Total gain | Block 95% lower bound > −0.10 | Point estimate ≥ −0.10 |
+| Bounds | Reported and decisive | Still reported, not decisive |
+
+- Policy B would permit **exploratory advancement only**. It establishes no non-inferiority on team score or total and changes no production adoption rule.
+- The early-season specialist rule (§7.3) is left as it is, including its team-score bound.
+- **Undecided.** Policy A stays in force unless the owner adopts B.
+
+### 4. Control reporting
+
+Each control reports the number of units whose assignment actually changed beside the number eligible and unpermuted. The 5% stop keeps its current definition (§6).
+
+### 5. Limitations and process
+
+- **The bridge has no venue signal** (`home_host` is constant and `venue_unknown` is always true in the pinned frame). It is left unchanged here and carried to later V6 forecast work.
+- Unchanged: the margin thresholds δ and δ_E, the Holm families, the early-season rules, the per-season protections, the control requirements and cumulative eligibility.
+- An approved change to code or thresholds needs a fresh deterministic preflight and a new receipt set before any declaration.
 
 ## Results
 
