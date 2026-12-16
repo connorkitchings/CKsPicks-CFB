@@ -484,6 +484,7 @@ A one-time **read-only** mirror from Preview R2 is authorized for Operational V5
 - F1-A and F1-B therefore have identical individual FBS preseason priors through 2018. Their **estimated ratings can still differ before 2019**, because F1-B pools FCS opponents into `FCS_COMPOSITE` and the joint opponent graph propagates that difference.
 - The FCS composite variance is the 0.25 default through 2018.
 - The 2016–2018 FCS composite means still come from V5 priors, which inherit part of the 2015 scale. The correction does not remove that channel.
+- **From 2019 to 2025 the FCS composite variance sits at the 0.05 floor** for both units, against 0.33–1.71 with 2015 included ([evidence](#a-tier-sensitivity)). The composite prior becomes much tighter. This was found by the analysis below and was not anticipated when the direction was approved.
 
 ### 2. P-B reading (ratified)
 
@@ -511,6 +512,102 @@ Each control reports the number of units whose assignment actually changed besid
 - **The bridge has no venue signal** (`home_host` is constant and `venue_unknown` is always true in the pinned frame). It is left unchanged here and carried to later V6 forecast work.
 - Unchanged: the margin thresholds δ and δ_E, the Holm families, the early-season rules, the per-season protections, the control requirements and cumulative eligibility.
 - An approved change to code or thresholds needs a fresh deterministic preflight and a new receipt set before any declaration.
+
+### Evidence (non-scoring)
+
+| Item | Value |
+|---|---|
+| Script | `scripts/research/f1_amendment2_analysis.py`, commit `cf5f8f509401` |
+| Stage | `ratings-lab/v1/runs/f1-amendment2-analysis-cf5f8f509401/analysis.json` |
+| Stage SHA-256 | `d60d3a1f5c5691bee6b5aa3b2f4a9003a2c313aaaf3c5b89fcf884ff5cef5232` |
+| Rerun | Every deterministic receipt byte-identical |
+
+No candidate was fitted to a real outcome. The power analysis reuses saved V5, P3 and R0 forecasts that were already examined; the numerical check uses synthetic targets. The ledger still has 8 looks.
+
+#### A. Tier sensitivity
+
+Learned values for 2022: all seasons → without 2015 → without 2015 and 2016.
+
+| Unit and tier | Carryover ρ | Prior variance v0 | Tier mean |
+|---|---|---|---|
+| Offense P4 | 0.22 → 0.62 → 0.65 | 0.47 → 0.33 → 0.36 | 1.03 → 0.77 → 0.78 |
+| Offense G5 | 0.23 → 0.49 → 0.55 | 0.45 → 0.33 → 0.33 | 0.49 → 0.23 → 0.21 |
+| Defense P4 | 0.06 → 0.61 → 0.65 | 0.42 → 0.18 → 0.17 | 0.33 → 0.75 → 0.75 |
+| Defense G5 | 0.01 → 0.57 → 0.57 | 0.42 → 0.20 → 0.21 | −0.17 → 0.24 → 0.25 |
+
+| FCS composite, offense / defense | 2018 | 2019 | 2022 | 2025 |
+|---|---|---|---|---|
+| Variance, all seasons | 0.71 / 1.71 | 0.57 / 1.37 | 0.47 / 1.04 | 0.33 / 0.73 |
+| Variance, without 2015 | 0.25 / 0.25 | 0.05 / 0.05 | 0.05 / 0.05 | 0.05 / 0.05 |
+| Mean, all seasons | −0.15 / −1.62 | −0.27 / −1.45 | −0.48 / −1.21 | −0.56 / −1.08 |
+| Mean, without 2015 | −0.35 / −0.33 | −0.69 / −0.82 | −0.76 / −0.79 | −0.74 / −0.80 |
+
+Excluding 2016 as well changes later seasons little and extends the V5-prior fallback through 2019. The recommendation stays **exclude 2015 only**.
+
+#### B. Joint power, Policies A and B
+
+**Method.** Each simulated dataset resamples season-week blocks within season. Every model has a per-game margin, team-score and total loss, so comparisons over controls and over Operational V5 are consistent by construction. Each step and control adds the proxy differences with its own random block sign. The figures below come from the **exact decision-rule replay** (real block bootstrap, Holm, pause, step, eligibility and survivor functions; 2,000–4,000 datasets per cell) for all three steps improving together. The full grid uses a faster normal approximation and is in the stage receipts.
+
+Retain probability for A / B / C, in percent:
+
+| Proxy variability | True margin gain | Secondary effect per step | Policy A | Policy B |
+|---|---|---|---|---|
+| 100% | 1× δ | unchanged | 0.5 / 0.1 / 0.0 | 8.3 / 3.7 / 1.0 |
+| 100% | 2× δ | unchanged | 2.5 / 1.1 / 0.1 | 31.1 / 16.4 / 4.0 |
+| 100% | 2× δ | at the limits | 0.2 / 0.0 / 0.0 | 12.4 / 6.6 / 1.6 |
+| 100% | 2× δ | beyond (−0.10, −0.20) | 0.0 / 0.0 / 0.0 | 1.7 / 0.8 / 0.1 |
+| 50% | 1× δ | unchanged | 11.1 / 8.0 / 2.3 | 37.4 / 27.3 / 7.6 |
+| 50% | 2× δ | unchanged | 29.2 / 24.1 / 10.0 | 88.1 / 75.6 / 33.0 |
+
+- At 100% variability, 2× δ and unchanged secondaries, B minus A (paired, 95%) is +28.5 points for A [27.1, 29.9], +15.3 for B [14.2, 16.4] and +3.9 for C [3.3, 4.5].
+- In that cell, step A fails the Policy A team-score bound in 86% of datasets and the total bound in 77%. Under B these are 21% and 13%, and early non-inferiority (42%) and the control head-to-head (28%) become the largest blockers.
+- **Survivor** in that cell: none in 96.5% of datasets under A and 60.6% under B.
+- **False family pause** with all controls null: 6.1% at 100% variability and 2.9% at 50%; 0 when a control is identical to its comparator.
+- The common-sign, identical-control and within-season-centring brackets move the 100%, 2× δ, unchanged Policy B retain probabilities within 30–37% (A), 15–23% (B) and 4–8% (C).
+
+**Materially harmful candidates.** Largest probability, over the simulated cells, that an arm with that true secondary deterioration is eligible:
+
+| Judged against | True deterioration | Policy A, exact / approximation | Policy B, exact / approximation |
+|---|---|---|---|
+| The preceding arm | at the limit | 0.7 / 0.6 | 31.1 / 34.4 |
+| The preceding arm | beyond the limit | 0.0 / 0.2 | 2.1 / 11.2 |
+| Operational V5, summed over steps | beyond the limit | 0.1 / 0.6 | 24.4 / 33.9 |
+
+- A point-estimate test passes a candidate that sits exactly at the limit about half the time on each metric, so the "at the limit" row is expected.
+- **The cumulative row is the main cost of Policy B.** The 24.4% case is arm B with both steps exactly at the limits: each step is within limits and the sum (team −0.10, total −0.20) is not. Neither policy checks cumulative secondary deterioration against Operational V5.
+- The exact replay covers secondaries unchanged, at the limits and beyond (−0.10, −0.20). The improved, larger and one-metric-only cases are approximation only.
+
+#### C. Control assignments
+
+| Control | Unit | Eligible | Unpermuted | Assignment changed |
+|---|---|---|---|---|
+| P-A | offense observations | 16,374 | 31 | 16,123 |
+| P-B, current tier priors | FBS team-seasons | 1,310 | 0 | 1,168 |
+| P-B, without 2015 | FBS team-seasons | 1,310 | 0 | 1,168 |
+| P-C | games | 8,520 | 9 | 1,484 |
+
+P-C has 2,059 games in weeks where every game has the same FCS indicator, so eligibility overstates how much P-C can change: it moves 17% of games.
+
+#### D. Numerical warnings
+
+- The `matmul` divide-by-zero, overflow and invalid-value flags are consistent with spurious Apple Accelerate flags. Plain finite random matrices of shape 300×40×20 and larger raise the same three, with no difference from `einsum`.
+- All rechecked operands and results were finite, and every product was within `n·eps·|A||B|` (worst 0.36 of the bound). Each warning site was rechecked on a sample of its executions, not all of them.
+- 2,476 bridge ridge fits (whose warnings `heads._fit_one` hides) matched augmented least squares within 3.5e-13 points. 372 Cholesky solves matched within 2.7e-13.
+- The forecast error bound, 4.4e-13 points, is far below the smallest selection margin (1.5e-4 MAE) and threshold margin (4.4e-4) in the synthetic look. No difference could change a selection or decision. No warning was suppressed, and no conclusion here is conditional on them.
+
+#### Recommendation on secondary protections
+
+**Adopt Policy B, only as an exploratory screen, and only with its cost accepted.** Under Policy A the look would almost certainly retain nothing even for an arm with twice the margin threshold and no secondary harm (2.5% for step A at 100% variability), so it would spend the ledger look without being able to answer the question. Policy B raises that to 31%, at the price of letting cumulative secondary deterioration through in up to about a quarter of datasets in the worst exact-replay case (about a third in the approximation grid). A surviving arm would then need its team-score and total results read directly, and could not be called non-inferior.
+
+Policy B does not make the look well powered. At 100% variability, step C stays near zero and no survivor is the most likely result. A cumulative point-estimate check against Operational V5 would address the main cost; it has **not** been analyzed and is not proposed here. **Neither policy is adopted.**
+
+#### What the simulation cannot establish
+
+- How variable the real paired differences are. The proxies compare very different models; the 50% rows are an assumption, not a measurement.
+- The correlation between steps, controls and their comparators. The independent and common-sign settings are assumed.
+- Cross-metric dependence: the margin proxy (V5 against P3) and the score proxies (V5 against R0) use different comparators.
+- Early-season noise. Pooled centring leaves early games a nonzero proxy mean, so the random signs give early margin a standard deviation of 0.232 against the fixed block SE of 0.188. Early non-inferiority may be harsher here than in a real look. The approximation and exact layers differ by up to 10.2 points for this and related reasons; read the exact layer where both exist.
+- Real effect sizes, and the protocol's V5 adoption gates on controls (Amendment 16), which are not simulated.
 
 ## Results
 
