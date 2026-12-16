@@ -93,7 +93,10 @@ MODULES = (
 )
 
 # Set from the `mirror` output, then commit, before the preflight.
-MIRROR_STAGE: dict[str, str] | None = None
+MIRROR_STAGE: dict[str, str] | None = {
+    "key": f"{RUNS}/f1-solver-mirror-e75498442bd163ba/mirror.json",
+    "sha256": "86bca1aeb4715aefa579cc00851650e4d1d0bf65e96ea9dd1ff09880591b10d3",
+}
 MIRROR_ROWS = {"observations": 285_952, "priors": 4_537, "terminal": 8_694}
 _RUN = (
     "source/artifacts/research/data-first-football-v1/forecasts/intended-update/runs/"
