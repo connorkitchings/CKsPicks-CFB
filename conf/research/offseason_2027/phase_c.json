@@ -1,0 +1,94 @@
+{
+  "arms": [
+    "r0",
+    "a"
+  ],
+  "bootstrap": 2000,
+  "contract": "docs/plans/2026-12-17/phase-c-power-ratings.md",
+  "controls": [
+    "control",
+    "p_a"
+  ],
+  "criteria": {
+    "absolute_bias": 1.0,
+    "absolute_intercept": 1.0,
+    "component_gain_min": 0,
+    "coverage": [
+      0.87,
+      0.93
+    ],
+    "holm_alpha": 0.05,
+    "increment": 0.15,
+    "margin_noninferiority": 0.25,
+    "placebo_lower_min": 0,
+    "slope": [
+      0.85,
+      1.15
+    ]
+  },
+  "expected_look": 10,
+  "family": "v6_phase_c_ratings",
+  "inputs": {
+    "output/operational-v5-historical-2026-11-14/postseason_game_ids.json": "99f1c2a70f9d0a79013bc08e8dcff891455b23bedc9d668d8be26620cdcb41b8",
+    "output/ratings-lab/v1/runs/28b3be0320d512ca/classification.json": "499369b80e679f5eb3877d9f425950e8570a40b0de8b4fab6078d9654ed558b2",
+    "output/ratings-lab/v1/runs/f3-possession-4d61a107d929/components.parquet": "eeb981d19f84f2db7b6b4d099397e6dc11e168f9008d2fbffb94607bfa1a848b",
+    "output/ratings-lab/v1/runs/f3-possession-4d61a107d929/folds.json": "1f57f7f8ddfd163be60151087e5614ee88d63d04d4b768539de86f8d4340facc",
+    "output/ratings-lab/v1/runs/f3-possession-4d61a107d929/team_rows.parquet": "1ecbd46cae14c33b6f3c00d12ce0928aaca4fbeefc7b67a87a4ad14e17a7ab0b",
+    "output/ratings-lab/v1/runs/simple-benchmarks-early-ee58a69bd768/predictions.parquet": "549723d1834b945f9a5a945001e9db2922e5623b7199f03cf551b5c3b846f6da",
+    "output/ratings-lab/v1/runs/simple-benchmarks-headline-7db2931302ce/predictions.parquet": "82313a933e31cf3f6d08fcaccba32ac017b632436dbc54b2a606dee6a98686ea",
+    "output/ratings-lab/v1/runs/simple-benchmarks-neutral-site-773ee2b62d74694a/neutral-site.json": "0c926e5f6989e76f8b47c7c7b175712e8c0c9c80d4b4e67d1fb6385952d1ea01",
+    "output/ratings-lab/v1/v6-foundation/classification/28b3be0320d512ca/game_population.parquet": "6ec3c3ec53611f45e04fa822785297dc48f3ca656f6508800a8a401c2addeba8",
+    "output/ratings-lab/v1/v6-foundation/classification/28b3be0320d512ca/quarantine.json": "855f7295d334368b2b568b66de36b71ac100be8e03667243c39ecb7bdc691ec1",
+    "source/cfbd-2026-11-15/teams_2015.json": "947359f00946ae40ebbacd75ce91e94eb676455bf0f596f4e398f665199990bf",
+    "source/cfbd-2026-11-15/teams_2016.json": "3650be057492a4e1e6721acb410e4a4639964f68327eebdf19e4c72c846de9d1",
+    "source/cfbd-2026-11-15/teams_2017.json": "803696fa0c78ecaaa1abced7f20e56af3f4a6a70104f6e274f2ba557f1fb42cf",
+    "source/cfbd-2026-11-15/teams_2018.json": "23f7c74f369d1e63fdb43dbe7b2f14e71b4438524f67bd0f43aeb8f03ba064a7",
+    "source/cfbd-2026-11-15/teams_2019.json": "719b72a5af0202b2ac93015c790a4f2e5b246cf52e6f89af963845ada55a160d",
+    "source/cfbd-2026-11-15/teams_2021.json": "c7a9c031fa99cbb296232c577b6dbfe21ae80a2c363ea97609528e59e320f720",
+    "source/cfbd-2026-11-15/teams_2022.json": "2272d7f19c38bf307478dda134e4621244e4a27ba382c22fc4dedcc379bd7439",
+    "source/cfbd-2026-11-15/teams_2023.json": "7c5f1debf95de5fe7468c1aa0221bbe20b617ec83277bb66fd0a310884863571",
+    "source/cfbd-2026-11-15/teams_2024.json": "889c37ab96b71c99240e113fbeff9c7b01436591059a2abcadf6d464b14598b0",
+    "source/cfbd-2026-11-15/teams_2025.json": "78d129eb285cc28a449dd6ea0bed158198998960b7186e78436ad3c2573114ba",
+    "source/rebuild/6a/6a-rebuild-w5-20261007-r2/forecast/feature_frame.parquet": "7cdfcfeb4e3748124ff13d722f70f072f1968020b34f59aea83134958c6beffd"
+  },
+  "modules": {
+    "conf/research/offseason_2027/p3_reference.json": "d2d0a4d7bfa20f19450e1eabd713172bda0f75de3fb908e11835ced9e393f89f",
+    "conf/research/offseason_2027/protocol.yaml": "47678b7d83ff52ed5afe9c1cbe96287475dca5eebf7e185bb277aa1ec6c88785",
+    "scripts/research/expected_score_selection.py": "eed9e228247ea5b2b389d53893569ac11eea476c5394b70ed5dff2933bbc0698",
+    "scripts/research/f3_possession.py": "9084b97a128fbfc401c1e5c1ebfce4daa8b527a6f1b69b2169e94bb18ce70704",
+    "scripts/research/phase_c.py": "4bbbcc697cf0e86d03825cdfaa886f73bba1d78f9a7bb7e4cc758b3e87de9b76",
+    "scripts/research/phase_c_inputs.py": "6d041fa71b18b1f1bb8477b12707eeaf44b3348d8522f6893f7733c464a87124",
+    "scripts/research/phase_c_ratings.py": "a794df423bf1f1916c39b51d77b5acf8100686a2be1ab40c00c5e6b87270b20d",
+    "scripts/research/phase_c_scorecard.py": "96f05e0170331127c12c49ec0c25812a30ed42ac83ffbf5100582541068d0777",
+    "scripts/research/pooled_team_score_totals.py": "adf8dc29057470355ec65d643b53ea2be7fa7a11114cb1e2c992348704ec4cbf",
+    "scripts/research/repeatable_signals.py": "6cccd7bfdbf174bb7d22d5d974cf73fb1a74278cb183473b41b46c19eb9ce3cf",
+    "scripts/research/replay_frozen_p3.py": "3835baef1a5ccd810c81cb70ff7754c9993a7ac11f3e84b9d581d612e997ab83",
+    "scripts/research/simple_benchmark_models.py": "4d04813b737f625fa626b3da7751ee21aa088c5b7762d74002ca232ac45e57d5",
+    "scripts/research/simple_benchmarks.py": "f61b4c50862d9fc47c31d2954ce868f4c087084fb01a3ee29c0545740cb005b5",
+    "scripts/research/success_rate_ridge.py": "4f7f7a90b27a61e2708910cf4df451c71d83836c27247749ac0f1810edeaf287",
+    "scripts/research/verify_v5_total_replay.py": "0f0a375e0cf4169512c8bdd6be1435a56d5a740bea0f12b972c24668d3a28ef3",
+    "src/cks_picks_cfb/ratings_lab/artifacts.py": "1a11db17ff2789c6d547a26acacb7e2dda70a353275c988a251dd434485ca89f",
+    "src/cks_picks_cfb/ratings_lab/ledger.py": "6653cd4f0e664f7a9cc954c965fd78b11765b00059d6d58f03cea18979598d42",
+    "src/cks_picks_cfb/ratings_lab/multiple_comparisons.py": "8a1d95f75e4fe5be4d80bfd47bb9867cdfefb1f0623880b220e64a0e0082be24",
+    "src/cks_picks_cfb/ratings_lab/reanchoring.py": "78c8330fb2a01f411bcf3eed335435fff76598a62a083c74d759596229602eec",
+    "src/cks_picks_cfb/ratings_lab/scoring.py": "5da4cde6d5545527dd05b1986fb6444552116fa61977718fe4f2904b00e85927"
+  },
+  "power": {
+    "block_se": 0.04752422517216662,
+    "mde": 0.133143869242342,
+    "proxy": "frozen F3-A versus R0 margin MAE",
+    "sigma": 2.9202202665705967
+  },
+  "preflight_stage": {
+    "key": "ratings-lab/v1/runs/phase-c-preflight-f0853330cbe0/preflight.json",
+    "sha256": "3b4a5b47e8874af3d99858bdfd2601200ee95ad7433980a055b37a11ee1b34f9"
+  },
+  "seasons": [
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "seed": 20260928,
+  "uncertainty_draws": 200
+}
