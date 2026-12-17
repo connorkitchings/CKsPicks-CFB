@@ -1,6 +1,6 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** In Progress (2026-12-16): implemented and preflighted. The owner has reviewed the [preflight](#preflight-results-2026-12-16-non-scoring) and accepted the implementation as the research baseline; [Amendment 2](#amendment-2-approved-2026-12-16-2015-tier-learning-correction-and-secondary-protections) is drafted and awaits approval. Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
+- **Status:** In Progress (2026-12-16): [Amendment 2](#amendment-2-approved-2026-12-16-2015-tier-learning-correction-and-secondary-protections) is approved, implemented and [preflighted](#amended-preflight-results-2026-12-16-non-scoring). **Not approved:** declaration, candidate scoring, selection on evaluation outcomes, look 9 or any other scoring look (§14, approval 3).
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
@@ -10,7 +10,7 @@
   - Owner, 2026-12-16, Amendment 2: **approved**, adopting Policy B+ for exploratory advancement as an explicit owner judgment, and authorized its implementation and the full non-scoring preflight, twice from a clean commit. Declaration and scoring of look 9 are not authorized.
   - The authorizations still to come are listed in §14.
 - **Parents:** [research completion program](../2026-12-14/v6-research-completion.md) Phase B2; [V6 specification](../../planning/v6-model-specification.md); [Track 1 design](../../research/v6-alternative-tracks-2026-11.md#track-1-unified-prior-anchored-rating-solver-spread); [research protocol](../2026-11-12/02-offseason-research-protocol.md) (`conf/research/offseason_2027/protocol.yaml`); [F3 contract](../2026-12-14/f3-possession-team-score.md) (decision template).
-- **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation and preflight in `session_logs/2026-12-16/02-v6-f1-implementation.md`.
+- **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation and preflight in `session_logs/2026-12-16/02-v6-f1-implementation.md`; Amendment 2 implementation in `session_logs/2026-12-16/05-v6-f1-amendment2-implementation.md`.
 - **Commit policy:** separate planning commit. Each later stage commits on local `dev` under its own approval.
 
 ## 1. Question and scope
@@ -725,9 +725,60 @@ Choose B instead if preserving an arm B or C survivor matters more than excludin
 
 No scoring look. No candidate was fitted to a real outcome, and no candidate metric exists. The ledger still ends at look 8, and `conf/research/offseason_2027/f1_rating_solver.json` does not exist (`declare` writes it).
 
+### Amended preflight results (2026-12-16, non-scoring)
+
+**Status: all §12 stop gates passed under Amendment 2.** No candidate was fitted to a real outcome.
+
+| Item | Value |
+|---|---|
+| Commit | `ea39624e8adf` (code `1cf9845e`) |
+| Preflight stage | `ratings-lab/v1/runs/f1-solver-preflight-ea39624e8adf/preflight.json` |
+| Stage SHA-256 | `de18d04b5a18c3e41b9476d319b6557d23c4dbe941063f8dea7db40591652f16` |
+| Rerun | All 11 deterministic receipts byte-identical |
+
+**Gates.** Parity, lineage, the postseason audit, the priors-only identities and the synthetic sign checks are byte-identical to stage `f1-solver-preflight-1296008ac2bc`. Unpermuted control units are unchanged: P-A 31 of 16,374, P-B 0 of 1,310, P-C 9 of 8,520. Assignments changed: 16,123, 1,168 and 1,484; P-C has 2,059 games in constant-indicator weeks. `numerics.json` reports no failures and no unchecked warning sites (forecast error bound 4.4e-13 points; the smallest synthetic-look threshold margin is 1.9e-3).
+
+**What changed against `1296008ac2bc`:**
+
+| Receipt | Change |
+|---|---|
+| `input_hashes.json` | Module hashes; the analysis script is now pinned |
+| `structure.json` | Tier season pairs drop by one from 2017 (none through 2017, one in 2018); control `changed` counts added |
+| `synthetic_run.json` | F1-B-based selections and synthetic MAE move with the priors; the look still ends `paused` on P-A |
+| `warmup.json` | The F1-B probe states use the new priors, so their with/without-warm-up figures move |
+| `power.json` | The two secondary checks are now point estimates |
+| `numerics.json` | New |
+
+**Joint power (§7.5), per step.** Joint Retain pass probability at the strict first Holm step, team-score true gain 0 / half the margin gain:
+
+| Step (δ) | True gain δ | 1.5δ | 2δ |
+|---|---|---|---|
+| A (0.15) | 14.2% / 18.2% | 34.0% / 42.2% | 52.0% / 62.8% |
+| B (0.10) | 5.0% / 6.6% | 14.2% / 18.2% | 26.6% / 33.8% |
+| C (0.05) | 1.2% / 1.5% | 2.7% / 3.5% | 5.0% / 6.6% |
+
+These are higher than before (step A at δ was 0.6% / 1.9%) because the secondary bounds no longer decide. The look is still weakly powered. These figures cover step Retain only, not cumulative eligibility; the [evidence](#e-policy-b-against-a-and-b) above covers that.
+
+**Implementation readings.**
+
+- The margin check behind `could_change_a_selection_or_decision` now also measures the distance to the four point-estimate limits, step and cumulative.
+- The runner applies the cumulative limits as exactly `gain >= limit`. The Amendment 2 simulation allowed a `1e-12` tolerance, so the two can differ only within `1e-12` of a limit.
+- FBS cold starts in `structure.json` still test for a previous terminal value in all seasons; only tier learning excludes 2015.
+- `f1_amendment2_analysis.py` keeps its own copy of the pre-amendment rule. A dry run reproduces stage `…9c482a4f2572` except `input_hashes.json` and `numerics.json`; the latter differs in the F1 test count (107 to 131) and source line numbers, with the same executions and magnitudes. Its note that B and B+ are not implemented in the runner is historical.
+
+### Scoring readiness (2026-12-16)
+
+**Ready to declare once the owner gives approval 3.** No technical blocker is known. The ledger has 8 looks, and `conf/research/offseason_2027/f1_rating_solver.json` does not exist.
+
+1. `declare` must name the stage, because `HEAD` has moved past the preflight commit: `--preflight-stage ratings-lab/v1/runs/f1-solver-preflight-ea39624e8adf/preflight.json`.
+2. Commit the written config; `score` requires a clean tree.
+3. Any change to a pinned module, including the analysis script, needs a new preflight first.
+
+The open risk is statistical, not technical: no survivor remains the most likely result, and a B+ survivor establishes no non-inferiority on team score or total.
+
 ### Preflight results (2026-12-16, non-scoring)
 
-**Status: all §12 stop gates passed. Awaiting owner review (§14, approval 2).** Two findings below need an owner decision before any declaration: joint power and the 2015 scale.
+**Superseded by the [amended preflight](#amended-preflight-results-2026-12-16-non-scoring).** All §12 stop gates passed; the owner's review of these results led to Amendment 2. The text below is the record as reviewed.
 
 #### Identity
 
