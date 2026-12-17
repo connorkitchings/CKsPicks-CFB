@@ -1,6 +1,6 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** In Progress (2026-12-16): [Amendment 2](#amendment-2-approved-2026-12-16-2015-tier-learning-correction-and-secondary-protections) is approved, implemented and [preflighted](#amended-preflight-results-2026-12-16-non-scoring). **Not approved:** declaration, candidate scoring, selection on evaluation outcomes, look 9 or any other scoring look (§14, approval 3).
+- **Status:** Scored (2026-12-17): look 9, **no survivor**. See [F1 scoring results](#f1-scoring-results-look-9-2026-12-17). Approvals 1–3 are complete. The owner has not yet decided the disposition (recommended: record no survivor, keep V5, promote nothing).
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
@@ -418,7 +418,7 @@ Then this contract's Results, the roadmap, the exposure table and the plan index
 
 1. This contract → **Approved**, which authorizes implementation and the non-scoring preflight only.
 2. Owner review of the preflight, including joint power (§7.5). Any threshold change is made by dated amendment.
-3. Declaration and scoring of look 9.
+3. Declaration and scoring of look 9. **Approved 2026-12-17 and executed.**
 
 ## 15. Owner decisions recorded (2026-12-15)
 
@@ -726,7 +726,188 @@ Choose B instead if preserving an arm B or C survivor matters more than excludin
 
 ## Results
 
-No scoring look. No candidate was fitted to a real outcome, and no candidate metric exists. The ledger still ends at look 8, and `conf/research/offseason_2027/f1_rating_solver.json` does not exist (`declare` writes it).
+Look 9 was scored on 2026-12-17 (below). The preflight sections after it record what was done before declaration and involved no candidate fitted to a real outcome.
+
+### F1 scoring results (look 9, 2026-12-17)
+
+**Disposition recommended: no survivor. Operational V5 stays; nothing is promoted.** Step B is Retain, but its package fails the cumulative total check, so no arm is eligible. All figures are exploratory (ledger look 9) and, like every 2022–2025 comparison here, were already examined in earlier looks, so they are not independent confirmation.
+
+| Item | Value |
+|---|---|
+| Run | `ratings-lab/v1/runs/f1-solver-853eb52a94e6` (scoring commit `853eb52a94e6`) |
+| Ledger | Look 9, family `v6_f1_solver`; looks 1–8 untouched; exactly one new entry |
+| Outputs | SHA-256: `games.parquet` `951acd0c8f9373398d56ada6715f623b37ffd8780d67ba592a64a176be58fae9`; `predictions.parquet` `127651b5873ffe74d76d2e226cc640c341b96df23f534aa1b087a8dfa59e12e5`; `ratings.parquet` `ccd1d74571cff4fb63955ec6c34b95806d881b0ded42387a7f402c34b6b8408a`; `rating_targets.parquet` `64cfff93ebe38cb2febbd201a3a3e65aacf1b1bf74c9ba5f649db12a1f10a813`; `metrics.json` `4e2796447bdc82d544e47e76ca87e3cbb72fc5cc4ba7726f1b26eb57810123a4`; `scoring.json` `2c970746d6baedb849be6a83ecad5546183077965103ddbe5378d48fd313b091` |
+| Reproduction | `report` from the same commit returned identical results and registered no look |
+| Population | FBS-vs-FBS regular season, 2022–2025, 2,998 games, 62 season-week blocks; early window weeks 0–4 (815 games) |
+| Integrity | No pause; every control outcome, step and decision quantity finite |
+
+#### Decision
+
+| Arm | Outcome | Why |
+|---|---|---|
+| A (vs V5-RS) | **Early specialist** | Overall gain 0.414 clears δ, Holm p 0.003, beats P-A. Not Retain: its total gain is −0.209, below the −0.10 limit. Early gain 1.036 (Holm p 0.003, lower bound 0.613) and overall lower bound 0.189 qualify it as a specialist. A specialist is never a survivor |
+| B (vs A) | **Retain** | Gain 0.155 ≥ 0.10, Holm p 0.036, lower bound 0.032 > 0, beats P-B, early gain 0.298 ≥ 0.15 (Holm p 0.046), team score +0.053, total +0.035, every season positive |
+| C (vs B) | **Close** | Upper bound 0.011 is below δ = 0.05 |
+| Eligible | None | B's cumulative margin (+0.569, lower 0.331) and early lower bound (0.920) pass, and so does cumulative team score (+0.121), but cumulative total is **−0.174, below the −0.10 limit** |
+| Survivor | **None** | |
+
+By my reading of these receipts (not a runner output), step B would also have been eligible under Policy A or B, which have no cumulative secondary check: its step bounds on team score and total pass. The cumulative total check is what Policy B+ added, and it is the whole reason there is no survivor.
+
+#### Step comparisons (margin MAE gain; positive is better; 95% season-week block bootstrap)
+
+| Step | Comparator | Overall gain [95% block CI] | Holm p | Early gain [95%] | Early Holm p | Over control [95%] | Team-score gain [95%] | Total gain [95%] | Margin gain by season 2022/23/24/25 | Outcome |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | V5-RS | 0.414 [0.189, 0.652] | 0.003 | 1.036 [0.613, 1.498] | 0.003 | 0.514 [0.328, 0.702] | 0.068 [−0.010, 0.152] | −0.209 [−0.266, −0.153] | 0.356 / 0.763 / 0.247 / 0.292 | early_specialist |
+| B | A | 0.155 [0.032, 0.282] | 0.036 | 0.298 [0.015, 0.570] | 0.046 | 1.787 [1.247, 2.412] | 0.053 [0.007, 0.099] | 0.035 [0.024, 0.047] | 0.349 / 0.151 / 0.091 / 0.036 | retain |
+| C | B | −0.004 [−0.019, 0.011] | 1.000 | −0.043 [−0.071, −0.016] | 1.000 | −0.004 [−0.037, 0.026] | −0.001 [−0.008, 0.006] | 0.004 [−0.009, 0.017] | 0.011 / −0.002 / −0.018 / −0.007 | close |
+
+Gains are in points of margin MAE; team-score and total columns are gains over the step's comparator.
+
+#### Cumulative comparison with Operational V5
+
+| Arm | Margin gain [95%] | Early gain [95%] | Team-score gain [95%] | Total gain [95%] |
+|---|---|---|---|---|
+| A | 0.414 [0.189, 0.652] | 1.036 [0.613, 1.498] | 0.068 [−0.010, 0.152] | −0.209 [−0.266, −0.153] |
+| B | 0.569 [0.331, 0.806] | 1.334 [0.920, 1.793] | 0.121 [0.039, 0.208] | −0.174 [−0.230, −0.119] |
+| C | 0.565 [0.327, 0.802] | 1.291 [0.882, 1.745] | 0.120 [0.041, 0.207] | −0.170 [−0.224, −0.117] |
+
+Every arm improves margin and early margin and is flat or better on team score, but all three are worse on total (about 0.17 to 0.21 points of total MAE). The total bound sits entirely below zero.
+
+#### Negative controls
+
+| Control | Gain over its real arm's comparator [95%] | Holm p |
+|---|---|---|
+| P-A | −0.099 [−0.411, 0.236] | 1.000 |
+| P-B | −1.632 [−2.228, −1.106] | 1.000 |
+| P-C | 0.000 [−0.028, 0.027] | 1.000 |
+
+No control beat its comparator, so there is **no integrity pause** and no control clears the V5 adoption gates (`amendment_16_blocks_adoption` is false). P-A and P-B are clearly worse than the real arms; P-C is indistinguishable from F1-B in margin MAE (12.776 against 12.776).
+
+#### Error by model (FBS-vs-FBS MAE; points)
+
+| Model | Margin | Team score | Total |
+|---|---|---|---|
+| Operational V5 (= V5-RS) | 13.345 | 9.585 | 13.490 |
+| R0 | 13.519 | 9.458 | 12.839 |
+| F1-A | 12.931 | 9.517 | 13.699 |
+| F1-B | 12.776 | 9.464 | 13.664 |
+| F1-C | 12.780 | 9.465 | 13.660 |
+| B1 (A + learned ρ) | 12.832 | 9.466 | 13.684 |
+| B2 (B1 + tier means) | 12.788 | 9.447 | 13.673 |
+| ISE (independent shrinkage) | 13.053 | 9.483 | 13.477 |
+| V5-RS states, C bridge | 13.209 | 9.559 | 13.457 |
+| V5 priors only | 14.072 | 9.950 | 13.668 |
+| F1-B tiered priors only | 13.810 | 9.849 | 13.648 |
+| P-A | 13.444 | 9.747 | 13.756 |
+| P-B | 14.563 | 10.156 | 13.662 |
+| P-C | 12.776 | 9.462 | 13.662 |
+| Frozen P3 | 12.938 | | |
+
+Frozen P3 margin MAE is 12.938. Head to head, F1-B beats P3 by 0.162 [−0.019, 0.350] (one-sided p 0.039), F1-A by 0.007 [−0.224, 0.224], and V5-RS is worse by 0.407 [−0.570, −0.252]. Against R0, F1-B is level on team score (−0.007 [−0.148, 0.155]) and worse on total (−0.825 [−1.019, −0.623]).
+
+#### Margin by season
+
+| Season | V5-RS | F1-A | F1-B | F1-C |
+|---|---|---|---|---|
+| 2022 | 13.606 | 13.250 | 12.901 | 12.889 |
+| 2023 | 13.418 | 12.656 | 12.505 | 12.507 |
+| 2024 | 13.462 | 13.215 | 13.124 | 13.143 |
+| 2025 | 12.906 | 12.614 | 12.578 | 12.585 |
+
+#### Margin by prior FBS games and calendar week
+
+| Prior FBS games | Games | V5-RS | F1-A | F1-B | F1-C |
+|---|---|---|---|---|---|
+| 0 | 326 | 15.054 | 13.592 | 13.458 | 13.507 |
+| 1 | 280 | 14.886 | 14.182 | 13.754 | 13.802 |
+| 2-3 | 529 | 12.803 | 12.248 | 12.022 | 12.019 |
+| 4-5 | 527 | 13.489 | 12.970 | 12.641 | 12.615 |
+| 6-7 | 528 | 12.550 | 12.873 | 12.802 | 12.792 |
+| 8+ | 808 | 12.902 | 12.689 | 12.726 | 12.730 |
+
+| Calendar week | Games | V5-RS | F1-A | F1-B | F1-C |
+|---|---|---|---|---|---|
+| 0-1 | 192 | 15.195 | 14.498 | 13.871 | 13.939 |
+| 2 | 193 | 14.123 | 12.129 | 12.221 | 12.258 |
+| 3 | 203 | 15.691 | 15.000 | 14.611 | 14.655 |
+| 4 | 227 | 13.332 | 12.517 | 12.247 | 12.271 |
+| 5-8 | 859 | 13.080 | 12.611 | 12.409 | 12.380 |
+| 9+ | 1324 | 12.778 | 12.782 | 12.745 | 12.747 |
+
+Gains concentrate in weeks 0–8 (week 2 alone: 14.123 to 12.221). From six prior games on, F1-B is no better than V5-RS (12.802 against 12.550 at 6–7 games) and slightly better at 8+.
+
+#### Attribution (FBS-vs-FBS margin, gain [95%])
+
+| Component | Gain |
+|---|---|
+| Estimator, A − V5-RS (same RS bridge) | 0.414 [0.189, 0.652], Holm p 0.003 |
+| Estimator, B − A (same RS bridge) | 0.155 [0.032, 0.282], Holm p 0.036 |
+| Bridge, C − B (same states) | −0.004 [−0.019, 0.011], Holm p 1.000 |
+| Descriptive: V5-RS states with the C bridge − V5-RS | 0.136 [0.041, 0.229] |
+
+The C bridge helps V5's own states by 0.136 but adds nothing to F1-B's.
+
+#### F1-B decompositions and independent shrinkage
+
+| Decomposition (FBS-vs-FBS margin gain [95%]) | Value |
+|---|---|
+| Independent shrinkage over V5-RS (ISE − V5-RS) | 0.292 [0.056, 0.531] |
+| Joint adjustment (A − ISE) | 0.122 [0.065, 0.186] |
+| Learned carryover ρ (B1 − A) | 0.099 [−0.007, 0.200] |
+| Tier means (B2 − B1) | 0.043 [−0.095, 0.188] |
+| FCS composite (B − B2) | 0.013 [−0.033, 0.056] |
+
+Independent shrinkage (the same prior-anchored shrinkage without the joint opponent adjustment) accounts for 0.292, and the joint adjustment adds 0.122. Within F1-B, only the carryover is close to a gain; tier means and the FCS composite are indistinguishable from zero on FBS-vs-FBS margin. On FBS-vs-FCS games (485), tier means improve margin by 1.130 [0.776, 1.493], and the FCS composite adds 0.692 [−0.153, 1.570]. The joint adjustment costs 0.035 of team-score MAE on FBS-vs-FBS [−0.070, 0.001] and is worse on FBS-vs-FCS margin (−0.265).
+
+#### Updates against priors-only arms (margin gain, by prior FBS games)
+
+| Prior games | F1-A over its priors-only arm | F1-B | F1-C |
+|---|---|---|---|
+| 0 | 0.27 [0.05, 0.53] | 0.28 [0.10, 0.51] | 0.24 [0.06, 0.47] |
+| 1 | 0.80 [0.31, 1.35] | 0.47 [0.15, 0.93] | 0.42 [0.11, 0.88] |
+| 2-3 | 0.89 [0.49, 1.35] | 0.77 [0.44, 1.06] | 0.78 [0.45, 1.05] |
+| 4-5 | 0.65 [0.20, 1.08] | 0.83 [0.53, 1.13] | 0.85 [0.55, 1.15] |
+| 6-7 | 1.58 [1.02, 2.12] | 1.37 [0.91, 1.79] | 1.38 [0.94, 1.78] |
+| 8+ | 1.81 [1.36, 2.24] | 1.62 [1.18, 2.01] | 1.61 [1.19, 2.00] |
+
+Evidence helps from the first game on. Priors-only F1-B (13.810) is better than priors-only V5 (14.072), so the tiered priors help before any update. F1-B's gain from updating is smaller than F1-A's at one prior game (0.47 against 0.80) and larger at 4–5 (0.83 against 0.65).
+
+#### Selected hyperparameters
+
+| Arm | 2022 | 2023 | 2024 | 2025 |
+|---|---|---|---|---|
+| F1-A | `k` 64/64, γ 1.00 | same | same | same |
+| F1-B (and C) | `k` 32/32, γ 1.00 | same | same | same |
+| P-A | `k` 128/128, γ 1.00 | same | same | `k_off` 64, `k_def` 128, γ 1.00 |
+| P-B | `k` 8/8, γ 1.00 | same | same | same |
+
+Every selection uses γ = 1.00 (no age decay). P-A sits on the upper edge of the `k` grid and P-B on the lower edge. Reported ratings before 2022 use the 2022 selection. The residual variance σ̂² is 10.0–11.5 for F1-A and 9.7–11.2 for F1-B across seasons, never floored; τ / (s√v0) is 0.41–0.47 (offense) and 0.33–0.38 (defense) for F1-A in 2016–2025, and 0.61 / 0.48 for F1-B in 2022 and 2025.
+
+#### Rating stability and uncertainty
+
+- **Convergence:** the share of team ratings within 1.645 posterior standard deviations of their end-of-season value is 94–97% at week 1 and at least 98.9% from week 7, for offense and defense, in both arms.
+- **Week-to-week change:** the mean change in the rating `R` falls from 0.115–0.130 at week 2 to about 0.05 by week 10 and 0.008–0.010 at week 16 (rank churn 7.4 places at week 2, 0.5–0.9 at week 16). F1-B churns less than F1-A at most weeks (for example 2.5 against 2.9 places at week 12).
+- **Prior-weight proxy** (diagnostic only; the joint solve couples parameters): offense 1.00 at week 1, 0.75 (A) and 0.72 (B) at week 4, 0.58 and 0.54 at week 8, 0.44 and 0.45 at week 16.
+- **Model selection:** the model confidence set over V5-RS, A, B and C keeps B (p = 1.00) and C (0.58) and eliminates A (0.019) and V5-RS (0.000). The superior-predictive-ability test against V5-RS is p < 0.001 (largest standardized gain: B, t = 4.64).
+- **FBS-vs-FCS** (485 games, reported separately): F1-B margin MAE 14.653 against V5-RS 16.003, while F1-A (16.513) is worse than V5-RS.
+
+#### Numerical warnings and integrity
+
+- The scoring run and the report run each emitted the same Apple Accelerate matmul flags (2,795 of each of divide-by-zero, invalid value and overflow), identical between the two runs. These match the flags that the [numerics check](#amended-preflight-results-2026-12-16-non-scoring) found spurious (finite operands and results, products within the error bound). Nothing was suppressed. Every decision quantity was finite, and no stop gate fired.
+- No 2026 data, Production, Neon, R2 or deployment surface was touched. Nothing is pushed.
+
+#### Reading
+
+- **What F1-B delivers:** a margin gain over V5 of 0.57 points (lower bound 0.33) that is positive in all four seasons, concentrated in weeks 0–4 (1.33 early) and in teams with at most five prior games. It is also the best margin model here, ahead of frozen P3.
+- **What blocks it:** all three arms degrade total MAE against V5 by 0.17 to 0.21 points, outside the −0.10 limit, with an upper bound still below zero. The independent-shrinkage arm alone has a total MAE (13.477) at V5's level, so the degradation arises in the joint adjustment, though total was not decomposed formally.
+- **What it does not show:** no non-inferiority on team score or total was established, the later-season (6+ games) margin gain is absent, and the bridge and FCS composite add nothing measurable on FBS-vs-FBS.
+
+**Recommended disposition (owner decision).**
+
+1. Record F1 at look 9 as **no survivor**; keep Operational V5 as the incumbent and promote no F1 candidate. Do not pass an F1 estimator to Phase C as a survivor input.
+2. Record F1-A as an early specialist and F1-B as a Retain step whose package fails cumulative total. Neither gives a deployable rating for total.
+3. Treat any use of F1-B for margin or early-season weeks only as a **new proposal**: it needs its own contract, declaration and look. This look supplies no basis for retuning here, and the total deterioration must be addressed first (the F3 possession team-score work owns the total target).
+4. Do not start Phase C implementation on F1 outputs. No further F1 look is requested.
 
 ### Amended preflight results (2026-12-16, non-scoring)
 
@@ -769,7 +950,9 @@ These are higher than before (step A at δ was 0.6% / 1.9%) because the secondar
 - FBS cold starts in `structure.json` still test for a previous terminal value in all seasons; only tier learning excludes 2015.
 - `f1_amendment2_analysis.py` keeps its own copy of the pre-amendment rule. A dry run reproduces stage `…9c482a4f2572` except `input_hashes.json` and `numerics.json`; the latter differs in the F1 test count (107 to 131) and source line numbers, with the same executions and magnitudes. Its note that B and B+ are not implemented in the runner is historical.
 
-### Scoring readiness (2026-12-16)
+### Scoring readiness (2026-12-16; executed 2026-12-17)
+
+*Superseded by the [scoring results](#f1-scoring-results-look-9-2026-12-17): the declaration used the explicit stage below and passed without a code change.*
 
 **Ready to declare once the owner gives approval 3.** No technical blocker is known. The ledger has 8 looks, and `conf/research/offseason_2027/f1_rating_solver.json` does not exist.
 
