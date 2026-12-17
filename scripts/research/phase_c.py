@@ -37,6 +37,12 @@ MODULES = (
     "src/cks_picks_cfb/ratings_lab/ledger.py",
     "src/cks_picks_cfb/ratings_lab/multiple_comparisons.py",
     "src/cks_picks_cfb/ratings_lab/scoring.py",
+    "scripts/research/expected_score_selection.py",
+    "scripts/research/replay_frozen_p3.py",
+    "scripts/research/pooled_team_score_totals.py",
+    "scripts/research/verify_v5_total_replay.py",
+    "src/cks_picks_cfb/ratings_lab/reanchoring.py",
+    "conf/research/offseason_2027/p3_reference.json",
     ledger.PROTOCOL_PATH,
 )
 
