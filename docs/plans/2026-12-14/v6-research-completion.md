@@ -128,6 +128,8 @@ Record advance, close, defer or amend decisions for each family. A passing place
 
 ### Phase C — Construct and validate power ratings (added by Amendment 1)
 
+**Completed 2026-12-17.** [Phase C scorecard and disposition](../2026-12-17/phase-c-power-ratings.md#results-and-decision-december-17-2026). Neither rating validated. Phase D may consider unrestricted expected-score forecasts only.
+
 Begin after both structural families have recorded their dispositions. Prepare a dated execution contract for the Power Rating Construction and Validation stage defined in the [specification](../../planning/v6-model-specification.md#9-acceptance-criteria).
 
 1. **Simple benchmarks first.** Establish scores-only power-rating benchmarks: a regularized margin-based rating and, where feasible, an offensive/defensive decomposition. First assess whether the frozen scores-only ridge from the [simple benchmarks](../2026-12-02/simple-benchmarks.md) already qualifies once re-expressed as centered, points-prevented components. It already fits intercept + own offense + opponent defense + home role. Avoid duplicate work.
