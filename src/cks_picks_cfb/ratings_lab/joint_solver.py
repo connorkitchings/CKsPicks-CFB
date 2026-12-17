@@ -42,6 +42,8 @@ SIGMA2_FLOOR = 1.0
 V0_BOUNDS = (0.05, 2.0)
 MIN_TIER_PAIRS = 10
 MIN_SEASON_PAIRS = 2
+# Amendment 2: 2015 standardizes with (0, 1), so its terminal "z" is raw PPP.
+TIER_EXCLUDED_SEASONS = (2015,)
 MIN_FCS_SEASONS = 3
 FCS_DEFAULT_VARIANCE = 0.25
 CONTROL_SEED = 20261215
@@ -166,6 +168,13 @@ def terminal_z(terminal: pd.DataFrame) -> dict[tuple[int, str, str], float]:
         for season in SEASONS
         for team, (z, _) in tables[("ppp", role, season)]["teams"].items()
     }
+
+
+def tier_learning_terms(
+    z_term: Mapping[tuple[int, str, str], float],
+) -> dict[tuple[int, str, str], float]:
+    """The terminal z that the tiered priors may learn from (F1-B, B1, B2, P-B)."""
+    return {k: z for k, z in z_term.items() if k[0] not in TIER_EXCLUDED_SEASONS}
 
 
 @dataclass(frozen=True)
@@ -1120,6 +1129,9 @@ DELTA = {"A": 0.15, "B": 0.10, "C": 0.05}
 DELTA_EARLY = {"A": 0.30, "B": 0.15, "C": 0.10}
 CONTROL_OF_STEP = {"A": "P-A", "B": "P-B", "C": "P-C"}
 CUMULATIVE_DELTA = 0.15
+# Amendment 2, Policy B+: inclusive limits on the two secondary point estimates.
+TEAM_SCORE_LIMIT = -0.05
+TOTAL_LIMIT = -0.10
 
 
 class Comparison(NamedTuple):
@@ -1138,6 +1150,8 @@ class StepEvidence:
     control_lower: float  # real arm against its own control, block lower bound
     team_score_lower: float
     total_lower: float
+    team_score_gain: float
+    total_gain: float
     season_gains: Mapping[int, float]
 
 
@@ -1166,8 +1180,8 @@ def step_outcome(step: str, evidence: StepEvidence, *, paused: bool) -> str:
         and overall.lower > 0
         and evidence.control_lower > 0
         and early.lower > -0.20
-        and evidence.team_score_lower > -0.05
-        and evidence.total_lower > -0.10
+        and evidence.team_score_gain >= TEAM_SCORE_LIMIT
+        and evidence.total_gain >= TOTAL_LIMIT
         and min(evidence.season_gains.values()) >= -0.20
     )
     specialist = (
@@ -1191,6 +1205,8 @@ class Cumulative(NamedTuple):
     gain: float
     lower: float
     early_lower: float
+    team_gain: float
+    total_gain: float
 
 
 def eligible_arms(
@@ -1209,6 +1225,8 @@ def eligible_arms(
             and value.gain >= CUMULATIVE_DELTA
             and value.lower > 0
             and value.early_lower > -0.20
+            and value.team_gain >= TEAM_SCORE_LIMIT
+            and value.total_gain >= TOTAL_LIMIT
         )
 
     eligible = [arm for arm in ("A", "B") if passes(arm)]

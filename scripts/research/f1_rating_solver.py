@@ -1,6 +1,6 @@
 """V6 F1: a prior-anchored joint rating solver.
 
-Contract: docs/plans/2026-12-15/f1-rating-solver.md (with Amendment 1).
+Contract: docs/plans/2026-12-15/f1-rating-solver.md (with Amendments 1 and 2).
 
     scripts/ops/with_preview_env.sh uv run python -m scripts.research.f1_rating_solver mirror
     uv run python -m scripts.research.f1_rating_solver preflight
@@ -75,6 +75,7 @@ CONFIG = ledger.REPO_ROOT / "conf/research/offseason_2027/f1_rating_solver.json"
 RUNS = benchmarks.RUNS
 MODULES = (
     "scripts/research/f1_rating_solver.py",
+    "scripts/research/f1_amendment2_analysis.py",
     "scripts/research/f3_possession.py",
     "scripts/research/repeatable_signals.py",
     "scripts/research/possession_preflight.py",
@@ -295,6 +296,7 @@ class Inputs:
     postseason: list
     fallbacks: dict
     z_term: dict
+    tier_z_term: dict  # what the tiered priors learn from (Amendment 2)
     scales: dict
 
 
@@ -361,6 +363,7 @@ def build_inputs(
         )
         if added:
             fallbacks[str(season)] = [f"{team}:{role}" for team, role in added]
+    z_term = js.terminal_z(terminal)
     return Inputs(
         games=games,
         frame=frame,
@@ -372,7 +375,8 @@ def build_inputs(
         saved=saved,
         postseason=postseason,
         fallbacks=fallbacks,
-        z_term=js.terminal_z(terminal),
+        z_term=z_term,
+        tier_z_term=js.tier_learning_terms(z_term),
         scales={s: js.season_scales(terminal, s) for s in js.SEASONS},
     )
 
@@ -453,7 +457,7 @@ def arm_priors(inp: Inputs, kind: str) -> dict[int, js.SeasonPriors]:
             teams,
             inp.priors,
             inp.tiers,
-            inp.z_term,
+            inp.tier_z_term,
             variant="B" if kind == "p_b" else kind,
         )
         if kind == "p_b":
@@ -663,6 +667,14 @@ def gain_summary(
     }
 
 
+def _require_finite(label: str, values) -> None:
+    """A decision must never rest on a missing or non-finite quantity."""
+    _require(
+        np.isfinite(np.array(list(values), dtype=float)).all(),
+        f"non-finite decision quantity: {label}",
+    )
+
+
 def evaluate(games: pd.DataFrame, postseason: Sequence = ()) -> dict:
     """§6-§8 from a game table with ``{model}_home/_away`` and ``actual_home/_away``."""
     js.require_regular_season(games, postseason)
@@ -699,6 +711,10 @@ def evaluate(games: pd.DataFrame, postseason: Sequence = ()) -> dict:
     }
     for name, value in signals.holm({n: c["p"] for n, c in controls.items()}).items():
         controls[name]["p_holm"] = value
+    _require_finite(
+        "control",
+        (c[k] for c in controls.values() for k in ("gain", "lower", "p_holm")),
+    )
     paused = js.paused_controls(
         {
             n: js.Comparison(c["gain"], c["lower"], c["upper"], c["p_holm"])
@@ -726,16 +742,44 @@ def evaluate(games: pd.DataFrame, postseason: Sequence = ()) -> dict:
             control_lower=cell["over_control"]["lower"],
             team_score_lower=cell["team_score"]["lower"],
             total_lower=cell["total"]["lower"],
+            team_score_gain=cell["team_score"]["gain"],
+            total_gain=cell["total"]["gain"],
             season_gains=cell["season_gains"],
+        )
+        _require_finite(
+            f"step {step}",
+            (
+                *evidence.overall,
+                *evidence.early,
+                evidence.control_lower,
+                evidence.team_score_lower,
+                evidence.total_lower,
+                evidence.team_score_gain,
+                evidence.total_gain,
+                *evidence.season_gains.values(),
+            ),
         )
         outcomes[step] = js.step_outcome(step, evidence, paused=bool(paused))
         over_v5 = compare("v5", arm)
         over_v5_early = compare("v5", arm, mask=early)
-        cell["over_operational_v5"] = {"overall": over_v5, "early": over_v5_early}
+        over_v5_team = compare("v5", arm, "team")
+        over_v5_total = compare("v5", arm, "total")
+        cell["over_operational_v5"] = {
+            "overall": over_v5,
+            "early": over_v5_early,
+            "team_score": over_v5_team,
+            "total": over_v5_total,
+        }
         cumulative[step] = js.Cumulative(
-            over_v5["gain"], over_v5["lower"], over_v5_early["lower"]
+            over_v5["gain"],
+            over_v5["lower"],
+            over_v5_early["lower"],
+            over_v5_team["gain"],
+            over_v5_total["gain"],
         )
+        _require_finite(f"step {step} over Operational V5", cumulative[step])
     c_over_b = compare("b", "c")
+    _require_finite("C over B", [c_over_b["lower"]])
     eligible = js.eligible_arms(outcomes, cumulative, c_over_b["lower"])
     gates = {
         name: f3.v5_gates(games, name, blocks, index) for name in CONTROL_ARM.values()
@@ -1293,6 +1337,9 @@ def postseason_audit(inp: Inputs, states: pd.DataFrame, kickoffs: pd.DataFrame) 
 
 def structure_receipt(inp: Inputs) -> dict:
     """§10 input structure. Schedule, membership and inputs only; no fit."""
+    # Imported here: the analysis module imports this one.
+    from scripts.research.f1_amendment2_analysis import control_assignments
+
     v5, tiered = arm_priors(inp, "v5"), arm_priors(inp, "B")
     coverage, grouping = {}, {}
     for season in js.SEASONS:
@@ -1306,7 +1353,7 @@ def structure_receipt(inp: Inputs) -> dict:
             and tier != js.FCS_TIER
             and (previous, team, "offense") not in inp.z_term
         ]
-        fit = js.learn_tiers(inp.z_term, inp.tiers, season, "offense")
+        fit = js.learn_tiers(inp.tier_z_term, inp.tiers, season, "offense")
         coverage[str(season)] = {
             "teams_by_tier": pd.Series(tiers).value_counts().sort_index().to_dict(),
             "parameter_columns": {
@@ -1327,18 +1374,19 @@ def structure_receipt(inp: Inputs) -> dict:
             "evidence_sets": len(groups),
             "observations": len(data.y),
         }
-    _, unpermuted = js.permute_opponents(inp.observations, inp.tiers)
-    controls = {"P-A": (unpermuted, len(inp.observations))}
-    teams = stuck = 0
-    for season in js.SEASONS:
-        _, count = js.permute_prior_links(tiered[season], inp.tiers)
-        stuck += count
-        teams += int(tiered[season].fbs.sum())
-    controls["P-B"] = (stuck, teams)
-    _, count = js.permute_fcs_indicator(inp.frame[["season", "week", "game_id", "FCS"]])
-    controls["P-C"] = (count, len(inp.frame))
-    for unpermuted, total in controls.values():
-        js.require_control_coverage(unpermuted, total)
+    assigned = control_assignments(inp)  # applies the 5% stop
+    # The analysis labels the priors now in force "proposed ... without 2015".
+    assigned["P-B"] = assigned["P-B"]["proposed_tier_priors_without_2015"]
+    controls = {}
+    for name, cell in assigned.items():
+        controls[name] = {
+            "unpermuted": cell["unpermuted"],
+            "changed": cell["changed"],
+            "total": cell["eligible"],
+            "share": cell["unpermuted"] / cell["eligible"],
+        }
+    constant = "games_in_constant_indicator_weeks"
+    controls["P-C"][constant] = assigned["P-C"][constant]
     raw = inp.raw_observations.loc[inp.raw_observations.measurement_id.eq("ppp")]
     return signals._json(
         {
@@ -1352,10 +1400,7 @@ def structure_receipt(inp: Inputs) -> dict:
             },
             "coverage": coverage,
             "evidence_grouping": grouping,
-            "controls": {
-                name: {"unpermuted": u, "total": t, "share": u / t}
-                for name, (u, t) in controls.items()
-            },
+            "controls": controls,
             "venue_features": {
                 name: sorted(map(float, inp.frame[name].astype(float).unique()))
                 for name in ("home_host", "venue_unknown")
@@ -1478,9 +1523,11 @@ def power_receipt(headline: pd.DataFrame, postseason: Sequence = ()) -> dict:
     Team score is shown twice: true gain 0 (conservative) and half the margin gain
     (a margin improvement with unchanged totals). A simulated dataset resamples season-week blocks with replacement
     within each season (2,000 datasets, seed 20260928), so metrics, seasons and the
-    early window stay jointly distributed. Each bound is estimate - 1.96 x the
-    fixed block SE of the proxy, and p is the one-sided normal value. The head to
-    head over the step's own control is taken to pass when the overall test does.
+    early window stay jointly distributed. Each margin bound is estimate - 1.96 x
+    the fixed block SE of the proxy, and p is the one-sided normal value. Team
+    score and total are judged as Policy B+ judges a step: the point estimate at or
+    above -0.05 and -0.10, inclusive (cumulative eligibility is not simulated). The
+    head to head over the step's own control is taken to pass when the overall test does.
     The six-hypothesis Holm step is bracketed by p < 0.05/6 and p < 0.05.
     """
     js.require_regular_season(headline, postseason)
@@ -1554,8 +1601,8 @@ def power_receipt(headline: pd.DataFrame, postseason: Sequence = ()) -> dict:
                     "lower_above_zero": estimate - Z_95 * se["margin"] > 0,
                     "early_non_inferior": noise["early"] + true - Z_95 * se["early"]
                     > -0.20,
-                    "team_score_non_inferior": team - Z_95 * se["team"] > -0.05,
-                    "total_non_inferior": noise["total"] - Z_95 * se["total"] > -0.10,
+                    "team_score_point_within_limit": team >= js.TEAM_SCORE_LIMIT,
+                    "total_point_within_limit": noise["total"] >= js.TOTAL_LIMIT,
                     "every_season_protected": np.all(
                         [noise[s] + true >= -0.20 for s in SCORED], axis=0
                     ),
@@ -1805,6 +1852,16 @@ def warmup_receipt(inp: Inputs, configs: Sequence[js.Config] = PROBES) -> dict:
     )
 
 
+def numerics_receipt(inp: Inputs) -> dict:
+    """Amendment 2: finite values and warning monitoring; any failure stops."""
+    # Imported here: the analysis module imports this one.
+    from scripts.research.f1_amendment2_analysis import numerics
+
+    out = numerics(inp)
+    _require(not out["failures"], f"numerical checks failed: {out['failures']}")
+    return out
+
+
 def preflight_receipts(root: Path, storage: ResearchStorage) -> tuple[dict, dict]:
     """(deterministic receipts, telemetry). Fits no candidate on real outcomes."""
     clock: dict = {}
@@ -1841,6 +1898,9 @@ def preflight_receipts(root: Path, storage: ResearchStorage) -> tuple[dict, dict
     receipts["warmup.json"] = warmup_receipt(inp)
     clock["warmup"] = time.monotonic() - started
     receipts["synthetic_run.json"], timing = synthetic_run(inp)
+    started = time.monotonic()
+    receipts["numerics.json"] = numerics_receipt(inp)
+    clock["numerics"] = time.monotonic() - started
     return receipts, clock | timing
 
 
@@ -1924,6 +1984,11 @@ def build_config(stage: dict[str, str], meta: dict) -> dict:
         "deltas": js.DELTA,
         "early_deltas": js.DELTA_EARLY,
         "cumulative_delta": js.CUMULATIVE_DELTA,
+        "retention_policy": "B+",
+        "secondary_limits": {
+            "team_score": js.TEAM_SCORE_LIMIT,
+            "total": js.TOTAL_LIMIT,
+        },
         "seeds": {
             "bootstrap": DEFAULT_SEED,
             "replicates": REPLICATES,

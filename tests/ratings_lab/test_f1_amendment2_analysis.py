@@ -115,26 +115,29 @@ def _evidence(**changes):
         control_lower=0.05,
         team_score_lower=-0.2,
         total_lower=-0.3,
+        team_score_gain=0.0,
+        total_gain=0.0,
         season_gains={2022: 0.2},
     )
     return js.StepEvidence(**values | changes)
 
 
-@pytest.mark.parametrize("paused", [False, True])
-def test_policy_a_equals_step_outcome(paused):
-    rng = np.random.default_rng(2)
-    for _ in range(200):
-        gain, early = rng.normal(0.1, 0.3, 2)
-        evidence = _evidence(
-            overall=js.Comparison(gain, gain - 0.1, gain + 0.1, rng.random() / 5),
-            early=js.Comparison(early, early - 0.1, early + 0.1, rng.random() / 5),
-            team_score_lower=rng.normal(0, 0.1),
-            total_lower=rng.normal(0, 0.2),
-        )
+@pytest.mark.parametrize(
+    "changes, paused, expected",
+    [
+        ({"team_score_lower": 0.0, "total_lower": 0.0}, False, "retain"),
+        ({"team_score_lower": -0.05, "total_lower": 0.0}, False, "inconclusive"),
+        ({"team_score_lower": 0.0, "total_lower": -0.10}, False, "inconclusive"),
+        ({"team_score_lower": 0.0, "total_lower": 0.0}, True, "paused"),
+    ],
+)
+def test_policy_a_still_judges_the_secondary_lower_bounds(changes, paused, expected):
+    # Point estimates are beyond both limits: policy A never reads them.
+    evidence = _evidence(team_score_gain=-9.0, total_gain=-9.0, **changes)
 
-        result = analysis.policy_outcome("A", "A", evidence, -9.0, -9.0, paused=paused)
+    result = analysis.policy_outcome("A", "A", evidence, -9.0, -9.0, paused=paused)
 
-        assert result == js.step_outcome("A", evidence, paused=paused)
+    assert result == expected
 
 
 @pytest.mark.parametrize(
@@ -164,7 +167,8 @@ def test_policy_b_leaves_every_other_requirement(changes):
 
     result = analysis.policy_outcome("B", "A", evidence, 1.0, 1.0, paused=False)
 
-    assert result == js.step_outcome("A", evidence, paused=False) != "retain"
+    assert result == analysis.policy_outcome("A", "A", evidence, 1.0, 1.0, paused=False)
+    assert result != "retain"
 
 
 def test_policy_b_keeps_the_specialist_team_score_bound():
@@ -313,15 +317,101 @@ def test_exact_replay_matches_runner_evaluate(factors):
 
     expected = runner.evaluate(games)
     assert list(result["paused"]) == expected["paused_controls"]
-    assert result["A"]["outcomes"] == expected["outcomes"]
-    assert list(result["A"]["eligible"]) == expected["eligible"]
-    assert result["A"]["survivor"] == expected["survivor"]
+    assert result["B+"]["outcomes"] == expected["outcomes"]
+    assert list(result["B+"]["eligible"]) == expected["eligible"]
+    assert result["B+"]["survivor"] == expected["survivor"]
     for step in js.STEPS:
         own = result["steps"][step]
         assert own.overall.p_holm == expected["steps"][step]["overall"]["p_holm"]
         assert own.season_gains == {
             int(s): v for s, v in expected["steps"][step]["season_gains"].items()
         }
+
+
+def _bplus_and_runner(games):
+    blocks, index = runner.shared_index(games)
+    losses = {
+        model: {m: runner.losses(games, model, m) for m in analysis.METRICS}
+        for model in MODELS
+    }
+    replayed = analysis.decide(
+        analysis.exact_evidence(
+            losses,
+            blocks,
+            index,
+            games.week.le(runner.EARLY_WEEK).to_numpy(),
+            games.season.to_numpy(),
+        )
+    )["B+"]
+    result = runner.evaluate(games)
+    assert replayed["outcomes"] == result["outcomes"]
+    assert list(replayed["eligible"]) == result["eligible"]
+    assert replayed["survivor"] == result["survivor"]
+    return result
+
+
+# Gains against V5 just inside, just outside and well away from each limit. The two
+# layers differ only within 1e-12 of a limit (the analysis tolerates it).
+TEAM_GAINS = (0.0, -0.025, -0.05 + 1e-9, -0.05 - 1e-9, -0.10 + 1e-9, -0.2)
+TOTAL_GAINS = (0.0, -0.05, -0.10 + 1e-9, -0.10 - 1e-9, -0.20 + 1e-9, -0.4)
+
+
+def test_runner_and_bplus_replay_agree_across_the_secondary_limits(monkeypatch):
+    real = runner.losses
+    seen = {"outcomes": set(), "eligible": set()}
+    for trial in range(40):
+        rng = np.random.default_rng(trial)
+        factors = {m: rng.choice((0.85, 0.9, 0.95, 1.0)) for m in MODELS[2:]}
+        if trial % 2:  # a clean chain, so eligibility turns on the secondaries
+            factors = {"a": 0.9, "b": 0.8, "c": 0.7}
+        inside = trial % 4 == 1  # the first three values are within the limits
+        fixed = {
+            (m, metric): rng.choice(values[:3] if inside else values)
+            for m in ("a", "b", "c")
+            for metric, values in (("team", TEAM_GAINS), ("total", TOTAL_GAINS))
+        }
+
+        def losses(games, model, target="margin", fixed=fixed):
+            if target == "margin":
+                return real(games, model, target)
+            return np.full(len(games), -fixed.get((model, target), 0.0))
+
+        monkeypatch.setattr(runner, "losses", losses)
+        result = _bplus_and_runner(_scored_games(factors, seed=trial))
+        seen["outcomes"] |= set(result["outcomes"].values())
+        seen["eligible"].add(tuple(result["eligible"]))
+
+    assert {"retain", "inconclusive"} <= seen["outcomes"]
+    assert {(), ("A", "B", "C")} <= seen["eligible"]
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_runner_and_bplus_replay_agree_on_shifted_game_tables(seed):
+    rng = np.random.default_rng(seed)
+    factors = {m: rng.choice((0.85, 0.9, 1.0)) for m in MODELS[2:]}
+    games = _scored_games(factors, seed=seed)
+    for model in MODELS[1:]:
+        shift = rng.choice((0.0, 0.03, 0.06, 0.3))
+        games[f"{model}_home"] += shift
+        games[f"{model}_away"] += shift
+
+    _bplus_and_runner(games)
+
+
+def test_policies_a_and_b_ignore_cumulative_secondaries():
+    evidence = _passing_evidence([(-9.0, -9.0)] * 3)
+    for step in evidence["steps"].values():
+        step["team"] = step["total"] = {
+            "gain": 0.0,
+            "lower": 0.0,
+            "upper": 0.1,
+            "p": 0.5,
+        }
+
+    result = analysis.decide(evidence)
+
+    assert result["A"]["eligible"] == result["B"]["eligible"] == ("A", "B", "C")
+    assert result["B+"]["eligible"] == ()
 
 
 def test_control_assignments_count_changed_units():

@@ -863,6 +863,8 @@ def _evidence(**changes):
         "control_lower": 0.02,
         "team_score_lower": 0.0,
         "total_lower": 0.0,
+        "team_score_gain": 0.0,
+        "total_gain": 0.0,
         "season_gains": {2022: 0.1, 2023: 0.2},
     }
     return js.StepEvidence(**values | changes)
@@ -880,13 +882,37 @@ def test_step_outcome_all_conditions_met_retains():
         {"overall": js.Comparison(0.2, 0.0, 0.35, 0.01)},
         {"control_lower": 0.0},
         {"early": js.Comparison(0.0, -0.20, 0.3, 0.5)},
-        {"team_score_lower": -0.05},
-        {"total_lower": -0.10},
+        {"team_score_gain": -0.0501},
+        {"total_gain": -0.1001},
         {"season_gains": {2022: -0.21}},
     ],
 )
 def test_step_outcome_failed_retain_condition_is_inconclusive(changes):
     assert js.step_outcome("A", _evidence(**changes), paused=False) == "inconclusive"
+
+
+def test_step_outcome_retains_at_inclusive_secondary_points_whatever_the_bounds():
+    evidence = _evidence(
+        team_score_gain=-0.05,
+        total_gain=-0.10,
+        team_score_lower=-9.0,
+        total_lower=-9.0,
+    )
+
+    assert js.step_outcome("A", evidence, paused=False) == "retain"
+
+
+@pytest.mark.parametrize(
+    ("lower", "expected"), [(-0.0499, "early_specialist"), (-0.05, "inconclusive")]
+)
+def test_step_outcome_specialist_still_needs_the_team_score_bound(lower, expected):
+    evidence = _evidence(
+        overall=js.Comparison(0.05, -0.04, 0.4, 0.5),
+        early=js.Comparison(0.4, 0.1, 0.7, 0.01),
+        team_score_lower=lower,
+    )
+
+    assert js.step_outcome("A", evidence, paused=False) == expected
 
 
 def test_step_outcome_low_upper_bound_closes():
@@ -918,7 +944,7 @@ def test_paused_controls_only_passing_control_pauses():
     assert js.paused_controls(controls) == ()
 
 
-GOOD = js.Cumulative(0.2, 0.05, 0.0)
+GOOD = js.Cumulative(0.2, 0.05, 0.0, 0.0, 0.0)
 
 
 @pytest.mark.parametrize(
@@ -942,19 +968,35 @@ def test_eligible_arms_follow_survivor_rule(outcomes, c_lower, expected):
     assert js.survivor(result) == (expected[-1] if expected else None)
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        js.Cumulative(0.14, 0.05, 0.0),
-        js.Cumulative(0.2, 0.0, 0.0),
-        js.Cumulative(0.2, 0.05, -0.20),
-    ],
-)
-def test_eligible_arms_failed_cumulative_condition_excludes_b_and_c(bad):
-    outcomes = dict.fromkeys(js.STEPS, "retain")
-    cumulative = {"A": GOOD, "B": bad, "C": GOOD}
+BAD = [
+    GOOD._replace(gain=0.14),
+    GOOD._replace(lower=0.0),
+    GOOD._replace(early_lower=-0.20),
+    GOOD._replace(team_gain=-0.0501),
+    GOOD._replace(total_gain=-0.1001),
+]
 
-    assert js.eligible_arms(outcomes, cumulative, 0.1) == ("A",)
+
+@pytest.mark.parametrize("bad", BAD)
+@pytest.mark.parametrize(
+    ("arm", "expected"), [("A", ("B", "C")), ("B", ("A",)), ("C", ("A", "B"))]
+)
+def test_eligible_arms_failed_cumulative_condition_excludes_the_arm(arm, expected, bad):
+    outcomes = dict.fromkeys(js.STEPS, "retain")
+    cumulative = dict.fromkeys(js.STEPS, GOOD) | {arm: bad}
+
+    # A failing B also blocks C.
+    assert js.eligible_arms(outcomes, cumulative, 0.1) == expected
+
+
+def test_eligible_arms_cumulative_secondary_limits_are_inclusive():
+    at_limits = GOOD._replace(team_gain=-0.05, total_gain=-0.10)
+
+    result = js.eligible_arms(
+        dict.fromkeys(js.STEPS, "retain"), dict.fromkeys(js.STEPS, at_limits), 0.1
+    )
+
+    assert result == js.STEPS
 
 
 # ------------------------------------------------------------ runner fixtures
@@ -1324,6 +1366,125 @@ def test_evaluate_refuses_postseason_games():
         runner.evaluate(games, [(2022, int(games.game_id.iloc[0]))])
 
 
+def test_evaluate_cumulative_total_harm_leaves_retain_but_nothing_eligible():
+    games = _scored_games(RETAIN_A_B | {"c": 0.85})
+    for model in MODELS:  # every model but Operational V5 misses each total by 0.2
+        if model != "v5":
+            games[f"{model}_home"] += 0.1
+            games[f"{model}_away"] += 0.1
+
+    result = runner.evaluate(games)
+
+    assert result["outcomes"] == {"A": "retain", "B": "retain", "C": "retain"}
+    assert result["eligible"] == [] and result["survivor"] is None
+    over_v5 = result["steps"]["A"]["over_operational_v5"]
+    assert over_v5["total"]["gain"] == pytest.approx(-0.2)
+    assert {"lower", "upper"} <= set(over_v5["team_score"])
+
+
+def test_evaluate_refuses_a_non_finite_decision_quantity():
+    games = _scored_games(RETAIN_A_B)
+    games.loc[0, "b_home"] = np.nan
+
+    with pytest.raises(ValueError, match="non-finite decision quantity"):
+        runner.evaluate(games)
+
+
+# ------------------------------------------------------------ Amendment 2
+TIERED_KINDS = ("B", "B1", "B2", "p_b")
+PRIOR_ARRAYS = ("column", "z0_off", "z0_def", "v0_off", "v0_def")
+
+
+def _prior_bytes(inp, kind):
+    return [
+        getattr(priors, name).tobytes()
+        for priors in runner.arm_priors(inp, kind).values()
+        for name in PRIOR_ARRAYS
+    ]
+
+
+def test_tiered_priors_ignore_every_2015_terminal_value(league, monkeypatch):
+    original = js.terminal_z
+
+    def shifted(terminal):
+        return {
+            key: z + 10.0 if key[0] == 2015 else z
+            for key, z in original(terminal).items()
+        }
+
+    monkeypatch.setattr(js, "terminal_z", shifted)
+    changed = _inputs()
+
+    assert changed.z_term != league.z_term
+    for kind in (*TIERED_KINDS, "v5"):
+        assert _prior_bytes(changed, kind) == _prior_bytes(league, kind)
+
+
+def test_v5_priors_do_not_depend_on_tier_learning_terms(league):
+    emptied = replace(league, tier_z_term={})
+
+    assert _prior_bytes(emptied, "v5") == _prior_bytes(league, "v5")
+
+
+def test_fbs_teams_keep_v5_priors_through_2018_and_the_composite_default(league):
+    v5, tiered = (runner.arm_priors(league, kind) for kind in ("v5", "B"))
+
+    for season in js.SEASONS:
+        fbs = tiered[season].fbs
+        own, certified = (
+            np.stack(
+                [
+                    getattr(p[season], name)[p[season].column[fbs]]
+                    for name in PRIOR_ARRAYS[1:]
+                ]
+            )
+            for p in (tiered, v5)
+        )
+        assert np.array_equal(own, certified) == (season <= 2018)
+        if season <= 2018:
+            composite = tiered[season].labels.index(js.FCS_COMPOSITE)
+            assert tiered[season].v0_off[composite] == js.FCS_DEFAULT_VARIANCE
+            assert tiered[season].v0_def[composite] == js.FCS_DEFAULT_VARIANCE
+
+
+def test_structure_receipt_reports_changed_control_assignments(league):
+    controls = runner.structure_receipt(league)["controls"]
+
+    priors = runner.arm_priors(league, "B")
+    changed = 0
+    for season in js.SEASONS:
+        own = priors[season]
+        permuted, _ = js.permute_prior_links(own, league.tiers)
+        column = own.column[own.fbs]
+        changed += int(
+            np.any(
+                [
+                    getattr(own, name)[column] != getattr(permuted, name)[column]
+                    for name in PRIOR_ARRAYS[1:]
+                ],
+                axis=0,
+            ).sum()
+        )
+    assert controls["P-B"]["changed"] == changed > 0
+    for cell in controls.values():
+        assert 0 < cell["changed"] <= cell["total"]
+    assert "games_in_constant_indicator_weeks" in controls["P-C"]
+
+
+@pytest.mark.parametrize("failures", [[], ["solve differs"]])
+def test_numerics_receipt_stops_on_any_failure(league, monkeypatch, failures):
+    from scripts.research import f1_amendment2_analysis as analysis
+
+    # Never the real numerics here: it runs this test file.
+    monkeypatch.setattr(analysis, "numerics", lambda inp: {"failures": failures})
+
+    if failures:
+        with pytest.raises(ValueError, match="numerical checks failed"):
+            runner.numerics_receipt(league)
+    else:
+        assert runner.numerics_receipt(league) == {"failures": []}
+
+
 # ------------------------------------------------------------ mirror and one look
 def test_mirror_fetches_missing_lineage_objects_once(tmp_path, monkeypatch):
     for name in list(os.environ):
@@ -1451,7 +1612,9 @@ def test_preflight_rerun_must_reproduce_the_receipts(lab):
 
 
 def test_declare_score_and_report_register_one_look(lab):
-    runner.declare(runner.preflight(lab.root)["stage_key"])
+    config = runner.declare(runner.preflight(lab.root)["stage_key"])
+    assert config["retention_policy"] == "B+"
+    assert config["secondary_limits"] == {"team_score": -0.05, "total": -0.10}
     with pytest.raises(ValueError, match="no registered look"):
         runner.run(lab.root, report=True)
     assert _looks(lab) == []

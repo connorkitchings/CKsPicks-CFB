@@ -697,6 +697,39 @@ def exact_evidence(
     }
 
 
+def _policy_a_step_outcome(
+    step: str, evidence: js.StepEvidence, *, paused: bool
+) -> str:
+    """The pre-Amendment 2 `js.step_outcome`, kept so these receipts reproduce."""
+    if paused:
+        return "paused"
+    overall, early = evidence.overall, evidence.early
+    delta = js.DELTA[step]
+    retain = (
+        overall.gain >= delta
+        and overall.p_holm < 0.05
+        and overall.lower > 0
+        and evidence.control_lower > 0
+        and early.lower > -0.20
+        and evidence.team_score_lower > -0.05
+        and evidence.total_lower > -0.10
+        and min(evidence.season_gains.values()) >= -0.20
+    )
+    specialist = (
+        not retain
+        and early.gain >= js.DELTA_EARLY[step]
+        and early.p_holm < 0.05
+        and early.lower > 0
+        and overall.lower > -0.05
+        and evidence.team_score_lower > -0.05
+    )
+    if overall.upper < delta and not specialist:
+        return "close"
+    if retain:
+        return "retain"
+    return "early_specialist" if specialist else "inconclusive"
+
+
 def policy_outcome(
     policy: str,
     step: str,
@@ -706,10 +739,10 @@ def policy_outcome(
     *,
     paused: bool,
 ) -> str:
-    """Policy A is `js.step_outcome`. Policy B judges the two secondary Retain
+    """Policy A is `_policy_a_step_outcome`. Policy B judges the two secondary Retain
     requirements on point estimates; anything short of Retain keeps A's outcome.
     B+ has B's outcomes and differs only in eligibility (`decide`)."""
-    original = js.step_outcome(step, evidence, paused=paused)
+    original = _policy_a_step_outcome(step, evidence, paused=paused)
     if policy == "A":
         return original
     substituted = replace(
@@ -717,7 +750,7 @@ def policy_outcome(
         team_score_lower=np.inf if team_gain >= TEAM_LIMIT else -np.inf,
         total_lower=np.inf if total_gain >= TOTAL_LIMIT else -np.inf,
     )
-    outcome = js.step_outcome(step, substituted, paused=paused)
+    outcome = _policy_a_step_outcome(step, substituted, paused=paused)
     return "retain" if outcome == "retain" else original
 
 
@@ -765,11 +798,14 @@ def decide(evidence: dict) -> dict:
             control_lower=cell["over_control_lower"],
             team_score_lower=cell["team"]["lower"],
             total_lower=cell["total"]["lower"],
+            team_score_gain=cell["team"]["gain"],
+            total_gain=cell["total"]["gain"],
             season_gains=cell["season_gains"],
         )
         for step, cell in steps.items()
     }
-    cumulative = {s: js.Cumulative(*steps[s]["over_v5"]) for s in ARMS}
+    # A and B have no cumulative secondaries (always passing); B+ applies its own.
+    cumulative = {s: js.Cumulative(*steps[s]["over_v5"], np.inf, np.inf) for s in ARMS}
     out = {"paused": paused, "steps": packed}
     for policy in POLICIES:
         outcomes = {
@@ -1533,6 +1569,12 @@ def selection_margins(summary: dict) -> dict:
             abs(cell["over_operational_v5"]["overall"]["lower"]),
             abs(cell["over_operational_v5"]["early"]["lower"] + 0.20),
         ]
+        # Amendment 2: the point estimates that B+ decides on.
+        for scope in (cell, cell["over_operational_v5"]):
+            thresholds += [
+                abs(scope["team_score"]["gain"] - js.TEAM_SCORE_LIMIT),
+                abs(scope["total"]["gain"] - js.TOTAL_LIMIT),
+            ]
     for name, cell in result["controls"].items():
         step = next(s for s, n in js.CONTROL_OF_STEP.items() if n == name)
         thresholds += [
@@ -1681,7 +1723,10 @@ def analyse(root: Path, storage: ResearchStorage) -> tuple[dict, dict]:
         "p_c_diagnostic.json": runner._round(
             timed("p_c_diagnostic", p_c_diagnostic, inp)
         ),
-        "numerics.json": timed("numerics", numerics, inp),
+        # This evidence predates Amendment 2: tiers learn from every season.
+        "numerics.json": timed(
+            "numerics", numerics, replace(inp, tier_z_term=inp.z_term)
+        ),
         "power.json": timed(
             "power", lambda: power(proxy_games(headline, inp.postseason))
         ),
