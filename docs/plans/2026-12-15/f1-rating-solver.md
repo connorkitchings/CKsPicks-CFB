@@ -1,12 +1,13 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** In Progress (2026-12-16): implemented and preflighted. The owner has reviewed the [preflight](#preflight-results-2026-12-16-non-scoring) and accepted the implementation as the research baseline; [Amendment 2](#amendment-2-draft-2015-tier-learning-correction-and-secondary-protections) is drafted and awaits approval. Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
+- **Status:** In Progress (2026-12-16): implemented and preflighted. The owner has reviewed the [preflight](#preflight-results-2026-12-16-non-scoring) and accepted the implementation as the research baseline; [Amendment 2](#amendment-2-approved-2026-12-16-2015-tier-learning-correction-and-secondary-protections) is drafted and awaits approval. Approved for **implementation and the non-scoring preflight only**, with [Amendment 1](#amendment-1-2026-12-16-implementation-clarifications). **Not approved:** candidate scoring, selection on evaluation outcomes, declaration, look 9 or any other scoring look.
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
   - Owner, 2026-12-15, second review: approved persisting the revised Draft subject to corrections A–G, and recorded decisions 1–5.
   - Owner, 2026-12-16: approved implementation and the non-scoring preflight, subject to three technical clarifications ([Amendment 1](#amendment-1-2026-12-16-implementation-clarifications)), and authorized the read-only mirror described there.
-  - Owner, 2026-12-16, preflight review: accepted the implementation (preflight stage `f1-solver-preflight-1296008ac2bc`) as the current research baseline, ratified the P-B reading and approved the direction of the 2015 tier-learning correction. [Amendment 2](#amendment-2-draft-2015-tier-learning-correction-and-secondary-protections) is a Draft awaiting approval. Look 9 stays undeclared and unscored.
+  - Owner, 2026-12-16, preflight review: accepted the implementation (preflight stage `f1-solver-preflight-1296008ac2bc`) as the current research baseline, ratified the P-B reading and approved the direction of the 2015 tier-learning correction. [Amendment 2](#amendment-2-approved-2026-12-16-2015-tier-learning-correction-and-secondary-protections) is a Draft awaiting approval. Look 9 stays undeclared and unscored.
+  - Owner, 2026-12-16, Amendment 2: **approved**, adopting Policy B+ for exploratory advancement as an explicit owner judgment, and authorized its implementation and the full non-scoring preflight, twice from a clean commit. Declaration and scoring of look 9 are not authorized.
   - The authorizations still to come are listed in §14.
 - **Parents:** [research completion program](../2026-12-14/v6-research-completion.md) Phase B2; [V6 specification](../../planning/v6-model-specification.md); [Track 1 design](../../research/v6-alternative-tracks-2026-11.md#track-1-unified-prior-anchored-rating-solver-spread); [research protocol](../2026-11-12/02-offseason-research-protocol.md) (`conf/research/offseason_2027/protocol.yaml`); [F3 contract](../2026-12-14/f3-possession-team-score.md) (decision template).
 - **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation and preflight in `session_logs/2026-12-16/02-v6-f1-implementation.md`.
@@ -178,9 +179,9 @@ z0 = μ_tier(s),r + ρ_r^gap · (z_term,s−gap − μ_tier(s−gap),r)
 - **Learning:** least squares on season pairs ending before s, separately by unit.
   - Bounds: `ρ_r` is clipped to [0, 1]; `v0` is the residual variance per tier and unit, clipped to [0.05, 2.0].
   - A tier with fewer than 10 team pairs uses `ρ` and `v0` pooled across FBS tiers.
-  - Fewer than two season pairs (seasons 2015–2017): F1-B uses F1-A's priors for individual teams.
+  - Fewer than two season pairs (seasons 2015–2018 under Amendment 2, which excludes 2015 from tier learning): F1-B uses F1-A's priors for individual teams.
 - **FCS_COMPOSITE:**
-  - prior mean `μ_FCS,r`, the learned tier mean (in 2015–2017, the mean of that season's V5 FCS priors);
+  - prior mean `μ_FCS,r`, the learned tier mean (in 2015–2018, the mean of that season's V5 FCS priors);
   - prior variance = the across-season variance of FCS mean terminal z, from at least 3 earlier seasons; otherwise 0.25; clipped to [0.05, 2.0];
   - no carryover predecessor.
 - **Membership transitions:** a team carries its deviation from its **previous** tier mean onto its **current** tier mean. A team leaving FCS/other uses its own terminal z if V5 has one. Otherwise it is a cold start.
@@ -319,7 +320,7 @@ Reporting bands:
 |---|---|
 | Paused (family) | §6 outcome 1 |
 | Close | Overall upper bound < δ, and not an early specialist |
-| Retain | Gain ≥ δ; Holm p < 0.05; lower bound > 0; beats its control head to head; early non-inferiority; pooled team-score lower bound > −0.05; pooled total lower bound > −0.10; no season's margin gain below −0.20 (point estimate) |
+| Retain | Gain ≥ δ; Holm p < 0.05; lower bound > 0; beats its control head to head; early non-inferiority; pooled team-score gain ≥ −0.05 and pooled total gain ≥ −0.10 (point estimates, Amendment 2; bounds reported, not decisive); no season's margin gain below −0.20 (point estimate) |
 | Early specialist | §7.3 |
 | Inconclusive | Everything else |
 
@@ -332,6 +333,7 @@ The preflight simulates the joint Retain pass probability at a true gain of δ, 
 ## 8. Survivor rule (correction F)
 
 - **Integrity pause:** any §6 outcome 1 stops **all** arms.
+- **Cumulative secondary check (Amendment 2, Policy B+):** every eligible arm also needs a cumulative team-score gain ≥ −0.05 and a cumulative total gain ≥ −0.10 over Operational V5 (point estimates, inclusive; bounds reported). A step can be Retain while its package is ineligible.
 - **Eligibility of B:** B is eligible when (1) step B is Retain, (2) its cumulative margin gain over **Operational V5** is ≥ 0.15 with lower bound > 0, and (3) its cumulative early lower bound over Operational V5 is > −0.20. This holds **even if step A is Close or Inconclusive**. A Close for A closes only A's standalone formulation.
 - **Eligibility of A:** step A is Retain, plus the same cumulative conditions (2) and (3).
 - **Eligibility of C:** **B is eligible**, step C is Retain, the cumulative conditions hold, and C beats B (lower bound > 0).
@@ -466,9 +468,20 @@ A one-time **read-only** mirror from Preview R2 is authorized for Operational V5
 - No Production access, remote writes, new datasets or 2026 research inputs.
 - If lineage or integrity cannot be established, stop.
 
-## Amendment 2 (Draft): 2015 tier-learning correction and secondary protections
+## Amendment 2 (Approved 2026-12-16): 2015 tier-learning correction and secondary protections
 
-**Status: Draft.** It stays Draft until the retention policy (item 3) is adopted and implementation is approved. No candidate or runner code has changed for this amendment.
+**Status: Approved (2026-12-16),** with Policy B+ (item 3). The subsections below the adoption record keep the text as reviewed, including the evidence gathered while it was a Draft.
+
+### Adoption record (2026-12-16)
+
+The owner approved Amendment 2 and selected **Policy B+ for exploratory advancement**, as an explicit owner judgment:
+
+- The pre-declared recommendation criterion stays as written below. B+ **did not meet** its cost condition: 5.2 points of clean-survivor probability against a limit of 5, in one exact scenario (a miss of 0.2 points).
+- The owner accepts that miss in exchange for reducing the worst harmful-survivor probability from 24.4% to 2.1% (exact replay).
+- The owner also acknowledges the larger approximate costs where only one step improves: up to 11.9 points, with 17 of 256 unchanged-secondary cells above 5 points.
+- B+ permits exploratory advancement only. It establishes no non-inferiority on team score or total and changes no production adoption rule.
+
+Authorized: implementation and the full non-scoring preflight. Not authorized: declaration, scoring or look 9.
 
 ### Approval record (2026-12-16)
 
@@ -507,7 +520,7 @@ The owner favours Policy B over Policy A, but asked for one last, bounded, non-s
 
 Each tier's joint set of priors is preserved and the team-to-prior link is broken: the P4/G5 labels are shuffled, then each real tier's priors are dealt among the teams now carrying its label. In force now; the implementation already does this.
 
-### 3. Secondary protections (open: Policy A, B or B+)
+### 3. Secondary protections (Policy B+ adopted)
 
 | | Policy A (current §7.4) | Policy B |
 |---|---|---|
@@ -519,7 +532,7 @@ Each tier's joint set of priors is preserved and the team-to-prior link is broke
 - Policy B would permit **exploratory advancement only**. It establishes no non-inferiority on team score or total and changes no production adoption rule.
 - The early-season specialist rule (§7.3) is left as it is, including its team-score bound.
 - **Policy B+** is Policy B plus the cumulative eligibility check declared above.
-- **Undecided.** Policy A stays in force unless the owner adopts B or B+.
+- **Decided 2026-12-16: B+ adopted** (adoption record above).
 
 ### 4. Control reporting
 
@@ -698,7 +711,7 @@ The "17% of games" in evidence C reflects how rare the indicator is, not a weak 
 - **Cost:** when nothing is harmed, 5.2 points of clean-survivor probability at worst in the exact cells and at most 3.7 in the other 14. The approximation grid shows up to 12 points where only step B improves. B and C packages lose the most eligibility (up to 9 and 7 points at 50%, 2× δ).
 - **Why not B:** its main cost is exactly the failure the cumulative check removes, and a survivor feeds Phase C.
 
-Choose B instead if preserving an arm B or C survivor matters more than excluding cumulative harm before reading the secondary results by hand. Neither B nor B+ makes the look well powered: at 100% variability, no survivor remains the most likely result (64% under B+ at 2× δ), and neither establishes non-inferiority. **No policy is adopted.**
+Choose B instead if preserving an arm B or C survivor matters more than excluding cumulative harm before reading the secondary results by hand. Neither B nor B+ makes the look well powered: at 100% variability, no survivor remains the most likely result (64% under B+ at 2× δ), and neither establishes non-inferiority. The owner adopted B+ on 2026-12-16 (adoption record above).
 
 #### What the simulation cannot establish
 
