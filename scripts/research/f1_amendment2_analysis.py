@@ -6,8 +6,10 @@ and no retention rule, registers no look and fits no candidate to a real outcome
     uv run python -m scripts.research.f1_amendment2_analysis [--dry-run [--out DIR]]
 
 Parts: (A) F1-B tier learning without the 2015 warm-up, (B) joint Retain and
-eligibility power under two secondary-protection policies, (C) how many control
-assignments actually change, (D) whether numpy's matmul warnings are spurious.
+eligibility power under three secondary-protection policies (A, B and B+), (C) how
+many control assignments actually change, (D) whether numpy's matmul warnings are
+spurious, (E) how much the FCS composite prior weighs, (F) how much the P-C shuffle
+moves. E and F read inputs only.
 """
 
 from __future__ import annotations
@@ -186,11 +188,194 @@ def control_assignments(inp) -> dict:
     return {"P-A": p_a, "P-B": p_b, "P-C": p_c}
 
 
+# ------------------------------------------------------------------ part E
+COMPOSITE_VARIANTS = ("without_2015", "all_seasons")  # approved definition first
+UNITS = ("off", "def")
+# Declared before the results: prior weight proxy at a season's last cutoff.
+FIXED_PROXY, DOMINATED_PROXY = 0.9, 0.5
+
+
+def composite_variance(
+    z_term: dict, tiers: dict, season: int, role: str
+) -> tuple[float | None, int, float]:
+    """(unclipped, seasons behind it, used), recomputed as `js._composite_bundle`."""
+    yearly: dict = {}
+    for (yr, team, unit), z in z_term.items():
+        fcs = tiers.get((yr, team), js.FCS_TIER) == js.FCS_TIER
+        if unit == role and yr < season and fcs:
+            yearly.setdefault(yr, []).append(z)
+    means = [np.mean(yearly[yr]) for yr in sorted(yearly)]
+    unclipped = float(np.var(means)) if len(means) >= js.MIN_FCS_SEASONS else None
+    used = js.FCS_DEFAULT_VARIANCE if unclipped is None else unclipped
+    return unclipped, len(means), float(np.clip(used, *js.V0_BOUNDS))
+
+
+def reading(proxy: float) -> str:
+    if proxy >= FIXED_PROXY:
+        return "effectively_fixed"
+    return "prior_dominated" if proxy >= DOMINATED_PROXY else "neither"
+
+
+def _composite_season(inp, season: int, z_term: dict) -> dict:
+    """Variance, exposure and prior weight of the composite, by unit."""
+    priors = js.tiered_priors(
+        season,
+        runner.season_teams(inp.games, season),
+        inp.priors,
+        inp.tiers,
+        z_term,
+    )
+    if js.FCS_COMPOSITE not in priors.labels:
+        return {}
+    composite = priors.labels.index(js.FCS_COMPOSITE)
+    data = js.design(inp.observations, priors)
+    system = js.prior_system(priors, inp.scales[season])
+    # Ordered by (week, kickoff), so the last group is the season's last cutoff.
+    groups = js.group_targets(data, runner._targets(inp, season)[1])
+    masks = [
+        js.evidence_mask(data, week=g.week, cutoff=g.cutoff, game_id=g.game_id)
+        for g in groups
+    ]
+    proxies = {
+        (k, gamma): [
+            js.prior_weight_proxy(
+                data, mask, system, js.Config(k, k, gamma), week=g.week
+            )
+            for g, mask in zip(groups, masks)
+        ]
+        for k, gamma in product(js.K_GRID, js.GAMMA_GRID)
+    }
+    out = {}
+    for index, (unit, role) in enumerate(zip(UNITS, js.ROLES)):
+        unclipped, count, used = composite_variance(z_term, inp.tiers, season, role)
+        applied = float(getattr(priors, f"v0_{unit}")[composite])
+        if used != applied:
+            raise ValueError(
+                f"{season} {unit}: recomputed v0 {used} differs from {applied}"
+            )
+        parameter = 2 + index * len(priors.labels) + composite
+        member = data.columns[:, 2 + index] == parameter
+        cutoffs = []
+        for i, (g, mask) in enumerate(zip(groups, masks)):
+            own = member[mask]
+            cutoffs.append(
+                {
+                    "week": g.week,
+                    "cutoff": pd.Timestamp(g.cutoff).isoformat(),
+                    "possessions": float(data.n[mask][own].sum()),
+                    "weighted_possessions": {
+                        f"{gamma:.2f}": float(
+                            js.weights(data, mask, week=g.week, gamma=gamma)[own].sum()
+                        )
+                        for gamma in js.GAMMA_GRID
+                    },
+                    "prior_weight_proxy": {
+                        f"{gamma:.2f}": {
+                            str(k): float(proxies[k, gamma][i][index][composite])
+                            for k in js.K_GRID
+                        }
+                        for gamma in js.GAMMA_GRID
+                    },
+                }
+            )
+        out[unit] = {
+            "unclipped_variance": unclipped,
+            "seasons_behind_variance": count,
+            "variance": used,
+            "prior_exposure": {str(k): k / used for k in js.K_GRID},
+            "reading": {
+                gamma: {k: reading(p) for k, p in by_k.items()}
+                for gamma, by_k in cutoffs[-1]["prior_weight_proxy"].items()
+            },
+            "cutoffs": cutoffs,
+        }
+    return out
+
+
+def _composite_summary(seasons: dict) -> dict:
+    total: Counter = Counter()
+    by_season: dict = {}
+    for season, units in seasons.items():
+        for unit, cell in units.items():
+            counts = Counter(
+                r for by_k in cell["reading"].values() for r in by_k.values()
+            )
+            total += counts
+            last = [
+                p
+                for by_k in cell["cutoffs"][-1]["prior_weight_proxy"].values()
+                for p in by_k.values()
+            ]
+            by_season.setdefault(season, {})[unit] = {
+                "variance": cell["variance"],
+                "unclipped_variance": cell["unclipped_variance"],
+                "seasons_behind_variance": cell["seasons_behind_variance"],
+                "last_cutoff_proxy_range": [min(last), max(last)],
+                "readings": dict(counts),
+            }
+    return {"readings": dict(total), "by_season": by_season}
+
+
+def fcs_composite(inp) -> dict:
+    """How fixed the FCS composite is, by variant, season and unit (inputs only)."""
+    variants = {}
+    for variant in COMPOSITE_VARIANTS:
+        z_term = without(inp.z_term, TIER_VARIANTS[variant])
+        variants[variant] = {
+            str(season): _composite_season(inp, season, z_term) for season in js.SEASONS
+        }
+    return {
+        "thresholds": {
+            "effectively_fixed": FIXED_PROXY,
+            "prior_dominated": DOMINATED_PROXY,
+        },
+        "variants": variants,
+        "summary": {
+            name: _composite_summary(seasons) for name, seasons in variants.items()
+        },
+    }
+
+
+# ------------------------------------------------------------------ part F
+def p_c_diagnostic(inp) -> dict:
+    """What the within-week shuffle of the P-C indicator actually moves."""
+    games = inp.frame[["season", "week", "game_id", "FCS"]]
+    permuted, _ = js.permute_fcs_indicator(games)
+    original = games.sort_values(["season", "week", "game_id"], ignore_index=True)
+    before, after = original.FCS.astype(bool), permuted.FCS.astype(bool)
+    table = original[["season", "week"]].assign(
+        positive=before, changed=before != after, moved_off=before & ~after
+    )
+    weeks = table.groupby(["season", "week"]).agg(
+        games=("positive", "size"),
+        positives=("positive", "sum"),
+        changed=("changed", "sum"),
+    )
+    mixed = weeks.positives.gt(0) & weeks.positives.lt(weeks.games)
+    positives = int(before.sum())
+    moved = int(table.moved_off.sum())
+    expected = 2 * weeks.positives * (weeks.games - weeks.positives) / weeks.games
+    return {
+        "unit": "games",
+        "original_positives": positives,
+        "positives_moved": moved,
+        "share_of_positives_moved": moved / positives if positives else None,
+        "weeks": len(weeks),
+        "mixed_weeks": int(mixed.sum()),
+        "mixed_weeks_changed": int((mixed & weeks.changed.gt(0)).sum()),
+        "positives_in_all_positive_weeks": int(
+            weeks.positives[weeks.positives.eq(weeks.games)].sum()
+        ),
+        "expected_changed_games_uniform_shuffle": float(expected.sum()),
+        "observed_changed_games": int(table.changed.sum()),
+    }
+
+
 # ------------------------------------------------------------------ part B
 METRICS = ("margin", "team", "total")
 INCREMENTS = ("A", "B", "C", "P-A", "P-B", "P-C")
 ARMS = js.STEPS
-POLICIES = ("A", "B")
+POLICIES = ("A", "B", "B+")
 SLICES = ("overall", "early", *runner.SCORED)
 SECONDARY = {
     "unchanged": (0.0, 0.0),
@@ -218,6 +403,16 @@ GATES = (
     "total",
     "season_protection",
 )
+CUMULATIVE_GATES = ("cumulative_team", "cumulative_total")  # policy B+ only
+# Harm of the survivor actually chosen; "clean" is a survivor beyond neither limit.
+HARM = (
+    *(
+        f"{judged}.{level}"
+        for judged in ("incremental", "cumulative")
+        for level in ("at_limit", "beyond")
+    ),
+    "clean",
+)
 FLAGS = (
     "paused",
     *(
@@ -227,15 +422,23 @@ FLAGS = (
             *(f"retain.{a}" for a in ARMS),
             *(f"eligible.{a}" for a in ARMS),
             *(f"survivor.{a}" for a in (*ARMS, "none")),
+            *(f"harm.{h}" for h in HARM),
             *(f"fail.{a}.{g}" for a in ARMS for g in GATES),
+            *(
+                f"fail.{a}.{g}"
+                for a in ARMS
+                for g in CUMULATIVE_GATES
+                if policy == "B+"
+            ),
         )
     ),
 )
-PAIRED = tuple(
+BPLUS_PAIRED = tuple(  # B+ minus B
     name.removeprefix("A.")
     for name in FLAGS
-    if name.startswith("A.") and ".fail." not in f".{name}"
+    if name.startswith("A.") and not name.startswith("A.fail.")
 )
+PAIRED = tuple(n for n in BPLUS_PAIRED if not n.startswith("harm."))  # B minus A
 DISCLOSURES = [
     "Proxy differences come from already-examined saved forecasts, positive when V5 "
     "is better. The margin proxy compares V5 with P3 and the score proxies compare V5 "
@@ -252,8 +455,11 @@ DISCLOSURES = [
     "mean proxy difference, which the random signs turn into extra noise. The fixed "
     "early-only block SE excludes it, so the approximation understates early noise; "
     "the exact layer is authoritative for early non-inferiority.",
-    "Policy B exists only in this analysis; neither policy is selected or "
+    "Policies B and B+ exist only in this analysis; neither is selected or "
     "implemented in the runner.",
+    "B+ keeps B's Retain outcomes and adds cumulative team-score and total point "
+    "estimates to eligibility only. V5-RS equals Operational V5, so B+ cannot differ "
+    "from B for arm A.",
 ]
 
 
@@ -475,6 +681,9 @@ def exact_evidence(
                 over_v5["lower"],
                 compare("v5", arm, mask=early)["lower"],
             ),
+            "over_v5_secondary": {
+                metric: compare("v5", arm, metric) for metric in METRICS[1:]
+            },
         }
     return {
         "steps": steps,
@@ -498,7 +707,8 @@ def policy_outcome(
     paused: bool,
 ) -> str:
     """Policy A is `js.step_outcome`. Policy B judges the two secondary Retain
-    requirements on point estimates; anything short of Retain keeps A's outcome."""
+    requirements on point estimates; anything short of Retain keeps A's outcome.
+    B+ has B's outcomes and differs only in eligibility (`decide`)."""
     original = js.step_outcome(step, evidence, paused=paused)
     if policy == "A":
         return original
@@ -511,8 +721,27 @@ def policy_outcome(
     return "retain" if outcome == "retain" else original
 
 
+def meets(gain: float, limit: float) -> bool:
+    """Inclusive, with the tolerance of `harm`."""
+    return gain >= limit - 1e-12
+
+
+def cumulative_checks(cell: dict) -> dict[str, bool]:
+    """B+'s two eligibility requirements against Operational V5 (point estimates)."""
+    own = cell["over_v5_secondary"]
+    return dict(
+        zip(
+            CUMULATIVE_GATES,
+            (
+                meets(own["team"]["gain"], TEAM_LIMIT),
+                meets(own["total"]["gain"], TOTAL_LIMIT),
+            ),
+        )
+    )
+
+
 def decide(evidence: dict) -> dict:
-    """Both policies on one evidence set, assembled as `runner.evaluate` does."""
+    """Every policy on one evidence set, assembled as `runner.evaluate` does."""
     steps, controls = evidence["steps"], evidence["controls"]
     holm = signals.holm(
         {
@@ -554,7 +783,16 @@ def decide(evidence: dict) -> dict:
             )
             for step in ARMS
         }
-        eligible = js.eligible_arms(outcomes, cumulative, evidence["c_over_b_lower"])
+        allowed = outcomes
+        if policy == "B+":  # still Retain, but the package is ineligible
+            allowed = {
+                step: "inconclusive"
+                if outcome == "retain"
+                and not all(cumulative_checks(steps[step]).values())
+                else outcome
+                for step, outcome in outcomes.items()
+            }
+        eligible = js.eligible_arms(allowed, cumulative, evidence["c_over_b_lower"])
         out[policy] = {
             "outcomes": outcomes,
             "eligible": eligible,
@@ -563,8 +801,8 @@ def decide(evidence: dict) -> dict:
     return out
 
 
-def flags(evidence: dict) -> np.ndarray:
-    """One boolean per name in FLAGS."""
+def flags(evidence: dict, harms: dict) -> np.ndarray:
+    """One boolean per name in FLAGS; ``harms`` is the cell's `harm_classes`."""
     result = decide(evidence)
     out = {"paused": bool(result["paused"])}
     for policy in POLICIES:
@@ -591,7 +829,20 @@ def flags(evidence: dict) -> np.ndarray:
             out[f"{policy}.retain.{step}"] = own["outcomes"][step] == "retain"
             out[f"{policy}.eligible.{step}"] = step in own["eligible"]
             out[f"{policy}.survivor.{step}"] = own["survivor"] == step
+            if policy == "B+":
+                out |= {
+                    f"{policy}.fail.{step}.{g}": not ok
+                    for g, ok in cumulative_checks(cell).items()
+                }
         out[f"{policy}.survivor.none"] = own["survivor"] is None
+        found = None if own["survivor"] is None else harms[own["survivor"]]
+        for name in HARM[:-1]:
+            judged, level = name.split(".")
+            out[f"{policy}.harm.{name}"] = found is not None and found[judged] == level
+        out[f"{policy}.harm.clean"] = found is not None and "beyond" not in (
+            found["incremental"],
+            found["cumulative"],
+        )
     return np.array([out[name] for name in FLAGS], dtype=bool)
 
 
@@ -669,6 +920,9 @@ def approximate_evidence(
             "season": [mean(own, 0, SLICES.index(s)).tolist() for s in runner.SCORED],
             "over_v5": comparison(chain),
             "over_v5_early": comparison(chain, slice_name="early"),
+            "over_v5_secondary": {
+                metric: comparison(chain, metric) for metric in METRICS[1:]
+            },
         }
     controls = {
         js.CONTROL_OF_STEP[step]: comparison(_coefficients((j + 3, 1.0)))
@@ -693,6 +947,10 @@ def approximate_evidence(
                         x["over_v5"][d]["lower"],
                         x["over_v5_early"][d]["lower"],
                     ),
+                    "over_v5_secondary": {
+                        metric: values[d]
+                        for metric, values in x["over_v5_secondary"].items()
+                    },
                 }
                 for step, x in steps.items()
             },
@@ -703,14 +961,25 @@ def approximate_evidence(
     return evidence
 
 
+TALLY_ROWS = 5
+
+
 def tally(matrix: np.ndarray) -> np.ndarray:
-    """(3, FLAGS) counts from (datasets, FLAGS): A or any flag, B-only, A-only."""
-    out = np.zeros((3, len(FLAGS)), dtype=np.int64)
+    """(TALLY_ROWS, FLAGS) counts from (datasets, FLAGS).
+
+    Row 0 counts each flag. At the A flag's column, rows 1 and 2 count B-only and
+    A-only; at the B flag's column, rows 3 and 4 count B+-only and B-only.
+    """
+    out = np.zeros((TALLY_ROWS, len(FLAGS)), dtype=np.int64)
     out[0] = matrix.sum(axis=0)
-    for name in PAIRED:
-        a, b = FLAGS.index(f"A.{name}"), FLAGS.index(f"B.{name}")
-        out[1, a] = (matrix[:, b] & ~matrix[:, a]).sum()
-        out[2, a] = (matrix[:, a] & ~matrix[:, b]).sum()
+    for row, names, base, other in (
+        (1, PAIRED, "A", "B"),
+        (3, BPLUS_PAIRED, "B", "B+"),
+    ):
+        for name in names:
+            i, j = FLAGS.index(f"{base}.{name}"), FLAGS.index(f"{other}.{name}")
+            out[row, i] = (matrix[:, j] & ~matrix[:, i]).sum()
+            out[row + 1, i] = (matrix[:, i] & ~matrix[:, j]).sum()
     return out
 
 
@@ -724,7 +993,8 @@ def _start(context: dict) -> None:
 def _approximate_cell(cell: Cell) -> np.ndarray:
     proxy, noise = _WORKER["proxy"], _WORKER["noise"]
     evidence = approximate_evidence(proxy, cell, noise[centring(cell.bracket)])
-    return tally(np.array([flags(evidence(d)) for d in range(_WORKER["count"])]))
+    harms = harm_classes(cell.structure, cell.secondary)
+    return tally(np.array([flags(evidence(d), harms) for d in range(_WORKER["count"])]))
 
 
 def exact_flags(proxy: Proxy, cells, picks, signs, index) -> np.ndarray:
@@ -739,7 +1009,8 @@ def exact_flags(proxy: Proxy, cells, picks, signs, index) -> np.ndarray:
                     index,
                     early,
                     season,
-                )
+                ),
+                harm_classes(cell.structure, cell.secondary),
             )
             for cell in cells
         ]
@@ -767,7 +1038,7 @@ def wilson(k: int, n: int) -> list[float]:
 
 
 def paired(up: int, down: int, n: int) -> dict:
-    """B minus A on the same datasets, Agresti-Min adjusted 95% interval."""
+    """Policy difference on the same datasets, Agresti-Min adjusted 95% interval."""
     b, c, size = up + 0.5, down + 0.5, n + 2
     centre = (b - c) / size
     half = Z_95 * np.sqrt(b + c - (b - c) ** 2 / size) / size
@@ -798,6 +1069,14 @@ def report(counts: np.ndarray, n: int) -> dict:
             n,
         )
         for name in PAIRED
+    }
+    out["bplus_minus_b"] = {
+        name: paired(
+            counts[3, FLAGS.index(f"B.{name}")],
+            counts[4, FLAGS.index(f"B.{name}")],
+            n,
+        )
+        for name in BPLUS_PAIRED
     }
     return out
 
@@ -876,8 +1155,9 @@ def power(
     workers = workers or max(1, (os.cpu_count() or 2) - 2)
     with spawn.Pool(workers, initializer=_start, initargs=(context,)) as pool:
         approximate = dict(zip(grid, pool.map(_approximate_cell, grid, chunksize=4)))
-        first = {cell: np.zeros((3, len(FLAGS)), dtype=np.int64) for cell in EXACT}
-        extra = {cell: np.zeros((3, len(FLAGS)), dtype=np.int64) for cell in EXTRA}
+        empty = np.zeros((TALLY_ROWS, len(FLAGS)), dtype=np.int64)
+        first = {cell: empty.copy() for cell in EXACT}
+        extra = {cell: empty.copy() for cell in EXTRA}
         datasets = range(EXTRA_DATASETS) if exact else range(0)
         results = pool.imap(_exact_dataset, datasets, chunksize=4)
         for d, matrix in enumerate(results):
@@ -888,7 +1168,8 @@ def power(
     cells = {
         c.id: {"approximation": report(n, DATASETS)} for c, n in approximate.items()
     }
-    largest: dict = {}
+    largest: dict = {}  # A and B retain, eligibility, survivor and the pause
+    largest_added: dict = {}  # B+ and the harm flags
     for cell in EXACT if exact else ():
         total = first[cell] + extra.get(cell, 0)
         own = cells.setdefault(cell.id, {})
@@ -897,14 +1178,17 @@ def power(
             continue
         gap = {}
         for i, name in enumerate(FLAGS):
-            if name == "paused" or name.split(".")[1] in (
-                "retain",
-                "eligible",
-                "survivor",
-            ):
-                gap[name] = (first[cell][0, i] - approximate[cell][0, i]) / DATASETS
-                if abs(gap[name]) > abs(largest.get("gap", 0.0)):
-                    largest = {"gap": gap[name], "flag": name, "cell": cell.id}
+            policy, _, rest = name.partition(".")
+            kind = rest.split(".")[0]
+            if name != "paused" and kind == "fail":
+                continue
+            gap[name] = (first[cell][0, i] - approximate[cell][0, i]) / DATASETS
+            found = {"gap": gap[name], "flag": name, "cell": cell.id}
+            if policy == "B+" or kind == "harm":
+                if abs(gap[name]) > abs(largest_added.get("gap", 0.0)):
+                    largest_added = found
+            elif abs(gap[name]) > abs(largest.get("gap", 0.0)):
+                largest = found
         own["exact_minus_approximation"] = gap
     e = proxy.noise["pooled"]
     return runner._round(
@@ -932,6 +1216,7 @@ def power(
                 for layer in ("approximation", "exact")
             },
             "largest_exact_minus_approximation": largest,
+            "largest_exact_minus_approximation_bplus_and_harm": largest_added,
         },
         6,
     )
@@ -1392,6 +1677,10 @@ def analyse(root: Path, storage: ResearchStorage) -> tuple[dict, dict]:
         "control_assignments.json": runner._round(
             timed("control_assignments", control_assignments, inp)
         ),
+        "fcs_composite.json": runner._round(timed("fcs_composite", fcs_composite, inp)),
+        "p_c_diagnostic.json": runner._round(
+            timed("p_c_diagnostic", p_c_diagnostic, inp)
+        ),
         "numerics.json": timed("numerics", numerics, inp),
         "power.json": timed(
             "power", lambda: power(proxy_games(headline, inp.postseason))
@@ -1450,8 +1739,11 @@ def summarize(receipts: dict) -> dict:
             "pause": layer["family_pause"][0],
             **{
                 policy: {
-                    kind: [layer[f"policy_{policy}"][kind][a][0] for a in ARMS]
-                    for kind in ("retain", "eligible")
+                    **{
+                        kind: [layer[f"policy_{policy}"][kind][a][0] for a in ARMS]
+                        for kind in ("retain", "eligible")
+                    },
+                    "clean_survivor": layer[f"policy_{policy}"]["harm"]["clean"][0],
                 }
                 for policy in POLICIES
             },
@@ -1492,6 +1784,8 @@ def summarize(receipts: dict) -> dict:
             },
             "P-C": receipts["control_assignments.json"]["P-C"],
         },
+        "fcs_composite": receipts["fcs_composite.json"]["summary"],
+        "p_c_diagnostic": receipts["p_c_diagnostic.json"],
         "numerics": {
             key: numeric[key]
             for key in (

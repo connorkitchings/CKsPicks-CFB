@@ -234,7 +234,10 @@ def test_layers_agree_without_noise(proxy):
         for d in range(3):
             exact = analysis.exact_flags(proxy, [cell], picks[d], signs[d], index)
 
-            np.testing.assert_array_equal(exact[0], analysis.flags(approximate(d)))
+            harms = analysis.harm_classes(cell.structure, cell.secondary)
+            np.testing.assert_array_equal(
+                exact[0], analysis.flags(approximate(d), harms)
+            )
 
 
 def test_approximate_point_estimates_equal_the_dataset_gains(proxy):
@@ -350,6 +353,164 @@ def test_harm_classes_show_a_cumulative_breach_from_within_limit_steps():
     assert classes["A"]["cumulative"] == "at_limit"
     assert classes["B"]["incremental"] == "at_limit"
     assert classes["B"]["every_step_within_limits_but_sum_beyond"]
+
+
+def _passing_evidence(cumulative):
+    """Every arm passes Policy B; ``cumulative`` is (team, total) by arm vs V5."""
+    good = {"gain": 0.3, "lower": 0.1, "upper": 0.5, "p": 0.001}
+    steps = {
+        step: {
+            "overall": good,
+            "early": good,
+            "over_control_lower": 0.1,
+            "team": {**good, "gain": 0.0},
+            "total": {**good, "gain": 0.0},
+            "season_gains": {2022: 0.3},
+            "over_v5": (0.5, 0.2, 0.1),
+            "over_v5_secondary": {
+                # lower bounds far beyond the limits: reported, never decisive
+                "team": {"gain": team, "lower": -9.0},
+                "total": {"gain": total, "lower": -9.0},
+            },
+        }
+        for step, (team, total) in zip(js.STEPS, cumulative)
+    }
+    null = {"gain": 0.0, "lower": -0.1, "upper": 0.1, "p": 0.5}
+    return {
+        "steps": steps,
+        "controls": dict.fromkeys(js.CONTROL_OF_STEP.values(), null),
+        "c_over_b_lower": 0.1,
+    }
+
+
+@pytest.mark.parametrize(
+    "team, total, eligible",
+    [
+        (-0.05, -0.10, ("A", "B", "C")),
+        (-0.0501, -0.10, ("A",)),
+        (-0.05, -0.1001, ("A",)),
+    ],
+)
+def test_bplus_keeps_b_outcomes_and_gates_eligibility_inclusively(
+    team, total, eligible
+):
+    result = analysis.decide(_passing_evidence([(0, 0), (team, total), (0, 0)]))
+
+    assert result["B+"]["outcomes"] == result["B"]["outcomes"]
+    assert set(result["B"]["outcomes"].values()) == {"retain"}
+    assert result["B"]["eligible"] == ("A", "B", "C")
+    # B ineligible on its cumulative change blocks C as well
+    assert result["B+"]["eligible"] == eligible
+    assert result["B+"]["survivor"] == eligible[-1]
+
+
+def test_bplus_cannot_differ_from_b_for_arm_a(proxy):
+    picks, signs = analysis.draw(proxy, 100)
+    means = analysis.noise_means(proxy, picks, signs)["pooled"]
+    cell = analysis.Cell("default", 0.25, 2.0, "chain", "at_limits")
+    evidence = analysis.approximate_evidence(proxy, cell, means)
+    retained = 0
+
+    for d in range(100):
+        result = analysis.decide(evidence(d))
+        retained += result["B"]["outcomes"]["A"] == "retain"
+
+        assert ("A" in result["B+"]["eligible"]) == ("A" in result["B"]["eligible"])
+    assert retained
+
+
+def test_survivor_harm_is_counted_once_in_exclusive_classes():
+    # Every step is at the limits, so the sums of B and C against V5 are beyond.
+    harms = analysis.harm_classes("chain", "at_limits")
+    evidence = _passing_evidence([(-0.05, -0.10), (-0.10, -0.20), (-0.15, -0.30)])
+
+    row = dict(zip(analysis.FLAGS, analysis.flags(evidence, harms)))
+
+    def set_flags(policy):
+        return {
+            name.removeprefix(f"{policy}.harm.")
+            for name, value in row.items()
+            if value and name.startswith(f"{policy}.harm.")
+        }
+
+    assert set_flags("B") == {"incremental.at_limit", "cumulative.beyond"}
+    assert set_flags("B+") == {"incremental.at_limit", "cumulative.at_limit", "clean"}
+    assert row["B.survivor.C"] and row["B+.survivor.A"]
+    assert row["B+.fail.B.cumulative_team"] and not row["B+.fail.A.cumulative_total"]
+
+
+def test_paired_counts_separate_b_plus_from_b():
+    evidence = _passing_evidence([(0, 0), (-0.2, 0), (0, 0)])
+    row = analysis.flags(evidence, analysis.harm_classes("chain", "unchanged"))
+
+    result = analysis.report(analysis.tally(row[None]), 1)
+
+    assert result["bplus_minus_b"]["survivor.C"]["difference"] == -1.0
+    assert result["bplus_minus_b"]["survivor.A"]["difference"] == 1.0
+    assert result["bplus_minus_b"]["retain.B"]["difference"] == 0.0
+    assert result["b_minus_a"]["survivor.C"]["difference"] == 0.0
+    assert not any(name.startswith("harm.") for name in result["b_minus_a"])
+
+
+def test_p_c_diagnostic_expected_changes_follow_the_weekly_mix():
+    frame = pd.DataFrame(
+        {
+            "season": 2022,
+            "week": [1] * 4 + [2] * 3 + [3] * 2,
+            "game_id": range(9),
+            # week 1 mixed (1 of 4), week 2 all positive, week 3 none
+            "FCS": [1.0, 0, 0, 0, 1, 1, 1, 0, 0],
+        }
+    )
+
+    result = analysis.p_c_diagnostic(SimpleNamespace(frame=frame))
+
+    assert result["expected_changed_games_uniform_shuffle"] == pytest.approx(1.5)
+    assert result["original_positives"] == 4
+    assert result["positives_in_all_positive_weeks"] == 3
+    assert result["mixed_weeks"] == 1
+    assert result["observed_changed_games"] == 2 * result["positives_moved"]
+    assert result["mixed_weeks_changed"] == result["positives_moved"]
+    assert result["share_of_positives_moved"] == result["positives_moved"] / 4
+
+
+def test_fcs_composite_exposure_and_reading_on_a_small_league():
+    inp = _inputs()
+    kickoff = pd.to_datetime(
+        [f"{s}-09-{7 * w:02d}T18:00Z" for s, w in zip(inp.games.season, inp.games.week)]
+    )
+    inp.games = inp.frame = inp.games.assign(kickoff_utc=kickoff)
+    inp.observations = inp.observations.merge(
+        inp.games[["game_id", "kickoff_utc"]], on="game_id"
+    ).assign(venue=0.0, y=2.0, n=10.0)
+    inp.scales = dict.fromkeys(js.SEASONS, js.Scales(2.0, 1.0, 2.0, 1.0))
+
+    result = analysis.fcs_composite(inp)
+
+    cell = result["variants"]["without_2015"]["2018"]["off"]
+    assert cell["unclipped_variance"] is None  # only 2016 and 2017 remain
+    assert cell["seasons_behind_variance"] == 2
+    assert cell["variance"] == js.FCS_DEFAULT_VARIANCE
+    assert cell["prior_exposure"]["8"] == 32.0
+    # The last cutoff (week 2) sees week 1 only.
+    last = cell["cutoffs"][-1]
+    week_one = inp.observations.query("season == 2018 and week == 1 and team in @FCS")
+    assert last["possessions"] == 10.0 * len(week_one) > 0
+    assert last["weighted_possessions"]["0.95"] == pytest.approx(
+        0.95 * last["possessions"]
+    )
+    proxy = 32.0 / (32.0 + last["possessions"])
+    assert last["prior_weight_proxy"]["1.00"]["8"] == pytest.approx(proxy)
+    assert cell["reading"]["1.00"]["8"] == analysis.reading(proxy)
+    assert result["variants"]["all_seasons"]["2019"]["off"]["unclipped_variance"] >= 0
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [(0.9, "effectively_fixed"), (0.5, "prior_dominated"), (0.49, "neither")],
+)
+def test_prior_weight_readings(value, expected):
+    assert analysis.reading(value) == expected
 
 
 def test_recorder_rechecks_the_live_operands_of_a_warning_site():
