@@ -8,6 +8,7 @@
   - Owner, 2026-12-16: approved implementation and the non-scoring preflight, subject to three technical clarifications ([Amendment 1](#amendment-1-2026-12-16-implementation-clarifications)), and authorized the read-only mirror described there.
   - Owner, 2026-12-16, preflight review: accepted the implementation (preflight stage `f1-solver-preflight-1296008ac2bc`) as the current research baseline, ratified the P-B reading and approved the direction of the 2015 tier-learning correction. [Amendment 2](#amendment-2-approved-2026-12-16-2015-tier-learning-correction-and-secondary-protections) is a Draft awaiting approval. Look 9 stays undeclared and unscored.
   - Owner, 2026-12-16, Amendment 2: **approved**, adopting Policy B+ for exploratory advancement as an explicit owner judgment, and authorized its implementation and the full non-scoring preflight, twice from a clean commit. Declaration and scoring of look 9 are not authorized.
+  - Owner, 2026-12-17: approved approval 3 (§14), including Amendments 1 and 2. Authorized declaration and exactly one scoring look as ledger look 9, accepting the amended preflight (commit `ea39624e8adf`, stage SHA-256 `de18d04b5a18c3e41b9476d319b6557d23c4dbe941063f8dea7db40591652f16`). The owner explicitly accepted the runner's exact inclusive cumulative threshold comparisons (`gain >= limit`); the Amendment 2 simulation allowed a `1e-12` tolerance, so the two can differ only for a gain within `1e-12` of a limit. No code change or further preflight was required.
   - The authorizations still to come are listed in §14.
 - **Parents:** [research completion program](../2026-12-14/v6-research-completion.md) Phase B2; [V6 specification](../../planning/v6-model-specification.md); [Track 1 design](../../research/v6-alternative-tracks-2026-11.md#track-1-unified-prior-anchored-rating-solver-spread); [research protocol](../2026-11-12/02-offseason-research-protocol.md) (`conf/research/offseason_2027/protocol.yaml`); [F3 contract](../2026-12-14/f3-possession-team-score.md) (decision template).
 - **Logs:** planning in `session_logs/2026-12-15/01-v6-f1-planning.md`; implementation and preflight in `session_logs/2026-12-16/02-v6-f1-implementation.md`; Amendment 2 implementation in `session_logs/2026-12-16/05-v6-f1-amendment2-implementation.md`.
@@ -482,6 +483,8 @@ The owner approved Amendment 2 and selected **Policy B+ for exploratory advancem
 - B+ permits exploratory advancement only. It establishes no non-inferiority on team score or total and changes no production adoption rule.
 
 Authorized: implementation and the full non-scoring preflight. Not authorized: declaration, scoring or look 9.
+
+**Superseded for scoring (2026-12-17):** the owner approved declaration and one scoring look (approval 3), and accepted the exact inclusive cumulative comparisons in place of the simulation's `1e-12` tolerance.
 
 ### Approval record (2026-12-16)
 
