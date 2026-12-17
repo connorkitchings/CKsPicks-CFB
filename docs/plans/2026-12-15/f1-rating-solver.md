@@ -1,6 +1,6 @@
 # V6 F1: a prior-anchored joint rating solver
 
-- **Status:** Scored (2026-12-17): look 9, **no survivor**. See [F1 scoring results](#f1-scoring-results-look-9-2026-12-17). Approvals 1–3 are complete. The owner has not yet decided the disposition (recommended: record no survivor, keep V5, promote nothing).
+- **Status:** Implemented (2026-12-17): look 9, **no survivor**. See [F1 scoring results](#f1-scoring-results-look-9-2026-12-17). Approvals 1–3 are complete. Disposition recorded with the owner’s request to implement Phase C. Keep V5 and promote nothing.
 - **Created:** 2026-12-15 · **Planner:** Sol
 - **Approval record:**
   - Owner, 2026-12-15, first review: approved the F1 research direction and the three-arm architecture, and required ten revisions.
@@ -730,7 +730,7 @@ Look 9 was scored on 2026-12-17 (below). The preflight sections after it record 
 
 ### F1 scoring results (look 9, 2026-12-17)
 
-**Disposition recommended: no survivor. Operational V5 stays; nothing is promoted.** Step B is Retain, but its package fails the cumulative total check, so no arm is eligible. All figures are exploratory (ledger look 9) and, like every 2022–2025 comparison here, were already examined in earlier looks, so they are not independent confirmation.
+**Disposition: no survivor. Operational V5 stays; nothing is promoted.** Step B is Retain, but its package fails the cumulative total check, so no arm is eligible. All figures are exploratory (ledger look 9) and, like every 2022–2025 comparison here, were already examined in earlier looks, so they are not independent confirmation.
 
 | Item | Value |
 |---|---|
@@ -902,7 +902,7 @@ Every selection uses γ = 1.00 (no age decay). P-A sits on the upper edge of the
 - **What blocks it:** all three arms degrade total MAE against V5 by 0.17 to 0.21 points, outside the −0.10 limit, with an upper bound still below zero. The independent-shrinkage arm alone has a total MAE (13.477) at V5's level, so the degradation arises in the joint adjustment, though total was not decomposed formally.
 - **What it does not show:** no non-inferiority on team score or total was established, the later-season (6+ games) margin gain is absent, and the bridge and FCS composite add nothing measurable on FBS-vs-FBS.
 
-**Recommended disposition (owner decision).**
+**Disposition recorded 2026-12-17.**
 
 1. Record F1 at look 9 as **no survivor**; keep Operational V5 as the incumbent and promote no F1 candidate. Do not pass an F1 estimator to Phase C as a survivor input.
 2. Record F1-A as an early specialist and F1-B as a Retain step whose package fails cumulative total. Neither gives a deployable rating for total.
