@@ -507,7 +507,7 @@ The owner favours Policy B over Policy A, but asked for one last, bounded, non-s
 
 Each tier's joint set of priors is preserved and the team-to-prior link is broken: the P4/G5 labels are shuffled, then each real tier's priors are dealt among the teams now carrying its label. In force now; the implementation already does this.
 
-### 3. Secondary protections (open: Policy A or Policy B)
+### 3. Secondary protections (open: Policy A, B or B+)
 
 | | Policy A (current §7.4) | Policy B |
 |---|---|---|
@@ -518,7 +518,8 @@ Each tier's joint set of priors is preserved and the team-to-prior link is broke
 
 - Policy B would permit **exploratory advancement only**. It establishes no non-inferiority on team score or total and changes no production adoption rule.
 - The early-season specialist rule (§7.3) is left as it is, including its team-score bound.
-- **Undecided.** Policy A stays in force unless the owner adopts B.
+- **Policy B+** is Policy B plus the cumulative eligibility check declared above.
+- **Undecided.** Policy A stays in force unless the owner adopts B or B+.
 
 ### 4. Control reporting
 
@@ -612,11 +613,92 @@ P-C has 2,059 games in weeks where every game has the same FCS indicator, so eli
 - 2,476 bridge ridge fits (whose warnings `heads._fit_one` hides) matched augmented least squares within 3.5e-13 points. 372 Cholesky solves matched within 2.7e-13.
 - The forecast error bound, 4.4e-13 points, is far below the smallest selection margin (1.5e-4 MAE) and threshold margin (4.4e-4) in the synthetic look. No difference could change a selection or decision. No warning was suppressed, and no conclusion here is conditional on them.
 
+#### E. Policy B+ against A and B
+
+| Item | Value |
+|---|---|
+| Script | `scripts/research/f1_amendment2_analysis.py`, commit `9c482a4f2572` |
+| Stage | `ratings-lab/v1/runs/f1-amendment2-analysis-9c482a4f2572/analysis.json` |
+| Stage SHA-256 | `6fa32e66c47f1b0abdbd9b2f47b73b30eeb8316f9e653e2769a1975b7c6a9bba` |
+| Rerun | Every deterministic receipt byte-identical |
+| Regression against stage `…cf5f8f509401` | Every Policy A and B probability, `b_minus_a`, and the tier, control and numerics receipts are unchanged |
+
+Same seed, datasets, 1,792 approximation cells and 36 exact cells. Figures below are from the exact replay, all three steps improving together, in percent, A / B / C. "No" is no survivor. "Harmful" is a survivor whose cumulative deterioration is beyond the limits. Retain is identical for B and B+.
+
+| Variability, margin gain, secondaries | Policy | Retain | Eligible | Survivor | No | Harmful |
+|---|---|---|---|---|---|---|
+| 100%, 1× δ, unchanged | A | 0.5 / 0.1 / 0.0 | 0.5 / 0.1 / 0.0 | 0.5 / 0.1 / 0.0 | 99.4 | 0.0 |
+| | B | 8.3 / 3.7 / 1.0 | 8.3 / 3.2 / 0.1 | 7.8 / 3.1 / 0.1 | 89.1 | 0.0 |
+| | B+ | as B | 8.3 / 2.1 / 0.1 | 7.8 / 2.1 / 0.1 | 90.1 | 0.0 |
+| 100%, 2× δ, unchanged | A | 2.5 / 1.1 / 0.1 | 2.5 / 1.0 / 0.0 | 2.5 / 1.0 / 0.0 | 96.5 | 0.0 |
+| | B | 31.1 / 16.4 / 4.0 | 31.1 / 14.6 / 0.6 | 24.9 / 14.0 / 0.6 | 60.6 | 0.0 |
+| | B+ | as B | 31.1 / 10.1 / 0.3 | 25.7 / 9.8 / 0.3 | 64.3 | 0.0 |
+| 100%, 2× δ, at the limits | A | 0.2 / 0.0 / 0.0 | 0.2 / 0.0 / 0.0 | 0.2 / 0.0 / 0.0 | 99.8 | 0.0 |
+| | B | 12.4 / 6.6 / 1.6 | 12.4 / 6.0 / 0.0 | 11.0 / 6.0 / 0.0 | 83.0 | 6.0 |
+| | B+ | as B | 12.4 / 1.4 / 0.0 | 11.7 / 1.4 / 0.0 | 86.9 | 1.4 |
+| 100%, 2× δ, beyond | A | 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 | 100.0 | 0.0 |
+| | B | 1.7 / 0.8 / 0.1 | 1.7 / 0.7 / 0.0 | 1.7 / 0.7 / 0.0 | 97.6 | 2.4 |
+| | B+ | as B | 1.7 / 0.0 / 0.0 | 1.7 / 0.0 / 0.0 | 98.3 | 1.7 |
+| 50%, 1× δ, unchanged | A | 11.1 / 8.0 / 2.3 | 11.1 / 7.2 / 0.1 | 9.7 / 7.0 / 0.1 | 83.1 | 0.0 |
+| | B | 37.4 / 27.3 / 7.6 | 37.4 / 25.1 / 2.5 | 27.1 / 22.6 / 2.5 | 47.9 | 0.0 |
+| | B+ | as B | 37.4 / 21.8 / 1.8 | 28.2 / 19.9 / 1.8 | 50.0 | 0.0 |
+| 50%, 2× δ, unchanged | A | 29.2 / 24.1 / 10.0 | 29.2 / 23.5 / 2.9 | 20.9 / 20.7 / 2.9 | 55.5 | 0.0 |
+| | B | 88.1 / 75.6 / 33.0 | 88.1 / 74.4 / 26.7 | 19.5 / 47.7 / 26.7 | 6.2 | 0.0 |
+| | B+ | as B | 88.1 / 65.3 / 20.1 | 25.6 / 45.2 / 20.1 | 9.1 | 0.0 |
+| 50%, 2× δ, at the limits | A | 0.7 / 0.1 / 0.1 | 0.7 / 0.1 / 0.0 | 0.7 / 0.1 / 0.0 | 99.2 | 0.1 |
+| | B | 31.1 / 24.9 / 10.2 | 31.1 / 24.4 / 2.7 | 22.9 / 21.7 / 2.7 | 52.7 | **24.4** |
+| | B+ | as B | 31.1 / 1.4 / 0.1 | 29.8 / 1.4 / 0.1 | 68.8 | **1.4** |
+
+Paired B+ minus B on the same datasets (percentage points, 95% interval):
+
+| Cell | No survivor | Clean survivor | Harmful survivor |
+|---|---|---|---|
+| 100%, 2× δ, unchanged | +3.7 [3.1, 4.3] | −3.7 [−4.3, −3.1] | 0.0 |
+| 50%, 2× δ, unchanged | +2.9 [2.2, 3.7] | −2.9 [−3.7, −2.2] | 0.0 |
+| 100%, 2× δ, at the limits | +4.0 [3.1, 4.8] | +0.7 [0.3, 1.1] | −4.7 [−5.6, −3.7] |
+| 50%, 2× δ, at the limits | +16.1 [14.4, 17.6] | +7.0 [5.8, 8.1] | −23.0 [−24.8, −21.1] |
+
+A "clean" survivor is beyond neither limit, on its own step or summed. Where B+ rejects an arm B or C package at the limits, arm A often survives instead, so clean survivors go up.
+
+**The declared rule, applied:**
+
+| Condition | Result | Met |
+|---|---|---|
+| Worst harmful-survivor probability at least halved | 24.4% under B, 2.1% under B+ (exact); 33.9% and 11.3% (approximation) | Yes |
+| Clean-survivor cost at most 5 points with unchanged secondaries | Worst of 15 exact cells 5.2 [4.2, 6.2] (48.2% to 43.0%); the other 14 are at most 3.7 | **No**, by 0.2 points |
+
+- The one cell over 5 points is the identical-control bracket at 100% variability and 2× δ. Its interval includes 5.
+- In the approximation grid, 17 of 256 unchanged-secondary cells exceed 5 points. The worst is 11.9 (only step B improving, 50% variability, 2× δ, common block sign). The exact replay does not cover single-step structures.
+- B+ cannot help arm A, which supplies all of B+'s remaining worst cases: 2.1% (exact) and 11.3% (approximation, team score only beyond the limit).
+
+#### F. FCS composite (input-only)
+
+Without 2015, the composite variance is the 0.25 default through 2018 and the 0.05 floor from 2019, in both units. The unclipped historical variance from 2019 is 0.0035–0.017 over 3–8 seasons, so the floor, not the data, sets the value.
+
+The declared reading (prior-weight proxy at the season's last cutoff, over k and γ): **no** season, unit or setting is effectively fixed (≥ 0.9; the maximum is 0.83). From 2019, 82 of 180 readings are prior-dominated (≥ 0.5): every k ≥ 64 (72), and k = 32 at γ = 0.95 in 10 of 12 season-units. None before 2019, and none with all seasons included. In 2022 the offense composite has 1,050 possessions by the last cutoff (570 weighted at γ = 0.95) against a prior exposure of k / 0.05, or 160–2,560.
+
+So the composite is tight but not frozen: at k ≤ 16 the season's evidence outweighs the prior, and at k ≥ 64 the prior outweighs the evidence. The proxy is diagnostic only, because the joint solve couples parameters.
+
+#### G. P-C (input-only)
+
+| Quantity | Value |
+|---|---|
+| Original positive `FCS` indicators moved off their game | 742 of 1,144 (64.9%) |
+| Mixed weeks that changed | 99 of 101 (of 152 weeks) |
+| Positives in all-positive weeks | 0 |
+| Changed games: observed / expected under a uniform within-week shuffle | 1,484 / 1,457.6 |
+
+The "17% of games" in evidence C reflects how rare the indicator is, not a weak control: the shuffle moves about two thirds of the positives. Constant weeks hold no positives. The control and its infeasibility rule are unchanged.
+
 #### Recommendation on secondary protections
 
-**Adopt Policy B, only as an exploratory screen, and only with its cost accepted.** Under Policy A the look would almost certainly retain nothing even for an arm with twice the margin threshold and no secondary harm (2.5% for step A at 100% variability), so it would spend the ledger look without being able to answer the question. Policy B raises that to 31%, at the price of letting cumulative secondary deterioration through in up to about a quarter of datasets in the worst exact-replay case (about a third in the approximation grid). A surviving arm would then need its team-score and total results read directly, and could not be called non-inferior.
+**Adopt Policy B+, only as an exploratory screen.** The declared rule does not settle it: the harm condition is met by a wide margin and the cost condition is missed by 0.2 points in one of 15 exact cells. This is therefore a judgment.
 
-Policy B does not make the look well powered. At 100% variability, step C stays near zero and no survivor is the most likely result. A cumulative point-estimate check against Operational V5 would address the main cost; it has **not** been analyzed and is not proposed here. **Neither policy is adopted.**
+- **Gain:** the worst chance of advancing a package whose cumulative deterioration is beyond the limits falls from about 1 in 4 to about 1 in 50 (exact replay).
+- **Cost:** when nothing is harmed, 5.2 points of clean-survivor probability at worst in the exact cells and at most 3.7 in the other 14. The approximation grid shows up to 12 points where only step B improves. B and C packages lose the most eligibility (up to 9 and 7 points at 50%, 2× δ).
+- **Why not B:** its main cost is exactly the failure the cumulative check removes, and a survivor feeds Phase C.
+
+Choose B instead if preserving an arm B or C survivor matters more than excluding cumulative harm before reading the secondary results by hand. Neither B nor B+ makes the look well powered: at 100% variability, no survivor remains the most likely result (64% under B+ at 2× δ), and neither establishes non-inferiority. **No policy is adopted.**
 
 #### What the simulation cannot establish
 
