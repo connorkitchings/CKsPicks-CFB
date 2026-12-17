@@ -468,7 +468,24 @@ A one-time **read-only** mirror from Preview R2 is authorized for Operational V5
 
 ## Amendment 2 (Draft): 2015 tier-learning correction and secondary protections
 
-**Status: Draft, awaiting owner approval.** Nothing here is in force except the P-B reading (item 2), which the owner has ratified. No code has changed for this amendment. It changes no candidate definition and no retention rule; item 3 puts a choice to the owner.
+**Status: Draft.** It stays Draft until the retention policy (item 3) is adopted and implementation is approved. No candidate or runner code has changed for this amendment.
+
+### Approval record (2026-12-16)
+
+The owner independently reviewed this amendment, accepted its evidence and approved:
+
+1. excluding 2015, and only 2015, from F1-B tier learning (item 1);
+2. the P-B reading (item 2);
+3. the numerical-warning finding (evidence D), with the requirement that future runs keep their finite-value checks and warning monitoring;
+4. leaving venue, thresholds, the early-season rules, the Holm families, the season protections, the controls and the adoption rules unchanged.
+
+The owner favours Policy B over Policy A, but asked for one last, bounded, non-scoring comparison with Policy B+ and two input-only diagnostics before adopting a policy.
+
+### Policy B+ comparison (declared before its results)
+
+**Policy B+** is analysis-only. Retain outcomes equal Policy B's, including the early-specialist rule and the pause. Eligibility adds two point estimates against Operational V5: cumulative team-score gain ≥ −0.05 and cumulative total gain ≥ −0.10, both inclusive. The cumulative bounds are reported, not decisive. C still requires B to be eligible. A step can be Retain while its package is ineligible. V5-RS equals Operational V5, so B+ cannot differ from B for arm A.
+
+**Recommendation rule.** Recommend B+ if, in the exact decision-rule replay, it at least halves the worst probability of a survivor whose cumulative deterioration is beyond the limits, and costs no more than 5 points of clean-survivor probability (a survivor beyond neither limit, step or cumulative) in any cell with unchanged secondaries. Otherwise, set out the trade-off and give a judgment. The approximation grid is reported beside it.
 
 ### 1. 2015 tier-learning correction (direction approved)
 
