@@ -192,7 +192,7 @@ One registered look (ledger look 11, commit `70b24833`, run `phase-d-selection-7
 | Margin | 13.345 | 13.519 | 13.304 | **13.096** | n/a |
 | Total | 13.490 | 12.839 | 12.870 | **12.932** | n/a |
 
-Gain against V5 on team score: F3-A 0.227 (block 95% interval 0.096 to 0.345); blend 0.282 (0.211 to 0.345). The blend's margin gain is 0.249 (0.133 to 0.361) and its total gain 0.557 (0.432 to 0.678). F3-A's margin gain is 0.041 (−0.174 to 0.251). The blend's margin gain over frozen P3 is 0.158 with an interval of −0.355 to 0.016 in the P3-minus-blend direction (not significant).
+Gain against V5 on team score: F3-A 0.227 (block 95% interval 0.096 to 0.345); blend 0.282 (0.211 to 0.345). The blend's margin gain is 0.249 (0.133 to 0.361) and its total gain 0.557 (0.432 to 0.678). F3-A's margin gain is 0.041 (−0.174 to 0.251). Frozen P3's margin MAE (12.938) is lower than the blend's (13.096) by 0.158 (interval −0.355 to 0.016, not significant) and lower than F3-A's (13.304) by 0.366 (interval −0.676 to −0.099, significant). P3 is a reference only and was never selectable.
 
 ### Gate-by-gate
 
