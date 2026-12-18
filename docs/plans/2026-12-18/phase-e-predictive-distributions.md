@@ -132,12 +132,31 @@ Finalist export carries the parent hash, fitted parameters per fold, paired rows
 
 ## Verification receipts
 
-*Filled after the verification stages and preflights.*
+All receipts were produced on clean commit `6194e622` and published as lab stages under `ratings-lab/v1/runs/phase-e-<name>-6194e6225f2f/`. No ledger look was registered (the ledger still has 11 looks), no `phase_e_distributions.json` config exists, and no 2026 data was read.
+
+| Stage | Result | Receipt SHA-256 |
+|---|---|---|
+| `verify-parent` | Passed: 3,483 rows (854/868/873/888), zero schema violations, no outcome columns, fold counts 3/4/5/6, outcomes hash equals look 11, outcome variances reproduced independently (max gap 5.7e-14), blend identity gap 1.4e-14 | `5986bcca9a6811f240a382f4ac8de9b7cdc6cb1bc0dc808f6b8c70eeb935dc1d` |
+| `verify-history` | Passed: both leakage tests (annual coefficient fitting; weekly feature generation), independent SVD refit under 1e-14, 2022 fold equal to look 8 bit for bit, 2015-origin extension altered only 2018/2019/2021, no candidate metric keys | `e27cbda459967c03b0d0be2395d75c5e3181fe9e83b577d2a77fea00295d55b1` |
+| `freeze-comparators` | Passed: Operational V5 pinned (stored sigma 18.12/18.04/17.93/17.90, `gaussian_crps` parity 0.0); `v5-common` unavailable (non-blocking); Historical V5 **not** pinned as a stand-in because its stored sigma (19.11/18.96/18.74/18.67) does not reproduce the documented identity | `0f2cc8832a1de9811755d2c35a3d150435ab288937f28ee9a38e6cd021ecf830` |
+| `convention-offset` | Passed: mean offset 0.00149, max 0.00196 between analytic and integer-support CRPS | `0c18b5c8cd4ba0bb434bc472767101e4d9d9d491bbfee65f24feb207de19da04` |
+| `power` | Passed; single-comparison clearance for E = 0.10 is 0.932 / 0.771 / 0.585 (SE 0.029 / 0.037 / 0.046) and above 0.98 for E = 0.19; joint power unknown | `232088e942138b29313d57f8aa85f474c4bfceb17fdd7f4325f64dd2ae5992eb` |
+| `preflight` (two runs, byte-identical) | `ready: true`, no failures; stage SHA-256 `ce739c1d71d41c956a9f64f8da722157ce252d0dfe99730a93a775020ff75f74`; `readiness_gate.json` `0f051a85bc6bf7731b563e965eeb0a9d3ca97fc6310375c10feac3b22dc3e5ae` | see stage |
+
+Verified-OT training counts per fold (2022–2025): 82 / 115 / 142 / 175, with 7 / 11 / 16 / 17 quarantined games excluded. FCS (485 rows) is suppressed with `pooled_fcs_entity_inside_the_forecast_mean`.
 
 ## Implementation decisions and diagnostics
 
-*Filled after implementation.*
+- **Library** `src/cks_picks_cfb/ratings_lab/predictive_distributions.py` and **runner** `scripts/research/phase_e_distributions.py`; `declare --authorized`, `score`, `report` and `export` are implemented and unit-tested but have never run on real data. They refuse without the readiness gate, a pinned stage, a comparator and ledger count 11.
+- **Scale control.** Pooled `cv` of `sigma_B` is 0.070 (folds 0.073 / 0.073 / 0.060 / 0.070), above `tau = 0.03`, so `B_perm` and `D_perm` are discriminating in every fold. Fitted B slopes: `b1` about 0.26–0.29 in every fold, `b2` 0 / 0.009 / 0.006 / 0 (the constant-in-gap slope sits at its lower bound in two folds).
+- **Simulation (sensitivity, not power).** P(any shape arm advances) across 27 cells: 0.002–0.016 with no shape value, 0.19–0.42 with modest shape value, above 0.99 with clear shape value. Three cells needed a nearest-positive-semidefinite correlation adjustment (flagged `psd_adjusted`).
+- **Expected-gain sensitivity does not reproduce the contract's 0.10–0.26 range.** Computed from Phase D's earlier-season variances the A-versus-V5 expected CRPS gain is 0.27–0.34 by season (Gaussian, t8, t5 agree within 0.005). The contract's 0.19 projection therefore appears conservative; MAE and sigma alone do not identify the gain and this is an assumed-input sensitivity.
+- **Resolved ambiguities.** "Twelve variances" means 3 parents by 4 seasons for the margin target (totals compared too); any quarantined game counts as quarantined OT; F5-R is a logistic recalibration of A's win probability; `D_perm` is labelled "not applicable, identical by construction" when the scale control is non-discriminating; the incremental SE assumption in the simulation is 0.006 with V5 SE 0.037.
+- **Library caveat.** NumPy emits spurious `RuntimeWarning: invalid value in matmul` flags in the key-weight gradient on this platform; results are finite and checked by the PMF gates.
 
 ## Concrete blockers before look 12
 
-*Filled after the preflights.*
+1. Owner authorization to declare and register look 12 (not conferred by this work).
+2. `compute_scoring`, `evaluate_arms` and the finalist export have only synthetic-data tests; call signatures of `scoring.block_bootstrap`, `score_rows` and `v5_gates` are untested on real rows. A rehearsal on earlier-season rows before declaration is advised.
+3. Historical V5 stand-in is unpinned (documented identity not reproduced); `v5-common` unavailable. Both are non-blocking and recorded.
+4. `verify-history` takes about 6 minutes cold (`f3.assemble`).
