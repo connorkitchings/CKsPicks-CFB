@@ -18,9 +18,13 @@ The first six commands are non-scoring and deterministic: they publish receipt
 stages named `phase-e-<command>-<commit12>` in the local lab and never compute a
 candidate evaluation metric. `declare` refuses without `--authorized`; `score`
 registers the family's single ledger look (look 12) before any candidate
-statistic; `report` recomputes the same run and registers no look; `export` writes
-the finalist handoff only from a completed registered look. Every command that
-needs the lab reads its root from `CFB_LAB_LOCAL_ROOT`; local lab storage only.
+statistic and refuses a second completed scoring; `report` recomputes the run in
+memory, registers no look and refuses unless every output hash equals the
+registered one; `export` writes the finalist handoff, or the `V5 stands`
+disposition when no arm advanced, only from a completed registered look. Every
+command takes an explicit `Environment` (`Environment.real()` is the command-line
+wiring only); the lab root comes from `CFB_LAB_LOCAL_ROOT`; local lab storage only.
+Wall-clock time goes only to `runtime.json`, never into a scientific output.
 
 Choices the contract leaves open (recorded in the Phase E log):
 - Evidence for fold S uses FBS-vs-FBS games of 2018/2019/2021 and earlier headline
@@ -39,8 +43,9 @@ import argparse
 import io
 import json
 import os
+import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -48,7 +53,12 @@ import pandas as pd
 import yaml
 from scipy import special
 
-from cks_picks_cfb.ratings_lab import forecast_parent, ledger, scoring
+from cks_picks_cfb.ratings_lab import (
+    forecast_parent,
+    ledger,
+    multiple_comparisons,
+    scoring,
+)
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import canonical_json, sha256
 from scripts.research import f3_possession as f3
@@ -273,6 +283,39 @@ def load_context(root: Path, storage) -> Context:
     )
 
 
+@dataclass(frozen=True)
+class Environment:
+    """Everything a command reads from the outside world, injected explicitly.
+
+    `commit()` returns the clean HEAD commit (and refuses a dirty tree);
+    `git_show(spec)` returns the bytes of `git show spec`; `load_context(root,
+    storage)` and `v5_frame(root, name)` read the pinned Phase D evidence and the
+    V5 files. There is no implicit default: only `real()` (the command line) builds
+    the production wiring, and a rehearsal must construct its own.
+    """
+
+    storage: object
+    config_path: Path
+    commit: Callable[[], str]
+    git_show: Callable[[str], bytes]
+    protocol_reader: Callable[[str], bytes]
+    load_context: Callable[[Path, object], Context]
+    v5_frame: Callable[[Path, str], pd.DataFrame]
+
+    @classmethod
+    def real(cls) -> Environment:
+        """The production wiring: local lab storage, the working tree's git, CONFIG."""
+        return cls(
+            storage=benchmarks._local_storage(),
+            config_path=CONFIG,
+            commit=lambda: benchmarks._require_clean(),
+            git_show=lambda spec: benchmarks._git("show", spec),
+            protocol_reader=PROTOCOL_READER,
+            load_context=load_context,
+            v5_frame=_v5_frame,
+        )
+
+
 def completed_counts(schedule: pd.DataFrame) -> pd.DataFrame:
     """Uncapped completed games per side: schedule games strictly before the kickoff.
 
@@ -427,6 +470,7 @@ class Forecasts:
     gaussians: dict[str, tuple[np.ndarray, np.ndarray]]  # arm -> (mu, sigma)
     pmfs: dict[str, list[pl.MarginPmf]]
     failures: dict[str, str]
+    scales: dict[str, np.ndarray] = field(default_factory=dict)  # PMF arm -> scale
 
 
 def construct_arms(
@@ -473,7 +517,7 @@ def construct_arms(
             if strict:
                 raise
             failures[name] = f"{type(error).__name__}: {error}"
-    return Forecasts(gaussians, pmfs, failures)
+    return Forecasts(gaussians, pmfs, failures, scale_of)
 
 
 def pmf_structure(pmfs: list[pl.MarginPmf], mu: np.ndarray) -> dict:
@@ -639,7 +683,7 @@ def _v5_frame(root: Path, name: str) -> pd.DataFrame:
     return pd.read_parquet(_verified_file(root, d.PINS[name]))
 
 
-def independent_variances(root: Path, ctx: Context) -> dict:
+def independent_variances(env: Environment, root: Path, ctx: Context) -> dict:
     """The outcome variances from V5-file outcomes and numpy squares.
 
     A second code path for Phase D's estimator: forecasts come from the V5 files
@@ -647,7 +691,7 @@ def independent_variances(root: Path, ctx: Context) -> dict:
     pairs (2022-2025); results come from the V5 files' own `actual`, not from the
     early or parent outcome frames.
     """
-    v5 = pd.concat([_v5_frame(root, "v5_early"), _v5_frame(root, "v5_headline")])
+    v5 = pd.concat([env.v5_frame(root, "v5_early"), env.v5_frame(root, "v5_headline")])
     population = (
         pd.concat([ctx.early, ctx.headline]).set_index(["season", "game_id"]).population
     )
@@ -692,9 +736,9 @@ def independent_variances(root: Path, ctx: Context) -> dict:
     return out
 
 
-def variance_receipt(root: Path, ctx: Context) -> dict:
+def variance_receipt(env: Environment, root: Path, ctx: Context) -> dict:
     """Twelve margin variances (3 parents x 4 seasons) by two code paths."""
-    mine = independent_variances(root, ctx)
+    mine = independent_variances(env, root, ctx)
     estimator = json.loads(ctx.parent_child("variance_estimator.json"))["seasons"]
     gaps, rows = {}, []
     for arm, table in mine.items():
@@ -779,10 +823,9 @@ def means_hash(parent: pd.DataFrame) -> str:
     return sha256(canonical_json(rows))
 
 
-def verify_parent(root: Path) -> dict:
-    commit = benchmarks._require_clean()
-    storage = benchmarks._local_storage()
-    ctx = load_context(root, storage)
+def verify_parent(env: Environment, root: Path) -> dict:
+    commit, storage = env.commit(), env.storage
+    ctx = env.load_context(root, storage)
     cutoffs = d._cutoffs_and_inputs(ctx.schedule).rename(
         columns={"cutoff_utc": "cutoff_utc_original"}
     )[["season", "week", "cutoff_utc_original"]]
@@ -791,7 +834,7 @@ def verify_parent(root: Path) -> dict:
         "ledger": ledger_receipt(storage, ctx),
         "parent_rows": parent_rows_receipt(ctx, cutoffs),
         "outcomes_hash": outcome_hash_receipt(ctx),
-        "outcome_variances": variance_receipt(root, ctx),
+        "outcome_variances": variance_receipt(env, root, ctx),
         "means": means_receipt(ctx),
     }
     receipt["passed"] = all(
@@ -876,9 +919,11 @@ def completed_count_receipt(ctx: Context, evidence: pd.DataFrame) -> dict:
     }
 
 
-def outcome_agreement_receipt(root: Path, ctx: Context, evidence: pd.DataFrame) -> dict:
+def outcome_agreement_receipt(
+    env: Environment, root: Path, ctx: Context, evidence: pd.DataFrame
+) -> dict:
     """Final margins agree across the evidence frame, the V5 files and the OT facts."""
-    v5 = pd.concat([_v5_frame(root, "v5_early"), _v5_frame(root, "v5_headline")])
+    v5 = pd.concat([env.v5_frame(root, "v5_early"), env.v5_frame(root, "v5_headline")])
     v5 = v5.loc[v5.target.eq("margin")].set_index(["season", "game_id"]).actual
     mine = evidence.set_index(["season", "game_id"])
     gap_v5 = (mine.margin - v5.reindex(mine.index)).abs().max()
@@ -1243,20 +1288,20 @@ def history_inputs(root: Path, storage):
     return data, replayed, hist_terms, scored_terms
 
 
-def verify_history(root: Path, *, data_loader=history_inputs) -> dict:
+def verify_history(env: Environment, root: Path, *, data_loader=history_inputs) -> dict:
     """Reproduce Phase D's variance and outcome evidence; run both leakage tests."""
-    commit = benchmarks._require_clean()
-    storage = benchmarks._local_storage()
-    ctx = load_context(root, storage)
+    commit, storage = env.commit(), env.storage
+    ctx = env.load_context(root, storage)
     evidence = evidence_table(ctx)
     data, replayed, hist_terms, scored_terms = data_loader(root, storage)
-    v5_early, v5_headline = _v5_frame(root, "v5_early"), _v5_frame(root, "v5_headline")
+    v5_early = env.v5_frame(root, "v5_early")
+    v5_headline = env.v5_frame(root, "v5_headline")
     look8 = d._read(root, "look8_rows", ["season", "game_id", "role", "a", "r0"])
     pinned_early = ctx.early[[*d.KEYS, "ridge_home", "ridge_away"]]
     receipt = {
         "evidence_games": evidence_receipt(ctx, evidence),
         "completed_counts": completed_count_receipt(ctx, evidence),
-        "outcome_agreement": outcome_agreement_receipt(root, ctx, evidence),
+        "outcome_agreement": outcome_agreement_receipt(env, root, ctx, evidence),
         "v5_early_prequential": v5_prequential_receipt(v5_early, v5_headline),
         "r0_replay": d.increment4.check_replay(
             replayed.loc[replayed.season.isin(EARLY)].rename(
@@ -1514,10 +1559,9 @@ def preservation_receipt(
     }
 
 
-def freeze_comparators(root: Path, *, sample_every: int = 10) -> dict:
-    commit = benchmarks._require_clean()
-    storage = benchmarks._local_storage()
-    ctx = load_context(root, storage)
+def freeze_comparators(env: Environment, root: Path, *, sample_every: int = 10) -> dict:
+    commit, storage = env.commit(), env.storage
+    ctx = env.load_context(root, storage)
     evidence = evidence_table(ctx)
     comparators = v5_receipt(root)
     receipt = {
@@ -1573,8 +1617,9 @@ def advancement_scenarios() -> dict:
     return scenarios
 
 
-def power_inputs(storage, root: Path | None = None) -> dict:
+def power_inputs(env: Environment, root: Path | None = None) -> dict:
     """Phase D receipt inputs for the projections; absent inputs are recorded as missing."""
+    storage = env.storage
     missing, out = [], {}
     try:
         _, scoring_payload = benchmarks.load_stage(
@@ -1593,15 +1638,15 @@ def power_inputs(storage, root: Path | None = None) -> dict:
     try:
         if root is None:
             raise ValueError("no lab root")
-        ctx = load_context(root, storage)
-        tables = independent_variances(root, ctx)
+        ctx = env.load_context(root, storage)
+        tables = independent_variances(env, root, ctx)
         out["blend_margin_variance"] = {
             str(s): v["margin"] for s, v in tables[PARENT_ARM].items()
         }
         out["v5_margin_residual_variance"] = {
             str(s): v["margin"] for s, v in tables["v5"].items()
         }
-        v5_file = _v5_frame(root, "v5_headline")
+        v5_file = env.v5_frame(root, "v5_headline")
         v5_file = v5_file.loc[v5_file.target.eq("margin")]
         out["v5_stored_margin_variance"] = {
             str(s): float(v)
@@ -1613,13 +1658,9 @@ def power_inputs(storage, root: Path | None = None) -> dict:
     return out
 
 
-def power_receipt(storage=None, root: Path | None = None) -> dict:
+def power_receipt(env: Environment | None = None, root: Path | None = None) -> dict:
     """Power table, projected SE proxies, expected-gain sensitivity and the bounded simulation."""
-    inputs = (
-        power_inputs(storage, root)
-        if storage is not None
-        else {"missing": ["no storage"]}
-    )
+    inputs = power_inputs(env, root) if env is not None else {"missing": ["no storage"]}
     receipt: dict = {
         "single_comparison_table": pl.power_table(),
         "floor": pl.FLOOR_CRPS,
@@ -1669,16 +1710,15 @@ def power_receipt(storage=None, root: Path | None = None) -> dict:
         "assumed effects, standard errors and correlations, not a power measurement; "
         "cells flagged psd_adjusted use the nearest feasible correlation matrix.",
     }
+    receipt["null_fwer_comparison"] = null_fwer_report()
     receipt["joint_power"] = "unknown"
     receipt["passed"] = True
     return receipt
 
 
-def publish_synthetic(name: str, receipt: dict, storage=None) -> dict:
-    commit = benchmarks._require_clean()
-    storage = storage or benchmarks._local_storage()
+def publish_synthetic(env: Environment, name: str, receipt: dict) -> dict:
     stage, children = publish_receipts(
-        storage, name, commit, {"receipt.json": receipt}, guard=False
+        env.storage, name, env.commit(), {"receipt.json": receipt}, guard=False
     )
     return {**_finish(name, stage, children), "passed": receipt["passed"]}
 
@@ -1706,6 +1746,7 @@ def fold_receipt(models: FoldModels, rows: pd.DataFrame) -> tuple[dict, np.ndarr
         "forecast_rows": len(rows),
         "scale_cv": pl.scale_cv(sigma_b),
         "scale_control_discriminating": pl.scale_control_discriminating(sigma_b),
+        "scale_control_status": pl.scale_control_status(sigma_b),
         "scale_a": float(rows.sigma_a.iloc[0]),
         "scale_a_constant": bool(rows.sigma_a.nunique() == 1),
         "scale_b_range": [float(sigma_b.min()), float(sigma_b.max())],
@@ -1825,12 +1866,11 @@ def readiness_gate(
     return {"entries": entries, "ready": not failures, "failures": failures}
 
 
-def preflight(root: Path) -> dict:
+def preflight(env: Environment, root: Path) -> dict:
     """Non-scoring, deterministic: fits and constructions from earlier seasons only."""
-    commit = benchmarks._require_clean()
-    storage = benchmarks._local_storage()
+    commit, storage = env.commit(), env.storage
     inputs = input_pins(root)
-    ctx = load_context(root, storage)
+    ctx = env.load_context(root, storage)
     evidence = evidence_table(ctx)
     pins = stage_pins(storage, commit)
     receipts = {
@@ -1889,12 +1929,13 @@ def preflight(root: Path) -> dict:
 
 
 # ------------------------------------------------------------------ gate verification
-def verify_receipts(storage, preflight_payload: dict) -> dict[str, dict]:
+def verify_receipts(env: Environment, preflight_payload: dict) -> dict[str, dict]:
     """Refuse unless the preflight, its pinned stages and every module hash are current.
 
     `passed` must be True for every gate, never merely executed. Returns each
     pinned stage's receipt.
     """
+    storage = env.storage
     meta = preflight_payload["metadata"]
     gate = d._child_json(storage, preflight_payload, "readiness_gate.json")
     if gate is None:
@@ -1940,7 +1981,7 @@ def verify_receipts(storage, preflight_payload: dict) -> dict[str, dict]:
     stale += [
         f"HEAD: {path}"
         for path, digest in disk.items()
-        if sha256(benchmarks._git("show", f"HEAD:{path}")) != digest
+        if sha256(env.git_show(f"HEAD:{path}")) != digest
     ]
     if stale:
         raise ValueError(f"Stale dependencies: {stale}")
@@ -1982,42 +2023,44 @@ def build_config(stage: dict[str, str], meta: dict) -> dict:
     }
 
 
-def declare(preflight_key: str | None = None, *, authorized: bool = False) -> dict:
-    """Write CONFIG from a ready preflight stage; registers and computes nothing."""
+def declare(
+    env: Environment, preflight_key: str | None = None, *, authorized: bool = False
+) -> dict:
+    """Write the config from a ready preflight stage; registers and computes nothing."""
     if not authorized:
         raise PermissionError("declare needs --authorized: the owner has not approved")
-    storage = benchmarks._local_storage()
     if preflight_key is None:
-        commit = benchmarks._git("rev-parse", "HEAD").decode().strip()
-        preflight_key = stage_key("preflight", commit)
-    ref, payload = benchmarks.load_stage(storage, preflight_key)
-    verify_receipts(storage, payload)  # before anything is written
+        preflight_key = stage_key("preflight", env.commit())
+    ref, payload = benchmarks.load_stage(env.storage, preflight_key)
+    verify_receipts(env, payload)  # before anything is written
     config = build_config({"key": ref.key, "sha256": ref.sha256}, payload["metadata"])
-    CONFIG.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+    env.config_path.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
     return config
 
 
-def load_config() -> dict:
-    if not CONFIG.exists():
-        raise RuntimeError(f"Missing {CONFIG}: the declaration has not been written")
-    return json.loads(CONFIG.read_text())
+def load_config(env: Environment) -> dict:
+    if not env.config_path.exists():
+        raise RuntimeError(
+            f"Missing {env.config_path}: the declaration has not been written"
+        )
+    return json.loads(env.config_path.read_text())
 
 
 def check_declaration(
-    root: Path, storage, config: dict, preflight_payload: dict
+    env: Environment, root: Path, config: dict, preflight_payload: dict
 ) -> dict:
     """Config, committed copy, receipts, stages, disk, HEAD and inputs all agree."""
-    committed = benchmarks._git("show", f"HEAD:{CONFIG_IN_REPO}")
-    if committed != CONFIG.read_bytes():
+    committed = env.git_show(f"HEAD:{CONFIG_IN_REPO}")
+    if committed != env.config_path.read_bytes():
         raise ValueError("CONFIG is not committed at HEAD")
     if config != build_config(config["preflight_stage"], preflight_payload["metadata"]):
         raise ValueError("CONFIG differs from the preflight stage or the constants")
-    receipts = verify_receipts(storage, preflight_payload)
+    receipts = verify_receipts(env, preflight_payload)
     disk = _module_sha256()
     if set(config["modules"]) != set(disk):
         raise ValueError("CONFIG modules differ from the runner's import graph")
     for path in disk:
-        head = sha256(benchmarks._git("show", f"HEAD:{path}"))
+        head = sha256(env.git_show(f"HEAD:{path}"))
         if not disk[path] == config["modules"][path] == head:
             raise ValueError(f"Module SHA mismatch for {path}")
     if config["inputs"] != input_pins(root):
@@ -2034,6 +2077,10 @@ class ArmScores:
     win_prob: np.ndarray
     lower: np.ndarray
     upper: np.ndarray
+    mass: dict[str, np.ndarray] | None = None  # PMF arms: key-margin mass per game
+
+
+MASS_KEYS = ("plus_3", "minus_3", "plus_7", "minus_7", "within_3")
 
 
 def gaussian_scores(mu, sigma, y) -> ArmScores:
@@ -2048,15 +2095,29 @@ def gaussian_scores(mu, sigma, y) -> ArmScores:
     )
 
 
+def _key_mass(pmf: pl.MarginPmf) -> dict[str, float]:
+    """Mass at the signed +-3 and +-7 margins and within three points."""
+    support, probs = np.asarray(pmf.support), np.asarray(pmf.probs)
+    return {
+        "plus_3": float(probs[support == 3].sum()),
+        "minus_3": float(probs[support == -3].sum()),
+        "plus_7": float(probs[support == 7].sum()),
+        "minus_7": float(probs[support == -7].sum()),
+        "within_3": float(probs[np.abs(support) <= 3].sum()),
+    }
+
+
 def pmf_scores(pmfs: list[pl.MarginPmf], y) -> ArmScores:
     """Integer-support CRPS, P(M > 0) and the equal-tail 90% interval of PMFs."""
     y = np.asarray(y, dtype=float)
     bounds = np.array([p.interval() for p in pmfs], dtype=float)
+    masses = [_key_mass(p) for p in pmfs]
     return ArmScores(
         np.array([pl.crps_integer_support(p, int(v)) for p, v in zip(pmfs, y)]),
         np.array([p.home_win_probability() for p in pmfs]),
         bounds[:, 0],
         bounds[:, 1],
+        {k: np.array([m[k] for m in masses]) for k in MASS_KEYS},
     )
 
 
@@ -2106,20 +2167,272 @@ COMPARISONS = {
     "D>V5_unitbin": ("V5_unitbin", "D"),
     "B_unitbin>A_unitbin": ("A_unitbin", "B_unitbin"),
 }
+METRICS = ("crps", "log_loss", "brier")
+TARGET_GAMES = 2998  # the contract's FBS-vs-FBS scored games
+REPORT_ARMS = ("V5", "A", "B", "D")
+STAGES = {"0-2": (0, 2), "3": (3, 3), "4+": (4, 10_000)}
+D_PERM_STATUS = {
+    "constant": "not applicable: the scale is constant (cv = 0), so the permuted "
+    "scale is identical to the original and D_perm equals D",
+    "non_discriminating": "non-discriminating control: cv is below tau, so the "
+    "permuted forecast differs from D but the control cannot be told apart from "
+    "D; never enters D's advancement",
+    "discriminating": "run and reported; never enters D's advancement",
+}
 
 
-def _comparison(diff, table, blocks, index) -> dict:
+def scale_control_report(sigma_b: Mapping[str, np.ndarray]) -> dict[str, str]:
+    """`pl.scale_control_status` of the pooled scale and of every season's scale."""
+    pooled = np.concatenate([np.asarray(s, dtype=float) for s in sigma_b.values()])
+    return {
+        "pooled": pl.scale_control_status(pooled),
+        **{str(k): pl.scale_control_status(v) for k, v in sigma_b.items()},
+    }
+
+
+# ------------------------------------------------------------------ integrity
+SCORING_CONVERGENCE_TOL = pl.CONVERGENCE_TOL  # the in-forecast tolerance, reused
+CLAIM_DEPENDENCIES = {
+    # Every claim also depends on the shared inputs below.
+    "A": ("V5", "A"),
+    "B": ("V5", "B", "A", "B_perm"),
+    "D": ("V5", "D", "A_unitbin", "B_unitbin", "D_plc"),
+}
+SHARED_INPUTS = ("V5", "outcomes")
+CONVERGENCE_ARMS = (
+    "A_unitbin",
+    "B_unitbin",
+    "V5_unitbin",
+    "D",
+    "D_plc",
+    "D_noKey",
+    "D_perm",
+)
+
+
+def invalidated_claims(failed) -> dict[str, list[str]]:
+    """Claims with a failed required arm or shared input, and the failures behind each."""
+    failed = set(failed)
+    out = {}
+    for claim, dependencies in CLAIM_DEPENDENCIES.items():
+        hit = sorted(failed & {*dependencies, *SHARED_INPUTS})
+        if hit:
+            out[claim] = hit
+    return out
+
+
+def scoring_time_convergence(
+    builders: Mapping[str, list[Callable[[int], pl.MarginPmf]]],
+    frozen: Mapping[str, list[pl.MarginPmf]],
+    y,
+) -> tuple[dict, dict[str, str]]:
+    """Check every frozen PMF against a wider support at its observed outcome.
+
+    Returns per-arm summaries and `{arm: reason}` for each arm with an
+    `integrity_failure`. A forecast is never rebuilt: the wider support only
+    measures how much the frozen forecast's score would have moved.
+    """
+    summaries, failures = {}, {}
+    for arm, pmfs in frozen.items():
+        if arm not in builders:
+            continue
+        differences, tails, outside, errors = [], [], 0, []
+        for build, pmf, outcome in zip(builders[arm], pmfs, y, strict=True):
+            try:
+                check = pl.scoring_convergence(build, pmf, int(outcome))
+            except (pl.DistributionError, ValueError) as error:
+                errors.append(f"{type(error).__name__}: {error}")
+                continue
+            differences.append(check["abs_crps_difference"])
+            tails.append(check["tail_mass_outside_frozen_support"])
+            outside += int(check["y_outside_frozen_support"])
+        exceeded = sum(v > SCORING_CONVERGENCE_TOL for v in differences)
+        summaries[arm] = {
+            "games": len(pmfs),
+            "max_abs_crps_difference": float(max(differences, default=0.0)),
+            "max_tail_mass_outside_frozen_support": float(max(tails, default=0.0)),
+            "games_over_tolerance": int(exceeded),
+            "games_with_errors": len(errors),
+            "outcomes_outside_frozen_support": outside,
+        }
+        if errors:
+            failures[arm] = f"scoring_convergence_error: {errors[0]}"
+        elif exceeded:
+            failures[arm] = (
+                f"scoring_convergence: {exceeded} of {len(pmfs)} games moved by more "
+                f"than {SCORING_CONVERGENCE_TOL}"
+            )
+    return summaries, failures
+
+
+def _finite(scores: ArmScores) -> bool:
+    return all(
+        np.isfinite(a).all()
+        for a in (scores.crps, scores.win_prob, scores.lower, scores.upper)
+    )
+
+
+# ------------------------------------------------------------------ evaluation
+def _paired(diff, table, blocks, index) -> dict:
+    """SD, game and block SEs, intervals, observed and projected MDE, p-value."""
     summary = d._summary(diff, table, blocks, index)
     replicates = scoring.block_bootstrap(diff, blocks, index)["replicates"]
+    diff = np.asarray(diff, dtype=float)
+    n = len(diff)
+    sd = float(np.std(diff, ddof=1))
+    block_se = summary["season_week_block_se"]
     return {
         "mean": summary["mean_diff"],
+        "per_game_sd": sd,
+        "game_level_se": sd / float(np.sqrt(n)),
+        "block_se": block_se,
         "block_ci95": summary["block_ci95"],
-        "block_se": summary["season_week_block_se"],
-        "mde_observed": summary.get("mde_observed"),
+        "mde_observed": scoring.mde(block_se, n),
+        "mde_projected": scoring.mde(block_se, n, TARGET_GAMES),
+        "n_target": TARGET_GAMES,
         "game_level_ci95": summary.get("game_level_ci95"),
         "dyadic_team_ci95": summary.get("dyadic_team_ci95"),
         "p_value": pl.bootstrap_pvalue(summary["mean_diff"], replicates),
-        "n": summary["n"],
+        "n": n,
+    }
+
+
+def _comparison(diffs: Mapping[str, np.ndarray], table, blocks, index) -> dict:
+    """CRPS (primary, at the top level) with log-loss and Brier summaries nested."""
+    return {
+        **_paired(diffs["crps"], table, blocks, index),
+        "log_loss": _paired(diffs["log_loss"], table, blocks, index),
+        "brier": _paired(diffs["brier"], table, blocks, index),
+    }
+
+
+def _slice(losses: Mapping[str, Mapping[str, np.ndarray]], mask, arms) -> dict:
+    """Mean scores and CRPS/log-loss/Brier gains against V5 on one subset of rows."""
+    mask = np.asarray(mask, dtype=bool)
+    out: dict = {"n": int(mask.sum())}
+    if not mask.any():
+        return out
+    for arm in arms:
+        out[arm] = {m: float(losses[arm][m][mask].mean()) for m in METRICS}
+        if arm != "V5" and "V5" in losses:
+            out[arm].update(
+                {
+                    f"{m}_gain_vs_v5": float(
+                        (losses["V5"][m] - losses[arm][m])[mask].mean()
+                    )
+                    for m in METRICS
+                }
+            )
+    return out
+
+
+def earlier_gap_boundaries(table: pd.DataFrame) -> dict[int, list[float]]:
+    """Quartile cut points of |predicted margin| from strictly earlier seasons only."""
+    gap = table.mu.abs()
+    out = {}
+    for season in sorted(map(int, table.season.unique())):
+        earlier = gap[table.season.lt(season)]
+        if len(earlier) >= 4:
+            out[season] = [float(q) for q in np.quantile(earlier, [0.25, 0.5, 0.75])]
+    return out
+
+
+def gap_quartile_labels(table: pd.DataFrame, boundaries) -> np.ndarray:
+    """Q1-Q4 of |predicted margin| per game; `unassigned` when no earlier games exist."""
+    gap = table.mu.abs().to_numpy(float)
+    labels = np.full(len(table), "unassigned", dtype=object)
+    for season, cuts in boundaries.items():
+        mask = table.season.eq(int(season)).to_numpy()
+        labels[mask] = np.array(["Q1", "Q2", "Q3", "Q4"])[
+            np.searchsorted(np.asarray(cuts, dtype=float), gap[mask], side="right")
+        ]
+    return labels
+
+
+def reliability_table(win_prob, home_win, bins: int = 10) -> list[dict]:
+    """Equal-width probability bins: games, mean forecast and observed home-win rate."""
+    p = np.asarray(win_prob, dtype=float)
+    slot = np.minimum((p * bins).astype(int), bins - 1)
+    return [
+        {
+            "bin": f"{b / bins:.1f}-{(b + 1) / bins:.1f}",
+            "n": int((slot == b).sum()),
+            "mean_forecast": float(p[slot == b].mean()),
+            "observed_rate": float(home_win[slot == b].mean()),
+        }
+        for b in range(bins)
+        if (slot == b).any()
+    ]
+
+
+def interval_report(s: ArmScores, y, seasons) -> dict:
+    """Coverage, tail misses and width of the equal-tail 90% interval."""
+    inside = (y >= s.lower) & (y <= s.upper)
+    width = s.upper - s.lower
+    return {
+        "coverage": float(inside.mean()),
+        "below_rate": float((y < s.lower).mean()),
+        "above_rate": float((y > s.upper).mean()),
+        "mean_width": float(width.mean()),
+        "median_width": float(np.median(width)),
+        "coverage_by_season": {
+            str(k): float(inside[seasons == k].mean()) for k in np.unique(seasons)
+        },
+    }
+
+
+def key_margin_report(y, scores: Mapping[str, ArmScores]) -> dict:
+    """Observed against predicted signed +-3 and +-7 and within-3 frequencies."""
+    observed = {
+        "plus_3": float((y == 3).mean()),
+        "minus_3": float((y == -3).mean()),
+        "plus_7": float((y == 7).mean()),
+        "minus_7": float((y == -7).mean()),
+        "within_3": float((np.abs(y) <= 3).mean()),
+    }
+    predicted = {
+        arm: {k: float(s.mass[k].mean()) for k in MASS_KEYS}
+        for arm, s in scores.items()
+        if s.mass is not None
+    }
+    return {
+        "observed": observed,
+        "predicted": predicted,
+        "predicted_minus_observed": {
+            arm: {k: values[k] - observed[k] for k in MASS_KEYS}
+            for arm, values in predicted.items()
+        },
+    }
+
+
+def spa_mcs_report(losses, failed, blocks, index, metric: str) -> dict:
+    """SPA (V5 against A, B, D) and MCS over {V5, A, B, D}; reported, decides nothing."""
+    candidates = [a for a in ("A", "B", "D") if a in losses and a not in failed]
+    if "V5" in failed or "V5" not in losses or not candidates:
+        return {"unavailable": "V5 or every candidate failed an integrity check"}
+    return {
+        "spa": multiple_comparisons.spa(
+            losses["V5"][metric],
+            {a: losses[a][metric] for a in candidates},
+            blocks,
+            index,
+        ),
+        "mcs": multiple_comparisons.mcs(
+            {a: losses[a][metric] for a in ("V5", *candidates)},
+            blocks,
+            index,
+            alpha=d.MCS_ALPHA,
+        ),
+        "mcs_alpha": d.MCS_ALPHA,
+    }
+
+
+def null_fwer_report() -> dict:
+    """Outcome-free family-wise false advancement under fixed and dropped Holm."""
+    return {
+        "rows": pl.null_fwer_comparison(),
+        "statement": "Synthetic sensitivity on assumed standard errors and "
+        "correlations with every incremental null true; decides nothing.",
     }
 
 
@@ -2127,27 +2440,48 @@ def evaluate_arms(
     table: pd.DataFrame,
     scores: Mapping[str, ArmScores],
     *,
-    scale_flags: Mapping[str, bool],
+    scale_status: Mapping[str, str],
     recalibration: ArmScores | None = None,
+    integrity: Mapping[str, str] | None = None,
+    gap_boundaries: Mapping[int, list[float]] | None = None,
 ) -> dict:
     """Every registered gate, incremental rule, control and sensitivity on shared rows.
 
     `table` holds the scored FBS-vs-FBS rows (`season`, `week`, `y`, `y_total`,
-    `mu`, `mu_total`, `v5_mu`, `v5_total`, `home_team`, `away_team`); `scores` maps
-    arm names to per-game scores in table order. Uses the library for the
-    decision, the p-values and the finalist order.
+    `mu`, `mu_total`, `v5_mu`, `v5_total`, `home_team`, `away_team`, and `g` for
+    the completed-game stages); `scores` maps arm names to per-game scores in table
+    order; `scale_status` maps `pooled` and each season to a
+    `pl.scale_control_status`. `integrity` maps an arm (or `V5` / `outcomes`) to
+    its failure reason: a failed arm or shared input invalidates every claim that
+    depends on it (`CLAIM_DEPENDENCIES`); the evidence is still reported.
     """
     blocks, index = d.shared_index(table)
     y = table.y.to_numpy(float)
     home_win = (y > 0).astype(float)
     if (y == 0).any():
         raise ValueError("A scored game ended tied")
+    failed = dict(integrity or {})
+    for arm, s in scores.items():
+        if not _finite(s):
+            failed.setdefault(arm, "non_finite_scores")
+    usable = {a: s for a, s in scores.items() if _finite(s)}
+    losses = {
+        arm: {
+            "crps": s.crps,
+            "log_loss": scoring.log_loss(s.win_prob, home_win),
+            "brier": scoring.brier(s.win_prob, home_win),
+        }
+        for arm, s in usable.items()
+    }
     comparisons = {
         name: _comparison(
-            scores[simple].crps - scores[complex_].crps, table, blocks, index
+            {m: losses[simple][m] - losses[complex_][m] for m in METRICS},
+            table,
+            blocks,
+            index,
         )
         for name, (simple, complex_) in COMPARISONS.items()
-        if simple in scores and complex_ in scores
+        if simple in losses and complex_ in losses
     }
     maes = mae_gates(table)
     arm_rows, gates = {}, {}
@@ -2163,12 +2497,12 @@ def evaluate_arms(
         "D_plc",
         "D_noKey",
     ):
-        if arm not in scores:
+        if arm not in usable:
             continue
-        s = scores[arm]
+        s = usable[arm]
         arm_rows[arm] = pl.score_rows(s.win_prob, home_win, s.lower, s.upper, y)
         arm_rows[arm]["crps_mean"] = float(s.crps.mean())
-        if arm in ("A", "B", "D", "B_perm", "D_perm"):
+        if arm in ("A", "B", "D", "B_perm", "D_perm") and f"{arm}>V5" in comparisons:
             gain = comparisons[f"{arm}>V5"]
             gates[arm] = pl.v5_gates(
                 crps_gain=gain["mean"],
@@ -2178,26 +2512,58 @@ def evaluate_arms(
                 margin_mae_ok=maes["margin"]["ok"],
                 total_mae_ok=maes["total"]["ok"],
             )
-    eligible = {a: gates[a]["eligible"] for a in ("A", "B", "D")}
-    gains = {a: comparisons[f"{a}>V5"]["mean"] for a in ("A", "B", "D")}
-    lower_bounds = {k: comparisons[k]["block_ci95"][0] for k in pl.LOWER_BOUND_KEYS}
+    invalid = invalidated_claims(failed)
+
+    def lower_bound(key: str) -> float:
+        return comparisons[key]["block_ci95"][0] if key in comparisons else -np.inf
+
+    def p_value(key: str) -> float:
+        return comparisons[key]["p_value"] if key in comparisons else 1.0
+
+    eligible = {
+        a: bool(gates.get(a, {}).get("eligible", False)) and a not in invalid
+        for a in ("A", "B", "D")
+    }
+    gains = {
+        a: comparisons[f"{a}>V5"]["mean"] if f"{a}>V5" in comparisons else 0.0
+        for a in ("A", "B", "D")
+    }
+    lower_bounds = {k: lower_bound(k) for k in pl.LOWER_BOUND_KEYS}
     p_values = {
-        "B": comparisons["B>A"]["p_value"],
-        "D": pl.max_p(
-            comparisons["D>A_unitbin"]["p_value"], comparisons["D>B_unitbin"]["p_value"]
-        ),
+        "B": p_value("B>A"),
+        "D": pl.max_p(p_value("D>A_unitbin"), p_value("D>B_unitbin")),
     }
     decision = pl.decide(eligible, gains, lower_bounds, p_values)
-    holm_sensitivity = pl.holm_sensitivity(
-        comparisons["A>V5"]["p_value"],
-        comparisons["B>V5"]["p_value"],
-        comparisons["D>V5"]["p_value"],
+    dropped = pl.decide(eligible, gains, lower_bounds, p_values, holm_family="dropped")
+    all_v5 = [f"{a}>V5" in comparisons for a in ("A", "B", "D")]
+    holm_sensitivity = (
+        pl.holm_sensitivity(
+            comparisons["A>V5"]["p_value"],
+            comparisons["B>V5"]["p_value"],
+            comparisons["D>V5"]["p_value"],
+        )
+        if all(all_v5)
+        else None
     )
-    base = scores["V5"]
-    a_crps = float(scores["A"].crps.mean())
+    arm_decisions = {
+        a: {
+            "advances": False,
+            "reason": "integrity_failure: " + ", ".join(invalid[a]) + " failed",
+        }
+        if a in invalid
+        else {"advances": v.advances, "reason": v.reason}
+        for a, v in decision.arms.items()
+    }
+    notes = [
+        n for n in decision.notes if not ("D" in invalid and n == pl.D_VS_B_UNRESOLVED)
+    ]
     magnitude = {}
+    a_crps = float(usable["A"].crps.mean()) if "A" in usable else None
     for arm in ("A", "B", "D"):
-        s, gain = scores[arm], comparisons[f"{arm}>V5"]
+        if not all(x in usable for x in ("V5", "A", arm)):
+            continue
+        s, gain = usable[arm], comparisons[f"{arm}>V5"]
+        base = usable["V5"]
         magnitude[arm] = {
             "gain_points": gain["mean"],
             "gain_percent_of_a_crps": 100 * gain["mean"] / a_crps,
@@ -2210,30 +2576,57 @@ def evaluate_arms(
                 - scoring.brier(s.win_prob, home_win).mean()
             ),
             "share_of_games_differing_from_a": float(
-                (np.abs(s.win_prob - scores["A"].win_prob) > 0.01).mean()
+                (np.abs(s.win_prob - usable["A"].win_prob) > 0.01).mean()
             ),
             "mde_observed": gain["mde_observed"],
             "above_mde": gain["mean"] >= (gain["mde_observed"] or np.inf),
             "relative_to_floor": gain["mean"] - pl.FLOOR_CRPS,
         }
+    arms = [a for a in REPORT_ARMS if a in losses]
+    seasons = table.season.to_numpy()
     by_season = {
         arm: {
             str(s): float(
-                (scores["V5"].crps - scores[arm].crps)[
-                    table.season.eq(s).to_numpy()
-                ].mean()
+                (losses["V5"]["crps"] - losses[arm]["crps"])[seasons == s].mean()
             )
             for s in sorted(table.season.unique())
         }
         for arm in ("A", "B", "D")
+        if arm in losses and "V5" in losses
     }
+    early_mask = table.week.le(d.EARLY_WEEK).to_numpy()
     early = {
-        arm: float(
-            (scores["V5"].crps - scores[arm].crps)[
-                table.week.le(d.EARLY_WEEK).to_numpy()
-            ].mean()
-        )
+        arm: float((losses["V5"]["crps"] - losses[arm]["crps"])[early_mask].mean())
         for arm in ("A", "B", "D")
+        if arm in losses and "V5" in losses
+    }
+    slices = {
+        "by_season": {
+            str(s): _slice(losses, seasons == s, arms)
+            for s in sorted(table.season.unique())
+        },
+        "early_weeks_le_4": _slice(losses, early_mask, arms),
+    }
+    if "g" in table.columns:
+        g = table.g.to_numpy(float)
+        slices["completed_game_stages"] = {
+            name: _slice(losses, (g >= low) & (g <= high), arms)
+            for name, (low, high) in STAGES.items()
+        }
+    boundaries = (
+        {int(k): list(v) for k, v in gap_boundaries.items()}
+        if gap_boundaries is not None
+        else earlier_gap_boundaries(table)
+    )
+    labels = gap_quartile_labels(table, boundaries)
+    slices["predicted_gap_quartiles"] = {
+        "boundaries_from_earlier_seasons_only": {
+            str(k): v for k, v in sorted(boundaries.items())
+        },
+        "quartiles": {
+            q: _slice(losses, labels == q, arms)
+            for q in ("Q1", "Q2", "Q3", "Q4", "unassigned")
+        },
     }
     reference = None
     if recalibration is not None:
@@ -2245,46 +2638,146 @@ def evaluate_arms(
             ),
             "brier": float(scoring.brier(recalibration.win_prob, home_win).mean()),
         }
-    controls_clearing = [c for c in ("B_perm", "D_perm") if gates[c]["eligible"]]
+    controls_clearing = [
+        c for c in ("B_perm", "D_perm") if gates.get(c, {}).get("eligible")
+    ]
+    pooled = scale_status.get("pooled", "discriminating")
     return {
         "arms": arm_rows,
         "v5_gates": gates,
         "mae_gates": maes,
         "comparisons": comparisons,
         "decision": {
-            "arms": {
-                a: {"advances": v.advances, "reason": v.reason}
-                for a, v in decision.arms.items()
-            },
+            "arms": arm_decisions,
             "finalists": list(decision.finalists),
             "holm_adjusted": decision.holm_adjusted,
-            "notes": list(decision.notes),
+            "notes": notes,
             "p_values": p_values,
-            "lower_bounds": lower_bounds,
+            "lower_bounds": {
+                k: (v if np.isfinite(v) else None) for k, v in lower_bounds.items()
+            },
+            "dropped_rule_sensitivity": {
+                "holm_family": "dropped",
+                "reported_only": True,
+                "arms": {
+                    a: {"advances": v.advances, "reason": v.reason}
+                    for a, v in dropped.arms.items()
+                },
+                "finalists": list(dropped.finalists),
+                "holm_adjusted": dropped.holm_adjusted,
+            },
         },
         "holm_sensitivity_three_v5_claims": holm_sensitivity,
+        "integrity": {
+            "tolerance": SCORING_CONVERGENCE_TOL,
+            "failed": {a: failed[a] for a in sorted(failed)},
+            "claim_dependencies": {k: list(v) for k, v in CLAIM_DEPENDENCIES.items()},
+            "shared_inputs": list(SHARED_INPUTS),
+            "invalidated_claims": invalid,
+        },
         "scale_control": {
             "tau": pl.TAU,
-            **{k: bool(v) for k, v in scale_flags.items()},
-            "d_perm_status": "not applicable, identical by construction"
-            if not scale_flags.get("pooled", True)
-            else "run and reported; never enters D's advancement",
+            "status": dict(scale_status),
+            "discriminating": {
+                k: v == "discriminating" for k, v in scale_status.items()
+            },
+            "d_perm_status": D_PERM_STATUS[pooled],
         },
         "amendment_16_controls_clearing_v5_gates": controls_clearing,
         "practical_magnitude": magnitude,
         "by_season_crps_gain_vs_v5": by_season,
         "weeks_le_4_crps_gain_vs_v5": early,
+        "slices": slices,
+        "key_margins": key_margin_report(y, usable),
+        "reliability": {
+            a: reliability_table(usable[a].win_prob, home_win) for a in arms
+        },
+        "intervals": {a: interval_report(usable[a], y, seasons) for a in arms},
+        "spa_mcs": {
+            "reported_only": True,
+            "crps": spa_mcs_report(losses, failed, blocks, index, "crps"),
+            "win_log_loss": spa_mcs_report(losses, failed, blocks, index, "log_loss"),
+        },
         "reference_r": reference,
         "exploratory": True,
         "parent_adoption_status": PARENT_ADOPTION_STATUS,
     }
 
 
-def scoring_table(ctx: Context, root: Path) -> pd.DataFrame:
+def blocked_metrics(failed: Mapping[str, str]) -> dict:
+    """Metrics when a shared input failed before any score existed: V5 stands."""
+    invalid = invalidated_claims(failed)
+    reason = "integrity_failure: " + ", ".join(sorted(failed)) + " failed"
+    return {
+        "decision": {
+            "arms": {
+                a: {"advances": False, "reason": reason} for a in ("A", "B", "D", "E")
+            },
+            "finalists": [],
+            "holm_adjusted": {},
+            "notes": ["A shared input failed an integrity check: V5 stands."],
+            "p_values": {},
+            "lower_bounds": {},
+            "dropped_rule_sensitivity": None,
+        },
+        "integrity": {
+            "tolerance": SCORING_CONVERGENCE_TOL,
+            "failed": {a: failed[a] for a in sorted(failed)},
+            "claim_dependencies": {k: list(v) for k, v in CLAIM_DEPENDENCIES.items()},
+            "shared_inputs": list(SHARED_INPUTS),
+            "invalidated_claims": invalid,
+        },
+        "comparisons": {},
+        "v5_gates": {},
+        "amendment_16_controls_clearing_v5_gates": [],
+        "exploratory": True,
+        "parent_adoption_status": PARENT_ADOPTION_STATUS,
+    }
+
+
+def fcs_point_report(env: Environment, ctx: Context, root: Path) -> dict:
+    """FBS-vs-FCS point-forecast MAE only; probabilities stay suppressed."""
+    parent = ctx.parent.loc[
+        ctx.parent.population.eq("fbs_fcs"), [*d.KEYS, "mu_margin", "mu_total"]
+    ]
+    games = parent.merge(ctx.outcomes, on=d.KEYS, validate="1:1")
+    y = (games.actual_home - games.actual_away).to_numpy(float)
+    total = (games.actual_home + games.actual_away).to_numpy(float)
+    v5 = env.v5_frame(root, "v5_headline")
+    out: dict = {
+        "games": len(games),
+        "probabilities": "suppressed",
+        "suppression_reason": d.FCS_REASON,
+    }
+    for target, mine, actual in (
+        ("margin", games.mu_margin.to_numpy(float), y),
+        ("total", games.mu_total.to_numpy(float), total),
+    ):
+        theirs = (
+            games[["season", "game_id"]]
+            .merge(
+                v5.loc[v5.target.eq(target), ["season", "game_id", "prediction"]],
+                on=["season", "game_id"],
+                how="left",
+            )
+            .prediction.to_numpy(float)
+        )
+        known = np.isfinite(theirs)
+        out[f"{target}_mae"] = {
+            "blend": float(np.abs(mine - actual).mean()) if len(games) else None,
+            "v5": float(np.abs(theirs[known] - actual[known]).mean())
+            if known.any()
+            else None,
+            "v5_games": int(known.sum()),
+        }
+    return out
+
+
+def scoring_table(env: Environment, ctx: Context, root: Path) -> pd.DataFrame:
     """The scored FBS-vs-FBS rows with outcomes and V5's stored forecast (post-look only)."""
     rows = pd.concat([season_rows(ctx, s) for s in SCORED], ignore_index=True)
     out = rows.merge(ctx.outcomes, on=d.KEYS, validate="1:1")
-    v5 = _v5_frame(root, "v5_headline")
+    v5 = env.v5_frame(root, "v5_headline")
     parts = {}
     for target in ("margin", "total"):
         part = v5.loc[
@@ -2308,13 +2801,49 @@ def scoring_table(ctx: Context, root: Path) -> pd.DataFrame:
     ).sort_values(d.KEYS, ignore_index=True)
 
 
-def compute_scoring(ctx: Context, root: Path) -> dict:
-    """Fit every fold from earlier seasons, build every arm and evaluate (after the ledger)."""
+def shared_input_failures(table: pd.DataFrame) -> dict[str, str]:
+    """Outcome and V5 integrity before any score: finite, integer margins; valid V5 scale."""
+    failed = {}
+    y = table[["y", "y_total"]].to_numpy(float)
+    if not np.isfinite(y).all():
+        failed["outcomes"] = "non_finite_outcome"
+    elif (table.y.to_numpy(float) != np.round(table.y.to_numpy(float))).any():
+        failed["outcomes"] = "non_integer_margin"
+    v5 = table[["v5_mu", "v5_sigma"]].to_numpy(float)
+    if not np.isfinite(v5).all() or (table.v5_sigma.to_numpy(float) <= 0).any():
+        failed["V5"] = "invalid_stored_forecast"
+    return failed
+
+
+def arm_builders(
+    models: FoldModels, rows: pd.DataFrame, built: Forecasts
+) -> dict[str, list[Callable[[int], pl.MarginPmf]]]:
+    """Each PMF arm's `build(half_width)` per game, on the scales the arm was built with."""
+    mu = rows.mu.to_numpy(float)
+    out = {}
+    for name, scale in built.scales.items():
+        if name not in built.pmfs:
+            continue
+        if name.endswith("unitbin"):
+            out[name] = [pl.rounded_gaussian_builder(m, s) for m, s in zip(mu, scale)]
+        else:
+            model = models.d_models["D" if name == "D_perm" else name]
+            out[name] = [pl.d_builder(model, m, s) for m, s in zip(mu, scale)]
+    return out
+
+
+def compute_scoring(env: Environment, ctx: Context, root: Path) -> dict:
+    """Fit every fold from earlier seasons, build every arm and evaluate (after the ledger).
+
+    Forecasts are frozen before outcomes are used; the scoring-time convergence
+    check then scores each frozen PMF against a wider support. A failure marks the
+    arm `integrity_failure` and never rebuilds the forecast.
+    """
     evidence = evidence_table(ctx)
-    table = scoring_table(ctx, root)
+    table = scoring_table(env, ctx, root)
     pieces = {s: table.loc[table.season.eq(s)] for s in SCORED}
-    folds, gaussians, pmfs, recal = {}, {}, {}, []
-    sigma_b = []
+    folds, gaussians, pmfs, builders, recal = {}, {}, {}, {}, []
+    sigma_b, boundaries = {}, {}
     for season in SCORED:
         part = pieces[season]
         earlier = evidence.loc[evidence.season.lt(season)]
@@ -2326,7 +2855,13 @@ def compute_scoring(ctx: Context, root: Path) -> dict:
             gaussians.setdefault(name, []).append(value)
         for name, value in built.pmfs.items():
             pmfs.setdefault(name, []).extend(value)
-        sigma_b.append(built.gaussians["B"][1])
+        for name, value in arm_builders(models, part, built).items():
+            builders.setdefault(name, []).extend(value)
+        sigma_b[str(season)] = built.gaussians["B"][1]
+        boundaries[season] = [
+            float(q)
+            for q in np.quantile(np.abs(earlier.mu.to_numpy(float)), [0.25, 0.5, 0.75])
+        ]
         a, b = models.recalibration
         recal.append(
             special.expit(
@@ -2342,8 +2877,29 @@ def compute_scoring(ctx: Context, root: Path) -> dict:
             )
         )
         folds[str(season)]["scale_cv"] = pl.scale_cv(built.gaussians["B"][1])
+        folds[str(season)]["scale_control_status"] = pl.scale_control_status(
+            built.gaussians["B"][1]
+        )
         folds[str(season)]["scale_a"] = float(part.sigma_a.iloc[0])
+    forecast_rows = table[
+        [*d.KEYS, "home_team_id", "away_team_id", "mu", "mu_total", "g"]
+    ].copy()
+    shared = shared_input_failures(table)
+    if shared:  # no score exists: V5 stands, forecasts and outcomes are preserved
+        return {
+            "metrics": {
+                **blocked_metrics(shared),
+                "fbs_fcs": fcs_point_report(env, ctx, root),
+            },
+            "folds": folds,
+            "forecast_rows": forecast_rows,
+            "paired_scores": table[d.KEYS].copy(),
+            "outcomes": table[[*d.KEYS, "actual_home", "actual_away"]],
+        }
     y = table.y.to_numpy(float)
+    v5_builders = [
+        pl.rounded_gaussian_builder(m, s) for m, s in zip(table.v5_mu, table.v5_sigma)
+    ]
     scores = {"V5": gaussian_scores(table.v5_mu, table.v5_sigma, y)}
     for name, parts in gaussians.items():
         scores[name] = gaussian_scores(
@@ -2353,29 +2909,30 @@ def compute_scoring(ctx: Context, root: Path) -> dict:
         )
     for name, value in pmfs.items():
         scores[name] = pmf_scores(value, y)
-    scores["V5_unitbin"] = pmf_scores(
-        [pl.rounded_gaussian_pmf(m, s) for m, s in zip(table.v5_mu, table.v5_sigma)], y
+    v5_pmfs = [
+        pl.rounded_gaussian_pmf(m, s) for m, s in zip(table.v5_mu, table.v5_sigma)
+    ]
+    scores["V5_unitbin"] = pmf_scores(v5_pmfs, y)
+    summaries, failures = scoring_time_convergence(
+        {**builders, "V5_unitbin": v5_builders},
+        {**pmfs, "V5_unitbin": v5_pmfs},
+        y,
     )
     wp = np.concatenate(recal)
     recalibration = ArmScores(
         np.zeros(len(y)), wp, scores["A"].lower, scores["A"].upper
     )
-    pooled_cv_flag = pl.scale_control_discriminating(np.concatenate(sigma_b))
     result = evaluate_arms(
         table,
         scores,
-        scale_flags={
-            "pooled": pooled_cv_flag,
-            **{
-                s: pl.scale_control_discriminating(sb)
-                for s, sb in zip(map(str, SCORED), sigma_b)
-            },
-        },
+        scale_status=scale_control_report(sigma_b),
         recalibration=recalibration,
+        integrity=failures,
+        gap_boundaries=boundaries,
     )
-    forecast_rows = table[
-        [*d.KEYS, "home_team_id", "away_team_id", "mu", "mu_total", "g"]
-    ].copy()
+    result["integrity"]["scoring_convergence"] = summaries
+    result["fbs_fcs"] = fcs_point_report(env, ctx, root)
+    result["null_fwer_comparison"] = null_fwer_report()
     for arm, s in scores.items():
         forecast_rows[f"{arm}_win_prob"] = s.win_prob
         forecast_rows[f"{arm}_lower"] = s.lower
@@ -2383,23 +2940,23 @@ def compute_scoring(ctx: Context, root: Path) -> dict:
     paired = table[d.KEYS].copy()
     for arm, s in scores.items():
         paired[f"{arm}_crps"] = s.crps
-    outcomes = table[[*d.KEYS, "actual_home", "actual_away"]]
     return {
         "metrics": result,
         "folds": folds,
         "forecast_rows": forecast_rows,
         "paired_scores": paired,
-        "outcomes": outcomes,
+        "outcomes": table[[*d.KEYS, "actual_home", "actual_away"]],
     }
 
 
 # ------------------------------------------------------------------ the look
-def register_look(storage, commit: str, config: dict, *, report: bool) -> dict:
+def register_look(env: Environment, config: dict, *, report: bool) -> dict:
     """Append ledger look 12 (family and arm below) or resume the registered one.
 
     Refuses unless exactly eleven earlier looks exist; runs before any candidate
     statistic is computed.
     """
+    commit, storage = env.commit(), env.storage
     pid = protocol_id()
     looks = ledger.read_all(storage, pid)
     family = [e for e in looks if e["family"] == FAMILY]
@@ -2422,7 +2979,7 @@ def register_look(storage, commit: str, config: dict, *, report: bool) -> dict:
             raise ValueError(
                 f"Expected {LOOKS_BEFORE} earlier ledger looks, found {len(looks)}"
             )
-        protocol_bytes = PROTOCOL_READER(commit)
+        protocol_bytes = env.protocol_reader(commit)
         ledger.append(
             storage,
             ledger.LedgerEntry(
@@ -2435,7 +2992,7 @@ def register_look(storage, commit: str, config: dict, *, report: bool) -> dict:
                 protocol_id=pid,
                 metadata=declared,
             ),
-            protocol_reader=PROTOCOL_READER,
+            protocol_reader=env.protocol_reader,
         )
         family = [e for e in ledger.read_all(storage, pid) if e["family"] == FAMILY]
     if len(family) != 1:
@@ -2453,78 +3010,185 @@ def register_look(storage, commit: str, config: dict, *, report: bool) -> dict:
     return entry
 
 
-def verify_before_look(root: Path, storage, config: dict, payload: dict) -> Context:
+def verify_before_look(
+    env: Environment, root: Path, config: dict, payload: dict
+) -> Context:
     """Every refusal that must precede the ledger append, with no outcome statistic."""
-    check_declaration(root, storage, config, payload)
-    ctx = load_context(root, storage)
+    check_declaration(env, root, config, payload)
+    ctx = env.load_context(root, env.storage)
     if not outcome_hash_receipt(ctx)["passed"] or not means_receipt(ctx)["passed"]:
         raise ValueError("Parent means or outcome hash disagree with look 11")
     return ctx
 
 
-def run(root: Path, *, report: bool) -> dict:
-    """The one look, or its recomputation; create-once writes enforce identity."""
-    commit = benchmarks._require_clean()
-    storage = benchmarks._local_storage()
-    config = load_config()
-    _, payload = benchmarks.load_stage(
-        storage, config["preflight_stage"]["key"], config["preflight_stage"]["sha256"]
-    )
-    ctx = verify_before_look(root, storage, config, payload)
-    entry = register_look(storage, commit, config, report=report)  # before statistics
-    prefix = entry["metadata"]["output_prefix"]
-    if not report and d.increment4._exists(storage, f"{prefix}scoring.json"):
-        raise ValueError(
-            f"{entry['run_id']} is complete; a second scoring look is refused"
-        )
-    result = compute_scoring(ctx, root)
+OUTPUT_NAMES = (
+    "forecast_rows.parquet",
+    "outcomes.parquet",
+    "paired_scores.parquet",
+    "folds.json",
+    "metrics.json",
+    "decision.json",
+)
+
+
+def serialize_outputs(result: dict, entry: dict) -> dict[str, bytes]:
+    """The scientific outputs as bytes; no timestamp, duration or path enters them."""
+    metrics = {
+        **result["metrics"],
+        "ledger": {
+            k: entry[k]
+            for k in (
+                "run_id",
+                "commit",
+                "protocol_hash",
+                "family",
+                "arm",
+                "look_count",
+            )
+        },
+    }
     decision = {
-        **result["metrics"]["decision"],
+        **metrics["decision"],
+        "integrity": {
+            k: metrics["integrity"][k] for k in ("failed", "invalidated_claims")
+        },
         "parent_adoption_status": PARENT_ADOPTION_STATUS,
         "exploratory": True,
     }
 
-    def write(name: str, data: bytes):
-        return storage.write(key=f"{prefix}{name}", data=data)
+    def dump(value) -> bytes:
+        return canonical_json(signals._json(value))
 
-    saved = [
-        write("forecast_rows.parquet", benchmarks._parquet(result["forecast_rows"])),
-        write("outcomes.parquet", benchmarks._parquet(result["outcomes"])),
-        write("paired_scores.parquet", benchmarks._parquet(result["paired_scores"])),
-        write("folds.json", canonical_json(signals._json(result["folds"]))),
-        write("metrics.json", canonical_json(signals._json(result["metrics"]))),
-        write("decision.json", canonical_json(signals._json(decision))),
-    ]
-    stage = storage.publish_stage(
-        stage="scoring",
-        identity=entry["run_id"],
-        children=saved,
-        metadata={
-            "ledger_entry": entry,
-            "commit": commit,
-            "preflight_stage": config["preflight_stage"],
-            "parent_stage": PHASE_D_STAGES["parent"],
-        },
-    )
     return {
-        "run_id": entry["run_id"],
-        "outputs": [ref.as_dict() for ref in (*saved, stage)],
-        "look_count": entry["look_count"],
-        "finalists": decision["finalists"],
-        "arms": decision["arms"],
+        "forecast_rows.parquet": benchmarks._parquet(result["forecast_rows"]),
+        "outcomes.parquet": benchmarks._parquet(result["outcomes"]),
+        "paired_scores.parquet": benchmarks._parquet(result["paired_scores"]),
+        "folds.json": dump(result["folds"]),
+        "metrics.json": dump(metrics),
+        "decision.json": dump(decision),
     }
 
 
-# ------------------------------------------------------------------ finalist export
-def export(root: Path) -> dict:
-    """The finalist handoff; only from a completed registered look and a ready gate."""
-    commit = benchmarks._require_clean()
-    storage = benchmarks._local_storage()
-    config = load_config()
+def _scoring_metadata(entry: dict, commit: str, config: dict) -> dict:
+    return {
+        "ledger_entry": entry,
+        "commit": commit,
+        "preflight_stage": config["preflight_stage"],
+        "parent_stage": PHASE_D_STAGES["parent"],
+    }
+
+
+def run(env: Environment, root: Path, *, report: bool) -> dict:
+    """The one look (`score`), or the verified recomputation of it (`report`).
+
+    `score` registers or resumes look 12, refuses a second completed scoring and
+    writes the scientific outputs plus a separate `runtime.json`. `report`
+    registers nothing, needs a completed scoring stage, recomputes in memory and
+    refuses unless every output hash equals the registered one; it writes nothing.
+    """
+    started = time.perf_counter()
+    commit, storage = env.commit(), env.storage
+    config = load_config(env)
     _, payload = benchmarks.load_stage(
         storage, config["preflight_stage"]["key"], config["preflight_stage"]["sha256"]
     )
-    receipts = check_declaration(root, storage, config, payload)
+    ctx = verify_before_look(env, root, config, payload)
+    entry = register_look(env, config, report=report)  # before statistics
+    prefix = entry["metadata"]["output_prefix"]
+    scoring_key = f"{prefix}scoring.json"
+    try:
+        registered = benchmarks.load_stage(storage, scoring_key)
+    except FileNotFoundError:
+        registered = None
+    if report and registered is None:
+        raise ValueError(
+            f"{entry['run_id']} has no completed scoring stage; report needs a score"
+        )
+    if not report and registered is not None:
+        raise ValueError(
+            f"{entry['run_id']} is complete; a second scoring look is refused"
+        )
+    result = compute_scoring(env, ctx, root)
+    outputs = serialize_outputs(result, entry)
+    hashes = {name: sha256(data) for name, data in outputs.items()}
+    metadata = _scoring_metadata(entry, commit, config)
+    decision = json.loads(outputs["decision.json"])
+    receipt = {
+        "run_id": entry["run_id"],
+        "commit": commit,
+        "look_count": entry["look_count"],
+        "finalists": decision["finalists"],
+        "arms": decision["arms"],
+        "integrity_failures": decision["integrity"]["failed"],
+        "output_sha256": hashes,
+    }
+    if report:
+        stage_ref, stage_payload = registered
+        stored = {
+            c["key"].rsplit("/", 1)[-1]: c["sha256"] for c in stage_payload["children"]
+        }
+        differing = sorted(
+            n for n in {*stored, *hashes} if stored.get(n) != hashes.get(n)
+        )
+        if differing or stage_payload["metadata"] != json.loads(
+            canonical_json(metadata)
+        ):
+            raise ValueError(
+                f"report does not reproduce the registered outputs: {differing or 'metadata'}"
+            )
+        return {
+            **receipt,
+            "reproduced": True,
+            "scoring_stage": {"key": stage_ref.key, "sha256": stage_ref.sha256},
+            "runtime": {"wall_seconds": time.perf_counter() - started},
+        }
+    saved = [
+        storage.write(key=f"{prefix}{name}", data=outputs[name])
+        for name in OUTPUT_NAMES
+    ]
+    stage = storage.publish_stage(
+        stage="scoring", identity=entry["run_id"], children=saved, metadata=metadata
+    )
+    runtime = storage.write(
+        key=f"{prefix}runtime.json",
+        data=canonical_json(
+            {"command": "score", "wall_seconds": time.perf_counter() - started}
+        ),
+    )
+    return {
+        **receipt,
+        "outputs": [ref.as_dict() for ref in (*saved, stage)],
+        "scoring_stage": {"key": stage.key, "sha256": stage.sha256},
+        "runtime": {"key": runtime.key, "sha256": runtime.sha256},
+    }
+
+
+def score(env: Environment, root: Path) -> dict:
+    """Register look 12 and score; refuses a second completed scoring."""
+    return run(env, root, report=False)
+
+
+def report(env: Environment, root: Path) -> dict:
+    """Recompute the registered run and verify every output hash; registers no look."""
+    return run(env, root, report=True)
+
+
+# ------------------------------------------------------------------ finalist export
+DISPOSITION_NO_FINALIST = "V5 stands"
+
+
+def export(env: Environment, root: Path) -> dict:
+    """The finalist handoff, or the `V5 stands` disposition when no arm advanced.
+
+    Only from a completed registered look and a ready gate. Both stages carry the
+    parent, the power declaration, the exposure statement and the adoption status.
+    """
+    commit, storage = env.commit(), env.storage
+    config = load_config(env)
+    _, payload = benchmarks.load_stage(
+        storage, config["preflight_stage"]["key"], config["preflight_stage"]["sha256"]
+    )
+    receipts = check_declaration(env, root, config, payload)
     family = [
         e for e in ledger.read_all(storage, protocol_id()) if e["family"] == FAMILY
     ]
@@ -2547,8 +3211,55 @@ def export(root: Path) -> dict:
     )
     folds = json.loads(benchmarks.stage_child(storage, scoring_payload, "folds.json"))
     finalists = decision["finalists"]
+    parent_ref, _ = benchmarks.load_stage(
+        storage, PHASE_D_STAGES["parent"]["key"], PHASE_D_STAGES["parent"]["sha256"]
+    )
+    common = {
+        "parent": {
+            "stage": {"key": parent_ref.key, "sha256": parent_ref.sha256},
+            "retained_candidate": PARENT_ARM,
+            "means_sha256": receipts["verify-parent"]["means"]["means_sha256"],
+        },
+        "power_declaration": {
+            "stage": config["stages"]["power"],
+            "joint_power": receipts["power"].get("joint_power", "unknown"),
+            "statement": receipts["power"]["advancement_simulation"]["statement"],
+        },
+        "exposure_statement": EXPOSURE_STATEMENT,
+        "parent_adoption_status": PARENT_ADOPTION_STATUS,
+        "look": {"run_id": entry["run_id"], "look_count": entry["look_count"]},
+        "scoring_stage": {"key": scoring_ref.key, "sha256": scoring_ref.sha256},
+        "exploratory": True,
+    }
     if not finalists:
-        raise ValueError("No finalist: V5 stands, so there is nothing to export")
+        identity = f"phase-e-disposition-{commit[:12]}"
+        handoff = {
+            "disposition": DISPOSITION_NO_FINALIST,
+            "finalists": [],
+            "arm_decisions": decision["arms"],
+            "notes": decision.get("notes", []),
+            "integrity": decision.get("integrity", {}),
+            **common,
+        }
+        saved = [
+            storage.write(
+                key=f"{RUNS}/{identity}/handoff.json",
+                data=canonical_json(signals._json(handoff)),
+            )
+        ]
+        stage = storage.publish_stage(
+            stage="disposition",
+            identity=identity,
+            children=saved,
+            metadata={"commit": commit, "ledger_entry": entry, "finalists": []},
+        )
+        return {
+            "stage_key": stage.key,
+            "stage_sha256": stage.sha256,
+            "disposition": DISPOSITION_NO_FINALIST,
+            "finalists": [],
+            "outputs": {c.key.rsplit("/", 1)[-1]: c.sha256 for c in saved},
+        }
     forecast = _frame_child(storage, scoring_payload, "forecast_rows.parquet")
     columns = [*d.KEYS, "home_team_id", "away_team_id", "mu", "mu_total", "g"]
     columns += [
@@ -2556,9 +3267,6 @@ def export(root: Path) -> dict:
         for arm in ("V5", *finalists)
         for kind in ("win_prob", "lower", "upper")
     ]
-    parent_ref, parent_payload = benchmarks.load_stage(
-        storage, PHASE_D_STAGES["parent"]["key"], PHASE_D_STAGES["parent"]["sha256"]
-    )
     parameters = {
         season: {
             "scale_a": record["scale_a"],
@@ -2569,6 +3277,7 @@ def export(root: Path) -> dict:
         for season, record in folds.items()
     }
     handoff = {
+        "disposition": "finalists",
         "finalists": [
             {
                 "rank": i + 1,
@@ -2578,11 +3287,6 @@ def export(root: Path) -> dict:
             }
             for i, arm in enumerate(finalists)
         ],
-        "parent": {
-            "stage": {"key": parent_ref.key, "sha256": parent_ref.sha256},
-            "retained_candidate": PARENT_ARM,
-            "means_sha256": receipts["verify-parent"]["means"]["means_sha256"],
-        },
         "fitted_parameters_per_fold": parameters,
         "hypotheses": {
             "primary": "CRPS gain against Operational V5 stored sigma (registered)",
@@ -2601,16 +3305,7 @@ def export(root: Path) -> dict:
             "scale_control": metrics["scale_control"],
             "d_vs_b_note": decision["notes"],
         },
-        "power_declaration": {
-            "stage": config["stages"]["power"],
-            "joint_power": receipts["power"].get("joint_power", "unknown"),
-            "statement": receipts["power"]["advancement_simulation"]["statement"],
-        },
-        "exposure_statement": EXPOSURE_STATEMENT,
-        "parent_adoption_status": PARENT_ADOPTION_STATUS,
-        "look": {"run_id": entry["run_id"], "look_count": entry["look_count"]},
-        "scoring_stage": {"key": scoring_ref.key, "sha256": scoring_ref.sha256},
-        "exploratory": True,
+        **common,
     }
     identity = f"phase-e-finalists-{commit[:12]}"
     saved = [
@@ -2632,12 +3327,21 @@ def export(root: Path) -> dict:
     return {
         "stage_key": stage.key,
         "stage_sha256": stage.sha256,
+        "disposition": "finalists",
         "finalists": finalists,
         "outputs": {c.key.rsplit("/", 1)[-1]: c.sha256 for c in saved},
     }
 
 
 # ------------------------------------------------------------------ command line
+def publish_convention_offset(env: Environment) -> dict:
+    return publish_synthetic(env, "convention-offset", convention_offset())
+
+
+def publish_power(env: Environment, root: Path | None = None) -> dict:
+    return publish_synthetic(env, "power", power_receipt(env, root))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -2652,38 +3356,34 @@ def main(argv: list[str] | None = None) -> None:
         ("power", "power table, projections and the bounded simulation"),
         ("preflight", "non-scoring fits and readiness gate"),
         ("score", "register ledger look 12 and score"),
-        ("report", "recompute the registered run; no new look"),
-        ("export", "finalist handoff from the completed look"),
+        ("report", "recompute the registered run and verify every output hash"),
+        ("export", "finalist handoff, or the V5 stands disposition"),
     ):
         commands.add_parser(name, help=text)
     pin = commands.add_parser("declare", help="write CONFIG from a preflight stage")
     pin.add_argument("--preflight-stage")
     pin.add_argument("--authorized", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "declare" and not args.authorized:
+        parser.error("declare requires --authorized")
+    env = Environment.real()
+    handlers = {
+        "verify-parent": verify_parent,
+        "verify-history": verify_history,
+        "freeze-comparators": freeze_comparators,
+        "power": publish_power,
+        "preflight": preflight,
+        "score": score,
+        "report": report,
+        "export": export,
+    }
     if args.command == "declare":
-        if not args.authorized:
-            parser.error("declare requires --authorized")
-        result = declare(args.preflight_stage, authorized=True)
+        result = declare(env, args.preflight_stage, authorized=True)
     elif args.command == "convention-offset":
-        result = publish_synthetic("convention-offset", convention_offset())
-    elif args.command == "power":
-        root = Path(os.environ["CFB_LAB_LOCAL_ROOT"]).expanduser()
-        result = publish_synthetic(
-            "power", power_receipt(benchmarks._local_storage(), root)
-        )
+        result = publish_convention_offset(env)
     else:
         root = Path(os.environ["CFB_LAB_LOCAL_ROOT"]).expanduser()
-        handlers = {
-            "verify-parent": verify_parent,
-            "verify-history": verify_history,
-            "freeze-comparators": freeze_comparators,
-            "preflight": preflight,
-            "export": export,
-        }
-        if args.command in handlers:
-            result = handlers[args.command](root)
-        else:
-            result = run(root, report=args.command == "report")
+        result = handlers[args.command](env, root)
     print(json.dumps(result, indent=2))
 
 

@@ -6,6 +6,7 @@ Every test runs on synthetic frames and a temporary lab root; none reads
 
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,11 +16,16 @@ import pytest
 
 from cks_picks_cfb.ratings_lab import ledger
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
-from cks_picks_cfb.ratings_lab.artifacts import canonical_json, sha256
+from cks_picks_cfb.ratings_lab.artifacts import (
+    ResearchArtifact,
+    canonical_json,
+    sha256,
+)
 from scripts.research import phase_d_selection as d
 from scripts.research import phase_e_distributions as runner
 
 COMMIT = "b" * 40
+DISCRIMINATING = {"pooled": "discriminating", "2022": "discriminating"}
 PROTOCOL = b"protocol_id: test_protocol\nledger:\n  fields: []\n"
 PROTOCOL_ID = "test_protocol"
 MODULE_PATH = "scripts/research/m.py"
@@ -31,38 +37,48 @@ REAL_CONFIG = runner.CONFIG
 # ------------------------------------------------------------------ isolation
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
-    """A temporary lab, a temporary declaration, a fake git and a fixed module graph."""
+    """A temporary lab and a fixed module graph; the real CONFIG is never touched."""
     for name in list(os.environ):
         if name.startswith("CFB_R2_LAB_"):
             monkeypatch.delenv(name)
     lab = tmp_path / "lab"
     monkeypatch.setenv("CFB_LAB_LOCAL_ROOT", str(lab))
-    monkeypatch.setattr(runner, "CONFIG", tmp_path / "config.json")
     monkeypatch.setattr(runner, "_module_sha256", lambda: dict(MODULES))
     protocol = tmp_path / "protocol.yaml"
     protocol.write_bytes(PROTOCOL)
     monkeypatch.setattr(runner, "PROTOCOL_FILE", protocol)
-    monkeypatch.setattr(runner, "PROTOCOL_READER", lambda commit: PROTOCOL)
-    monkeypatch.setattr(runner.benchmarks, "_require_clean", lambda: COMMIT)
-
-    def git(*args):
-        if args[0] == "show":
-            path = args[1].split(":", 1)[1]
-            if path == runner.CONFIG_IN_REPO:
-                return runner.CONFIG.read_bytes()
-            if path == MODULE_PATH:
-                return MODULE_BYTES
-            raise AssertionError(f"unexpected git show {path}")
-        if args[:2] == ("rev-parse", "HEAD"):
-            return COMMIT.encode()
-        raise AssertionError(f"unexpected git {args}")
-
-    monkeypatch.setattr(runner.benchmarks, "_git", git)
     monkeypatch.setattr(d, "MIN_ACTIVE_ROWS", 30)
 
 
 def storage():
     return runner.benchmarks._local_storage()
+
+
+@pytest.fixture
+def env(tmp_path):
+    """A fake environment: temporary lab, fake git and a clean commit; no real loaders."""
+    config_path = tmp_path / "config.json"
+
+    def git_show(spec):
+        path = spec.split(":", 1)[1]
+        if path == runner.CONFIG_IN_REPO:
+            return config_path.read_bytes()
+        if path == MODULE_PATH:
+            return MODULE_BYTES
+        raise AssertionError(f"unexpected git show {path}")
+
+    def refuse(*args):
+        raise AssertionError("the test environment reads no pinned evidence")
+
+    return runner.Environment(
+        storage=storage(),
+        config_path=config_path,
+        commit=lambda: COMMIT,
+        git_show=git_show,
+        protocol_reader=lambda commit: PROTOCOL,
+        load_context=refuse,
+        v5_frame=refuse,
+    )
 
 
 # ------------------------------------------------------------------ synthetic frames
@@ -759,6 +775,8 @@ def publish_lab(
         receipt = {"passed": stage_passes}
         if name == "freeze-comparators":
             receipt["comparators"] = {"operational_v5": {"pinned": comparator}}
+        if name == "verify-parent":
+            receipt["means"] = {"means_sha256": "0" * 64}
         if name == "power":
             receipt["joint_power"] = "unknown"
             receipt["advancement_simulation"] = {"statement": "Joint power is unknown."}
@@ -797,10 +815,10 @@ def preflight_payload(stage=None):
     return storage().stage_at(key)[1]
 
 
-def test_a_ready_set_of_stages_is_accepted():
+def test_a_ready_set_of_stages_is_accepted(env):
     publish_lab()
 
-    receipts = runner.verify_receipts(storage(), preflight_payload())
+    receipts = runner.verify_receipts(env, preflight_payload())
 
     assert set(receipts) == set(runner.REQUIRED_STAGES)
 
@@ -824,63 +842,59 @@ def test_a_ready_set_of_stages_is_accepted():
         ({"stage_passes": False}, "did not pass"),
     ],
 )
-def test_verify_receipts_refuses_every_unready_state(lab, message):
+def test_verify_receipts_refuses_every_unready_state(lab, message, env):
     publish_lab(**lab)
 
     with pytest.raises(ValueError, match=message):
-        runner.verify_receipts(storage(), preflight_payload())
+        runner.verify_receipts(env, preflight_payload())
 
 
-def test_a_stale_import_graph_hash_is_refused(monkeypatch):
+def test_a_stale_import_graph_hash_is_refused(monkeypatch, env):
     publish_lab()
     monkeypatch.setattr(runner, "_module_sha256", lambda: {MODULE_PATH: "1" * 64})
 
     with pytest.raises(ValueError, match="Stale dependencies"):
-        runner.verify_receipts(storage(), preflight_payload())
+        runner.verify_receipts(env, preflight_payload())
 
 
-def test_a_module_that_differs_from_head_is_refused(monkeypatch):
+def test_a_module_that_differs_from_head_is_refused(env):
     publish_lab()
-    real = runner.benchmarks._git
+    real = env.git_show
 
-    def git(*args):
-        return (
-            b"edited"
-            if args[0] == "show" and args[1].endswith(MODULE_PATH)
-            else real(*args)
-        )
+    def git_show(spec):
+        return b"edited" if spec.endswith(MODULE_PATH) else real(spec)
 
-    monkeypatch.setattr(runner.benchmarks, "_git", git)
+    edited = replace(env, git_show=git_show)
 
     with pytest.raises(ValueError, match="Stale dependencies"):
-        runner.verify_receipts(storage(), preflight_payload())
+        runner.verify_receipts(edited, preflight_payload())
 
 
-def test_declare_refuses_without_authorization_and_writes_nothing():
+def test_declare_refuses_without_authorization_and_writes_nothing(env):
     publish_lab()
 
     with pytest.raises(PermissionError, match="--authorized"):
-        runner.declare(runner.stage_key("preflight", COMMIT))
+        runner.declare(env, runner.stage_key("preflight", COMMIT))
     with pytest.raises(PermissionError):
-        runner.declare(runner.stage_key("preflight", COMMIT), authorized=False)
+        runner.declare(env, runner.stage_key("preflight", COMMIT), authorized=False)
 
-    assert not runner.CONFIG.exists()
+    assert not env.config_path.exists()
 
 
-def test_the_command_line_refuses_declare_without_the_flag():
+def test_the_command_line_refuses_declare_without_the_flag(env):
     with pytest.raises(SystemExit) as stop:
         runner.main(["declare"])
 
     assert stop.value.code == 2
-    assert not runner.CONFIG.exists()
+    assert not env.config_path.exists()
 
 
-def test_declare_with_a_ready_gate_pins_stages_modules_and_the_adoption_status():
+def test_declare_with_a_ready_gate_pins_stages_modules_and_the_adoption_status(env):
     publish_lab()
 
-    config = runner.declare(runner.stage_key("preflight", COMMIT), authorized=True)
+    config = runner.declare(env, runner.stage_key("preflight", COMMIT), authorized=True)
 
-    written = json.loads(runner.CONFIG.read_text())
+    written = json.loads(env.config_path.read_text())
     assert written == config
     assert config["family"] == runner.FAMILY and config["expected_look"] == 12
     assert set(config["stages"]) == set(runner.REQUIRED_STAGES)
@@ -898,13 +912,13 @@ def test_declare_with_a_ready_gate_pins_stages_modules_and_the_adoption_status()
         {"stage_passes": False},
     ],
 )
-def test_declare_refuses_a_failed_gate_before_writing(lab):
+def test_declare_refuses_a_failed_gate_before_writing(lab, env):
     publish_lab(**lab)
 
     with pytest.raises(ValueError):
-        runner.declare(runner.stage_key("preflight", COMMIT), authorized=True)
+        runner.declare(env, runner.stage_key("preflight", COMMIT), authorized=True)
 
-    assert not runner.CONFIG.exists()
+    assert not env.config_path.exists()
 
 
 def seed_ledger(count, family="other"):
@@ -926,13 +940,13 @@ def seed_ledger(count, family="other"):
     return store
 
 
-def declared_config(**lab):
+def declared_config(env, **lab):
     stage = publish_lab(**lab)
     payload = preflight_payload()
     config = runner.build_config(
         {"key": stage.key, "sha256": stage.sha256}, payload["metadata"]
     )
-    runner.CONFIG.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+    env.config_path.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
     return config
 
 
@@ -941,14 +955,14 @@ def looks():
 
 
 @pytest.mark.parametrize("command", ["score", "report", "export"])
-def test_commands_refuse_without_a_declaration(command):
+def test_commands_refuse_without_a_declaration(command, env):
     seed_ledger(11)
 
     with pytest.raises(RuntimeError, match="declaration has not been written"):
         if command == "export":
-            runner.export(Path("."))
+            runner.export(env, Path("."))
         else:
-            runner.run(Path("."), report=command == "report")
+            runner.run(env, Path("."), report=command == "report")
 
     assert len(looks()) == 11
 
@@ -966,42 +980,50 @@ def test_commands_refuse_without_a_declaration(command):
     ],
 )
 @pytest.mark.parametrize("command", ["score", "report", "export"])
-def test_commands_refuse_a_blocked_gate_and_register_no_look(command, lab, message):
+def test_commands_refuse_a_blocked_gate_and_register_no_look(
+    command, lab, message, env
+):
     seed_ledger(11)
-    declared_config(**lab)
+    declared_config(env, **lab)
 
     with pytest.raises(ValueError, match=message):
         if command == "export":
-            runner.export(Path("."))
+            runner.export(env, Path("."))
         else:
-            runner.run(Path("."), report=command == "report")
+            runner.run(env, Path("."), report=command == "report")
 
     assert len(looks()) == 11
 
 
 @pytest.mark.parametrize("command", ["score", "report", "export"])
-def test_commands_refuse_a_stale_module_hash_and_register_no_look(command, monkeypatch):
+def test_commands_refuse_a_stale_module_hash_and_register_no_look(
+    command, monkeypatch, env
+):
     seed_ledger(11)
-    declared_config()
+    declared_config(
+        env,
+    )
     monkeypatch.setattr(runner, "_module_sha256", lambda: {MODULE_PATH: "1" * 64})
 
     with pytest.raises(ValueError, match="Stale dependencies|differs"):
         if command == "export":
-            runner.export(Path("."))
+            runner.export(env, Path("."))
         else:
-            runner.run(Path("."), report=command == "report")
+            runner.run(env, Path("."), report=command == "report")
 
     assert len(looks()) == 11
 
 
-def test_the_config_must_equal_the_preflight_stage():
+def test_the_config_must_equal_the_preflight_stage(env):
     seed_ledger(11)
-    config = declared_config()
+    config = declared_config(
+        env,
+    )
     config["seeds"] = {"bootstrap": 1, "replicates": 2}
-    runner.CONFIG.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+    env.config_path.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
 
     with pytest.raises(ValueError, match="differs from the preflight stage"):
-        runner.run(Path("."), report=False)
+        runner.run(env, Path("."), report=False)
 
     assert len(looks()) == 11
 
@@ -1012,14 +1034,16 @@ class StoppedError(Exception):
 
 
 @pytest.fixture
-def registered(monkeypatch):
+def registered(monkeypatch, env):
     """A declared lab whose pre-look verification and scoring are replaced."""
     seed_ledger(11)
-    declared_config()
+    declared_config(
+        env,
+    )
     seen = {}
     monkeypatch.setattr(runner, "verify_before_look", lambda *a, **k: SimpleNamespace())
 
-    def compute(ctx, root):
+    def compute(env, ctx, root):
         seen["looks_when_scoring_started"] = looks()
         raise StoppedError
 
@@ -1027,9 +1051,9 @@ def registered(monkeypatch):
     return seen
 
 
-def test_look_12_is_registered_before_any_candidate_statistic(registered):
+def test_look_12_is_registered_before_any_candidate_statistic(registered, env):
     with pytest.raises(StoppedError):
-        runner.run(Path("."), report=False)
+        runner.run(env, Path("."), report=False)
 
     before = registered["looks_when_scoring_started"]
     assert len(before) == 12
@@ -1038,61 +1062,65 @@ def test_look_12_is_registered_before_any_candidate_statistic(registered):
     assert before[-1]["run_id"] == f"phase-e-distributions-{COMMIT[:12]}"
 
 
-def test_an_interrupted_run_resumes_under_the_same_look(registered):
+def test_an_interrupted_run_resumes_under_the_same_look(registered, env):
     for _ in range(2):
         with pytest.raises(StoppedError):
-            runner.run(Path("."), report=False)
+            runner.run(env, Path("."), report=False)
 
     assert len(looks()) == 12
     assert [e["family"] for e in looks()].count(runner.FAMILY) == 1
 
 
-def test_report_registers_no_look_and_needs_an_existing_one(registered):
+def test_report_registers_no_look_and_needs_a_completed_scoring(registered, env):
     with pytest.raises(ValueError, match="no registered look"):
-        runner.run(Path("."), report=True)
+        runner.report(env, Path("."))
     assert len(looks()) == 11
 
     with pytest.raises(StoppedError):
-        runner.run(Path("."), report=False)
-    with pytest.raises(StoppedError):
-        runner.run(Path("."), report=True)
+        runner.score(env, Path("."))
+    with pytest.raises(ValueError, match="no completed scoring stage"):
+        runner.report(env, Path("."))
     assert len(looks()) == 12
 
 
 @pytest.mark.parametrize("earlier", [10, 12])
-def test_the_ledger_must_hold_exactly_eleven_looks_beforehand(monkeypatch, earlier):
+def test_the_ledger_must_hold_exactly_eleven_looks_beforehand(
+    monkeypatch, earlier, env
+):
     seed_ledger(earlier)
-    declared_config()
+    declared_config(
+        env,
+    )
     monkeypatch.setattr(runner, "verify_before_look", lambda *a, **k: SimpleNamespace())
     monkeypatch.setattr(
         runner, "compute_scoring", lambda *a, **k: pytest.fail("scored")
     )
 
     with pytest.raises(ValueError, match="Expected 11 earlier ledger looks"):
-        runner.run(Path("."), report=False)
+        runner.run(env, Path("."), report=False)
 
     assert len(looks()) == earlier
 
 
-def test_a_changed_commit_refuses_to_resume_the_registered_look(
-    registered, monkeypatch
-):
+def test_a_changed_commit_refuses_to_resume_the_registered_look(registered, env):
     with pytest.raises(StoppedError):
-        runner.run(Path("."), report=False)
-    monkeypatch.setattr(runner.benchmarks, "_require_clean", lambda: "c" * 40)
+        runner.run(env, Path("."), report=False)
+    moved = replace(env, commit=lambda: "c" * 40)
 
     with pytest.raises(ValueError, match="differs|not committed|Module SHA"):
-        runner.run(Path("."), report=False)
+        runner.run(moved, Path("."), report=False)
 
     assert len(looks()) == 12
 
 
-def test_a_second_family_look_is_refused(monkeypatch):
+def test_a_second_family_look_is_refused(monkeypatch, env):
     seed_ledger(11)
-    declared_config()
+    declared_config(
+        env,
+    )
     store = storage()
-    config = runner.load_config()
-    runner.register_look(store, COMMIT, config, report=False)
+    config = runner.load_config(env)
+    runner.register_look(env, config, report=False)
     ledger.append(
         store,
         ledger.LedgerEntry(
@@ -1108,37 +1136,151 @@ def test_a_second_family_look_is_refused(monkeypatch):
     )
 
     with pytest.raises(ValueError, match="expected exactly one"):
-        runner.register_look(store, COMMIT, config, report=False)
+        runner.register_look(env, config, report=False)
 
 
-def test_export_refuses_without_a_registered_look_and_without_a_finalist(monkeypatch):
-    monkeypatch.setattr(runner, "input_pins", lambda root: {"f": "0" * 64})
-    seed_ledger(11)
-    declared_config()
+def stub_parent_stage(monkeypatch):
+    """The Phase D parent stage is pinned by SHA and absent from a temporary lab."""
+    real = runner.benchmarks.load_stage
+    parent = runner.PHASE_D_STAGES["parent"]
 
-    with pytest.raises(ValueError, match="export needs exactly one"):
-        runner.export(Path("."))
+    def load_stage(store, key, expected=None):
+        if key == parent["key"]:
+            return SimpleNamespace(key=key, sha256=parent["sha256"]), {}
+        return real(store, key, expected)
 
+    monkeypatch.setattr(runner.benchmarks, "load_stage", load_stage)
+
+
+def complete_look(env, decision, metrics=None, folds=None, forecast=None):
+    """A registered look whose scoring stage holds the given decision and metrics."""
     store = storage()
-    runner.register_look(store, COMMIT, runner.load_config(), report=False)
-    with pytest.raises(ValueError, match="not complete"):
-        runner.export(Path("."))
-
-    entry = looks()[-1]
+    entry = runner.register_look(env, runner.load_config(env), report=False)
     prefix = entry["metadata"]["output_prefix"]
-    children = [
-        store.write(key=f"{prefix}{name}", data=canonical_json(value))
-        for name, value in (
-            ("decision.json", {"finalists": []}),
-            ("metrics.json", {}),
-            ("folds.json", {}),
-        )
+    named = [
+        ("decision.json", canonical_json(decision)),
+        ("metrics.json", canonical_json(metrics or {})),
+        ("folds.json", canonical_json(folds or {})),
     ]
+    if forecast is not None:
+        named.append(("forecast_rows.parquet", runner.benchmarks._parquet(forecast)))
+    children = [store.write(key=f"{prefix}{n}", data=data) for n, data in named]
     store.publish_stage(
         stage="scoring", identity=entry["run_id"], children=children, metadata={}
     )
-    with pytest.raises(ValueError, match="No finalist"):
-        runner.export(Path("."))
+    return entry
+
+
+@pytest.fixture
+def declared(monkeypatch, env):
+    """A declared lab at ledger count 11 with the parent stage stubbed."""
+    monkeypatch.setattr(runner, "input_pins", lambda root: {"f": "0" * 64})
+    stub_parent_stage(monkeypatch)
+    seed_ledger(11)
+    declared_config(env)
+    return env
+
+
+def test_export_refuses_without_a_registered_look_and_before_the_look_completes(
+    declared,
+):
+    with pytest.raises(ValueError, match="export needs exactly one"):
+        runner.export(declared, Path("."))
+
+    runner.register_look(declared, runner.load_config(declared), report=False)
+    with pytest.raises(ValueError, match="not complete"):
+        runner.export(declared, Path("."))
+
+
+def stage_children(stage_key):
+    _, payload = storage().stage_at(stage_key)
+    return {
+        c["key"].rsplit("/", 1)[-1]: json.loads(
+            storage().read_output(ResearchArtifact(**c))
+        )
+        for c in payload["children"]
+        if c["key"].endswith(".json")
+    }
+
+
+COMMON_FIELDS = {
+    "parent",
+    "power_declaration",
+    "exposure_statement",
+    "parent_adoption_status",
+    "look",
+    "scoring_stage",
+}
+
+
+def test_export_without_a_finalist_writes_the_v5_stands_disposition(declared):
+    complete_look(
+        declared,
+        {
+            "finalists": [],
+            "arms": {"A": {"advances": False, "reason": "not V5-eligible"}},
+            "notes": [],
+            "integrity": {"failed": {"A": "x"}, "invalidated_claims": {"A": ["A"]}},
+        },
+    )
+
+    result = runner.export(declared, Path("."))
+
+    assert result["disposition"] == "V5 stands" and result["finalists"] == []
+    assert result["stage_key"].endswith("/disposition.json")
+    handoff = stage_children(result["stage_key"])["handoff.json"]
+    assert handoff["disposition"] == "V5 stands"
+    assert COMMON_FIELDS <= set(handoff)
+    assert handoff["parent_adoption_status"] == "blocked_by_amendment_16"
+    assert handoff["power_declaration"]["joint_power"] == "unknown"
+    assert handoff["exposure_statement"] == runner.EXPOSURE_STATEMENT
+    assert handoff["integrity"]["failed"] == {"A": "x"}
+
+
+def test_a_finalist_export_carries_the_same_common_fields(declared):
+    forecast = pd.DataFrame(
+        {
+            "season": [2022],
+            "week": [1],
+            "game_id": [1],
+            "home_team_id": [1],
+            "away_team_id": [2],
+            "mu": [3.0],
+            "mu_total": [50.0],
+            "g": [0.0],
+            **{
+                f"{arm}_{kind}": [0.5]
+                for arm in ("V5", "A")
+                for kind in ("win_prob", "lower", "upper")
+            },
+        }
+    )
+    complete_look(
+        declared,
+        {"finalists": ["A"], "arms": {}, "notes": []},
+        {
+            "comparisons": {"A>V5": {"mean": 0.2}},
+            "v5_gates": {"A": {"eligible": True}},
+            "amendment_16_controls_clearing_v5_gates": [],
+            "scale_control": {},
+        },
+        {
+            "2022": {
+                "scale_a": 17.0,
+                "scale": {},
+                "d_models": {},
+                "training_seasons": [2018],
+            }
+        },
+        forecast,
+    )
+
+    result = runner.export(declared, Path("."))
+
+    assert result["disposition"] == "finalists" and result["finalists"] == ["A"]
+    handoff = stage_children(result["stage_key"])["handoff.json"]
+    assert COMMON_FIELDS <= set(handoff)
+    assert handoff["finalists"][0]["arm"] == "A"
 
 
 # ------------------------------------------------------------------ scoring pieces
@@ -1195,9 +1337,7 @@ def make_table(n_per_week=12, seed=0):
 def test_evaluate_arms_reports_every_comparison_gate_and_a_decision():
     table = make_table()
 
-    result = runner.evaluate_arms(
-        table, scores_for(table), scale_flags={"pooled": True, "2022": True}
-    )
+    result = runner.evaluate_arms(table, scores_for(table), scale_status=DISCRIMINATING)
 
     assert {"A>V5", "B>A", "B>B_perm", "D>A_unitbin", "D>B_unitbin", "D>D_plc"} <= set(
         result["comparisons"]
@@ -1215,7 +1355,7 @@ def test_the_registered_d_comparison_uses_integer_crps_against_the_analytic_v5_c
     table = make_table()
     scores = scores_for(table)
 
-    result = runner.evaluate_arms(table, scores, scale_flags={"pooled": True})
+    result = runner.evaluate_arms(table, scores, scale_status=DISCRIMINATING)
 
     expected = float((scores["V5"].crps - scores["D"].crps).mean())
     assert result["comparisons"]["D>V5"]["mean"] == pytest.approx(expected)
@@ -1223,24 +1363,12 @@ def test_the_registered_d_comparison_uses_integer_crps_against_the_analytic_v5_c
     assert result["comparisons"]["D>V5_unitbin"]["mean"] == pytest.approx(unit)
 
 
-def test_the_scale_control_is_labelled_not_applicable_when_non_discriminating():
-    table = make_table()
-
-    result = runner.evaluate_arms(
-        table, scores_for(table), scale_flags={"pooled": False}
-    )
-
-    assert result["scale_control"]["d_perm_status"] == (
-        "not applicable, identical by construction"
-    )
-
-
 def test_a_tied_scored_game_is_refused():
     table = make_table().assign(y=lambda f: f.y.where(f.index != 0, 0.0))
 
     with pytest.raises(ValueError, match="tied"):
         runner.evaluate_arms(
-            table, scores_for(make_table()), scale_flags={"pooled": True}
+            table, scores_for(make_table()), scale_status=DISCRIMINATING
         )
 
 
@@ -1314,11 +1442,653 @@ def test_stage_pins_name_the_phase_d_parent_scoring_history_and_preflight_stages
 
 
 # ------------------------------------------------------------------ safeguards
-def test_tests_use_a_temporary_lab_and_never_the_real_declaration():
+def test_tests_use_a_temporary_lab_and_never_the_real_declaration(env):
     assert runner.benchmarks._local_storage().output.root.is_relative_to(
         Path(os.environ["CFB_LAB_LOCAL_ROOT"]).resolve()
     )
     assert "cfb_ratings_lab_v6" not in os.environ["CFB_LAB_LOCAL_ROOT"]
-    assert runner.CONFIG != REAL_CONFIG
+    assert env.config_path != REAL_CONFIG
     assert not REAL_CONFIG.exists()
     assert REAL_CONFIG.name == "phase_e_distributions.json"
+
+
+# ------------------------------------------------------------------ the environment
+def test_the_real_environment_wires_the_production_defaults(monkeypatch):
+    monkeypatch.setattr(runner, "CONFIG", Path("/nonexistent/config.json"))
+
+    real = runner.Environment.real()
+
+    assert real.config_path == Path("/nonexistent/config.json")
+    assert real.protocol_reader is runner.PROTOCOL_READER
+    assert real.load_context is runner.load_context
+    assert real.v5_frame is runner._v5_frame
+    assert real.storage.output.root.is_relative_to(
+        Path(os.environ["CFB_LAB_LOCAL_ROOT"]).resolve()
+    )
+
+
+def test_there_is_no_implicit_default_environment():
+    with pytest.raises(TypeError):
+        runner.Environment()  # every field must be injected explicitly
+
+
+# ------------------------------------------------------------------ scale control wording
+def scaled_rows_and_models(cv):
+    models = runner.fit_fold_models(make_evidence(), 2022)
+    rows = season_rows(2022, n=40)
+    pattern = np.where(np.arange(len(rows)) % 3 == 0, 1.0, -1.0) * (
+        np.arange(len(rows)) % 5 + 1
+    )
+    sigma = 17.0 * (1 + cv * pattern / pattern.std())
+    stub = SimpleNamespace(sigma=lambda mu, g: sigma)
+    return rows, replace(models, scale=stub), sigma
+
+
+@pytest.mark.parametrize(
+    ("cv", "status"),
+    [
+        (0.0, "constant"),
+        (0.02, "non_discriminating"),
+        (0.04, "discriminating"),
+        (0.15, "discriminating"),
+    ],
+)
+def test_the_scale_control_wording_follows_the_cv_at_runner_level(cv, status):
+    rows, models, sigma = scaled_rows_and_models(cv)
+    built = runner.construct_arms(models, rows)
+    table = make_table()
+    report = runner.scale_control_report({"2022": sigma})
+
+    result = runner.evaluate_arms(table, scores_for(table), scale_status=report)
+
+    assert report == {"pooled": status, "2022": status}
+    assert pl.scale_control_status(built.gaussians["B"][1]) == status
+    permuted_same = np.array_equal(
+        built.gaussians["B_perm"][1], built.gaussians["B"][1]
+    )
+    d_same = all(
+        np.array_equal(a.probs, b.probs)
+        for a, b in zip(built.pmfs["D_perm"], built.pmfs["D"], strict=True)
+    )
+    assert permuted_same is d_same is (status == "constant")
+    wording = result["scale_control"]["d_perm_status"]
+    assert result["scale_control"]["status"] == report
+    assert ("identical" in wording) is (status == "constant")
+    assert "identical by construction" not in wording
+    if status == "non_discriminating":
+        assert "non-discriminating" in wording and "differs from D" in wording
+
+
+# ------------------------------------------------------------------ evaluation reporting
+def with_stage_column(table):
+    return table.assign(g=np.arange(len(table)) % 8)
+
+
+def test_paired_summaries_cover_crps_log_loss_and_brier_on_every_comparison():
+    table = with_stage_column(make_table())
+
+    scores = scores_for(table)
+
+    result = runner.evaluate_arms(table, scores, scale_status=DISCRIMINATING)
+
+    fields = {
+        "per_game_sd",
+        "game_level_se",
+        "block_se",
+        "mde_observed",
+        "mde_projected",
+        "block_ci95",
+        "p_value",
+    }
+    assert set(result["comparisons"]) == {
+        n
+        for n, (simple, cx) in runner.COMPARISONS.items()
+        if {simple, cx} <= set(scores)
+    }
+    for name, comparison in result["comparisons"].items():
+        assert fields <= set(comparison), name
+        for metric in ("log_loss", "brier"):
+            assert fields <= set(comparison[metric]), (name, metric)
+    unit = result["comparisons"]["B>A"]
+    assert unit["mde_observed"] == pytest.approx(2.8016 * unit["block_se"], rel=1e-3)
+    assert unit["mde_projected"] == pytest.approx(
+        unit["mde_observed"] * np.sqrt(unit["n"] / runner.TARGET_GAMES)
+    )
+
+
+def test_stage_quartile_season_and_early_week_slices_partition_the_scored_games():
+    table = with_stage_column(make_table())
+
+    slices = runner.evaluate_arms(
+        table, scores_for(table), scale_status=DISCRIMINATING
+    )["slices"]
+
+    stages = slices["completed_game_stages"]
+    assert set(stages) == {"0-2", "3", "4+"}
+    assert sum(s["n"] for s in stages.values()) == len(table)
+    assert stages["3"]["n"] == int((table.g == 3).sum())
+    assert slices["early_weeks_le_4"]["n"] == int(table.week.le(4).sum())
+    assert set(slices["by_season"]) == {"2022", "2023", "2024", "2025"}
+    quartiles = slices["predicted_gap_quartiles"]["quartiles"]
+    assert sum(q["n"] for q in quartiles.values()) == len(table)
+    assert quartiles["unassigned"]["n"] == int(table.season.eq(2022).sum())
+    assert {"crps", "log_loss", "brier", "crps_gain_vs_v5"} <= set(stages["4+"]["A"])
+
+
+def test_quartile_boundaries_use_strictly_earlier_seasons_only():
+    table = make_table()
+    poisoned = table.assign(mu=table.mu.where(table.season.lt(2024), 500.0))
+
+    clean_cuts = runner.earlier_gap_boundaries(table)
+    poisoned_cuts = runner.earlier_gap_boundaries(poisoned)
+
+    assert 2022 not in clean_cuts
+    assert clean_cuts[2023] == poisoned_cuts[2023]
+    assert clean_cuts[2024] == poisoned_cuts[2024]
+    assert clean_cuts[2025] != poisoned_cuts[2025]
+    first = table.loc[table.season.eq(2022), "mu"].abs()
+    assert clean_cuts[2023] == [float(q) for q in np.quantile(first, [0.25, 0.5, 0.75])]
+
+
+def test_signed_key_margin_frequencies_compare_observed_with_predicted():
+    table = make_table()
+    scores = scores_for(table)
+
+    report = runner.evaluate_arms(table, scores, scale_status=DISCRIMINATING)[
+        "key_margins"
+    ]
+
+    y = table.y.to_numpy()
+    assert report["observed"]["plus_3"] == pytest.approx(float((y == 3).mean()))
+    assert report["observed"]["within_3"] == pytest.approx(float((abs(y) <= 3).mean()))
+    assert set(report["predicted"]) >= {
+        "D",
+        "D_plc",
+        "D_noKey",
+        "A_unitbin",
+        "B_unitbin",
+    }
+    assert "A" not in report["predicted"]  # analytic arms have no PMF
+    gap = report["predicted_minus_observed"]["D"]["minus_7"]
+    assert gap == pytest.approx(
+        report["predicted"]["D"]["minus_7"] - report["observed"]["minus_7"]
+    )
+
+
+def test_reliability_and_interval_diagnostics_are_reported_per_arm():
+    table = make_table()
+
+    result = runner.evaluate_arms(table, scores_for(table), scale_status=DISCRIMINATING)
+
+    for arm in ("V5", "A", "B", "D"):
+        bins = result["reliability"][arm]
+        assert sum(b["n"] for b in bins) == len(table)
+        interval = result["intervals"][arm]
+        assert interval["coverage"] + interval["below_rate"] + interval[
+            "above_rate"
+        ] == (pytest.approx(1.0))
+        assert set(interval["coverage_by_season"]) == {"2022", "2023", "2024", "2025"}
+
+
+def test_spa_and_mcs_run_on_the_shared_index_for_crps_and_win_log_loss():
+    from cks_picks_cfb.ratings_lab import multiple_comparisons, scoring
+
+    table = make_table()
+    scores = scores_for(table)
+    blocks, index = d.shared_index(table)
+
+    result = runner.evaluate_arms(table, scores, scale_status=DISCRIMINATING)["spa_mcs"]
+
+    assert result["reported_only"] is True
+    expected = multiple_comparisons.spa(
+        scores["V5"].crps,
+        {a: scores[a].crps for a in ("A", "B", "D")},
+        blocks,
+        index,
+    )
+    assert result["crps"]["spa"]["statistic"] == pytest.approx(expected["statistic"])
+    assert set(result["crps"]["spa"]["arms"]) == {"A", "B", "D"}
+    assert set(result["crps"]["mcs"]["pvalues"]) == {"V5", "A", "B", "D"}
+    assert result["crps"]["mcs_alpha"] == d.MCS_ALPHA
+    home_win = (table.y.to_numpy() > 0).astype(float)
+    loss = {a: scoring.log_loss(scores[a].win_prob, home_win) for a in scores}
+    expected_ll = multiple_comparisons.spa(
+        loss["V5"], {a: loss[a] for a in ("A", "B", "D")}, blocks, index
+    )
+    assert result["win_log_loss"]["spa"]["statistic"] == pytest.approx(
+        expected_ll["statistic"]
+    )
+
+
+def test_the_dropped_rule_sensitivity_is_reported_and_decides_nothing():
+    table = make_table()
+
+    decision = runner.evaluate_arms(
+        table, scores_for(table), scale_status=DISCRIMINATING
+    )["decision"]
+
+    dropped = decision["dropped_rule_sensitivity"]
+    assert dropped["holm_family"] == "dropped" and dropped["reported_only"] is True
+    assert set(dropped["arms"]) == {"A", "B", "D", "E"}
+    assert set(decision["arms"]) == {"A", "B", "D", "E"}
+
+
+def test_the_null_fwer_comparison_is_a_synthetic_diagnostic_in_the_power_receipt():
+    receipt = runner.power_receipt(None)
+
+    rows = receipt["null_fwer_comparison"]["rows"]
+    assert len(rows) == 9
+    assert {"fwer_fixed", "fwer_dropped"} <= set(rows[0])
+    cells = receipt["advancement_simulation"]["cells"]
+    assert {"p_B_dropped", "p_any_dropped"} <= set(cells[0])
+
+
+def test_fbs_fcs_gets_point_mae_only_with_probabilities_suppressed():
+    parent = pd.DataFrame(
+        {
+            "season": [2022, 2022, 2022],
+            "week": [1, 1, 2],
+            "game_id": [1, 2, 3],
+            "population": ["fbs_fcs", "fbs_fcs", "fbs_fbs"],
+            "mu_margin": [20.0, 30.0, 3.0],
+            "mu_total": [60.0, 62.0, 50.0],
+        }
+    )
+    outcomes = pd.DataFrame(
+        {
+            "season": [2022, 2022, 2022],
+            "week": [1, 1, 2],
+            "game_id": [1, 2, 3],
+            "actual_home": [40, 31, 20],
+            "actual_away": [10, 0, 17],
+        }
+    )
+    v5 = pd.DataFrame(
+        {
+            "season": [2022, 2022],
+            "game_id": [1, 2],
+            "target": ["margin", "margin"],
+            "prediction": [25.0, 25.0],
+        }
+    )
+    stub = replace(
+        runner.Environment(
+            storage=None,
+            config_path=Path("."),
+            commit=lambda: COMMIT,
+            git_show=lambda spec: b"",
+            protocol_reader=lambda c: b"",
+            load_context=lambda *a: None,
+            v5_frame=lambda root, name: v5,
+        )
+    )
+
+    report = runner.fcs_point_report(
+        stub, SimpleNamespace(parent=parent, outcomes=outcomes), Path(".")
+    )
+
+    assert report["games"] == 2
+    assert report["probabilities"] == "suppressed"
+    assert report["suppression_reason"] == d.FCS_REASON
+    assert report["margin_mae"]["blend"] == pytest.approx((10 + 1) / 2)
+    assert report["margin_mae"]["v5"] == pytest.approx((5 + 6) / 2)
+    assert report["total_mae"]["v5"] is None and report["total_mae"]["v5_games"] == 0
+
+
+# ------------------------------------------------------------------ integrity propagation
+@pytest.mark.parametrize(
+    ("failed", "expected"),
+    [
+        ({"D_plc"}, {"D": ["D_plc"]}),
+        ({"A_unitbin"}, {"D": ["A_unitbin"]}),
+        ({"B_unitbin"}, {"D": ["B_unitbin"]}),
+        ({"D"}, {"D": ["D"]}),
+        ({"B"}, {"B": ["B"]}),
+        ({"A"}, {"A": ["A"], "B": ["A"]}),
+        ({"B_perm"}, {"B": ["B_perm"]}),
+        ({"V5"}, {"A": ["V5"], "B": ["V5"], "D": ["V5"]}),
+        (
+            {"outcomes"},
+            {"A": ["outcomes"], "B": ["outcomes"], "D": ["outcomes"]},
+        ),
+        ({"D_perm"}, {}),
+        ({"D_noKey"}, {}),
+        ({"V5_unitbin"}, {}),
+        (set(), {}),
+    ],
+)
+def test_a_failed_required_arm_invalidates_exactly_the_claims_that_depend_on_it(
+    failed, expected
+):
+    assert runner.invalidated_claims(failed) == expected
+
+
+def advancing_scores(table):
+    """V5 is weak; A and the controls are wide, B and the D arms are well scaled."""
+    y = table.y.to_numpy(float)
+    sigma = {
+        "A": 25.0,
+        "B": 16.5,
+        "B_perm": 25.0,
+        "A_unitbin": 25.0,
+        "B_unitbin": 25.0,
+        "D": 16.5,
+        "D_plc": 25.0,
+        "D_noKey": 16.5,
+        "D_perm": 25.0,
+    }
+    weak = table.mu + np.random.default_rng(1).normal(0, 6, len(table))
+    table["v5_mu"] = weak
+    out = {"V5": runner.gaussian_scores(weak, 30.0, y)}
+    for arm in ("A", "B", "B_perm"):
+        out[arm] = runner.gaussian_scores(table.mu, sigma[arm], y)
+    for arm in ("A_unitbin", "B_unitbin", "D", "D_plc", "D_noKey", "D_perm"):
+        out[arm] = runner.pmf_scores(
+            [pl.rounded_gaussian_pmf(m, sigma[arm]) for m in table.mu], y
+        )
+    out["V5_unitbin"] = runner.pmf_scores(
+        [pl.rounded_gaussian_pmf(m, 30.0) for m in weak], y
+    )
+    return out
+
+
+@pytest.fixture(scope="module")
+def case():
+    """One scored table with its advancing scores, built once for the module."""
+    table = make_table(n_per_week=40)
+    return table, advancing_scores(table)
+
+
+def evaluate_with(case, integrity=None, scores=None):
+    table, built = case
+    return runner.evaluate_arms(
+        table, scores or built, scale_status=DISCRIMINATING, integrity=integrity
+    )
+
+
+def test_the_integrity_scenario_baseline_advances_b_and_d(case):
+    baseline = evaluate_with(case)
+
+    arms = baseline["decision"]["arms"]
+    assert arms["B"]["advances"] and arms["D"]["advances"]
+    assert set(baseline["decision"]["finalists"]) == {"B", "D"}
+    assert baseline["integrity"]["invalidated_claims"] == {}
+
+
+@pytest.mark.parametrize(
+    ("failed", "invalid", "finalists"),
+    [
+        ("D_plc", {"D"}, {"B"}),  # an isolated control arm of D
+        ("A_unitbin", {"D"}, {"B"}),
+        ("B_unitbin", {"D"}, {"B"}),
+        ("B_perm", {"B"}, {"D"}),  # the control of B
+        ("A", {"A", "B"}, {"D"}),  # the comparator of B
+        ("D", {"D"}, {"B"}),  # the arm itself
+        ("V5", {"A", "B", "D"}, set()),  # shared
+        ("outcomes", {"A", "B", "D"}, set()),  # shared
+        ("D_perm", set(), {"B", "D"}),  # reported-only control
+    ],
+)
+def test_integrity_failures_block_only_dependent_claims_and_keep_the_evidence(
+    case, failed, invalid, finalists
+):
+    baseline = evaluate_with(case)
+
+    result = evaluate_with(case, {failed: "scoring_convergence: forced"})
+
+    assert set(result["integrity"]["invalidated_claims"]) == invalid
+    assert set(result["decision"]["finalists"]) == finalists
+    for claim in invalid:
+        arm = result["decision"]["arms"][claim]
+        assert arm["advances"] is False and "integrity_failure" in arm["reason"]
+    for claim in {"A", "B", "D"} - invalid:
+        assert result["decision"]["arms"][claim] == baseline["decision"]["arms"][claim]
+    assert result["comparisons"] == baseline["comparisons"]  # nothing substituted
+    assert result["integrity"]["failed"] == {failed: "scoring_convergence: forced"}
+
+
+def test_non_finite_scores_are_an_integrity_failure_for_that_arm(case):
+    _, built = case
+    crps = built["D_plc"].crps.copy()
+    crps[0] = np.nan
+    scores = {**built, "D_plc": replace(built["D_plc"], crps=crps)}
+
+    result = evaluate_with(case, scores=scores)
+
+    assert result["integrity"]["failed"] == {"D_plc": "non_finite_scores"}
+    assert set(result["integrity"]["invalidated_claims"]) == {"D"}
+    assert not any("D_plc" in name for name in result["comparisons"])
+    assert result["decision"]["arms"]["B"]["advances"] is True
+    assert set(result["spa_mcs"]["crps"]["spa"]["arms"]) == {"A", "B", "D"}
+
+
+def test_a_failed_arm_leaves_the_spa_and_mcs_sets(case):
+    result = evaluate_with(case, {"D": "x"})
+
+    assert set(result["spa_mcs"]["crps"]["spa"]["arms"]) == {"A", "B"}
+    assert set(result["spa_mcs"]["crps"]["mcs"]["pvalues"]) == {"V5", "A", "B"}
+    assert "unavailable" in evaluate_with(case, {"V5": "x"})["spa_mcs"]["crps"]
+
+
+# ------------------------------------------------------------------ scoring-time convergence
+def frozen_unit_bin(mu, sigma, half_width):
+    build = pl.rounded_gaussian_builder(mu, sigma)
+    return build, build(half_width)
+
+
+def test_a_frozen_forecast_that_is_wide_enough_passes_and_is_never_rebuilt():
+    build, frozen = frozen_unit_bin(3.0, 17.0, 200)
+
+    summaries, failures = runner.scoring_time_convergence(
+        {"A_unitbin": [build]}, {"A_unitbin": [frozen]}, np.array([12.0])
+    )
+
+    assert failures == {}
+    assert summaries["A_unitbin"]["games_over_tolerance"] == 0
+    assert len(frozen.support) == 401  # the frozen PMF object is untouched
+
+
+def test_a_too_narrow_frozen_support_fails_the_arm_without_changing_the_forecast():
+    build, frozen = frozen_unit_bin(3.0, 17.0, 12)
+    before = (frozen.support.copy(), frozen.probs.copy())
+
+    summaries, failures = runner.scoring_time_convergence(
+        {"D": [build]}, {"D": [frozen]}, np.array([30.0])
+    )
+
+    assert "scoring_convergence" in failures["D"]
+    assert summaries["D"]["games_over_tolerance"] == 1
+    assert summaries["D"]["outcomes_outside_frozen_support"] == 1
+    np.testing.assert_array_equal(frozen.support, before[0])
+    np.testing.assert_array_equal(frozen.probs, before[1])
+
+
+def test_the_scoring_tolerance_is_the_in_forecast_convergence_tolerance():
+    assert runner.SCORING_CONVERGENCE_TOL == pl.CONVERGENCE_TOL == 1e-8
+
+
+def test_built_arms_pass_the_scoring_time_check_on_real_constructions():
+    models = runner.fit_fold_models(make_evidence(), 2022)
+    rows = season_rows(2022, n=12)
+    built = runner.construct_arms(models, rows)
+    y = np.round(rows.mu.to_numpy() + 5.0)
+
+    summaries, failures = runner.scoring_time_convergence(
+        runner.arm_builders(models, rows, built), built.pmfs, y
+    )
+
+    assert failures == {}
+    assert set(summaries) == set(runner.CONVERGENCE_ARMS) - {"V5_unitbin"}
+
+
+# ------------------------------------------------------------------ score, report and runtime
+def synthetic_scored_table(n=24, seed=11):
+    rng = np.random.default_rng(seed)
+    rows = []
+    for season in runner.SCORED:
+        for i in range(n):
+            mu = rng.normal(4, 11)
+            y = np.round(mu + rng.normal(0, 16))
+            y = 1.0 if y == 0 else y
+            total = 55 + rng.normal(0, 12)
+            rows.append(
+                {
+                    "season": season,
+                    "week": 1 + i % 8,
+                    "game_id": season * 1000 + i,
+                    "home_team_id": i % 10,
+                    "away_team_id": 20 + (i + season) % 10,
+                    "mu": mu,
+                    "mu_total": 55.0,
+                    "g": float(rng.integers(0, 12)),
+                    "sigma_a": 17.0,
+                    "actual_home": (total + y) / 2,
+                    "actual_away": (total - y) / 2,
+                    "y": y,
+                    "y_total": total,
+                    "v5_mu": mu + rng.normal(0, 3),
+                    "v5_total": 55.0 + rng.normal(0, 3),
+                    "v5_sigma": 18.0,
+                }
+            )
+    return pd.DataFrame(rows).assign(
+        home_team=lambda f: f.home_team_id, away_team=lambda f: f.away_team_id
+    )
+
+
+@pytest.fixture
+def scorable(monkeypatch, env):
+    """A declared lab whose evidence and scored rows are synthetic; everything else real."""
+    evidence = make_evidence((2018, 2019, 2021, 2022, 2023, 2024), n=100)
+    table = synthetic_scored_table()
+    monkeypatch.setattr(runner, "evidence_table", lambda ctx: evidence)
+    monkeypatch.setattr(runner, "scoring_table", lambda env, ctx, root: table)
+    monkeypatch.setattr(runner, "fcs_point_report", lambda env, ctx, root: {"games": 0})
+    monkeypatch.setattr(runner, "verify_before_look", lambda *a, **k: SimpleNamespace())
+    seed_ledger(11)
+    declared_config(env)
+    return env
+
+
+def scoring_children(result):
+    _, payload = storage().stage_at(result["scoring_stage"]["key"])
+    return {c["key"].rsplit("/", 1)[-1]: c["sha256"] for c in payload["children"]}
+
+
+def test_score_returns_every_output_hash_and_report_reproduces_them(scorable):
+    scored = runner.score(scorable, Path("."))
+
+    assert set(scored["output_sha256"]) == set(runner.OUTPUT_NAMES)
+    assert scoring_children(scored) == scored["output_sha256"]
+    reported = runner.report(scorable, Path("."))
+    assert reported["reproduced"] is True
+    assert reported["output_sha256"] == scored["output_sha256"]
+    assert reported["scoring_stage"] == scored["scoring_stage"]
+    assert len(looks()) == 12
+
+
+def test_a_second_score_is_refused_and_registers_nothing(scorable):
+    runner.score(scorable, Path("."))
+
+    with pytest.raises(ValueError, match="second scoring look is refused"):
+        runner.score(scorable, Path("."))
+
+    assert len(looks()) == 12
+
+
+def test_report_refuses_outputs_that_do_not_reproduce(scorable, monkeypatch):
+    runner.score(scorable, Path("."))
+    real = runner.compute_scoring
+
+    def drifted(*args):
+        result = real(*args)
+        result["folds"] = {**result["folds"], "drift": 1}
+        return result
+
+    monkeypatch.setattr(runner, "compute_scoring", drifted)
+
+    with pytest.raises(ValueError, match="does not reproduce"):
+        runner.report(scorable, Path("."))
+
+
+def test_runtime_lives_in_its_own_file_outside_the_scientific_outputs(scorable):
+    scored = runner.score(scorable, Path("."))
+
+    names = set(scoring_children(scored))
+    assert "runtime.json" not in names
+    runtime = json.loads(storage().output.read(scored["runtime"]["key"]))
+    assert runtime["command"] == "score" and runtime["wall_seconds"] >= 0
+    for name in runner.OUTPUT_NAMES:
+        if name.endswith(".json"):
+            text = storage().output.read(
+                next(
+                    c["key"]
+                    for c in storage().stage_at(scored["scoring_stage"]["key"])[1][
+                        "children"
+                    ]
+                    if c["key"].endswith(name)
+                )
+            )
+            assert b"wall_seconds" not in text and b"runtime" not in text
+    assert "wall_seconds" not in scored["output_sha256"]
+
+
+def test_scientific_outputs_are_byte_identical_between_repeated_runs(scorable):
+    entry = {k: "x" for k in ("run_id", "commit", "protocol_hash", "family", "arm")} | {
+        "look_count": 12
+    }
+
+    first = runner.serialize_outputs(
+        runner.compute_scoring(scorable, None, None), entry
+    )
+    second = runner.serialize_outputs(
+        runner.compute_scoring(scorable, None, None), entry
+    )
+
+    assert first == second
+    metrics = json.loads(first["metrics.json"])
+    assert metrics["ledger"]["look_count"] == 12
+    assert set(metrics["ledger"]) == {
+        "run_id",
+        "commit",
+        "protocol_hash",
+        "family",
+        "arm",
+        "look_count",
+    }
+    assert b"wall_seconds" not in b"".join(first.values())
+    assert {"spa_mcs", "null_fwer_comparison", "slices", "integrity"} <= set(metrics)
+
+
+def test_a_convergence_failure_at_scoring_time_keeps_the_forecasts_and_blocks_d(
+    scorable, monkeypatch
+):
+    clean = runner.compute_scoring(scorable, None, None)
+    monkeypatch.setattr(runner, "SCORING_CONVERGENCE_TOL", -1.0)  # everything fails
+
+    forced = runner.compute_scoring(scorable, None, None)
+
+    integrity = forced["metrics"]["integrity"]
+    assert set(integrity["failed"]) == set(runner.CONVERGENCE_ARMS)
+    assert set(integrity["invalidated_claims"]) == {"D"}
+    assert forced["metrics"]["decision"]["arms"]["D"]["advances"] is False
+    pd.testing.assert_frame_equal(forced["forecast_rows"], clean["forecast_rows"])
+    pd.testing.assert_frame_equal(forced["paired_scores"], clean["paired_scores"])
+    assert forced["metrics"]["comparisons"] == clean["metrics"]["comparisons"]
+
+
+def test_a_shared_outcome_failure_blocks_every_disposition_and_scores_nothing(
+    scorable, monkeypatch
+):
+    table = synthetic_scored_table()
+    table.loc[0, "y"] = np.nan
+    monkeypatch.setattr(runner, "scoring_table", lambda env, ctx, root: table)
+
+    result = runner.compute_scoring(scorable, None, None)
+
+    metrics = result["metrics"]
+    assert metrics["decision"]["finalists"] == []
+    assert set(metrics["integrity"]["invalidated_claims"]) == {"A", "B", "D"}
+    assert metrics["integrity"]["failed"] == {"outcomes": "non_finite_outcome"}
+    assert all(not a["advances"] for a in metrics["decision"]["arms"].values())
+    assert "comparisons" in metrics and metrics["comparisons"] == {}
