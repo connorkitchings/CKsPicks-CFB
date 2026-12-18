@@ -98,7 +98,9 @@ def make_inputs(placebo_error: float = 0.5, v5_from=(*EARLY, *runner.SCORED)) ->
                     ("margin", v5_mean[0] - v5_mean[1]),
                     ("total", v5_mean[0] + v5_mean[1]),
                 ):
-                    v5.append(key | {"target": target, "prediction": value})
+                    v5.append(
+                        key | {"target": target, "prediction": value, "variance": 100.0}
+                    )
                 if scored:
                     p3.append(
                         {
@@ -940,7 +942,7 @@ def readiness_inputs(historical=EARLY):
     return pairs, schedule, quals
 
 
-def test_each_parent_is_ready_but_for_the_first_kickoff_cutoff_rule():
+def test_each_parent_is_ready_under_the_export_cutoff_convention():
     pairs, schedule, quals = readiness_inputs()
     inputs = {"x": "e" * 64}
 
@@ -952,15 +954,12 @@ def test_each_parent_is_ready_but_for_the_first_kickoff_cutoff_rule():
     for arm, parent in result["parents"].items():
         assert parent["rows"] == 96, arm
         assert parent["seasons_with_rows"] == list(runner.SCORED)
-        assert parent["violations_by_rule"] == {
-            "cutoff_utc must be before kickoff_utc": first
-        }
-        assert parent["validate_ok"] is False
+        assert parent["violations_by_rule"] == {}
+        assert parent["validate_ok"] is True
         assert parent["completed_counts_ok"] is True
         assert parent["completed_count_violations"] == 0
         assert parent["unverified_fcs_side_counts"] == 24
-        dry = parent["recommended_definition_dry_run"]
-        assert dry["validate_ok"] is True and dry["violations_by_rule"] == {}
+        assert parent["equivalence_to_model_cutoff"]["passed"] is True
     assert result["parents"]["v5"]["mean_components"] == ["v5"]
     assert result["parents"]["f3a"]["mean_components"] == [
         "possession_correction",
@@ -987,7 +986,11 @@ def test_parent_rows_are_additive_pregame_and_carry_no_outcome():
                 row["mu_margin"], abs=1e-9
             )
             assert row["margin_outcome_variance"] == runner.SYNTHETIC_VARIANCE
-            assert row["inputs_available_at"] <= row["cutoff_utc"] <= row["kickoff_utc"]
+            assert row["inputs_available_at"] <= row["cutoff_utc"] < row["kickoff_utc"]
+            assert row["cutoff_utc"] == row["model_cutoff_utc"] - pd.Timedelta(
+                microseconds=1
+            )
+            assert row["model_cutoff_utc"] <= row["kickoff_utc"]
             assert row["fit_through_season"] < row["season"]
             fcs = row["population"] == "fbs_fcs"
             assert row["away_classification"] == ("fcs" if fcs else "fbs")
@@ -1058,6 +1061,15 @@ def lab(monkeypatch, tmp_path):
             monkeypatch.setattr(runner, "CONFIG", self.root / "config.json")
             frames = make_inputs(placebo_error)
             write_pins(self.root, monkeypatch, frames)
+            monkeypatch.setattr(runner, "ALL_SEASONS", (*EARLY, *runner.SCORED))
+            monkeypatch.setattr(
+                runner,
+                "equivalence_games",
+                lambda root, storage: pd.concat(
+                    [frames["early"], frames["headline"]], ignore_index=True
+                ),
+            )
+            self.frames = frames
             self.storage = runner.benchmarks._local_storage()
             self.history = self.build_history(frames, commit)
             self.stage = runner.preflight(self.root, self.history.key)
@@ -1087,6 +1099,9 @@ def lab(monkeypatch, tmp_path):
                 exported=exported,
                 v5_seasons=set(EARLY),
                 look8_seasons=set(runner.SCORED),
+                equivalence=runner.cutoff_equivalence(
+                    pd.concat([frames["early"], frames["headline"]], ignore_index=True)
+                ),
             )
             return runner.publish_history(
                 self.storage,
@@ -1095,7 +1110,7 @@ def lab(monkeypatch, tmp_path):
                 feasible=feasible,
                 diagnostics=analysis["diagnostics"],
                 provenance={"folds": {}},
-                metadata={},
+                metadata={"module_sha256": runner._module_sha256()},
             )
 
         def looks(self):
@@ -1119,6 +1134,8 @@ def test_preflight_is_deterministic_and_computes_no_candidate_metric(lab):
         "identities.json",
         "qualification.json",
         "parent_readiness.json",
+        "cutoff_equivalence.json",
+        "readiness_gate.json",
         "history_stage.json",
         "input_hashes.json",
         "power.json",
@@ -1302,3 +1319,618 @@ def test_declaration_pins_the_history_stage_and_the_import_graph(lab):
     assert config["candidates"] == list(runner.CANDIDATES)
     assert config["family"] == runner.FAMILY == "v6_phase_d_expected_score_selection"
     assert config["seeds"] == {"bootstrap": 20260928, "replicates": 2000}
+
+
+# ------------------------------------------------------------------ cutoff equivalence
+def _tiny_games(extra_gap_hours: float) -> pd.DataFrame:
+    """Week 1 game and week 2 game; week 1's result is available `gap` before week 2."""
+    week2 = pd.Timestamp("2018-09-08 17:00", tz="UTC")
+    week1 = week2 - pd.Timedelta(hours=6) - pd.Timedelta(hours=extra_gap_hours)
+    frame = pd.DataFrame(
+        {
+            "season": 2018,
+            "week": [1, 2],
+            "game_id": [1, 2],
+            "kickoff_utc": [week1, week2],
+            "home_id": [1, 3],
+            "away_id": [2, 4],
+            "home_team": ["a", "c"],
+            "away_team": ["b", "d"],
+            "population": "fbs_fbs",
+        }
+    )
+    return frame
+
+
+def test_equivalence_passes_when_no_observation_sits_on_the_cutoff():
+    result = runner.cutoff_equivalence(_tiny_games(1.0), expected_seasons=(2018,))
+
+    assert result["passed"] is True
+    assert result["mismatch_count"] == 0
+    assert result["boundary_observations_at_the_model_cutoff"] == 0
+    assert result["weeks_checked"] == 2
+
+
+def test_equivalence_fails_and_lists_an_observation_available_exactly_at_the_cutoff():
+    result = runner.cutoff_equivalence(_tiny_games(0.0), expected_seasons=(2018,))
+
+    assert result["passed"] is False
+    assert result["boundary_observations_at_the_model_cutoff"] == 1
+    sources = {m["source"] for m in result["mismatches"]}
+    assert sources == {"r0_usable_games", "possession_window"}
+    for mismatch in result["mismatches"]:
+        assert (mismatch["season"], mismatch["week"]) == (2018, 2)
+        assert mismatch["admitted_by_model_cutoff_only"] == [1]
+        assert mismatch["admitted_by_export_cutoff_only"] == []
+
+
+def test_equivalence_fails_when_a_regular_season_is_not_covered():
+    result = runner.cutoff_equivalence(_tiny_games(1.0), expected_seasons=(2018, 2019))
+
+    assert result["passed"] is False
+    assert result["missing_seasons"] == [2019]
+
+
+def test_equivalence_refuses_the_cancelled_and_future_seasons():
+    frame = _tiny_games(1.0).assign(season=2020)
+
+    with pytest.raises(ValueError, match="outside"):
+        runner.cutoff_equivalence(frame)
+
+
+def test_the_export_cutoff_shift_is_one_microsecond():
+    assert runner.EXPORT_CUTOFF_SHIFT == pd.Timedelta(microseconds=1)
+
+
+def test_parent_equivalence_reports_unchanged_means_counts_and_coverage():
+    pairs, schedule, quals = readiness_inputs()
+    kwargs = {"code": "f" * 64, "inputs": {"x": "e" * 64}}
+    rows = runner.parent_rows(pairs, schedule, "f3a", quals, **kwargs)
+    original = runner._parent_rows(
+        pairs, schedule, "f3a", quals, shift=pd.Timedelta(0), **kwargs
+    )
+
+    result = runner.parent_equivalence(rows, original, pairs, "f3a")
+
+    assert result["passed"] is True
+    assert result["forecast_means_equal_source"] is True
+    assert result["completed_game_counts"] is True
+    assert result["game_coverage"] is True
+    assert [r["model_cutoff_utc"] for r in rows] == [r["cutoff_utc"] for r in original]
+    assert (
+        runner.parent_equivalence(rows, original[:-1], pairs, "f3a")["passed"] is False
+    )
+
+
+# ------------------------------------------------------------------ readiness gate
+def _gate_entries(gate: dict) -> dict:
+    return gate["entries"]
+
+
+def _lab_gate(lab) -> dict:
+    return json.loads(
+        lab.storage.output.read(
+            f"{runner.RUNS}/phase-d-preflight-"
+            f"{runner.benchmarks._require_clean()[:12]}/readiness_gate.json"
+        )
+    )
+
+
+def test_a_ready_gate_records_executed_and_passed_for_every_condition(lab):
+    lab.open(placebo_error=0.5)
+
+    gate = _lab_gate(lab)
+
+    assert gate["ready"] is True and gate["failures"] == []
+    assert set(gate["entries"]) >= {
+        "history_blockers_empty",
+        "history_material_concern_flags",
+        "history_numerical_validity",
+        "history_r0_and_ppp_parity",
+        "cutoff_equivalence_history",
+        "cutoff_equivalence_preflight",
+        "parent_readiness",
+        "identities",
+        "pins_verified",
+        "e4_evaluated",
+        "module_list_current",
+    }
+    for entry in gate["entries"].values():
+        assert entry["executed"] is True and entry["passed"] is True
+    assert lab.stage["ready"] is True and lab.stage["failures"] == []
+
+
+def test_a_challenger_failing_e4_is_ineligible_but_not_a_gate_failure(lab):
+    lab.open(placebo_error=0.5)
+    pairs, schedule, quals = readiness_inputs(historical=(2018, 2019))  # 2 folds
+    parents = runner.readiness(pairs, schedule, quals, code="f" * 64, inputs={})
+    feasible = json.loads(
+        lab.storage.output.read(lab.history.key.rsplit("/", 1)[0] + "/feasibility.json")
+    )
+
+    gate = runner.readiness_gate(
+        feasible=feasible,
+        equivalence={
+            "passed": True,
+            "weeks_checked": 1,
+            "mismatch_count": 0,
+            "boundary_observations_at_the_model_cutoff": 0,
+        },
+        parents=parents,
+        quals=quals,
+        stale=[],
+    )
+
+    assert quals["parents"]["f3a"]["status"] != "eligible"
+    assert gate["entries"]["e4_evaluated"]["passed"] is True
+    assert "e4_evaluated" not in gate["failures"]
+
+
+def test_the_gate_fails_for_failed_equivalence_and_stale_modules(lab):
+    lab.open(placebo_error=0.5)
+    pairs, schedule, quals = readiness_inputs()
+    parents = runner.readiness(pairs, schedule, quals, code="f" * 64, inputs={})
+    feasible = json.loads(
+        lab.storage.output.read(lab.history.key.rsplit("/", 1)[0] + "/feasibility.json")
+    )
+    failed = {
+        "passed": False,
+        "weeks_checked": 1,
+        "mismatch_count": 1,
+        "boundary_observations_at_the_model_cutoff": 1,
+    }
+
+    gate = runner.readiness_gate(
+        feasible=feasible,
+        equivalence=failed,
+        parents=parents,
+        quals=quals,
+        stale=["history: x.py"],
+    )
+
+    assert gate["ready"] is False
+    assert {"cutoff_equivalence_preflight", "module_list_current"} <= set(
+        gate["failures"]
+    )
+
+
+# ------------------------------------------------------------------ refusals
+def _gate_with(monkeypatch, payload_change):
+    real = runner._child_json
+
+    def patched(storage, payload, name):
+        value = real(storage, payload, name)
+        return payload_change(value) if name == "readiness_gate.json" else value
+
+    monkeypatch.setattr(runner, "_child_json", patched)
+
+
+def _preflight_payload(lab):
+    return runner.benchmarks.load_stage(lab.storage, lab.stage["stage_key"])[1]
+
+
+def _history_with(monkeypatch, change):
+    real = runner.load_history
+
+    def patched(storage, key, expected=None):
+        hist = real(storage, key, expected)
+        change(hist)
+        return hist
+
+    monkeypatch.setattr(runner, "load_history", patched)
+
+
+def test_a_ready_gate_is_accepted(lab):
+    lab.open(placebo_error=0.5)
+
+    hist = runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+    assert hist["feasibility"]["blockers"] == []
+
+
+def test_a_missing_gate_is_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    _gate_with(monkeypatch, lambda gate: None)
+
+    with pytest.raises(ValueError, match="Readiness gate is missing"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_a_gate_that_is_not_ready_is_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    _gate_with(
+        monkeypatch, lambda gate: gate | {"ready": False, "failures": ["identities"]}
+    )
+
+    with pytest.raises(ValueError, match="Readiness gate is not ready"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_an_executed_but_failed_check_does_not_satisfy_a_ready_gate(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+
+    def tamper(gate):
+        gate["entries"]["identities"] = {
+            "executed": True,
+            "passed": False,
+            "detail": "",
+        }
+        return gate  # `ready` still claims True
+
+    _gate_with(monkeypatch, tamper)
+
+    with pytest.raises(ValueError, match="executed but not passed"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_a_check_that_never_executed_does_not_satisfy_a_ready_gate(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+
+    def tamper(gate):
+        gate["entries"]["identities"] = {
+            "executed": False,
+            "passed": None,
+            "detail": "",
+        }
+        return gate
+
+    _gate_with(monkeypatch, tamper)
+
+    with pytest.raises(ValueError, match="executed but not passed"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_history_blockers_are_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    _history_with(
+        monkeypatch, lambda h: h["feasibility"].update(blockers=["a blocker"])
+    )
+
+    with pytest.raises(ValueError, match="History blockers remain"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_a_material_concern_flag_is_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    _history_with(
+        monkeypatch,
+        lambda h: h["feasibility"]["criteria"]["material_concern_flags"].update(
+            passed=False
+        ),
+    )
+
+    with pytest.raises(ValueError, match="material-concern flags"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+@pytest.mark.parametrize(
+    "criterion", ["numerical_validity", "cutoff_equivalence", "v5_coverage"]
+)
+def test_a_failed_history_integrity_check_is_refused(lab, monkeypatch, criterion):
+    lab.open(placebo_error=0.5)
+
+    def fail(hist):
+        record = hist["feasibility"]["criteria"][criterion]
+        if criterion == "numerical_validity":
+            record["2018"]["passed"] = False
+        else:
+            record["passed"] = False
+
+    _history_with(monkeypatch, fail)
+
+    with pytest.raises(ValueError, match="History integrity checks failed"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_an_unexecuted_history_equivalence_is_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    _history_with(
+        monkeypatch,
+        lambda h: h["feasibility"]["criteria"].pop("cutoff_equivalence"),
+    )
+
+    with pytest.raises(ValueError, match="History integrity checks failed"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_a_stale_preflight_module_hash_is_refused(lab):
+    lab.open(placebo_error=0.5)
+    payload = _preflight_payload(lab)
+    path = next(iter(payload["metadata"]["module_sha256"]))
+    payload["metadata"]["module_sha256"][path] = "0" * 64
+
+    with pytest.raises(ValueError, match="Stale dependencies"):
+        runner.verify_receipts(lab.storage, payload)
+
+
+def test_a_changed_import_graph_is_refused(lab):
+    lab.open(placebo_error=0.5)
+    payload = _preflight_payload(lab)
+    payload["metadata"]["module_sha256"].pop(
+        next(iter(payload["metadata"]["module_sha256"]))
+    )
+
+    with pytest.raises(ValueError, match="import graph differs"):
+        runner.verify_receipts(lab.storage, payload)
+
+
+def test_a_stale_history_module_hash_is_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+
+    def stale(hist):
+        modules = hist["payload"]["metadata"]["module_sha256"]
+        modules[next(iter(modules))] = "0" * 64
+
+    _history_with(monkeypatch, stale)
+
+    with pytest.raises(ValueError, match="Stale dependencies"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_a_module_that_differs_from_head_is_refused(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    real = runner.benchmarks._git
+    monkeypatch.setattr(
+        runner.benchmarks,
+        "_git",
+        lambda *a: b"other" if a[0] == "show" else real(*a),
+    )
+
+    with pytest.raises(ValueError, match="Stale dependencies"):
+        runner.verify_receipts(lab.storage, _preflight_payload(lab))
+
+
+def test_a_different_history_stage_than_the_config_pin_is_refused(lab):
+    lab.open(placebo_error=0.5)
+
+    with pytest.raises(ValueError, match="different history stage"):
+        runner.verify_receipts(
+            lab.storage,
+            _preflight_payload(lab),
+            history_pin={"key": lab.history.key, "sha256": "0" * 64},
+        )
+
+
+def test_a_history_stage_with_a_wrong_sha_is_refused(lab):
+    lab.open(placebo_error=0.5)
+    payload = _preflight_payload(lab)
+    payload["metadata"]["history_stage"] = {"key": lab.history.key, "sha256": "0" * 64}
+
+    with pytest.raises(ValueError, match="SHA"):
+        runner.verify_receipts(lab.storage, payload)
+
+
+def test_declare_checks_the_gate_before_writing_the_config(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    runner.CONFIG.unlink()
+    _gate_with(monkeypatch, lambda gate: gate | {"ready": False, "failures": ["x"]})
+
+    with pytest.raises(ValueError, match="Readiness gate is not ready"):
+        runner.declare(lab.stage["stage_key"], authorized=True)
+
+    assert not runner.CONFIG.exists()
+
+
+@pytest.mark.parametrize("report", [False, True])
+def test_score_and_report_refuse_a_gate_that_is_not_ready(lab, monkeypatch, report):
+    lab.open(placebo_error=0.5)
+    _gate_with(monkeypatch, lambda gate: gate | {"ready": False, "failures": ["x"]})
+
+    with pytest.raises(ValueError, match="Readiness gate is not ready"):
+        runner.run(lab.root, report=report)
+
+    assert lab.looks() == []
+
+
+def test_score_refuses_stale_history_dependencies_without_registering_a_look(
+    lab, monkeypatch
+):
+    lab.open(placebo_error=0.5)
+
+    def stale(hist):
+        modules = hist["payload"]["metadata"]["module_sha256"]
+        modules[next(iter(modules))] = "0" * 64
+
+    _history_with(monkeypatch, stale)
+
+    with pytest.raises(ValueError, match="Stale dependencies"):
+        runner.run(lab.root, report=False)
+
+    assert lab.looks() == []
+
+
+# ------------------------------------------------------------------ export
+def _retain(monkeypatch, arm):
+    real = runner.benchmarks.stage_child
+
+    def child(storage, payload, name):
+        data = real(storage, payload, name)
+        if name == "provisional_parent.json":
+            return json.dumps(json.loads(data) | {"candidate_id": arm}).encode()
+        return data
+
+    monkeypatch.setattr(runner.benchmarks, "stage_child", child)
+
+
+def _exported(lab, name: str) -> bytes:
+    commit = runner.benchmarks._require_clean()
+    return lab.storage.output.read(f"{runner.RUNS}/phase-d-parent-{commit[:12]}/{name}")
+
+
+def test_export_refuses_without_a_registered_look(lab):
+    lab.open(placebo_error=0.5)
+
+    with pytest.raises(ValueError, match="has 0 looks"):
+        runner.export(lab.root)
+
+
+def test_export_refuses_an_incomplete_look(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            runner, "evaluate", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt)
+        )
+        with pytest.raises(KeyboardInterrupt):
+            runner.run(lab.root, report=False)
+    assert len(lab.looks()) == 1
+
+    with pytest.raises(ValueError, match="not complete"):
+        runner.export(lab.root)
+
+
+def _v5_variance(frames, seasons):
+    games = pd.concat([frames["early"], frames["headline"]])
+    games = games.loc[games.season.isin(seasons) & games.population.eq("fbs_fbs")]
+    residual = (games.v5_home - games.v5_away) - (games.home_points - games.away_points)
+    total = (games.v5_home + games.v5_away) - (games.home_points + games.away_points)
+    return float((residual**2).mean()), float((total**2).mean()), len(games)
+
+
+def test_v5_fallback_export_uses_an_expanding_window_of_earlier_seasons(lab):
+    lab.open(placebo_error=0.5)  # paused, so V5 is retained
+    runner.run(lab.root, report=False)
+
+    result = runner.export(lab.root)
+
+    assert result["retained_candidate"] == "v5"
+    rows = pd.read_parquet(io.BytesIO(_exported(lab, "forecast_parent.parquet")))
+    estimator = json.loads(_exported(lab, "variance_estimator.json"))
+    assert sorted(rows.season.unique()) == list(runner.SCORED)
+    assert set(rows.season).isdisjoint({2018, 2019, 2021})
+    pools = {s: v["pool_seasons"] for s, v in estimator["seasons"].items()}
+    assert pools["2022"] == [2018, 2019, 2021]  # earlier qualified seasons only
+    assert pools["2023"] == [2018, 2019, 2021, 2022]
+    assert pools["2025"] == [2018, 2019, 2021, 2022, 2023, 2024]
+    for season, pool in ((2022, EARLY), (2023, (*EARLY, 2022))):
+        margin, total, games = _v5_variance(lab.frames, pool)
+        record = estimator["seasons"][str(season)]
+        assert record["margin_outcome_variance"] == pytest.approx(margin)
+        assert record["total_outcome_variance"] == pytest.approx(total)
+        assert record["pool_games"] == games  # game-weighted, not season-weighted
+        part = rows.loc[rows.season.eq(season)]
+        assert np.allclose(part.margin_outcome_variance, margin)
+        assert np.allclose(part.total_outcome_variance, total)
+    assert (rows.margin_outcome_variance > 0).all()
+    assert (rows.total_outcome_variance > 0).all()
+    assert (rows.margin_outcome_variance != runner.SYNTHETIC_VARIANCE).all()
+    assert "v5_native_variance_reference_only" in estimator
+    assert estimator["earlier_fold_dataset_sha256"]
+
+
+def test_export_keeps_outcomes_apart_and_validates_with_zero_violations(lab):
+    lab.open(placebo_error=0.5)
+    runner.run(lab.root, report=False)
+    result = runner.export(lab.root)
+
+    rows = pd.read_parquet(io.BytesIO(_exported(lab, "forecast_parent.parquet")))
+    outcomes = pd.read_parquet(io.BytesIO(_exported(lab, "outcomes.parquet")))
+    manifest = json.loads(_exported(lab, "manifest.json"))
+    handoff = json.loads(_exported(lab, "handoff.json"))
+
+    forbidden = {"actual_home", "actual_away", "home_points", "away_points"}
+    assert not forbidden & set(rows)
+    assert {"season", "week", "game_id", "actual_home", "actual_away"} <= set(outcomes)
+    assert len(outcomes) == len(rows)
+    assert manifest["row_count"] == len(rows) == handoff["row_count"]
+    assert handoff["validate_ok"] is True and handoff["completed_counts_ok"] is True
+    assert handoff["retained_candidate"] == "v5"
+    assert handoff["no_parent_rows_for_seasons"] == [2018, 2019, 2021]
+    assert any("one value per season and parent" in t for t in handoff["limitations"])
+    assert any("FCS mean term is suppressed" in t for t in handoff["limitations"])
+    assert any("model_cutoff_utc" in t for t in handoff["limitations"])
+    assert result["handoff"] == handoff
+    assert pd.to_datetime(rows.cutoff_utc).lt(pd.to_datetime(rows.kickoff_utc)).all()
+    assert (
+        pd.to_datetime(rows.model_cutoff_utc) - pd.to_datetime(rows.cutoff_utc)
+        == pd.Timedelta(microseconds=1)
+    ).all()
+
+
+def test_f3a_export_uses_the_parents_own_earlier_fold_forecasts(lab):
+    lab.open(placebo_error=1.5)  # F3-A beats its placebo and is retained
+    runner.run(lab.root, report=False)
+
+    result = runner.export(lab.root)
+
+    assert result["retained_candidate"] == "f3a"
+    rows = pd.read_parquet(io.BytesIO(_exported(lab, "forecast_parent.parquet")))
+    estimator = json.loads(_exported(lab, "variance_estimator.json"))
+    earlier = runner.load_history(lab.storage, lab.history.key)["forecasts"]
+    game = pd.concat([lab.frames["early"], lab.frames["headline"]])
+    pool = earlier.merge(
+        game[["season", "game_id", "home_points", "away_points"]],
+        on=["season", "game_id"],
+    ).query("population == 'fbs_fbs'")
+    residual = (pool.f3a_home - pool.f3a_away) - (pool.home_points - pool.away_points)
+    record = estimator["seasons"]["2022"]
+    assert record["margin_outcome_variance"] == pytest.approx(
+        float((residual**2).mean())
+    )
+    assert record["pool_games"] == len(pool)
+    assert set(rows.columns) >= {"mean_components", "model_cutoff_utc"}
+
+
+def test_blend_export_uses_the_blend_earlier_fold_forecasts(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    runner.run(lab.root, report=False)
+    _retain(monkeypatch, "blend_f3a_v5")
+
+    result = runner.export(lab.root)
+
+    assert result["retained_candidate"] == "blend_f3a_v5"
+    estimator = json.loads(_exported(lab, "variance_estimator.json"))
+    earlier = runner.load_history(lab.storage, lab.history.key)["forecasts"]
+    game = pd.concat([lab.frames["early"], lab.frames["headline"]])
+    pool = earlier.merge(
+        game[["season", "game_id", "home_points", "away_points"]],
+        on=["season", "game_id"],
+    ).query("population == 'fbs_fbs'")
+    residual = (pool.blend_f3a_v5_home - pool.blend_f3a_v5_away) - (
+        pool.home_points - pool.away_points
+    )
+    record = estimator["seasons"]["2022"]
+    assert record["margin_outcome_variance"] == pytest.approx(
+        float((residual**2).mean())
+    )
+
+
+def test_export_is_create_once_and_repeatable(lab):
+    lab.open(placebo_error=0.5)
+    runner.run(lab.root, report=False)
+
+    first = runner.export(lab.root)
+    second = runner.export(lab.root)
+
+    assert second == first
+    assert len(lab.looks()) == 1
+
+
+def test_export_refuses_a_gate_that_is_not_ready(lab, monkeypatch):
+    lab.open(placebo_error=0.5)
+    runner.run(lab.root, report=False)
+    _gate_with(monkeypatch, lambda gate: gate | {"ready": False, "failures": ["x"]})
+
+    with pytest.raises(ValueError, match="Readiness gate is not ready"):
+        runner.export(lab.root)
+
+
+def test_outcome_variance_has_no_row_before_three_earlier_seasons():
+    seasons = [2018, 2019, 2021, 2022]
+    forecasts = pd.DataFrame(
+        {
+            "season": np.repeat(seasons, 2),
+            "game_id": range(8),
+            "population": "fbs_fbs",
+            "H": 20.0,
+            "A": 10.0,
+        }
+    )
+    outcomes = forecasts[["season", "game_id"]].assign(
+        home_points=24.0, away_points=10.0
+    )
+
+    table = runner.outcome_variances(forecasts, outcomes, seasons=(2021, 2022, 2023))
+
+    assert list(table.season) == [2022, 2023]
+    assert table.margin_outcome_variance.tolist() == [16.0, 16.0]
+    assert table.pool_games.tolist() == [6, 8]

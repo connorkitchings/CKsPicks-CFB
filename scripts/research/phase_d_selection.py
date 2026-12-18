@@ -8,6 +8,7 @@ Contract: docs/plans/2026-12-18/phase-d-expected-score-selection.md.
         [--preflight-stage KEY]
     uv run python -m scripts.research.phase_d_selection score
     uv run python -m scripts.research.phase_d_selection report
+    uv run python -m scripts.research.phase_d_selection export
 
 `history` is non-scoring: it replays R0 from 2015, fits the three historical F3-A
 folds (2018, 2019, 2021) under the amended training origin, verifies the possession
@@ -16,7 +17,16 @@ non-scoring and deterministic: pins, identities, E4 qualification and the
 `forecast_parent_v1` readiness of V5, F3-A and the blend with synthetic variances.
 `declare` refuses without `--authorized`. `score` registers the family's single
 ledger look (look 11) before any candidate statistic; an interrupted run resumes.
-`report` recomputes the same run and registers no look. Local lab storage only.
+`report` recomputes the same run and registers no look. `export` runs only after a
+completed registered look and writes the retained parent as `forecast_parent_v1`
+with real, earlier-only outcome variances. Local lab storage only.
+
+Export cutoff convention: the model's cutoff is the week's earliest kickoff, which
+admits the games whose result is available (kickoff + 6 h) at or before it. The
+`forecast_parent_v1` schema needs `cutoff_utc < kickoff_utc`, so exported rows carry
+`cutoff_utc` one microsecond earlier and keep the model cutoff as `model_cutoff_utc`.
+`cutoff_equivalence` proves for every regular-season week that both cutoffs admit the
+same observations; if any differs, the readiness gate refuses.
 
 One choice the contract leaves open: in the prior-game bands a game takes the
 smaller of its two teams' prior_games, so all three targets share one rule.
@@ -163,6 +173,8 @@ QUANTILES = (1, 10, 50, 90, 99)
 REFUSED_SEASONS = (2020, 2026)
 FCS_REASON = "pooled_fcs_entity_inside_the_forecast_mean"
 SYNTHETIC_VARIANCE = 1.0  # readiness only; never a real variance
+EXPORT_CUTOFF_SHIFT = pd.Timedelta(microseconds=1)  # documented export convention
+ALL_SEASONS = increment4.SEASONS  # 2015-2019 and 2021-2025
 _OUTCOME_COLUMNS = re.compile(
     r"actual|outcome|point|residual|error|loss|mae|rmse|variance|margin_diff|target",
     re.IGNORECASE,
@@ -1281,6 +1293,7 @@ def feasibility(
     exported: pd.DataFrame,
     v5_seasons: set[int],
     look8_seasons: set[int],
+    equivalence: dict | None = None,
 ) -> dict:
     """Per-criterion pass or blocker, the E4 counts and a recommendation."""
     folds: dict[int, Fold] = analysis["folds"]
@@ -1298,6 +1311,10 @@ def feasibility(
     ]
     if not coverage["passed"]:
         blockers.append("V5 coverage of 2018, 2019 and 2021 is incomplete")
+    if equivalence is None or not equivalence["passed"]:
+        blockers.append(
+            "cutoff equivalence was not shown for every regular season week"
+        )
     for parent in ("f3a", "blend_f3a_v5"):
         if e4["parents"][parent]["status"] != "eligible":
             blockers.append(f"E4: {parent} lacks three earlier folds for a season")
@@ -1338,6 +1355,9 @@ def feasibility(
                 "flags": analysis["flags"],
             },
             "v5_coverage": coverage,
+            "cutoff_equivalence": equivalence
+            if equivalence is not None
+            else {"executed": False, "passed": None},
             "e4_earlier_folds": e4,
         },
         "historical_folds": {
@@ -1346,6 +1366,69 @@ def feasibility(
         },
         "blockers": blockers,
         "recommendation": recommendation,
+    }
+
+
+def equivalence_games(root: Path, storage) -> pd.DataFrame:
+    """Every pinned regular-season game of 2015-2019 and 2021-2025."""
+    return f3.assemble(root, storage).games
+
+
+def cutoff_equivalence(
+    games: pd.DataFrame, expected_seasons: tuple[int, ...] | None = None
+) -> dict:
+    """The model cutoff and the export cutoff admit identical observations.
+
+    For every (season, week) of every regular season, compare the game-id sets the
+    R0 chain (`models._usable`) and the possession window (`increment4._window`,
+    FBS games) admit at the week's earliest kickoff and at that kickoff less
+    `EXPORT_CUTOFF_SHIFT`. Also count the observations whose availability (kickoff
+    plus six hours) equals the model cutoff exactly. Any difference is listed by
+    key and fails the check; nothing is adjusted.
+    """
+    increment4.require_seasons(games)
+    expected_seasons = ALL_SEASONS if expected_seasons is None else expected_seasons
+    hours = pd.Timedelta(hours=models.AVAILABILITY_HOURS)
+    mismatches, weeks, boundary = [], 0, 0
+    for season, season_games in games.groupby("season"):
+        fbs = season_games.loc[season_games.population.eq("fbs_fbs")]
+        cutoffs = season_games.groupby("week").kickoff_utc.min()
+        for week, cutoff in cutoffs.items():
+            weeks += 1
+            revised = cutoff - EXPORT_CUTOFF_SHIFT
+            admitted = {
+                "r0_usable_games": lambda c: set(
+                    map(int, models._usable(season_games, week, c).game_id)
+                ),
+                "possession_window": lambda c: set(
+                    map(int, increment4._window(fbs, week, c))
+                ),
+            }
+            for source, admit in admitted.items():
+                original, export = admit(cutoff), admit(revised)
+                if original != export:
+                    mismatches.append(
+                        {
+                            "season": int(season),
+                            "week": int(week),
+                            "source": source,
+                            "admitted_by_model_cutoff_only": sorted(original - export),
+                            "admitted_by_export_cutoff_only": sorted(export - original),
+                        }
+                    )
+            earlier = season_games.loc[season_games.week.lt(week)]
+            boundary += int((earlier.kickoff_utc + hours).eq(cutoff).sum())
+    missing = sorted(set(expected_seasons) - set(map(int, games.season)))
+    return {
+        "executed": True,
+        "passed": not mismatches and not missing,
+        "convention": "export cutoff_utc = model cutoff - 1 microsecond",
+        "seasons_covered": sorted(set(map(int, games.season))),
+        "missing_seasons": missing,
+        "weeks_checked": weeks,
+        "boundary_observations_at_the_model_cutoff": boundary,
+        "mismatch_count": len(mismatches),
+        "mismatches": mismatches,
     }
 
 
@@ -1468,6 +1551,7 @@ def history(root: Path) -> dict:
         exported=exported,
         v5_seasons=v5_seasons,
         look8_seasons=look8_seasons,
+        equivalence=cutoff_equivalence(data.games),
     )
     provenance = {
         "amendment": "historical folds extend the F3-A training origin to 2015",
@@ -1589,7 +1673,7 @@ def parent_means(pairs: pd.DataFrame, arm: str) -> dict:
     return {"home": home, "away": away, "components": parts}
 
 
-def parent_rows(
+def _parent_rows(
     pairs: pd.DataFrame,
     schedule: pd.DataFrame,
     arm: str,
@@ -1597,14 +1681,19 @@ def parent_rows(
     *,
     code: str,
     inputs: dict,
-    cutoff_shift: pd.Timedelta = pd.Timedelta(0),
+    shift: pd.Timedelta,
+    variances: pd.DataFrame | None = None,
 ) -> list[dict]:
-    """`forecast_parent_v1` rows of one parent with real means and synthetic variances."""
+    """Rows with `cutoff_utc` = model cutoff - `shift`; the model cutoff is kept."""
     eligible = {
         int(s)
         for s, n in quals["parents"][arm]["fold_counts"].items()
         if n >= MIN_EARLIER_FOLDS
     }
+    values = None
+    if variances is not None:
+        values = variances.set_index("season")
+        eligible &= set(map(int, values.index))
     games = pairs.loc[pairs.season.isin(eligible)].merge(
         schedule, on=KEYS, validate="one_to_one"
     )
@@ -1627,6 +1716,10 @@ def parent_rows(
             for side in ("home", "away")
         }
         fcs = game.population == "fbs_fcs"
+        margin_variance = total_variance = SYNTHETIC_VARIANCE
+        if values is not None:
+            margin_variance = float(values.margin_outcome_variance[game.season])
+            total_variance = float(values.total_outcome_variance[game.season])
         rows.append(
             {
                 "season": int(game.season),
@@ -1636,7 +1729,8 @@ def parent_rows(
                 "fit_through_season": int(game.season) - 1,
                 "is_warmup": False,
                 "warmup_reason": None,
-                "cutoff_utc": game.cutoff_utc - cutoff_shift,
+                "cutoff_utc": game.cutoff_utc - shift,
+                "model_cutoff_utc": game.cutoff_utc,
                 "kickoff_utc": game.kickoff_utc,
                 "inputs_available_at": game.inputs_available_at,
                 "home_team_id": int(game.home_id),
@@ -1648,8 +1742,8 @@ def parent_rows(
                 "away_completed_games": counts["away"],
                 "mu_margin": margin,
                 "mu_total": float(means["home"].iloc[i] + means["away"].iloc[i]),
-                "margin_outcome_variance": SYNTHETIC_VARIANCE,
-                "total_outcome_variance": SYNTHETIC_VARIANCE,
+                "margin_outcome_variance": margin_variance,
+                "total_outcome_variance": total_variance,
                 "mean_components": {
                     k: float(v.iloc[i]) for k, v in means["components"].items()
                 },
@@ -1663,12 +1757,104 @@ def parent_rows(
     return rows
 
 
+def parent_rows(
+    pairs: pd.DataFrame,
+    schedule: pd.DataFrame,
+    arm: str,
+    quals: dict,
+    *,
+    code: str,
+    inputs: dict,
+    variances: pd.DataFrame | None = None,
+) -> list[dict]:
+    """`forecast_parent_v1` rows of one parent under the export cutoff convention.
+
+    Variances are synthetic unless a per-season `variances` table is given.
+    """
+    return _parent_rows(
+        pairs,
+        schedule,
+        arm,
+        quals,
+        code=code,
+        inputs=inputs,
+        shift=EXPORT_CUTOFF_SHIFT,
+        variances=variances,
+    )
+
+
 def _violation_counts(report) -> dict[str, int]:
     counts: dict[str, int] = {}
     for message in report.violations:
         rule = re.sub(r"\d[\d.e+-]*", "#", message.split("): ", 1)[-1])
         counts[rule] = counts.get(rule, 0) + 1
     return dict(sorted(counts.items()))
+
+
+def _completed_schedule(schedule: pd.DataFrame) -> pd.DataFrame:
+    """The headline seasons' schedule in `verify_completed_counts` form."""
+    return schedule.assign(completed=True, start_date=schedule.kickoff_utc).loc[
+        lambda f: f.season.isin(SCORED)
+    ]
+
+
+def _means_sha(rows: list[dict]) -> str:
+    return sha256(
+        canonical_json(
+            [
+                [r["season"], r["game_id"], r["mu_margin"], r["mu_total"]]
+                + sorted(r["mean_components"].items())
+                for r in rows
+            ]
+        )
+    )
+
+
+def parent_equivalence(
+    rows: list[dict], original: list[dict], pairs: pd.DataFrame, arm: str
+) -> dict:
+    """Export-cutoff rows against model-cutoff rows and the source means."""
+    margin = pairs.set_index(KEYS)
+    source = {
+        (r["season"], r["week"], r["game_id"]): (
+            float(margin.loc[r["season"], r["week"], r["game_id"]][f"{arm}_home"])
+            - float(margin.loc[r["season"], r["week"], r["game_id"]][f"{arm}_away"]),
+            float(margin.loc[r["season"], r["week"], r["game_id"]][f"{arm}_home"])
+            + float(margin.loc[r["season"], r["week"], r["game_id"]][f"{arm}_away"]),
+        )
+        for r in rows
+    }
+    same = {
+        "game_coverage": [(r["season"], r["week"], r["game_id"]) for r in rows]
+        == [(r["season"], r["week"], r["game_id"]) for r in original],
+        "forecast_means": _means_sha(rows) == _means_sha(original),
+        "forecast_means_equal_source": all(
+            abs(source[r["season"], r["week"], r["game_id"]][0] - r["mu_margin"]) <= TOL
+            and abs(source[r["season"], r["week"], r["game_id"]][1] - r["mu_total"])
+            <= TOL
+            for r in rows
+        ),
+        "completed_game_counts": all(
+            (a["home_completed_games"], a["away_completed_games"])
+            == (b["home_completed_games"], b["away_completed_games"])
+            for a, b in zip(rows, original)
+        ),
+        "feature_availability": all(
+            a["inputs_available_at"] == b["inputs_available_at"]
+            for a, b in zip(rows, original)
+        ),
+        "model_cutoff_preserved": all(
+            a["model_cutoff_utc"] == b["cutoff_utc"] for a, b in zip(rows, original)
+        ),
+        "export_cutoff_before_kickoff": all(
+            r["cutoff_utc"] < r["kickoff_utc"] for r in rows
+        ),
+    }
+    return {
+        **same,
+        "means_sha256": _means_sha(rows),
+        "passed": all(same.values()),
+    }
 
 
 def readiness(
@@ -1680,17 +1866,16 @@ def readiness(
     inputs: dict[str, str],
 ) -> dict:
     """Parent readiness of V5, F3-A and the blend; real means, synthetic variances."""
-    sched = schedule.assign(completed=True, start_date=schedule.kickoff_utc).loc[
-        lambda f: f.season.isin(SCORED)
-    ]
+    sched = _completed_schedule(schedule)
     first = _cutoffs_and_inputs(schedule)
     first_games = pairs.merge(
         schedule[[*KEYS, "kickoff_utc"]], on=KEYS, validate="one_to_one"
     ).merge(first, on=["season", "week"])
     out = {
         "variances": f"SYNTHETIC constant {SYNTHETIC_VARIANCE}; not real variances",
-        "cutoff_rule": "cutoff_utc is the week's earliest kickoff (the R0 cutoff); "
-        "inputs_available_at is the latest kickoff + 6 h that is at or before it",
+        "cutoff_rule": "model cutoff = the week's earliest kickoff; exported "
+        "cutoff_utc = model cutoff - 1 microsecond, with model_cutoff_utc kept; "
+        "inputs_available_at = the latest kickoff + 6 h at or before the model cutoff",
         "games_at_the_week_first_kickoff": int(
             first_games.kickoff_utc.eq(first_games.cutoff_utc).sum()
         ),
@@ -1708,13 +1893,14 @@ def readiness(
         if not rows:
             out["parents"][arm] = record | {"validate_ok": False}
             continue
-        means = sha256(
-            canonical_json(
-                [
-                    [r["season"], r["game_id"], r["mu_margin"], r["mu_total"]]
-                    for r in rows
-                ]
-            )
+        original = _parent_rows(
+            pairs,
+            schedule,
+            arm,
+            quals,
+            code=code,
+            inputs=inputs,
+            shift=pd.Timedelta(0),
         )
         manifest = forecast_parent.build_manifest(
             rows,
@@ -1725,33 +1911,12 @@ def readiness(
             fcs_mean_term_provenance={
                 **prov,
                 "fit_through_season": max(r["fit_through_season"] for r in rows),
-                "parent_sha256": means,
+                "parent_sha256": _means_sha(rows),
             },
             mean_components_additive=True,
         )
         report = forecast_parent.validate(rows, manifest)
         counts = forecast_parent.verify_completed_counts(rows, sched)
-        shifted = parent_rows(
-            pairs,
-            schedule,
-            arm,
-            quals,
-            code=code,
-            inputs=inputs,
-            cutoff_shift=pd.Timedelta(microseconds=1),
-        )
-        dry = forecast_parent.validate(
-            shifted,
-            forecast_parent.build_manifest(
-                shifted,
-                producer=f"phase_d_selection:{arm}",
-                model_id=arm,
-                code_sha256=code,
-                input_sha256=inputs,
-                fcs_mean_term_provenance=manifest["fcs_mean_term_provenance"],
-                mean_components_additive=True,
-            ),
-        )
         out["parents"][arm] = record | {
             "validate_ok": report.ok,
             "violations_by_rule": _violation_counts(report),
@@ -1762,14 +1927,194 @@ def readiness(
             "mean_components": sorted(rows[0]["mean_components"]),
             "fcs_mean_term": "suppressed with a reason: the pooled FCS entity sits "
             "inside the forecast mean, so no separate additive term exists",
-            "recommended_definition_dry_run": {
-                "definition": "cutoff_utc one microsecond before the week's first "
-                "kickoff; inputs_available_at unchanged",
-                "validate_ok": dry.ok,
-                "violations_by_rule": _violation_counts(dry),
-            },
+            "equivalence_to_model_cutoff": parent_equivalence(
+                rows, original, pairs, arm
+            ),
         }
     return out
+
+
+# ------------------------------------------------------------------ readiness gate
+def _entry(executed: bool, passed: bool | None, detail) -> dict:
+    return {"executed": executed, "passed": passed, "detail": detail}
+
+
+def _history_integrity(feasible: dict) -> dict[str, dict]:
+    """Each history criterion as a gate entry; a missing one is not executed."""
+    criteria = feasible["criteria"]
+
+    def criterion(name: str, passed_of) -> dict:
+        record = criteria.get(name)
+        if not record or record.get("executed") is False:
+            return _entry(False, None, f"{name} missing from the history stage")
+        return _entry(True, bool(passed_of(record)), record.get("detail", name))
+
+    return {
+        "history_blockers_empty": _entry(
+            True, not feasible["blockers"], feasible["blockers"]
+        ),
+        "history_material_concern_flags": criterion(
+            "material_concern_flags", lambda r: r["passed"]
+        ),
+        "history_numerical_validity": criterion(
+            "numerical_validity", lambda r: all(f["passed"] for f in r.values())
+        ),
+        "history_r0_and_ppp_parity": _entry(
+            True,
+            bool(
+                criteria.get("r0_parity", {}).get("passed") is True
+                and criteria.get("ppp_parity", {}).get("passed") is True
+            ),
+            "R0 replay and possession-value parity",
+        ),
+        "history_frozen_rule_reproduction": criterion(
+            "frozen_rule_reproduces_look8_2022_2025", lambda r: r["passed"]
+        ),
+        "history_v5_coverage": criterion("v5_coverage", lambda r: r["passed"]),
+        "cutoff_equivalence_history": criterion(
+            "cutoff_equivalence", lambda r: r["passed"] is True
+        ),
+    }
+
+
+def readiness_gate(
+    *,
+    feasible: dict,
+    equivalence: dict,
+    parents: dict,
+    quals: dict,
+    stale: list[str],
+) -> dict:
+    """The preflight's gate: what ran (`executed`) and what passed (`passed`).
+
+    E4 failing for a challenger makes it ineligible; it is not a gate failure, so
+    that entry records only that E4 was evaluated.
+    """
+    entries = _history_integrity(feasible)
+    entries["cutoff_equivalence_preflight"] = _entry(
+        True,
+        bool(equivalence["passed"]),
+        {
+            "weeks_checked": equivalence["weeks_checked"],
+            "mismatch_count": equivalence["mismatch_count"],
+            "boundary_observations": equivalence[
+                "boundary_observations_at_the_model_cutoff"
+            ],
+        },
+    )
+    detail, ok = {}, True
+    for arm in (FALLBACK, *CANDIDATES):
+        record = parents["parents"][arm]
+        required = [
+            int(s)
+            for s, n in quals["parents"][arm]["fold_counts"].items()
+            if n >= MIN_EARLIER_FOLDS
+        ]
+        if arm == FALLBACK:
+            required = list(SCORED)
+        passed = (record["rows"] > 0 or not required) and record.get(
+            "seasons_with_rows", []
+        ) == sorted(required)
+        if record["rows"]:
+            passed = (
+                passed
+                and record["validate_ok"] is True
+                and not record["violations_by_rule"]
+                and record["completed_counts_ok"] is True
+                and record["equivalence_to_model_cutoff"]["passed"] is True
+            )
+        detail[arm] = {"rows": record["rows"], "passed": bool(passed)}
+        ok &= bool(passed)
+    entries["parent_readiness"] = _entry(True, ok, detail)
+    entries["identities"] = _entry(True, True, "blend identities within tolerance")
+    entries["pins_verified"] = _entry(True, True, "pinned inputs and history stage")
+    entries["e4_evaluated"] = _entry(
+        True,
+        True,
+        {a: p["status"] for a, p in quals["parents"].items()},
+    )
+    entries["module_list_current"] = _entry(True, not stale, stale)
+    failures = sorted(
+        name
+        for name, e in entries.items()
+        if not (e["executed"] is True and e["passed"] is True)
+    )
+    return {"entries": entries, "ready": not failures, "failures": failures}
+
+
+def _stale_modules(label: str, recorded: dict, disk: dict) -> list[str]:
+    """Differences between a stage's module hashes and the current import graph."""
+    out = []
+    if set(recorded) != set(disk):
+        out.append(f"{label}: import graph differs")
+    out += [
+        f"{label}: {path}"
+        for path in sorted(set(recorded) & set(disk))
+        if recorded[path] != disk[path]
+    ]
+    return out
+
+
+def _child_json(storage, payload: dict, name: str):
+    found = [c for c in payload["children"] if c["key"].endswith(f"/{name}")]
+    return json.loads(benchmarks.stage_child(storage, payload, name)) if found else None
+
+
+def verify_receipts(
+    storage, preflight_payload: dict, *, history_pin: dict | None = None
+) -> dict:
+    """Refuse unless the pinned preflight and history receipts are ready and current.
+
+    Returns the verified history. `passed` must be True, never merely executed.
+    """
+    meta = preflight_payload["metadata"]
+    gate = _child_json(storage, preflight_payload, "readiness_gate.json")
+    if gate is None:
+        raise ValueError("Readiness gate is missing from the preflight stage")
+    entries = gate.get("entries") or {}
+    unresolved = sorted(
+        name
+        for name, e in entries.items()
+        if not (e.get("executed") is True and e.get("passed") is True)
+    )
+    if gate.get("ready") is not True or gate.get("failures"):
+        raise ValueError(
+            f"Readiness gate is not ready: {gate.get('failures') or unresolved}"
+        )
+    if unresolved or not entries:
+        raise ValueError(
+            f"Readiness gate entries executed but not passed: {unresolved}"
+        )
+    pinned = meta["history_stage"]
+    if history_pin is not None and history_pin != pinned:
+        raise ValueError("The preflight pins a different history stage than the config")
+    hist = load_history(storage, pinned["key"], pinned["sha256"])
+    feasible = hist["feasibility"]
+    if feasible["blockers"]:
+        raise ValueError(f"History blockers remain: {feasible['blockers']}")
+    criteria = feasible["criteria"]
+    if not criteria["material_concern_flags"]["passed"]:
+        raise ValueError("History material-concern flags are raised")
+    failed = sorted(
+        name
+        for name, entry in _history_integrity(feasible).items()
+        if not (entry["executed"] and entry["passed"])
+    )
+    if failed:
+        raise ValueError(f"History integrity checks failed: {failed}")
+    disk = _module_sha256()
+    stale = _stale_modules("preflight", meta["module_sha256"], disk)
+    stale += _stale_modules(
+        "history", hist["payload"]["metadata"].get("module_sha256", {}), disk
+    )
+    stale += [
+        f"HEAD: {path}"
+        for path, digest in disk.items()
+        if sha256(benchmarks._git("show", f"HEAD:{path}")) != digest
+    ]
+    if stale:
+        raise ValueError(f"Stale dependencies: {stale}")
+    return hist
 
 
 # ------------------------------------------------------------------ preflight
@@ -1793,11 +2138,24 @@ def preflight(root: Path, history_key: str, history_sha256: str | None = None) -
         code=code,
         inputs=inputs | {"history_stage": pinned["sha256"]},
     )
+    equivalence = cutoff_equivalence(equivalence_games(root, storage))
+    stale = _stale_modules(
+        "history", hist["payload"]["metadata"].get("module_sha256", {}), modules
+    )
+    gate = readiness_gate(
+        feasible=hist["feasibility"],
+        equivalence=equivalence,
+        parents=parents,
+        quals=quals,
+        stale=stale,
+    )
     receipts = {
         "parity.json": parity,
         "identities.json": check_identities(pairs),
         "qualification.json": quals,
         "parent_readiness.json": parents,
+        "cutoff_equivalence.json": equivalence,
+        "readiness_gate.json": gate,
         "history_stage.json": pinned
         | {
             "blockers": hist["feasibility"]["blockers"],
@@ -1834,6 +2192,8 @@ def preflight(root: Path, history_key: str, history_sha256: str | None = None) -
         "stage_key": stage.key,
         "stage_sha256": stage.sha256,
         "receipt_sha256": {c.key.rsplit("/", 1)[-1]: c.sha256 for c in children},
+        "ready": gate["ready"],
+        "failures": gate["failures"],
         "blockers": hist["feasibility"]["blockers"],
         "parent_readiness": {
             arm: {
@@ -1866,12 +2226,13 @@ def build_config(stage: dict[str, str], meta: dict) -> dict:
             "mcs_alpha": MCS_ALPHA,
             "minimum_earlier_folds": MIN_EARLIER_FOLDS,
         },
+        "export_cutoff_shift_microseconds": 1,
         "power": meta["power"],
     }
 
 
 def declare(preflight_key: str | None = None, *, authorized: bool = False) -> dict:
-    """Write CONFIG from a preflight stage; registers and computes nothing."""
+    """Write CONFIG from a ready preflight stage; registers and computes nothing."""
     if not authorized:
         raise PermissionError("declare needs --authorized: the owner has not approved")
     storage = benchmarks._local_storage()
@@ -1879,26 +2240,26 @@ def declare(preflight_key: str | None = None, *, authorized: bool = False) -> di
         commit = benchmarks._git("rev-parse", "HEAD").decode().strip()
         preflight_key = f"{RUNS}/phase-d-preflight-{commit[:12]}/preflight.json"
     ref, payload = benchmarks.load_stage(storage, preflight_key)
-    meta = payload["metadata"]
-    if meta["module_sha256"] != _module_sha256():
-        raise ValueError("Modules changed since this preflight")
-    config = build_config({"key": ref.key, "sha256": ref.sha256}, meta)
+    verify_receipts(storage, payload)  # before anything is written
+    config = build_config({"key": ref.key, "sha256": ref.sha256}, payload["metadata"])
     CONFIG.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
     return config
 
 
 def check_declaration(
-    root: Path, storage, config: dict, preflight_meta: dict, quals: dict
-) -> None:
-    """Config, committed copy, stages, disk, HEAD and pinned inputs all agree."""
+    root: Path, storage, config: dict, preflight_payload: dict, quals: dict
+) -> dict:
+    """Config, committed copy, receipts, stages, disk, HEAD and inputs all agree."""
     committed = benchmarks._git("show", f"HEAD:{CONFIG_IN_REPO}")
     if committed != CONFIG.read_bytes():
         raise ValueError("CONFIG is not committed at HEAD")
-    if config != build_config(config["preflight_stage"], preflight_meta):
+    meta = preflight_payload["metadata"]
+    if config != build_config(config["preflight_stage"], meta):
         raise ValueError("CONFIG differs from the preflight stage or the constants")
-    history_stage = config["history_stage"]
-    benchmarks.load_stage(storage, history_stage["key"], history_stage["sha256"])
-    if preflight_meta["qualification"] != quals:
+    hist = verify_receipts(
+        storage, preflight_payload, history_pin=config["history_stage"]
+    )
+    if meta["qualification"] != quals:
         raise ValueError("E4 qualification differs from the preflight stage")
     disk = _module_sha256()
     if set(config["modules"]) != set(disk):
@@ -1909,6 +2270,7 @@ def check_declaration(
             raise ValueError(f"Module SHA mismatch for {path}")
     if config["inputs"] != input_pins(root):
         raise ValueError("CONFIG inputs differ from the pinned inputs")
+    return hist
 
 
 # ------------------------------------------------------------------ score
@@ -1926,7 +2288,7 @@ def run(root: Path, *, report: bool) -> dict:
         storage, config["history_stage"]["key"], config["history_stage"]["sha256"]
     )
     folds = qualification(root, hist["qualified_seasons"])
-    check_declaration(root, storage, config, payload["metadata"], folds)
+    check_declaration(root, storage, config, payload, folds)
     protocol_bytes = ledger.git_protocol_reader(commit)
     protocol_id = yaml.safe_load(protocol_bytes)["protocol_id"]
     run_id = f"phase-d-selection-{commit[:12]}"
@@ -2043,6 +2405,221 @@ def run(root: Path, *, report: bool) -> dict:
     }
 
 
+# ------------------------------------------------------------------ export
+LIMITATIONS = (
+    "Outcome variances are one value per season and parent, applied to both "
+    "populations; they pool only earlier qualified seasons' FBS-vs-FBS games.",
+    "The FCS mean term is suppressed with provenance: the pooled FCS entity sits "
+    "inside the forecast mean, and no additive FCS term is manufactured. FCS "
+    "probability restrictions carry forward.",
+    "Exported cutoff_utc is the model cutoff less one microsecond, which "
+    "cutoff_equivalence shows admits identical observations; model_cutoff_utc keeps "
+    "the original.",
+    "The look is exploratory: every headline season was examined before.",
+)
+
+
+def v5_native_variance(root: Path) -> dict:
+    """V5's own stated variance by season and target; a reference, never used."""
+    frame = _read(root, "v5_headline", ["season", "target", "variance"])
+    grouped = frame.groupby(["season", "target"]).variance.mean()
+    return {f"{s}/{t}": float(v) for (s, t), v in grouped.items()}
+
+
+def variance_table(
+    arm: str,
+    pairs: pd.DataFrame,
+    earlier: pd.DataFrame,
+    early: pd.DataFrame,
+    outcomes: pd.DataFrame,
+) -> pd.DataFrame:
+    """C4 for one parent: earlier-fold forecasts and its own headline forecasts."""
+    columns = ["season", "game_id", "population"]
+    # V5 has its own file for every early season; the F3-A arms need a valid fold.
+    prior = early if arm == FALLBACK else earlier
+    forecasts = pd.concat(
+        [
+            prior[columns].assign(H=prior[f"{arm}_home"], A=prior[f"{arm}_away"]),
+            pairs[columns].assign(H=pairs[f"{arm}_home"], A=pairs[f"{arm}_away"]),
+        ],
+        ignore_index=True,
+    )
+    actual = pd.concat(
+        [
+            early[["season", "game_id", "home_points", "away_points"]],
+            outcomes.rename(
+                columns={"actual_home": "home_points", "actual_away": "away_points"}
+            )[["season", "game_id", "home_points", "away_points"]],
+        ],
+        ignore_index=True,
+    )
+    table = outcome_variances(forecasts, actual)
+    for column in ("margin_outcome_variance", "total_outcome_variance"):
+        if table.empty or not (np.isfinite(table[column]) & (table[column] > 0)).all():
+            raise ValueError(f"A {column} is not finite and positive")
+    return table
+
+
+def export(root: Path) -> dict:
+    """The retained parent as `forecast_parent_v1`; only after a completed look."""
+    commit = benchmarks._require_clean()
+    storage = benchmarks._local_storage()
+    if not CONFIG.exists():
+        raise RuntimeError(f"Missing {CONFIG}")
+    config = json.loads(CONFIG.read_text())
+    _, pre = benchmarks.load_stage(
+        storage, config["preflight_stage"]["key"], config["preflight_stage"]["sha256"]
+    )
+    hist = verify_receipts(storage, pre, history_pin=config["history_stage"])
+    quals = qualification(root, hist["qualified_seasons"])
+    if pre["metadata"]["qualification"] != quals:
+        raise ValueError("E4 qualification differs from the preflight stage")
+    protocol_id = yaml.safe_load(ledger.git_protocol_reader(commit))["protocol_id"]
+    family = [e for e in ledger.read_all(storage, protocol_id) if e["family"] == FAMILY]
+    if len(family) != 1:
+        raise ValueError(f"{FAMILY} has {len(family)} looks; export needs exactly one")
+    (entry,) = family
+    try:
+        scoring_ref, scoring = benchmarks.load_stage(
+            storage, f"{RUNS}/{entry['run_id']}/scoring.json"
+        )
+    except FileNotFoundError:
+        raise ValueError(
+            f"The registered look {entry['run_id']} is not complete; nothing to export"
+        ) from None
+
+    def child(name: str) -> bytes:
+        return benchmarks.stage_child(storage, scoring, name)
+
+    sidecar = json.loads(child("provisional_parent.json"))
+    arm = sidecar["candidate_id"]
+    pairs = pd.read_parquet(io.BytesIO(child("pairs.parquet")))
+    outcomes = pd.read_parquet(io.BytesIO(child("outcomes.parquet")))
+    early, headline = _read(root, "early"), _read(root, "headline")
+    schedule = schedule_frame(early, headline)
+    variances = variance_table(arm, pairs, hist["forecasts"], early, outcomes)
+
+    code = _code_sha256()
+    inputs = {
+        **config["inputs"],
+        "history_stage": config["history_stage"]["sha256"],
+        "scoring_stage": scoring_ref.sha256,
+    }
+    rows = parent_rows(
+        pairs, schedule, arm, quals, code=code, inputs=inputs, variances=variances
+    )
+    if not rows:
+        raise ValueError(f"{arm} has no season with three earlier qualified seasons")
+    manifest = forecast_parent.build_manifest(
+        rows,
+        producer=f"phase_d_selection:{arm}",
+        model_id=arm,
+        code_sha256=code,
+        input_sha256=inputs,
+        fcs_mean_term_provenance={
+            "orientation": forecast_parent.ORIENTATION,
+            "fit_through_season": max(r["fit_through_season"] for r in rows),
+            "parent_sha256": _means_sha(rows),
+            "suppressed_reason": FCS_REASON,
+            "cutoff_convention": "cutoff_utc = model_cutoff_utc - 1 microsecond",
+        },
+        mean_components_additive=True,
+    )
+    report = forecast_parent.validate(rows, manifest)
+    if not report.ok:
+        raise ValueError(f"forecast_parent_v1 violations: {report.violations[:5]}")
+    counts = forecast_parent.verify_completed_counts(
+        rows, _completed_schedule(schedule)
+    )
+    if not counts.ok:
+        raise ValueError(f"Completed-game counts differ: {counts.violations[:5]}")
+
+    frame = pd.DataFrame(rows).assign(
+        mean_components=[canonical_json(r["mean_components"]).decode() for r in rows]
+    )
+    exported = {(r["season"], r["week"], r["game_id"]) for r in rows}
+    keyed = outcomes.set_index(KEYS).index
+    kept = outcomes.loc[[k in exported for k in keyed], [*KEYS, *outcome_columns()]]
+    seasons = sorted({r["season"] for r in rows})
+    estimator = {
+        "estimator": "mean squared residual of the parent's own out-of-fold "
+        "forecasts over FBS-vs-FBS games of every earlier qualified season; "
+        "game-weighted, expanding window; one value per season and parent",
+        "parent": arm,
+        "seasons": {
+            str(r.season): {
+                "margin_outcome_variance": r.margin_outcome_variance,
+                "total_outcome_variance": r.total_outcome_variance,
+                "pool_seasons": list(r.pool_seasons),
+                "pool_games": r.pool_games,
+            }
+            for r in variances.itertuples()
+        },
+        "v5_native_variance_reference_only": v5_native_variance(root),
+        "earlier_fold_dataset_sha256": next(
+            c["sha256"]
+            for c in hist["payload"]["children"]
+            if c["key"].endswith("/earlier_fold_forecasts.parquet")
+        ),
+    }
+    handoff = {
+        "retained_candidate": arm,
+        "outcome": sidecar["outcome"],
+        "validate_ok": report.ok,
+        "completed_counts_ok": counts.ok,
+        "row_count": manifest["row_count"],
+        "season_counts": manifest["season_counts"],
+        "seasons_with_rows": seasons,
+        "historically_qualified": seasons == list(SCORED),
+        "qualification": quals["parents"][arm],
+        "e4_all_parents": {a: p["status"] for a, p in quals["parents"].items()},
+        "code_sha256": code,
+        "input_sha256": inputs,
+        "scoring_stage": {"key": scoring_ref.key, "sha256": scoring_ref.sha256},
+        "limitations": list(LIMITATIONS),
+        "no_parent_rows_for_seasons": [2018, 2019, 2021],
+    }
+    identity = f"phase-d-parent-{commit[:12]}"
+    saved = [
+        storage.write(
+            key=f"{RUNS}/{identity}/forecast_parent.parquet",
+            data=benchmarks._parquet(frame),
+        ),
+        storage.write(
+            key=f"{RUNS}/{identity}/outcomes.parquet",
+            data=benchmarks._parquet(kept.reset_index(drop=True)),
+        ),
+        *(
+            storage.write(
+                key=f"{RUNS}/{identity}/{name}.json",
+                data=canonical_json(signals._json(value)),
+            )
+            for name, value in (
+                ("variance_estimator", estimator),
+                ("manifest", manifest),
+                ("handoff", handoff),
+            )
+        ),
+    ]
+    stage = storage.publish_stage(
+        stage="parent",
+        identity=identity,
+        children=saved,
+        metadata={"commit": commit, "retained_candidate": arm, "ledger_entry": entry},
+    )
+    return {
+        "stage_key": stage.key,
+        "stage_sha256": stage.sha256,
+        "retained_candidate": arm,
+        "outputs": {c.key.rsplit("/", 1)[-1]: c.sha256 for c in saved},
+        "handoff": handoff,
+    }
+
+
+def outcome_columns() -> list[str]:
+    return ["actual_home", "actual_away"]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -2055,6 +2632,7 @@ def main() -> None:
     pin.add_argument("--authorized", action="store_true")
     commands.add_parser("score", help="register the single ledger look and score")
     commands.add_parser("report", help="recompute the registered run; no new look")
+    commands.add_parser("export", help="retained parent as forecast_parent_v1")
     args = parser.parse_args()
     if args.command == "declare":
         if not args.authorized:
@@ -2066,6 +2644,8 @@ def main() -> None:
             result = history(root)
         elif args.command == "preflight":
             result = preflight(root, args.history_stage, args.history_sha256)
+        elif args.command == "export":
+            result = export(root)
         else:
             result = run(root, report=args.command == "report")
     print(json.dumps(result, indent=2))
