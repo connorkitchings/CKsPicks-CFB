@@ -13,7 +13,7 @@ the network.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -93,7 +93,9 @@ class MarginPmf:
             raise ValueError("MarginPmf: probs must be non-negative and sum to 1")
 
     def mean(self) -> float:
-        return float(np.asarray(self.support, dtype=float) @ self.probs)
+        return float(
+            np.einsum("i,i->", np.asarray(self.support, dtype=float), self.probs)
+        )
 
     def home_win_probability(self) -> float:
         """P(M > 0); a zero margin is not a home win."""
@@ -181,8 +183,8 @@ def _initial_half_width(mu: float, sigma: float, minimum: int = 0) -> int:
     return max(int(math.ceil(abs(mu) + 8 * sigma)) + 8, minimum)
 
 
-def rounded_gaussian_pmf(mu: float, sigma: float) -> MarginPmf:
-    """Unit-bin PMF: N(mu, sigma) integrated over k +/- 1/2, support expanded to converge."""
+def rounded_gaussian_builder(mu: float, sigma: float) -> Callable[[int], MarginPmf]:
+    """`build(h)`: the unit-bin Gaussian PMF on the symmetric support -h..h."""
     _check_scale(mu, sigma)
 
     def build(h: int) -> MarginPmf:
@@ -190,7 +192,44 @@ def rounded_gaussian_pmf(mu: float, sigma: float) -> MarginPmf:
         p = _bin_masses(mu, sigma, k)
         return MarginPmf(k, p / p.sum())
 
-    return _expand_until_converged(build, mu, _initial_half_width(mu, sigma))
+    return build
+
+
+def rounded_gaussian_pmf(mu: float, sigma: float) -> MarginPmf:
+    """Unit-bin PMF: N(mu, sigma) integrated over k +/- 1/2, support expanded to converge."""
+    return _expand_until_converged(
+        rounded_gaussian_builder(mu, sigma), mu, _initial_half_width(mu, sigma)
+    )
+
+
+def scoring_convergence(
+    build: Callable[[int], MarginPmf], frozen_pmf: MarginPmf, y: int
+) -> dict:
+    """Scoring-time check of a frozen forecast against a wider support.
+
+    Rebuilds the PMF with `build` at double the frozen half-width (at least
+    twice |y|, so an observation beyond the frozen support is covered) and
+    reports how much the integer-support CRPS at `y` and the mass outside the
+    frozen support differ. Diagnostic only: it never returns or alters a forecast.
+    """
+    lo, hi = int(frozen_pmf.support[0]), int(frozen_pmf.support[-1])
+    if lo != -hi:
+        raise ValueError("frozen support must be symmetric about zero")
+    y = int(y)
+    half = max(2 * hi, 2 * abs(y))
+    expanded = build(half)
+    crps_frozen = crps_integer_support(frozen_pmf, y)
+    crps_expanded = crps_integer_support(expanded, y)
+    outside = np.abs(np.asarray(expanded.support)) > hi
+    return {
+        "crps_frozen": crps_frozen,
+        "crps_expanded": crps_expanded,
+        "abs_crps_difference": abs(crps_frozen - crps_expanded),
+        "tail_mass_outside_frozen_support": float(expanded.probs[outside].sum()),
+        "frozen_half_width": hi,
+        "expanded_half_width": half,
+        "y_outside_frozen_support": abs(y) > hi,
+    }
 
 
 # ------------------------------------------------------------ arms A and B
@@ -228,9 +267,9 @@ def fit_scale_model(mu, g, residual) -> ScaleModel:
     r2 = r**2
 
     def nll(b):
-        log_s = x @ b
-        return float(np.sum(log_s + r2 * np.exp(-2 * log_s) / 2)), x.T @ (
-            1 - r2 * np.exp(-2 * log_s)
+        log_s = np.einsum("ij,j->i", x, b)
+        return float(np.sum(log_s + r2 * np.exp(-2 * log_s) / 2)), np.einsum(
+            "ij,i->j", x, 1 - r2 * np.exp(-2 * log_s)
         )
 
     start = np.array([0.5 * np.log(np.mean(r2)), 0.0, 0.0])
@@ -253,8 +292,22 @@ def scale_cv(sigma) -> float:
 
 
 def scale_control_discriminating(sigma_b, tau: float = TAU) -> bool:
-    """False (non-discriminating) when cv(sigma_B) < tau; D_perm is then identical to D."""
+    """False (non-discriminating control) when cv(sigma_B) < tau."""
     return scale_cv(sigma_b) >= tau
+
+
+def scale_control_status(sigma_b, tau: float = TAU) -> str:
+    """Classify the scale control for reporting; `tau` and the rule are unchanged.
+
+    `constant` (cv == 0): every permutation leaves the scale unchanged, so the
+    permuted-scale forecast is identical to the original. `non_discriminating`
+    (0 < cv < tau): the permuted forecast differs, but the control is too weak
+    to be told apart from D. `discriminating` (cv >= tau).
+    """
+    cv = scale_cv(sigma_b)
+    if cv == 0.0:
+        return "constant"
+    return "discriminating" if cv >= tau else "non_discriminating"
 
 
 # ------------------------------------------------------------ arm D
@@ -305,10 +358,14 @@ def fit_key_weights(mu, sigma, labels, key_magnitudes=KEY_MAGNITUDES_D) -> np.nd
     label_counts = cls[:, pos].sum(axis=1)
 
     def objective(lw):
-        lp = log_bins + lw @ cls
+        lp = log_bins + np.einsum("k,kc->c", lw, cls)
         lse = logsumexp(lp, axis=1)
         nll = -(lp[rows, pos] - lse).sum() + 0.5 * (lw**2).sum()
-        grad = -label_counts + (np.exp(lp - lse[:, None]) @ cls.T).sum(axis=0) + lw
+        # einsum, not `@`: BLAS matmul raises spurious floating-point flags on the
+        # exact zeros in `cls`; the values agree with a scalar log-sum-exp loop.
+        grad = (
+            -label_counts + np.einsum("ij,kj->k", np.exp(lp - lse[:, None]), cls) + lw
+        )
         return nll, grad
 
     res = minimize(
@@ -345,8 +402,8 @@ def fit_arm_d(
     return DModel(tuple(key_magnitudes), lw, mags, probs)
 
 
-def d_pmf(model: DModel, mu: float, sigma: float) -> MarginPmf:
-    """Forecast PMF: key weights, OT transfer of the zero mass, tilt to E[M] = mu."""
+def d_builder(model: DModel, mu: float, sigma: float) -> Callable[[int], MarginPmf]:
+    """`build(h)`: arm D's PMF on the symmetric support -h..h."""
     _check_scale(mu, sigma)
 
     def build(h: int) -> MarginPmf:
@@ -366,8 +423,15 @@ def d_pmf(model: DModel, mu: float, sigma: float) -> MarginPmf:
             raise DistributionError(f"tilt failed: {exc}") from exc
         return MarginPmf(k, tilted)
 
+    return build
+
+
+def d_pmf(model: DModel, mu: float, sigma: float) -> MarginPmf:
+    """Forecast PMF: key weights, OT transfer of the zero mass, tilt to E[M] = mu."""
     pmf = _expand_until_converged(
-        build, mu, _initial_half_width(mu, sigma, int(model.ot_magnitudes.max()) + 1)
+        d_builder(model, mu, sigma),
+        mu,
+        _initial_half_width(mu, sigma, int(model.ot_magnitudes.max()) + 1),
     )
     if pmf.tie_mass() != 0.0:
         raise DistributionError("tie mass is not zero")
@@ -447,6 +511,7 @@ def v5_gates(
 
 
 # ------------------------------------------------------------ advancement
+HOLM_FAMILIES = ("fixed", "dropped")
 LOWER_BOUND_KEYS = ("B>A", "B>B_perm", "D>A_unitbin", "D>B_unitbin", "D>D_plc")
 
 
@@ -473,16 +538,28 @@ def decide(
     gains: Mapping[str, float],
     lower_bounds: Mapping[str, float],
     p_values: Mapping[str, float],
+    holm_family: str = "fixed",
 ) -> AdvancementDecision:
-    """Frozen advancement table.
+    """Advancement table (Holm family fixed by owner decision P9, 2026-12-18).
 
     `eligible` and `gains` are keyed by A, B, D (gain = registered CRPS gain vs V5);
     `lower_bounds` by `LOWER_BOUND_KEYS` (95% block interval lower endpoints);
     `p_values` by B and D (D's is the max-p intersection). The p-value of an arm
-    that is not V5-eligible is ignored: it is dropped from the Holm family.
-    The scale control D_perm never enters; E is deferred.
+    that is not V5-eligible still sits in the Holm family (`holm_family="fixed"`,
+    the default): Holm always runs over {B, D} and eligibility is a separate
+    conjunct. `holm_family="dropped"` is the earlier frozen rule, where an
+    ineligible arm leaves the family; it is a reported-only sensitivity.
+    Finalist pool: A enters on its own V5 gates; B and D enter only when
+    eligibility, incremental bounds and Holm all pass (so with B failing and D
+    passing the pool is {A, D} when A qualifies, else {D}); ranked by registered
+    gain, ties A, B, D, E, at most two. The scale control D_perm never enters;
+    E is deferred.
     """
-    family = {a: p_values[a] for a in ("B", "D") if eligible[a]}
+    if holm_family not in HOLM_FAMILIES:
+        raise ValueError(f"holm_family must be one of {HOLM_FAMILIES}")
+    family = {
+        a: p_values[a] for a in ("B", "D") if holm_family == "fixed" or eligible[a]
+    }
     adjusted = holm_adjust(family)
     holm = {a: adjusted[a] < HOLM_ALPHA for a in adjusted}
     lb = {key: lower_bounds[key] > 0 for key in LOWER_BOUND_KEYS}
@@ -682,14 +759,18 @@ def _z_pvalue(z):
     return np.where(z > 0, np.minimum(1.0, 2 * stats.norm.sf(z)), 1.0)
 
 
-def _advancement_flags(z: np.ndarray, se: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _advancement_flags(
+    z: np.ndarray, se: np.ndarray, holm_family: str = "fixed"
+) -> tuple[np.ndarray, np.ndarray]:
     """Vectorized B and D advancement from Z-statistics (draws, 7) under the full rule."""
+    if holm_family not in HOLM_FAMILIES:
+        raise ValueError(f"holm_family must be one of {HOLM_FAMILIES}")
     sig = z > _Z_CRIT
     s_b = sig[:, 0] & (z[:, 0] * se[0] >= FLOOR_CRPS)
     s_d = sig[:, 3] & (z[:, 3] * se[3] >= FLOOR_CRPS)
     p_b = _z_pvalue(z[:, 1])
     p_d = _z_pvalue(np.minimum(z[:, 4], z[:, 5]))
-    both = s_b & s_d
+    both = (s_b & s_d) if holm_family == "dropped" else np.ones_like(s_b)
     lo, hi = np.minimum(p_b, p_d), np.maximum(p_b, p_d)
     adj_lo = np.minimum(1.0, 2 * lo)
     adj_hi = np.minimum(1.0, np.maximum(adj_lo, hi))
@@ -732,6 +813,7 @@ def advancement_simulation(
                 with np.errstate(all="ignore"):  # spurious BLAS flags on some builds
                     z = eff / se + noise @ chol.T
                 adv_b, adv_d = _advancement_flags(z, se)
+                drop_b, drop_d = _advancement_flags(z, se, "dropped")
                 rows.append(
                     {
                         "scenario": name,
@@ -742,8 +824,56 @@ def advancement_simulation(
                         "p_D": float(adv_d.mean()),
                         "p_any": float((adv_b | adv_d).mean()),
                         "p_both": float((adv_b & adv_d).mean()),
+                        "p_B_dropped": float(drop_b.mean()),
+                        "p_D_dropped": float(drop_d.mean()),
+                        "p_any_dropped": float((drop_b | drop_d).mean()),
+                        "p_both_dropped": float((drop_b & drop_d).mean()),
                     }
                 )
+    return rows
+
+
+def null_fwer_comparison(
+    draws: int = 20_000,
+    seed: int = SEED,
+    rho_in: Sequence[float] = (0.3, 0.6, 0.9),
+    rho_btw: Sequence[float] = (0, 0.3, 0.6),
+    eligibility_z: float = 2.5,
+    se: float = 0.03,
+) -> list[dict]:
+    """Family-wise false advancement under true incremental nulls: fixed vs dropped Holm.
+
+    Both arms' incremental statistics (B>A, B>B_perm, D>A_unitbin, D>B_unitbin,
+    D>D_plc) have mean zero, so any advancement is a false claim. The V5
+    eligibility statistics (B>V5, D>V5) have mean `eligibility_z` and are
+    correlated with the incremental ones through the same block correlation
+    (`rho_in` within an arm, `rho_btw` across arms), so eligibility varies
+    draw by draw. Returns one row per correlation cell with the probability
+    that at least one arm advances under each Holm family rule.
+    """
+    rng = np.random.default_rng(seed)
+    se_vec = np.full(len(STAT_NAMES), se)
+    mean = np.zeros(len(STAT_NAMES))
+    mean[[STAT_NAMES.index("B>V5"), STAT_NAMES.index("D>V5")]] = eligibility_z
+    rows = []
+    for r_in in rho_in:
+        for r_btw in rho_btw:
+            corr, adjusted = _correlation(r_in, r_btw)
+            chol = np.linalg.cholesky(corr + 1e-12 * np.eye(len(STAT_NAMES)))
+            noise = rng.standard_normal((draws, len(STAT_NAMES)))
+            with np.errstate(all="ignore"):  # spurious BLAS flags on some builds
+                z = mean + noise @ chol.T
+            fixed = np.logical_or(*_advancement_flags(z, se_vec, "fixed"))
+            dropped = np.logical_or(*_advancement_flags(z, se_vec, "dropped"))
+            rows.append(
+                {
+                    "rho_in": r_in,
+                    "rho_btw": r_btw,
+                    "psd_adjusted": adjusted,
+                    "fwer_fixed": float(fixed.mean()),
+                    "fwer_dropped": float(dropped.mean()),
+                }
+            )
     return rows
 
 

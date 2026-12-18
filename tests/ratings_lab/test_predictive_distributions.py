@@ -435,9 +435,13 @@ def test_v5_gates_checks_each_registered_threshold():
 
 
 # --------------------------------------------------------------- decision table
-def _oracle_holm(elig_b, elig_d, p_b, p_d):
-    """Independent Holm over {B, D} written as threshold tests."""
-    if elig_b and elig_d:
+def _oracle_holm(elig_b, elig_d, p_b, p_d, family="fixed"):
+    """Independent Holm over {B, D} written as threshold tests.
+
+    `fixed`: both claims always in the family. `dropped`: an ineligible arm
+    leaves the family (its own pass flag is then irrelevant to advancement).
+    """
+    if family == "fixed" or (elig_b and elig_d):
         small, large = min(p_b, p_d), max(p_b, p_d)
         smaller_passes = 2 * small < 0.05
         larger_passes = smaller_passes and large < 0.05
@@ -471,7 +475,8 @@ GAIN_CASES = [
 P_GRID = [0.001, 0.02, 0.026, 0.2]
 
 
-def test_decide_matches_independent_truth_table_for_every_combination():
+@pytest.mark.parametrize("family", ["fixed", "dropped"])
+def test_decide_matches_independent_truth_table_for_every_combination(family):
     bools = (True, False)
     count = 0
     for s_a, s_b, s_d in itertools.product(bools, repeat=3):
@@ -481,7 +486,7 @@ def test_decide_matches_independent_truth_table_for_every_combination():
             }
             lb_ba, lb_bperm, lb_dan, lb_dbu, lb_dplc = lbs
             for p_b, p_d in itertools.product(P_GRID, repeat=2):
-                h_b, h_d = _oracle_holm(s_b, s_d, p_b, p_d)
+                h_b, h_d = _oracle_holm(s_b, s_d, p_b, p_d, family)
                 exp_b = s_b and lb_ba and lb_bperm and h_b
                 exp_d = s_d and lb_dan and lb_dbu and lb_dplc and h_d
                 advancing = [
@@ -493,6 +498,7 @@ def test_decide_matches_independent_truth_table_for_every_combination():
                         gains,
                         lower,
                         {"B": p_b, "D": p_d},
+                        holm_family=family,
                     )
                     assert got.arms["B"].advances == exp_b
                     assert got.arms["D"].advances == exp_d
@@ -541,18 +547,40 @@ def test_decide_caps_finalists_at_two_and_never_fills_slots():
     assert one.finalists == ("D",)
 
 
-def test_decide_drops_ineligible_arm_from_holm_family():
+def test_decide_fixed_family_keeps_ineligible_arm_in_holm_and_dropped_does_not():
     lower = dict.fromkeys(pdist.LOWER_BOUND_KEYS, 0.01)
     gains = {"A": 0.0, "B": 0.1, "D": 0.1}
+    elig = {"A": False, "B": True, "D": False}
+    p = {"B": 0.03, "D": 0.2}
 
-    # p_B = 0.03 would fail Holm against p_D = 0.001... only if D stayed in the
-    # family; D is ineligible so B is judged alone and passes at 0.03 < 0.05.
-    got = pdist.decide(
-        {"A": False, "B": True, "D": False}, gains, lower, {"B": 0.03, "D": 0.001}
+    fixed = pdist.decide(elig, gains, lower, p)
+    dropped = pdist.decide(elig, gains, lower, p, holm_family="dropped")
+
+    assert set(fixed.holm_adjusted) == {"B", "D"}
+    assert fixed.holm_adjusted["B"] == pytest.approx(0.06)
+    assert fixed.arms["B"].advances is False and "Holm guard" in fixed.arms["B"].reason
+    assert fixed.arms["D"].reason == "fails: not V5-eligible; Holm guard"
+    assert set(dropped.holm_adjusted) == {"B"}
+    assert dropped.arms["B"].advances is True
+    with pytest.raises(ValueError, match="holm_family"):
+        pdist.decide(elig, gains, lower, p, holm_family="other")
+
+
+def test_finalist_pool_follows_owner_clarification():
+    lower = dict.fromkeys(pdist.LOWER_BOUND_KEYS, 0.01)
+    gains = {"A": 0.12, "B": 0.30, "D": 0.20}
+    lower_b_fail = {**lower, "B>A": -0.01}
+    ps = {"B": 0.001, "D": 0.001}
+
+    with_a = pdist.decide({"A": True, "B": True, "D": True}, gains, lower_b_fail, ps)
+    without_a = pdist.decide(
+        {"A": False, "B": True, "D": True}, gains, lower_b_fail, ps
     )
+    d_ineligible = pdist.decide({"A": True, "B": True, "D": False}, gains, lower, ps)
 
-    assert got.arms["B"].advances is True
-    assert set(got.holm_adjusted) == {"B"}
+    assert with_a.finalists == ("D", "A")  # B failed, so {A, D}
+    assert without_a.finalists == ("D",)  # {D}
+    assert d_ineligible.finalists == ("B", "A")  # D never enters when ineligible
 
 
 # --------------------------------------------------------------- power
@@ -630,12 +658,13 @@ def _scenario(effect, se=0.03):
     return {name: (effect, se) for name in pdist.STAT_NAMES}
 
 
-def test_simulation_flags_match_decide_draw_by_draw():
+@pytest.mark.parametrize("family", ["fixed", "dropped"])
+def test_simulation_flags_match_decide_draw_by_draw(family):
     rng = np.random.default_rng(11)
     se = np.full(7, 0.03)
     z = rng.normal(2.0, 1.2, (300, 7))
 
-    adv_b, adv_d = pdist._advancement_flags(z, se)
+    adv_b, adv_d = pdist._advancement_flags(z, se, family)
 
     for row, b, d in zip(z, adv_b, adv_d):
         gains = row * se
@@ -657,9 +686,34 @@ def test_simulation_flags_match_decide_draw_by_draw():
                 "B": float(pdist._z_pvalue(row[1])),
                 "D": float(pdist._z_pvalue(min(row[4], row[5]))),
             },
+            holm_family=family,
         )
         assert got.arms["B"].advances == b
         assert got.arms["D"].advances == d
+
+
+def test_simulation_reports_both_holm_rules_and_fixed_never_exceeds_dropped():
+    row = pdist.advancement_simulation(
+        {"mid": _scenario(0.06)}, draws=2000, rho_in=(0.6,), rho_btw=(0.3,)
+    )[0]
+
+    for key in ("p_B", "p_D", "p_any", "p_both"):
+        assert row[key] <= row[f"{key}_dropped"]
+    assert (row["p_B_dropped"], row["p_D_dropped"]) == REGRESSION_DROPPED
+
+
+def test_null_fwer_comparison_fixed_is_no_larger_than_dropped_and_small():
+    rows = pdist.null_fwer_comparison(draws=4000)
+
+    assert len(rows) == 9
+    assert {(r["rho_in"], r["rho_btw"]) for r in rows} == {
+        (a, b) for a in (0.3, 0.6, 0.9) for b in (0, 0.3, 0.6)
+    }
+    for r in rows:
+        assert 0 <= r["fwer_fixed"] <= r["fwer_dropped"] <= 0.05
+    assert pdist.null_fwer_comparison(draws=500) == pdist.null_fwer_comparison(
+        draws=500
+    )
 
 
 def test_simulation_extreme_effects_bracket_the_probabilities():
@@ -702,7 +756,8 @@ def test_simulation_fixed_seed_regression():
     assert (row["p_B"], row["p_D"], row["p_any"], row["p_both"]) == REGRESSION_ROW
 
 
-REGRESSION_ROW = (0.281, 0.2225, 0.3865, 0.117)
+REGRESSION_ROW = (0.274, 0.2095, 0.3665, 0.117)
+REGRESSION_DROPPED = (0.281, 0.2225)
 
 
 # --------------------------------------------------------------- guard
@@ -734,3 +789,166 @@ def test_guard_allows_verification_keys():
             "fold_counts": [3, 4, 5, 6],
         }
     )
+
+
+# --------------------------------------------------------------- scale-control status
+@pytest.mark.parametrize(
+    ("cv", "status", "discriminating"),
+    [
+        (0.0, "constant", False),
+        (0.02, "non_discriminating", False),
+        (0.04, "discriminating", True),
+        (0.15, "discriminating", True),
+    ],
+)
+def test_scale_control_status_separates_identical_from_non_discriminating(
+    cv, status, discriminating
+):
+    sigma = _sigma_with_cv(cv)
+
+    assert pdist.scale_control_status(sigma) == status
+    assert pdist.scale_control_discriminating(sigma) is discriminating
+    assert pdist.TAU == 0.03
+
+
+def test_non_discriminating_scale_permutation_changes_the_forecast(d_model):
+    seasons = np.repeat([2022], 20)
+    g = np.arange(20.0)
+    sigma = _sigma_with_cv(0.02, n=20)
+
+    _, sigma_perm = pdist.permute_shape_inputs(seasons, g, sigma)
+
+    assert pdist.scale_control_status(sigma) == "non_discriminating"
+    i = int(np.flatnonzero(sigma != sigma_perm)[0])
+    assert not np.array_equal(
+        pdist.d_pmf(d_model, 3.0, sigma[i]).probs,
+        pdist.d_pmf(d_model, 3.0, sigma_perm[i]).probs,
+    )
+
+
+# --------------------------------------------------------------- scoring convergence
+@pytest.mark.parametrize("mu", [-100.0, -70.0, 0.0, 70.0, 100.0])
+@pytest.mark.parametrize("arm", ["rounded", "d"])
+def test_builders_reproduce_the_frozen_forecasts_bit_for_bit(mu, arm, d_model):
+    if arm == "rounded":
+        frozen = pdist.rounded_gaussian_pmf(mu, 14.0)
+        rebuilt = pdist.rounded_gaussian_builder(mu, 14.0)
+    else:
+        frozen = pdist.d_pmf(d_model, mu, 14.0)
+        rebuilt = pdist.d_builder(d_model, mu, 14.0)
+    h = int(frozen.support[-1])
+
+    again = rebuilt(h)
+
+    assert np.array_equal(again.support, frozen.support)
+    assert np.array_equal(again.probs, frozen.probs)
+
+
+@pytest.mark.parametrize("mu", [-100.0, -70.0, 70.0, 100.0])
+@pytest.mark.parametrize("arm", ["rounded", "d"])
+def test_scoring_convergence_extreme_margins_are_converged(mu, arm, d_model):
+    if arm == "rounded":
+        frozen = pdist.rounded_gaussian_pmf(mu, 14.0)
+        build = pdist.rounded_gaussian_builder(mu, 14.0)
+    else:
+        frozen = pdist.d_pmf(d_model, mu, 14.0)
+        build = pdist.d_builder(d_model, mu, 14.0)
+
+    out = pdist.scoring_convergence(build, frozen, int(round(mu)))
+
+    assert out["abs_crps_difference"] < 1e-8
+    assert out["tail_mass_outside_frozen_support"] < 1e-8
+    assert out["expanded_half_width"] >= 2 * out["frozen_half_width"]
+    assert out["y_outside_frozen_support"] is False
+
+
+@pytest.mark.parametrize("y", [-250, 250, 400])
+def test_scoring_convergence_covers_observation_beyond_the_frozen_support(y):
+    frozen = pdist.rounded_gaussian_pmf(0.0, 10.0)
+    build = pdist.rounded_gaussian_builder(0.0, 10.0)
+    before = frozen.probs.copy()
+
+    out = pdist.scoring_convergence(build, frozen, y)
+
+    assert out["y_outside_frozen_support"] is True
+    assert out["expanded_half_width"] >= 2 * abs(y)
+    assert out["abs_crps_difference"] < 1e-8
+    assert out["crps_frozen"] > abs(y) - out["frozen_half_width"]
+    assert np.array_equal(frozen.probs, before)  # forecast untouched
+
+
+def test_scoring_convergence_detects_a_truncated_support():
+    build = pdist.rounded_gaussian_builder(0.0, 15.0)
+    truncated = build(10)
+
+    out = pdist.scoring_convergence(build, truncated, 0)
+
+    assert out["tail_mass_outside_frozen_support"] > 0.3
+    assert out["abs_crps_difference"] > 0.1
+
+
+# --------------------------------------------------------------- key-weight gradient
+def _gradient_cases():
+    rng = np.random.default_rng(3)
+    return {
+        "representative": (
+            rng.uniform(-14, 14, 200),
+            rng.uniform(10, 20, 200),
+            rng.integers(-30, 31, 200),
+        ),
+        "extreme": (
+            np.r_[rng.uniform(-60, 60, 100), [60.0, -60.0]],
+            np.r_[rng.uniform(5, 40, 100), [5.0, 5.0]],
+            np.r_[rng.integers(-80, 81, 100), [-80, 80]],
+        ),
+    }
+
+
+@pytest.mark.parametrize("case", ["representative", "extreme"])
+def test_key_weight_gradient_einsum_matches_scalar_log_sum_exp_loop(case):
+    import math
+
+    from scipy.special import logsumexp
+
+    mu, sigma, labels = _gradient_cases()[case]
+    magnitudes = pdist.KEY_MAGNITUDES_D
+    half = max(
+        pdist._initial_half_width(float(np.abs(mu).max()), float(sigma.max())),
+        int(np.abs(labels).max()),
+        max(magnitudes),
+    )
+    k = np.arange(-half, half + 1)
+    log_bins = np.vstack([pdist._log_bin_masses(m, s, k) for m, s in zip(mu, sigma)])
+    cls = np.array([(np.abs(k) == m) for m in magnitudes], dtype=float)
+
+    for lw in (np.zeros(3), np.array([-0.5, 0.6, 0.4]), np.array([3.0, -4.0, 2.0])):
+        lp = log_bins + np.einsum("k,kc->c", lw, cls)
+        weights = np.exp(lp - logsumexp(lp, axis=1)[:, None])
+        einsum_grad = np.einsum("ij,kj->k", weights, cls)
+        loop_grad = np.zeros(len(magnitudes))
+        for row in lp:
+            vals = [float(v) for v in row]
+            top = max(vals)
+            lse = top + math.log(sum(math.exp(v - top) for v in vals))
+            for j in range(len(magnitudes)):
+                loop_grad[j] += sum(
+                    math.exp(vals[c] - lse) for c in range(len(vals)) if cls[j, c]
+                )
+        assert np.isfinite(einsum_grad).all()
+        assert np.abs(einsum_grad - loop_grad).max() < 1e-10
+
+
+def test_fit_key_weights_and_scale_fit_raise_no_floating_point_warnings():
+    import warnings
+
+    mu, sigma, labels = _gradient_cases()["extreme"]
+    g = np.arange(len(mu), dtype=float) % 7
+    residual = np.random.default_rng(1).normal(0, 15, len(mu))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        lw = pdist.fit_key_weights(mu, sigma, labels)
+        pdist.fit_scale_model(mu, g, residual)
+        pdist.rounded_gaussian_pmf(3.0, 14.0).mean()
+
+    assert np.isfinite(lw).all()
