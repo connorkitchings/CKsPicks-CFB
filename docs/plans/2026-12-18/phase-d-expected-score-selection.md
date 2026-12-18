@@ -140,8 +140,46 @@ Frozen now; computed only after look 11, for the retained parent only.
 
 ## Historical feasibility
 
-*Filled after the history stage.*
+Run on clean commit `1b6a661d` as stage `runs/phase-d-history-1b6a661d4975` (stage SHA-256 `95f62d7e4f9c538c94056b8c6f6d5fa173b6272aa41de0fd998fbc392fcefddd`). Receipt copies: [`receipts/history/`](receipts/history/feasibility.json). Only the outcomes permitted by C1 were used. No held-out loss, residual summary or variance was computed.
+
+| Criterion | Result |
+|---|---|
+| R0 replay from 2015 against pinned 2018/2019/2021 rows | Max difference 0.0 (2,542 games); the replay also equals the base rows (5,084 rows) |
+| Historical `ppp` against Increment 3 | Per-game values: 20,148 rows, 28 columns, equal. Checkpoints 2/4/6/8: 6,160 rows, equal. k = 4 weights between checkpoints are not independently verified |
+| Numerical validity of the 2018, 2019 and 2021 folds | All checks pass (rank, SDs, condition number < 10, at least 1,000 active rows per term, finite positive coefficients) |
+| F3-A 2022–2025 under the frozen rule | Bitwise equal to look 8 (`a` column) |
+| V5 coverage 2018/2019/2021 | 733, 734 and 732 FBS-vs-FBS games (2,542 in all); finite; matches the V5 file to 7e-15 |
+| E4 earlier-fold counts, F3-A, V5 and blend | 3, 4, 5 and 6 for 2022–2025; 2022 checked explicitly; all eligible |
+| Material-concern flags | None |
+
+Diagnostics (descriptive): `ppp` offense coefficients 4.07, 3.87 and 3.93 (2018, 2019, 2021) against 3.51 in the 2022 fold, ratios 1.10 to 1.16. Defense coefficients 3.44, 3.34 and 3.49 against 3.46, ratios 0.97 to 1.01. Removing 2015 rows changes coefficients by −6% to −15% (2015 supplies 33%, 25% and 20% of training rows). The correction SD is 2.58, 2.46 and 2.40 points against 2.16 for 2022; the 2021/2022 ratio is 1.11. All sit inside the frozen thresholds. The offense coefficient is modestly higher in the historical folds, which is the direction the cold-start risk predicted, but it is within the frozen bounds and no origin choice was made on it.
+
+**Recommendation:** include the earlier-fold export as a pinned Phase D input before the declaration.
 
 ## Preflight results
 
-*Filled after the two preflights.*
+Two preflights ran on the same clean commit `1b6a661d` after the history stage. Their outputs are byte-identical. Stage `runs/phase-d-preflight-1b6a661d4975/preflight.json`, stage SHA-256 `5cafdedae4be80c72fd8b641af06bbef08bc95a7ac319a6295e91a6cf2bfa6f3`. Receipt copies: [`receipts/preflight/`](receipts/preflight/preflight.json). Local lab storage only; durable R2 lab storage is still unprovisioned. No candidate metric was computed.
+
+| Receipt | SHA-256 |
+|---|---|
+| `parity.json` | `cb5642c4d5ab72c9a52224972a481b8837972b1e064317d54aa929d0245c9369` |
+| `identities.json` | `cad23e80a7d5e79dd777f4a0d81552d8f0a8533845bdbb33c86d5a71f8972506` |
+| `qualification.json` | `820041f89fe13b24d3fd512bf0b387b1c7296ae82fcd32b14e3fe87973b9ca6d` |
+| `parent_readiness.json` | `f57b34d46b0d5e7293d3944296af26f6f91ff9b0d0658d381dedf9fedbf29fc9` |
+| `history_stage.json` | `4316dec15692d75c53533abb7c7ffba5b2f5dcc81ed3b7650700bff3e6f90812` |
+| `input_hashes.json` | `81fedad6899fc08bb87658fb6fe446c5640b9e680261b54ee601f8d8b60731dc` |
+| `power.json` | `2f458d866d46963f56e803fb9cb0867507cf9f5aef171e8bfd8ee753e57871ba` |
+
+- 3,483 games, one home and one away row each (2,998 FBS-vs-FBS, 485 FBS-vs-FCS); every input parity is 0.0; identities hold to 1.4e-14.
+- E4 is eligible for F3-A and the blend (and V5). `input_hashes.json` hashes every module in the import graph.
+- Power: F3-A vs V5 SE 0.0636, MDE 0.178 (measured); blend vs V5 proxy SE 0.034, MDE 0.095 (range 0.080 to 0.134); F3-A vs `p_a` SE 0.020, MDE 0.056; blend vs matched placebo proxy SE 0.0107, MDE 0.030 (ratio 0.537).
+
+### Parent readiness: unresolved
+
+With real means and provenance and **synthetic** variances (constant 1.0, not real), V5, F3-A and the blend each fail one rule on 81 of 3,483 rows: `cutoff_utc must be before kickoff_utc`. The ridge cutoff is the week's earliest kickoff, so the first game(s) of a week have cutoff equal to kickoff. All other checks pass: completed-game counts (0 violations, 485 FCS-side counts unverifiable by design), fold qualification, classification and population, additive components, availability before cutoff, and outcomes absent from parent rows. The FCS term is recorded as suppressed with the reason "pooled FCS entity inside the forecast mean".
+
+A dry run of one definition validates with zero violations: `cutoff_utc` one microsecond before the week's first kickoff, with `inputs_available_at` unchanged. The model's information set is unchanged by that definition because inputs are admitted by kickoff + 6 h at or before the first kickoff. The alternative is relaxing the schema rule to `<=`. This is a schema-definition decision for the owner and is **not** adopted here.
+
+### Decision under C5
+
+No history blocker and no material-concern flag. Parent readiness is unresolved on the cutoff rule, so the declaration waits on an owner decision between the two definitions above. Otherwise look 11 is ready to authorize: both challengers are E4-eligible, and the declaration, look 11, reproduction, disposition and variance fill remain unrun.
