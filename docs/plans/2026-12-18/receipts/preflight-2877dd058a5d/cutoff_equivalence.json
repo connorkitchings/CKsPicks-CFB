@@ -1,0 +1,1 @@
+{"boundary_observations_at_the_model_cutoff":0,"convention":"export cutoff_utc = model cutoff - 1 microsecond","executed":true,"mismatch_count":0,"mismatches":[],"missing_seasons":[],"passed":true,"seasons_covered":[2015,2016,2017,2018,2019,2021,2022,2023,2024,2025],"weeks_checked":152}
