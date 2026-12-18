@@ -141,6 +141,8 @@ Record a disposition for the ratings: validated, not validated (continue rating 
 
 ### Phase D — Select and freeze expected scores
 
+**Contract:** [Phase D full-lifecycle contract](../2026-12-18/phase-d-expected-score-selection.md) (frozen 2026-12-18).
+
 Begin after Phase C has recorded the rating disposition.
 
 Run one newly declared expected-score selection round containing eligible F1 and F3 survivors, Operational V5 and a bounded F4 blending comparison.
