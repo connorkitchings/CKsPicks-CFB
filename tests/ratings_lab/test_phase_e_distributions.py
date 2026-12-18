@@ -78,6 +78,8 @@ def env(tmp_path):
         protocol_reader=lambda commit: PROTOCOL,
         load_context=refuse,
         v5_frame=refuse,
+        input_pins=lambda root: runner.input_pins(root),  # late-bound: tests patch it
+        protocol_id=lambda: PROTOCOL_ID,
     )
 
 
@@ -1462,6 +1464,8 @@ def test_the_real_environment_wires_the_production_defaults(monkeypatch):
     assert real.protocol_reader is runner.PROTOCOL_READER
     assert real.load_context is runner.load_context
     assert real.v5_frame is runner._v5_frame
+    assert real.input_pins is runner.input_pins
+    assert real.protocol_id is runner.protocol_id
     assert real.storage.output.root.is_relative_to(
         Path(os.environ["CFB_LAB_LOCAL_ROOT"]).resolve()
     )
@@ -1720,6 +1724,8 @@ def test_fbs_fcs_gets_point_mae_only_with_probabilities_suppressed():
             protocol_reader=lambda c: b"",
             load_context=lambda *a: None,
             v5_frame=lambda root, name: v5,
+            input_pins=lambda root: {},
+            protocol_id=lambda: PROTOCOL_ID,
         )
     )
 
@@ -2075,6 +2081,32 @@ def test_a_convergence_failure_at_scoring_time_keeps_the_forecasts_and_blocks_d(
     pd.testing.assert_frame_equal(forced["forecast_rows"], clean["forecast_rows"])
     pd.testing.assert_frame_equal(forced["paired_scores"], clean["paired_scores"])
     assert forced["metrics"]["comparisons"] == clean["metrics"]["comparisons"]
+
+
+def test_a_construction_failure_during_score_is_an_arm_integrity_failure(
+    scorable, monkeypatch
+):
+    clean = runner.compute_scoring(scorable, None, None)
+    real = pl.d_pmf
+
+    def fails_for_the_placebo(model, mu, sigma):
+        if tuple(model.key_magnitudes) == pl.KEY_MAGNITUDES_PLACEBO:
+            raise pl.DistributionError("forced construction failure")
+        return real(model, mu, sigma)
+
+    monkeypatch.setattr(pl, "d_pmf", fails_for_the_placebo)
+
+    forced = runner.compute_scoring(scorable, None, None)
+
+    metrics = forced["metrics"]
+    assert set(metrics["integrity"]["failed"]) == {"D_plc"}
+    assert "forced construction failure" in metrics["integrity"]["failed"]["D_plc"]
+    assert set(metrics["integrity"]["invalidated_claims"]) == {"D"}
+    assert metrics["decision"]["arms"]["D"]["advances"] is False
+    assert "integrity_failure" in metrics["decision"]["arms"]["D"]["reason"]
+    assert not any("D_plc" in name for name in metrics["comparisons"])
+    assert "D_plc_win_prob" not in forced["forecast_rows"]
+    assert metrics["decision"]["arms"]["B"] == clean["metrics"]["decision"]["arms"]["B"]
 
 
 def test_a_shared_outcome_failure_blocks_every_disposition_and_scores_nothing(

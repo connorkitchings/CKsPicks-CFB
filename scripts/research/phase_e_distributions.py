@@ -290,8 +290,10 @@ class Environment:
     `commit()` returns the clean HEAD commit (and refuses a dirty tree);
     `git_show(spec)` returns the bytes of `git show spec`; `load_context(root,
     storage)` and `v5_frame(root, name)` read the pinned Phase D evidence and the
-    V5 files. There is no implicit default: only `real()` (the command line) builds
-    the production wiring, and a rehearsal must construct its own.
+    V5 files; `input_pins(root)` verifies and hashes every pinned input and
+    `protocol_id()` names the protocol whose ledger is read. There is no implicit
+    default: only `real()` (the command line) builds the production wiring, and a
+    rehearsal must construct its own.
     """
 
     storage: object
@@ -301,6 +303,8 @@ class Environment:
     protocol_reader: Callable[[str], bytes]
     load_context: Callable[[Path, object], Context]
     v5_frame: Callable[[Path, str], pd.DataFrame]
+    input_pins: Callable[[Path], dict[str, str]]
+    protocol_id: Callable[[], str]
 
     @classmethod
     def real(cls) -> Environment:
@@ -313,6 +317,8 @@ class Environment:
             protocol_reader=PROTOCOL_READER,
             load_context=load_context,
             v5_frame=_v5_frame,
+            input_pins=input_pins,
+            protocol_id=protocol_id,
         )
 
 
@@ -588,8 +594,8 @@ def stage_receipt(ctx: Context) -> dict:
     }
 
 
-def ledger_receipt(storage, ctx: Context) -> dict:
-    looks = ledger.read_all(storage, protocol_id())
+def ledger_receipt(storage, ctx: Context, pid: str) -> dict:
+    looks = ledger.read_all(storage, pid)
     last = looks[-1] if looks else {}
     parent_entry = ctx.stages["parent"][1]["metadata"].get("ledger_entry")
     scoring_entry = ctx.stages["scoring"][1]["metadata"].get("ledger_entry")
@@ -831,7 +837,7 @@ def verify_parent(env: Environment, root: Path) -> dict:
     )[["season", "week", "cutoff_utc_original"]]
     receipt = {
         "stages": stage_receipt(ctx),
-        "ledger": ledger_receipt(storage, ctx),
+        "ledger": ledger_receipt(storage, ctx, env.protocol_id()),
         "parent_rows": parent_rows_receipt(ctx, cutoffs),
         "outcomes_hash": outcome_hash_receipt(ctx),
         "outcome_variances": variance_receipt(env, root, ctx),
@@ -1869,7 +1875,7 @@ def readiness_gate(
 def preflight(env: Environment, root: Path) -> dict:
     """Non-scoring, deterministic: fits and constructions from earlier seasons only."""
     commit, storage = env.commit(), env.storage
-    inputs = input_pins(root)
+    inputs = env.input_pins(root)
     ctx = env.load_context(root, storage)
     evidence = evidence_table(ctx)
     pins = stage_pins(storage, commit)
@@ -2063,7 +2069,7 @@ def check_declaration(
         head = sha256(env.git_show(f"HEAD:{path}"))
         if not disk[path] == config["modules"][path] == head:
             raise ValueError(f"Module SHA mismatch for {path}")
-    if config["inputs"] != input_pins(root):
+    if config["inputs"] != env.input_pins(root):
         raise ValueError("CONFIG inputs differ from the pinned inputs")
     return receipts
 
@@ -2844,12 +2850,15 @@ def compute_scoring(env: Environment, ctx: Context, root: Path) -> dict:
     pieces = {s: table.loc[table.season.eq(s)] for s in SCORED}
     folds, gaussians, pmfs, builders, recal = {}, {}, {}, {}, []
     sigma_b, boundaries = {}, {}
+    construction_failures: dict[str, str] = {}
     for season in SCORED:
         part = pieces[season]
         earlier = evidence.loc[evidence.season.lt(season)]
         models = fit_fold_models(earlier, season)
         fit_recalibration(models, earlier, float(part.sigma_a.iloc[0]))
-        built = construct_arms(models, part)
+        built = construct_arms(models, part, strict=False)
+        for name, reason in built.failures.items():
+            construction_failures.setdefault(name, f"{season}: {reason}")
         folds[str(season)] = models.record()
         for name, value in built.gaussians.items():
             gaussians.setdefault(name, []).append(value)
@@ -2881,6 +2890,11 @@ def compute_scoring(env: Environment, ctx: Context, root: Path) -> dict:
             built.gaussians["B"][1]
         )
         folds[str(season)]["scale_a"] = float(part.sigma_a.iloc[0])
+    for (
+        name
+    ) in construction_failures:  # an arm missing in any fold is not scored at all
+        pmfs.pop(name, None)
+        builders.pop(name, None)
     forecast_rows = table[
         [*d.KEYS, "home_team_id", "away_team_id", "mu", "mu_total", "g"]
     ].copy()
@@ -2888,7 +2902,7 @@ def compute_scoring(env: Environment, ctx: Context, root: Path) -> dict:
     if shared:  # no score exists: V5 stands, forecasts and outcomes are preserved
         return {
             "metrics": {
-                **blocked_metrics(shared),
+                **blocked_metrics({**construction_failures, **shared}),
                 "fbs_fcs": fcs_point_report(env, ctx, root),
             },
             "folds": folds,
@@ -2927,7 +2941,7 @@ def compute_scoring(env: Environment, ctx: Context, root: Path) -> dict:
         scores,
         scale_status=scale_control_report(sigma_b),
         recalibration=recalibration,
-        integrity=failures,
+        integrity={**construction_failures, **failures},
         gap_boundaries=boundaries,
     )
     result["integrity"]["scoring_convergence"] = summaries
@@ -2957,7 +2971,7 @@ def register_look(env: Environment, config: dict, *, report: bool) -> dict:
     statistic is computed.
     """
     commit, storage = env.commit(), env.storage
-    pid = protocol_id()
+    pid = env.protocol_id()
     looks = ledger.read_all(storage, pid)
     family = [e for e in looks if e["family"] == FAMILY]
     if report and not family:
@@ -3190,7 +3204,7 @@ def export(env: Environment, root: Path) -> dict:
     )
     receipts = check_declaration(env, root, config, payload)
     family = [
-        e for e in ledger.read_all(storage, protocol_id()) if e["family"] == FAMILY
+        e for e in ledger.read_all(storage, env.protocol_id()) if e["family"] == FAMILY
     ]
     if len(family) != 1:
         raise ValueError(f"{FAMILY} has {len(family)} looks; export needs exactly one")
