@@ -1,0 +1,143 @@
+# Phase E — Predictive distributions on the Phase D research parent
+
+- **Status:** Contract frozen 2026-12-18 before any Phase E code, fit or look. Baseline `c423b9c6`. Implementation, historical verification and non-scoring preflights are authorized. **Declaration and ledger look 12 are not authorized by this contract.**
+- **Approval:** On 2026-12-18 the owner approved the Phase E revision 2 design and amendments P1–P8, subject to four final corrections (control dependency, power calculations, exact scoring conventions and multiplicity, preserved scope). They are incorporated below. Each amendment is dated 2026-12-18.
+- **Parents:** [F5 contract](../2026-11-29/f5-predictive-distributions.md), [completion program, Phase E](../2026-12-14/v6-research-completion.md#phase-e-evaluate-predictive-distributions), [Phase D results](phase-d-expected-score-selection.md#results-and-decision-december-18-2026), [protocol](../2026-11-12/02-offseason-research-protocol.md) (Amendments 10, 12, 16, 18), [probabilistic research](../../research/probabilistic-modeling-2026-11.md).
+- **Log:** `session_logs/2026-12-18/02-phase-e-preflight.md`.
+
+## Questions
+
+**Q1.** Does the complete system (the frozen blend mean plus a probability model) improve on Operational V5's stored-sigma forecast? **Q2.** Do the probability models B and D genuinely improve on the simple frozen-mean Gaussian baseline A? Every arm shares the blend's mean, so Q1 can be answered "yes" by the mean alone. Q2 has its own rules, controls and power statement. Exploratory: every headline season was examined before.
+
+## Scope and parent
+
+- **Population:** 2,998 FBS-vs-FBS regular-season games, 2022–2025 (all four seasons score because Phase D supplies three earlier seasons for 2022). FBS-vs-FCS (485) is reported only. No 2020, 2026, postseason or markets.
+- **Parent (P1):** "adopted" in F5's entry gate means "frozen by the Phase D disposition for development evaluation". The parent is `blend_f3a_v5`, stage `phase-d-parent-70b2483344b4`. Selection confers no operational adoption, holdout eligibility or production readiness. Every Phase E artifact carries `parent_adoption_status: blocked_by_amendment_16`. V5 remains the protocol comparator.
+- **Frozen:** Phase D means and variances; no change to registered V5 thresholds; no posterior or rating variance added; no FCS mean term manufactured; no observed overtime information in any forecast; no 2026 access; no production change; one future scoring look (ledger look 12, family `v6_phase_e_predictive_distributions`).
+
+## Arms and exact scoring conventions (P4)
+
+| Arm | Definition |
+|---|---|
+| `v5` | Operational V5 stored-sigma Gaussian (comparator) |
+| `A` | Parent mean, constant earlier-season sigma `sqrt(outcome variance)` (simple frozen-mean benchmark) |
+| `B` | Parent mean, F5-B scale (`log sigma = b0 + b1/(1+g) + b2*log(1+abs(mu)/7)`, slopes ≥ 0) |
+| `D` | F5-D PMF built on B's scale (key weights at 0, ±3, ±7; regulation label; OT transfer; tilt to `mu`) |
+| `E` | Deferred (no cutoff-valid joint draws or calibrated `u_i` for the blend; V5 supplies component variances only; no cross-model dependence) |
+| `R` | F5-R recalibration reference, reported, never a finalist |
+| `B_perm`, `D_perm` | Registered shuffled-input controls: within-season permutation of the shape inputs with the seeded RNG, each game's mean preserved, discrete PMFs re-centred |
+| `D_plc` | Shape placebo: D's mechanics, penalty and fit, with the key weights at `{0, ±5, ±9}` in place of `{0, ±3, ±7}` (the zero weight is structural to the OT mechanism and is kept) |
+| `D_noKey` | Ablation: D with the ±3 and ±7 weights fixed at 1 (zero weight, OT transfer and tilt kept) |
+| `A_unitbin`, `B_unitbin` | Rounded Gaussians (unit bins on the same support) for common-basis comparisons; no new parameters |
+
+**Conventions (frozen).**
+- A vs V5, B vs V5 and B vs A use analytic continuous Gaussian CRPS.
+- D vs V5 uses the registered comparison: D's integer-support CRPS against V5's analytic Gaussian CRPS.
+- D vs `B_unitbin` and D vs `A_unitbin` use common integer-support CRPS (`sum_k (F(k) - 1[y <= k])²` on identical support, orientation home minus away).
+- Rounded-Gaussian sensitivities (V5, A, B on the unit-bin basis) are reported for every comparison. A synthetic, outcome-free convention-offset study quantifies the offset between analytic continuous and integer-support CRPS before declaration.
+- Home win probability `P(M > 0)`; equal-tail 5th/95th percentiles; log loss, Brier, logistic recalibration slope, coverage and width on the same rows.
+
+## Registered V5 gates (unchanged, per arm; answers Q1)
+
+CRPS gain against V5 stored sigma: two-sided 95% season-week block interval lower bound > 0 and mean gain ≥ **0.025**; recalibration slope 0.85–1.15; 90% coverage 0.87–0.93; margin and total MAE non-regression, early-week and by-season checks; log-loss floor 0.0025 and Brier reported as context; game-level and team-clustered sensitivities. Statistics: 2,000 shared season-week block resamples, seed `20260928`, one index matrix, whole-block game-weighted means.
+
+## Incremental rules (answers Q2)
+
+All gains are simpler-arm CRPS minus complex-arm CRPS on identical rows. Let `LB(x)` denote the lower endpoint of the two-sided 95% block interval and `p(x)` the two-sided bootstrap p-value defined below.
+
+**B advances only if** B is V5-eligible, `LB(B > A) > 0`, and `LB(B > B_perm) > 0`.
+**D advances only if** D is V5-eligible (registered comparison), `LB(D > A_unitbin) > 0`, `LB(D > B_unitbin) > 0`, and `LB(D > D_plc) > 0`.
+**A advances only on its own V5 gates.**
+
+### Scale-control rule for D (frozen before implementation)
+
+The scale permutation `D_perm` tests only the contribution of **variable uncertainty**. It is not a requirement for D's shape claim. If B's fitted slopes are zero, `sigma_B` is constant and `D_perm` equals D exactly, so a requirement to beat it would be impossible. D's independent shape value is established by `D_plc`, the ablation chain and the two incremental comparisons, none of which depends on a variable scale.
+
+Mathematically, for the scored rows of a season set let `cv = sd(sigma_B) / mean(sigma_B)` over pregame scale values, using only fitted parameters and pregame covariates. The scale control is **non-discriminating** when `cv < tau` with `tau = 0.03`. Rationale: the second-order expected CRPS penalty of mis-assigning a scale is about `CRPS × cv² ≈ 9.3 × cv²`; at `cv = 0.03` that is 0.0084, half the control comparison's minimum detectable effect (about 0.017), so below it the control cannot be told from D. Consequences, frozen now:
+- `B_perm` is required for B (B has no claim without variable uncertainty; when non-discriminating B ≈ A and `B > A` cannot hold).
+- `D_perm` is run and reported for D, with its literal Amendment 16 consequence (below), and is labelled "not applicable, identical by construction" when non-discriminating. It never enters D's advancement.
+- Attribution chain `B_unitbin → D_noKey → D` is reported (zero/no-tie handling versus key-number weights) and is not a gate.
+
+Tests must cover constant-scale (`cv = 0`), near-constant-scale (`cv = 0.02` below and `cv = 0.04` above tau) and genuinely variable-scale (`cv ≈ 0.15`) scenarios.
+
+### Literal Amendment 16
+
+Each registered shuffled-input control (`B_perm`, `D_perm`) also runs through the registered V5 gates. A control that clears them is recorded as an adoption restriction on that result (expected, through the shared mean). It does not alter advancement.
+
+## Bootstrap p-values, intersection claims and Holm (frozen)
+
+- **Statistic:** `G` = whole-block game-weighted mean gain. Replicates `G*_b`, `b = 1..2000`, from the shared index matrix.
+- **Null centering:** `Z*_b = G*_b - G` (the bootstrap distribution centred at the observed gain, representing H0: gain = 0).
+- **Tail and correction:** one-sided in the claimed direction, with the add-one correction: `p1 = (1 + #{b: Z*_b >= G}) / 2001` when `G > 0`, else `p1 = 1`. Two-sided `p = min(1, 2 * p1)`. Minimum attainable `p` = 0.001.
+- **Arm claims:** `p_B = p(B > A)`. For D's **intersection claim** `p_D = max(p(D > A_unitbin), p(D > B_unitbin))`, the maximum component p-value.
+- **Holm (alpha = 0.05) across the two arm claims {B, D}:** order `p_(1) <= p_(2)`; adjusted `p_adj(1) = min(1, 2 p_(1))`, `p_adj(2) = min(1, max(p_adj(1), p_(2)))`. An arm passes the multiplicity guard when its `p_adj < 0.05`. A claim not in the family (arm not otherwise V5-eligible) is dropped from the family, and Holm then runs over the remaining claims.
+- **Controls enter as conjunctive gates, not as p-value components:** `LB(B > B_perm) > 0` for B and `LB(D > D_plc) > 0` for D are additional hurdles evaluated at the unadjusted 95% interval. A conjunction of further gates can only reduce false advancement, so no extra adjustment is needed.
+- Holm across the three V5 claims (A, B, D) is reported as a sensitivity and decides nothing.
+
+### Advancement decision table (frozen)
+
+Let `S_x` be V5 eligibility, `I_B = LB(B>A)>0 and LB(B>B_perm)>0`, `I_Dn = LB(D>A_unitbin)>0`, `I_Db = LB(D>B_unitbin)>0`, `C_D = LB(D>D_plc)>0`, `H_x` the Holm pass.
+1. B advances iff `S_B ∧ I_B ∧ H_B`. 
+2. D advances iff `S_D ∧ I_Dn ∧ I_Db ∧ C_D ∧ H_D`.
+3. A is a finalist candidate iff `S_A`. A is the simple benchmark and ranks like any other arm.
+4. **An unresolved D vs B comparison (`I_Db` false) means insufficient evidence of additional shape improvement. It does not establish that D's improvement comes from B.** D then does not advance as a shape arm; it is reported.
+5. If B fails and D passes all its conditions, D advances alone.
+6. A complex arm that beats V5 but fails its incremental requirements does not advance, however large its gain against V5.
+7. Finalists: the advancing arms among {A, B, D, E}, ranked by registered CRPS gain against V5 (D by its registered comparison). Exact ties (gains equal within 1e-9) break in the order **A, B, D, E**. At most two finalists in total; slots are not filled to reach the cap. If A fails a V5 gate and no shape arm advances, there is no finalist and V5 stands.
+Practical magnitude (CRPS points, percent of A's CRPS, log-loss and Brier equivalents, share of games where arms differ, position relative to the MDE and to the 0.025 reference) is reported separately and gates nothing. Tests enumerate every combination of V5 eligibility, incremental results, control results and Holm outcomes against an independent truth table.
+
+## Power and Amendment 12 (programmatic; proxies, no new candidate outcomes)
+
+**Terms.** Expected gain E; registered floor (0.025 CRPS, 0.0025 log loss); paired block SE; MDE = 2.8016 × SE; single-comparison clearance `P1 = Φ((E − max(1.96·SE, floor)) / SE)` for the V5 CRPS rule; and the **complete advancement probability** (all V5 gates, incremental lower bounds, controls and Holm), which depends on unknown joint behaviour. **Amendment 12:** a registered floor below the measured MDE makes that claim exploratory.
+
+- Corrected single-comparison values (E = 0.10): SE 0.029 → 0.932; SE 0.037 → 0.771; SE 0.046 → 0.585. At E = 0.19 all three exceed 0.98. Power tables are generated by `predictive_distributions.power_table()` and pinned by regression tests.
+- The projected A vs V5 gain of about 0.19 rests on Gaussian-shape assumptions listed in the power receipt; sensitivity range 0.10–0.26 (Gaussian, t8, t5). MAE and sigma alone do not identify expected CRPS.
+- SE proxies are projected once from observed pilot intervals (n = 2,264 to 2,998 by `sqrt(2264/2998)`); the blend-versus-V5 proxy uses Phase D's margin-MAE SE (already at n = 2,998) times the pilot block-SE ratios (CRPS 0.639, log loss 0.040, Brier 0.0172). Earlier erratum-corrected MDEs are not rescaled again.
+- **Bounded synthetic advancement analysis.** Z-statistics are drawn from a multivariate normal with assumed means `E/SE`, within-arm correlation `rho_in ∈ {0.3, 0.6, 0.9}` and between-arm correlation `rho_btw ∈ {0, 0.3, 0.6}`, three effect scenarios, 20,000 draws per cell and a fixed seed. It reports P(B advances), P(D advances), P(any) and P(both) under the full rule (including the control conjuncts and Holm). It is a sensitivity analysis on assumed inputs, not a power measurement: joint power with real score differences is unknown and is disclosed as such.
+
+## Verification stages (non-scoring)
+
+1. **`verify-parent`.** Stage and child hashes of the Phase D parent, history, preflight and scoring stages; ledger exactly 11 looks; 3,483 rows (854/868/873/888), zero schema violations, no outcome columns, `model_cutoff_utc` equal to the original cutoff and `cutoff_utc` one microsecond earlier, fold counts 3/4/5/6; outcomes hash equals look 11; the twelve outcome variances reproduced by an independent code path to 1e-9; means equal the parent and the blend identity holds.
+2. **`verify-history`.** Allowed: reproducing Phase D's established variance and outcome evidence from the required earlier outcomes. Prohibited: any new Phase E candidate evaluation metric (a guard rejects result keys for CRPS, log loss, Brier, coverage, width, slope, gain or interval). Two separate leakage tests: (a) **annual coefficient fitting** poisons all outcomes of seasons ≥ S and confirms fold-S coefficients and forecasts are unchanged, with an independent SVD refit matching to 1e-9, the 2022 fold trained on exactly 2018/2019/2021 and equal to look 8 bit for bit, and the 2015-origin extension altering only 2018/2019/2021 forecasts; (b) **weekly feature generation** poisons only information unavailable at the applicable cutoff (kickoff + 6 h after the cutoff, later weeks, later seasons) and confirms R0, weekly `ppp`, F3-A and blend means unchanged for the affected weeks, leaving legitimately available earlier games untouched. Also the V5 early-file prequential check, evidence-game counts and uncapped completed-game counts for every evidence row.
+3. **`freeze-comparators`.** Pin V5 files and hashes, stored sigma (18.12, 18.04, 17.93, 17.90), stored `gaussian_crps` parity to 1e-9. `v5-common` has no persisted artifact in the local lab and is recorded unavailable (non-blocking); Historical V5 is pinned as a stand-in only if it reproduces the documented 2022–2025 identity.
+4. **Overtime.** Fact table `ratings-lab/v1/v6-foundation/overtime-facts/9fc64991575e8024`: quarantined OT-evidence games are excluded from regulation-label and OT-magnitude fitting but stay scored on their certified final margin; verified-OT counts per fold reported; no verified-OT sample blocks D.
+5. **Classification and FCS.** Crosswalk quarantine empty; FCS probabilities suppressed with the Phase D reason; the exported FCS-row variance never feeds a probability; FBS-vs-FCS gets point-forecast MAE only.
+6. **Point-forecast preservation.** Per-row bitwise equality for A and B means, PMF mean equal to `mu` within 1e-8 for D, a hash of (key, `mu_margin`, `mu_total`) equal to the parent export.
+7. **Preflights.** Run twice on one clean commit, byte-identical; `readiness_gate.json` separates executed from passed; `declare`, `score`, `report` and the finalist export refuse on any failed gate, blocker, stale import-graph module hash, unpinned stage or missing comparator.
+
+## Governance ladder (P7)
+
+| Level | Conferred by |
+|---|---|
+| Statistical eligibility | Registered V5 gates in look 12 |
+| Incremental contribution | The rules above in look 12 |
+| Research finalist selection | The Phase E disposition (at most two) |
+| Independent confirmation eligibility | **A separate Phase F contract only.** Not assumed here |
+| Production adoption | A separate promotion contract that must resolve Amendment 16 |
+
+Finalist export carries the parent hash, fitted parameters per fold, paired rows, hypotheses (CRPS primary; win log loss under Amendment 18), incremental and control findings, power declaration, exposure statement (no 2026 outcome seen by the blend or any finalist), and `parent_adoption_status: blocked_by_amendment_16`.
+
+## Amendment ledger (all dated 2026-12-18; each loosens nothing)
+
+| Id | Content |
+|---|---|
+| P1 | Parent wording (above) |
+| P2 | F5-A designated the simple frozen-mean benchmark and eligible as a finalist; V5 stays the protocol comparator; exact-tie order A, B, D, E |
+| P3 | Incremental advancement rules |
+| P4 | Controls, ablations, scale-control rule, conventions |
+| P5 | 2015–2017 are documented unavailable warm-up rows; evidence for a headline season uses 2018/2019/2021 and earlier headline seasons only |
+| P6 | Phase D erratum: the shuffled-possession blend `blend_pa_v5` retains 0.2157 / 0.2824 = 76.4% of the observed team-score gain; this indicates substantial diversification value and does not directly measure a pure R0/V5 blend, which was never run. Phase D is not reopened |
+| P7 | Governance ladder |
+| P8 | Multiplicity guard: max-p intersection, Holm over {B, D}, controls as conjunctive gates |
+
+## Verification receipts
+
+*Filled after the verification stages and preflights.*
+
+## Implementation decisions and diagnostics
+
+*Filled after implementation.*
+
+## Concrete blockers before look 12
+
+*Filled after the preflights.*
