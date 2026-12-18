@@ -1,9 +1,9 @@
 # Phase E — Predictive distributions on the Phase D research parent
 
-- **Status:** Contract frozen 2026-12-18 before any Phase E code, fit or look. Baseline `c423b9c6`. Implementation, historical verification and non-scoring preflights are authorized. **Declaration and ledger look 12 are not authorized by this contract.**
+- **Status:** **In Progress.** Contract frozen 2026-12-18 before any Phase E code, fit or look. Baseline `c423b9c6`. Completed: implementation, historical verification, non-scoring preflights, corrective engineering (including the dated amendment P9), and the full non-scoring rehearsal with synthetic outcomes (see the receipts and rehearsal sections below). Outstanding: owner authorization, declaration, scoring (ledger look 12), report, export and disposition. **Declaration and ledger look 12 are not authorized by this contract.** Frozen statistical decisions and thresholds are unchanged; rehearsal results are synthetic and are not research evidence.
 - **Approval:** On 2026-12-18 the owner approved the Phase E revision 2 design and amendments P1–P8, subject to four final corrections (control dependency, power calculations, exact scoring conventions and multiplicity, preserved scope). They are incorporated below. Each amendment is dated 2026-12-18. Amendment P9 (fixed Holm family) was added the same day before any look; it is a tightening that loosens nothing.
 - **Parents:** [F5 contract](../2026-11-29/f5-predictive-distributions.md), [completion program, Phase E](../2026-12-14/v6-research-completion.md#phase-e-evaluate-predictive-distributions), [Phase D results](phase-d-expected-score-selection.md#results-and-decision-december-18-2026), [protocol](../2026-11-12/02-offseason-research-protocol.md) (Amendments 10, 12, 16, 18), [probabilistic research](../../research/probabilistic-modeling-2026-11.md).
-- **Log:** `session_logs/2026-12-18/02-phase-e-preflight.md`.
+- **Log:** `session_logs/2026-12-18/02-phase-e-preflight.md`, `session_logs/2026-12-18/03-phase-e-rehearsal.md`.
 
 ## Questions
 
