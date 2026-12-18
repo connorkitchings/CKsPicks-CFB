@@ -21,6 +21,8 @@
 | **C. Game projections** | Expected team scores, margin and total, with the difference from the rating baseline explained. | 6 |
 | **D. Probabilities and uncertainty** | Win probability, margin, total and team-score distributions, intervals, and confidence in each team's rating. | 7 |
 
+Product letters identify outputs. In the [research sequence](v6-roadmap.md#from-predicted-scores-to-win-probability), **Phase D** selects the score forecast for **Product C**. **Phase E** uses that forecast to evaluate margin distributions and win probabilities for **Product D**.
+
 ### 1.2 Audience and the four kinds of claim
 
 V6 serves readers who want to compare team quality, understand strengths and weaknesses, and evaluate expected game outcomes. Every published number makes one of four kinds of claim, and V6 keeps them apart:

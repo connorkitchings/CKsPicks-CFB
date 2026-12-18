@@ -175,7 +175,7 @@ Verify the identities between team scores, margin and total. Keep scoring outcom
 
 ### Phase E — Evaluate predictive distributions
 
-Execute the existing [F5 predictive-distribution contract](../2026-11-29/f5-predictive-distributions.md) after the expected-score freeze. The [Phase E execution contract](../2026-12-18/phase-e-predictive-distributions.md) (2026-12-18) states that the parent is the frozen Phase D research parent (the equal F3-A/V5 blend) with Operational V5 as the protocol comparator, and holds the dated amendments P1–P8.
+Execute the existing [F5 predictive-distribution contract](../2026-11-29/f5-predictive-distributions.md) after the expected-score freeze. The [Phase E execution contract](../2026-12-18/phase-e-predictive-distributions.md) (2026-12-18) states that the parent is the frozen Phase D research parent (the equal F3-A/V5 blend) with Operational V5 as the protocol comparator, and holds the dated amendments P1–P9.
 
 Verify genuinely earlier-season forecasts for 2015–2019 and 2021, documenting unavailable warm-up rows and explicitly checking the 2022 fitting boundary.
 
