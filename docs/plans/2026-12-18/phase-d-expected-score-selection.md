@@ -1,7 +1,7 @@
 # Phase D — Expected-score selection, full-lifecycle contract
 
-- **Status:** Contract frozen 2026-12-18, before any historical fit, preflight or look. Baseline `a65c5bb2`. Look 11 is **not** declared or run by this contract's authorization.
-- **Approval (this session):** write this contract; write the runner and tests; run a non-scoring historical feasibility investigation and its export if feasible; run two non-scoring preflights. **Not authorized:** declaration config, declaration commit, look 11, 2026 holdout access, push.
+- **Status:** Implemented 2026-12-18. Look 11 completed (commit `70b24833`). The equal blend ½(F3-A + V5) is the provisional research parent; [Amendment 16 blocks adoption](#results-and-decision-december-18-2026). Contract frozen before any historical fit, preflight or look; baseline `a65c5bb2`.
+- **Approval:** first session: contract, runner, tests, non-scoring history and two preflights (no declaration, look or push). Second session: the owner accepted the cutoff, 2015-origin and FCS decisions and authorized, conditional on the corrections passing, the declaration, exactly one look (look 11), reproduction, disposition and the parent export. No holdout, production, Phase E scoring or push.
 - **Log:** `session_logs/2026-12-18/01-phase-d-preflight.md`.
 - **Parents:** [Completion program, Phase D](../2026-12-14/v6-research-completion.md#phase-d-select-and-freeze-expected-scores), [Phase C results](../2026-12-17/phase-c-power-ratings.md#results-and-decision-december-17-2026), [F3](../2026-12-14/f3-possession-team-score.md), [look 7 selection contract](../2026-12-13/expected-score-selection.md), [benchmarks](../2026-12-02/simple-benchmarks.md), [protocol](../2026-11-12/02-offseason-research-protocol.md).
 
@@ -179,6 +179,74 @@ Two preflights ran on the same clean commit `2877dd05` after the history stage. 
 - `parity.json`, `identities.json`, `qualification.json` and `power.json` hash identically to the first round, so the headline forecasts, identities, E4 status and power disclosure are unchanged.
 - **Parent readiness:** V5, F3-A and the blend each have 3,483 rows with **zero** `forecast_parent_v1` schema violations and zero completed-count violations (485 FCS-side counts unverifiable by design), with synthetic variances (constant 1.0, not real). Means hash, feature availability, completed-game counts and game coverage are unchanged between the original and revised cutoffs.
 - **Readiness gate:** `ready: true`, no failures. All 13 entries both executed and passed.
+
+## Results and decision (December 18, 2026)
+
+One registered look (ledger look 11, commit `70b24833`, run `phase-d-selection-70b2483344b4`), reproduced with `report` at the same commit. All six output hashes, the look count (11) and the disposition match. Declared before scoring: commit `70b24833`, config `conf/research/offseason_2027/phase_d_selection.json`. Receipt copies: [`receipts/look-11/`](receipts/look-11/metrics.json). Exploratory: every headline season was examined before.
+
+### Candidate scorecard (FBS-vs-FBS, 2,998 games; MAE in points; gain = V5 MAE minus candidate MAE)
+
+| Target | V5 | R0 | F3-A | Blend | Placebo blend |
+|---|---|---|---|---|---|
+| Team score | 9.586 | 9.458 | 9.359 | **9.303** | 9.370 |
+| Margin | 13.345 | 13.519 | 13.304 | **13.096** | n/a |
+| Total | 13.490 | 12.839 | 12.870 | **12.932** | n/a |
+
+Gain against V5 on team score: F3-A 0.227 (block 95% interval 0.096 to 0.345); blend 0.282 (0.211 to 0.345). The blend's margin gain is 0.249 (0.133 to 0.361) and its total gain 0.557 (0.432 to 0.678). F3-A's margin gain is 0.041 (−0.174 to 0.251). The blend's margin gain over frozen P3 is 0.158 with an interval of −0.355 to 0.016 in the P3-minus-blend direction (not significant).
+
+### Gate-by-gate
+
+| Gate | F3-A | Blend |
+|---|---|---|
+| E1 team-score gain, lower bound > 0 | Pass (0.096) | Pass (0.211) |
+| E2 no season worse by more than 0.10 | **Fail**: margin worse by 0.121 in 2025 | Pass: every season better on all three targets |
+| E3 no weeks ≤ 4 regression | **Fail**: margin +0.623, team +0.158 worse (815 games) | Pass: margin −0.205, team −0.146, total −0.323 |
+| E4 three earlier folds per headline season | Pass (3, 4, 5, 6) | Pass (3, 4, 5, 6) |
+| Eligible | No | **Yes** |
+
+The winner is the blend: it is the only eligible candidate. F3-A fails E2 and E3, which confirms the early-season weakness anticipated in the design (weeks ≤ 4 team-score MAE 10.080 for F3-A against 9.922 for V5 is the known look 8 reading; the blend gives 9.776).
+
+### Controls and uncertainty
+
+- **Matched placebo.** The blend beats its matched placebo `blend_pa_v5` on team-score MAE by 0.0668 (block 95% interval 0.0453 to 0.0886; game-level 0.0413 to 0.0922; dyadic team-clustered 0.0347 to 0.0989). The placebo check passes, so the disposition is `provisional_parent`. The realized block SE is 0.0112, close to the 0.0107 proxy.
+- **Amendment 16 blocks adoption.** The matched placebo blend `blend_pa_v5` itself clears all V5 gates (team-score gain 0.216, interval 0.145 to 0.278; E2 and E3 pass), while F3-A's own placebo `p_a` does not. Most of the blend's gain over V5 therefore comes from averaging V5 with a ridge-family forecast, and the possession information adds the 0.067 over the placebo blend. By the frozen rule the placebo clearing the V5 gates rules out adoption of this parent. It remains a provisional research parent.
+- **Family tests (reported, not decisive).** SPA p-value 0.0 for the best candidate (blend t = 8.19). MCS at α 0.10 retains F3-A (p 0.101) and the blend (p 1.0) and eliminates V5 (p 0.0).
+- **Power.** The blend's block SE 0.0345 is the proxy's 0.034; its MDE against V5 is about 0.095, so the 0.282 gain is well above it.
+
+### Other reported readings
+
+- By season (blend vs V5 team MAE): 2022 9.457 vs 9.757; 2023 9.411 vs 9.733; 2024 9.303 vs 9.533; 2025 9.049 vs 9.327.
+- Weeks ≤ 4 (815 games) team MAE: blend 9.776, V5 9.922, F3-A 10.080.
+- FBS-vs-FCS (485 games, reported only) team MAE: blend 9.452, V5 10.219, F3-A 9.434. Negative team means: blend 1 (FBS-vs-FCS only), V5 3, none for F3-A or R0.
+- Signed bias by role: home +1.02 (blend), +1.49 (V5), +0.55 (F3-A); away −0.23, +0.28, −0.73.
+
+### Selected forecast parent and handoff
+
+The retained parent is the **equal blend ½(F3-A + V5)**, a provisional research parent. Status ladder:
+
+| Status | Result |
+|---|---|
+| Statistical selection winner | Yes (look 11) |
+| Historically qualified forecast parent | Yes: E4 holds in every headline season; export validated with zero schema violations |
+| Phase E readiness | Parent export complete. The F5 contract and the finalist freeze govern what follows |
+| Holdout eligibility | Not decided here (Phase F rules) |
+| Production adoption | **No**: Amendment 16 blocks it, and adoption needs a separate promotion contract |
+
+The export, stage `runs/phase-d-parent-70b2483344b4` (stage SHA-256 `6cfafd183b53038fe7a2c4b6e197314525fc767b24d1bb768c9f58814fd635cf`), holds 3,483 `forecast_parent_v1` rows for 2022–2025 (854, 868, 873 and 888 by season), validated with zero violations and zero completed-count violations. Outcomes are in a separate keyed dataset and the parent rows carry none. Outcome variances come from the frozen C4 estimator over earlier qualified seasons only: margin 295.7, 293.0, 288.9 and 287.4 and total 285.1, 279.0, 276.8 and 275.2 for 2022–2025 (pools of 2,199, 2,933, 3,683 and 4,435 games). V5's native variances (about 320 to 328 for margin) are kept as a reference only.
+
+### Remaining limitations
+
+- Exploratory: all four headline seasons were examined before; there is no independent confirmation.
+- The retained parent is a blend whose gain is mostly the V5-averaging effect (Amendment 16).
+- Each variance is one value per season and parent, applied to both populations, and pools only earlier seasons, whose residuals are from forecasts made with the 2015-origin F3-A amendment.
+- The FCS mean term is suppressed (pooled FCS entity inside the mean). Downstream FCS probability restrictions are preserved.
+- Cutoffs are exported one microsecond before the earliest kickoff, with the model cutoff preserved; verified to admit identical inputs.
+- k = 4 weights between checkpoints are not independently verified for historical seasons.
+- Receipts are in local lab storage only (R2 unprovisioned); copies are committed.
+
+### Phase E readiness recommendation
+
+Phase E may be prepared with the blend as the frozen research parent and V5 as the operational comparator, subject to a separate owner authorization. Phase E must not describe the blend as an adopted or validated production model.
 
 ## First-round results (superseded by the second round below)
 

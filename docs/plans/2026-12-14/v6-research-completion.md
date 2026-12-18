@@ -141,6 +141,8 @@ Record a disposition for the ratings: validated, not validated (continue rating 
 
 ### Phase D — Select and freeze expected scores
 
+**Completed 2026-12-18.** [Phase D results](../2026-12-18/phase-d-expected-score-selection.md#results-and-decision-december-18-2026): look 11 selected the equal blend of F3-A and V5 as a provisional research parent; Amendment 16 blocks adoption. `forecast_parent_v1` export validated.
+
 **Contract:** [Phase D full-lifecycle contract](../2026-12-18/phase-d-expected-score-selection.md) (frozen 2026-12-18).
 
 Begin after Phase C has recorded the rating disposition.

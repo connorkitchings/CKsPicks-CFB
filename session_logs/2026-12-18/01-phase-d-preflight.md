@@ -1,20 +1,20 @@
-# Phase D expected-score selection — contract, history stage and preflight
+# Phase D expected-score selection — contract, preflight, look 11 and export
 
 ## TL;DR
 
-- **Worked on** the Phase D full-lifecycle contract, the runner and tests, the historical F3-A fold feasibility stage and two preflights.
-- **Outcome** Historical folds (2018, 2019, 2021) are feasible and pass every frozen check with no material-concern flag. E4 is eligible for F3-A and the blend. Two preflights are byte-identical. Parent readiness is unresolved: 81 of 3,483 rows per parent have `cutoff_utc` equal to `kickoff_utc`.
-- **Plan contract** [Phase D](../../docs/plans/2026-12-18/phase-d-expected-score-selection.md)
-- **Blockers** Owner decision on the cutoff definition (one microsecond before the week's first kickoff, or relax the schema rule to `<=`). No declaration, look 11, 2026 access or push happened.
-- **Next** Owner decides the cutoff definition, then authorizes the declaration (`declare --authorized`) and look 11.
+- **Worked on** the Phase D contract, the corrected runner, two preflight rounds, the declaration, ledger look 11, reproduction and the parent export.
+- **Outcome** The equal blend ½(F3-A + V5) won: team-score MAE 9.303 against V5 9.586 (gain 0.282, interval 0.211 to 0.345), passing E1–E4 and the matched-placebo check (0.067 over its placebo). F3-A failed E2 and E3. Amendment 16 blocks adoption because the placebo blend also clears the V5 gates. V5 stays operational.
+- **Plan contract** [Phase D](../../docs/plans/2026-12-18/phase-d-expected-score-selection.md#results-and-decision-december-18-2026)
+- **Blockers** None for the export. Phase E and any adoption need separate authorization.
+- **Next** Owner decides whether to authorize Phase E on the blend as the frozen research parent.
 
 **tags:** ["research", "v6", "phase-d"]
 
 ## Context and decisions
 
-Contract committed at `6c49dfa1` before any fit. Runner and tests committed at `1b6a661d`. History stage `phase-d-history-1b6a661d4975` and preflight stage `phase-d-preflight-1b6a661d4975` ran on that clean commit. Look 8's F3-A 2022–2025 was reproduced bitwise. The ledger still has 10 looks.
+First round (`1b6a661d`) found 81 games per parent with cutoff equal to kickoff. The owner adopted a cutoff one microsecond before the earliest kickoff, accepted the 2015-origin amendment and the FCS suppression, and required the readiness gate in the runner. Second round at `2877dd05`: history and two byte-identical preflights, `ready: true`, zero schema violations, 152 weeks with identical admitted inputs. Declaration `70b24833`, look 11 at the same commit, `report` reproduced all six output hashes. Export stage `phase-d-parent-70b2483344b4`. The ledger now has 11 looks. No holdout, production, Phase E scoring or push.
 
 ## Validation
 
-- [x] 198 focused tests (Phase D, look 7, forecast parent, F3).
-- [x] Preflight receipts byte-identical across two runs.
+- [x] 237 focused tests; `make check` passes on the integrated tree (web dependencies installed with `make web-install`).
+- [x] Both preflights byte-identical; report equals score.
