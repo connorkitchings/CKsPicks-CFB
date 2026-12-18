@@ -155,6 +155,28 @@ All receipts were produced on clean commit `6194e622` and published as lab stage
 
 Verified-OT training counts per fold (2022–2025): 82 / 115 / 142 / 175, with 7 / 11 / 16 / 17 quarantined games excluded. FCS (485 rows) is suppressed with `pooled_fcs_entity_inside_the_forecast_mean`.
 
+## Receipts after the corrective engineering (clean commit `6480686c`)
+
+The receipts above were produced before P9, the `Environment` injection, SPA/MCS, F5 reporting and scoring-time convergence, so they are superseded for readiness. The same six non-scoring commands were re-run on clean commit `6480686c` and published under `ratings-lab/v1/runs/phase-e-<name>-6480686c6b38/`. The ledger still has 11 looks, no `phase_e_distributions.json` exists, and no 2026 data was read.
+
+| Stage | Result | Receipt SHA-256 |
+|---|---|---|
+| `verify-parent` | Passed | `5986bcca9a6811f240a382f4ac8de9b7cdc6cb1bc0dc808f6b8c70eeb935dc1d` |
+| `verify-history` | Passed | `e27cbda459967c03b0d0be2395d75c5e3181fe9e83b577d2a77fea00295d55b1` |
+| `freeze-comparators` | Passed | `ad5cccc985e7e7e3cdd0b4916322736131d53956136bd3d63aee5f3ad0fffb1b` |
+| `convention-offset` | Passed | `0c18b5c8cd4ba0bb434bc472767101e4d9d9d491bbfee65f24feb207de19da04` |
+| `power` | Passed (now carries `null_fwer_comparison`) | `612cbefe265ebb0a065de3bfcdb96ba92e7a82d5f1874cf93c5008856d80f945` |
+| `preflight` (two runs, byte-identical) | `ready: true`, no failures; pooled scale control discriminating in all four folds; `readiness_gate.json` `93025118bb557cf1436f549cdc4393996ce6b28cdc8ea5af65cc2d5481593174` | see stage |
+
+## Non-scoring end-to-end rehearsal (synthetic outcomes)
+
+`scripts/research/phase_e_rehearsal.py` drives `declare`, `score`, `report` and `export` through an explicit `Environment` in an isolated temporary lab (read-only copies of the pinned Phase D stages, a synthetic 11-look ledger, a temporary declaration file). Every outcome is synthetic, a guard refuses any storage root equal to or under the canonical lab, the real config path or the canonical ledger, and no rehearsal stage was written to the canonical lab. Invocation: `CFB_LAB_LOCAL_ROOT=<lab> PYTHONPATH=src:. uv run python scripts/research/phase_e_rehearsal.py --store <dir> --scale full`.
+
+- All ten cases realized their intended branch at full scale (2,998 FBS and 485 FCS rows): no finalist ("V5 stands" disposition), A only, B advancing, D advancing while B fails, two finalists, non-discriminating scale, nine of nine injected integrity failures propagated per the dependency map, duplicate `score` refused, `report` reproducing every output hash, and finalist and disposition exports validating.
+- Two full runs with the same seed produced byte-identical receipts and summary. Wall-clock time (about 17.5 minutes per full run) is only in `runtime.json`.
+- The official `verify-history`, `freeze-comparators` and `power` stages exist only for the canonical commit, so the rehearsal lab copies them and stamps them `rehearsal_copy_of`.
+- Marginal cases: B's lower bound over A in case 3 is close to the gate (Holm-adjusted p about 0.034) and stable under the fixed seed.
+
 ## Implementation decisions and diagnostics
 
 - **Library** `src/cks_picks_cfb/ratings_lab/predictive_distributions.py` and **runner** `scripts/research/phase_e_distributions.py`; `declare --authorized`, `score`, `report` and `export` are implemented and unit-tested but have never run on real data. They refuse without the readiness gate, a pinned stage, a comparator and ledger count 11.
@@ -167,6 +189,6 @@ Verified-OT training counts per fold (2022–2025): 82 / 115 / 142 / 175, with 7
 ## Concrete blockers before look 12
 
 1. Owner authorization to declare and register look 12 (not conferred by this work).
-2. `compute_scoring`, `evaluate_arms` and the finalist export have only synthetic-data tests; call signatures of `scoring.block_bootstrap`, `score_rows` and `v5_gates` are untested on real rows. A rehearsal on earlier-season rows before declaration is advised.
+2. `compute_scoring`, `evaluate_arms` and the finalist export have now run end to end on real pregame structure with synthetic outcomes (the rehearsal above); they have not run on real outcomes, which only look 12 provides.
 3. Historical V5 stand-in is unpinned (documented identity not reproduced); `v5-common` unavailable. Both are non-blocking and recorded.
 4. `verify-history` takes about 6 minutes cold (`f3.assemble`).
