@@ -32,6 +32,9 @@ MODULE_PATH = "scripts/research/m.py"
 MODULE_BYTES = b"module"
 MODULES = {MODULE_PATH: sha256(MODULE_BYTES)}
 REAL_CONFIG = runner.CONFIG
+# The real declaration may legitimately exist once Phase E is declared; the tests
+# only assert they leave it exactly as they found it (absent, or the same bytes).
+REAL_CONFIG_AT_IMPORT = REAL_CONFIG.read_bytes() if REAL_CONFIG.exists() else None
 
 
 # ------------------------------------------------------------------ isolation
@@ -1450,7 +1453,9 @@ def test_tests_use_a_temporary_lab_and_never_the_real_declaration(env):
     )
     assert "cfb_ratings_lab_v6" not in os.environ["CFB_LAB_LOCAL_ROOT"]
     assert env.config_path != REAL_CONFIG
-    assert not REAL_CONFIG.exists()
+    assert (
+        REAL_CONFIG.read_bytes() if REAL_CONFIG.exists() else None
+    ) == REAL_CONFIG_AT_IMPORT
     assert REAL_CONFIG.name == "phase_e_distributions.json"
 
 
