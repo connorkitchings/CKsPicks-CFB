@@ -62,6 +62,7 @@ import os
 import re
 import sys
 import time
+import warnings
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -72,7 +73,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from cks_picks_cfb.preseason_features import canonical_team
+from cks_picks_cfb.ratings_lab import e2_layer as layer
 from cks_picks_cfb.ratings_lab import e2_measurements as e2m
+from cks_picks_cfb.ratings_lab import e2_placebo as placebo
 from cks_picks_cfb.ratings_lab import ledger
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import (
@@ -912,8 +915,15 @@ ALLOWLIST_A = {
     "reliability": frozenset(
         {"construction_reliability.json", "acceptance_reliability.json"}
     ),
-    "history": frozenset({"history_reproduction.json"}),
-    "derangements": frozenset({"derangement_diagnostics.json"}),
+    "history": frozenset({"history_reproduction.json", "leakage_receipts.json"}),
+    "derangements": frozenset(
+        {
+            "derangement_diagnostics.json",
+            "derangement_validity.json",
+            "donor_maps.parquet",
+            "kept_inputs_receipt.json",
+        }
+    ),
     "fold-2022": frozenset(
         {
             "fold_parameters.json",
@@ -1265,6 +1275,7 @@ class Computed:
     receipts: dict
     summary: dict
     inputs: dict
+    kept: dict = field(default_factory=dict)  # in-memory objects (history only)
 
 
 def _first_failure(checks: Mapping[str, object], failure: Mapping | None) -> str | None:
@@ -1275,9 +1286,17 @@ def _first_failure(checks: Mapping[str, object], failure: Mapping | None) -> str
 
 
 def compute_measurements(
-    env: Environment, pre: Mapping, seasons: tuple[int, ...], log: Progress
+    env: Environment,
+    pre: Mapping,
+    seasons: tuple[int, ...],
+    log: Progress,
+    keep: bool = False,
 ) -> Computed:
-    """Everything the measurements stage holds, from loading to checks (no publishing)."""
+    """Everything the measurements stage holds, from loading to checks (no publishing).
+
+    `keep` retains plays, games, rows, the build result and X in `Computed.kept`
+    (the `history` leakage receipts rebuild from them).
+    """
     reader = env.reader()
     games = env.schedule_loader(env.lab_root, reader)
     games = games[games.season.isin(seasons)].reset_index(drop=True)
@@ -1311,6 +1330,9 @@ def compute_measurements(
     except (e2m.InputUnavailable, e2m.ExpectedPassNotConverged) as exc:
         failure = _failure_record(exc)
         counts = e2m.eligible_plays(plays, games)[1]
+    kept = (
+        {"plays": plays, "games": games, "rows": rows, "result": result} if keep else {}
+    )
     del plays
     log("profiles built" if result else f"profile construction stopped: {failure}")
 
@@ -1353,6 +1375,8 @@ def compute_measurements(
             )
         checks["expected_pass_converged"] = all(m["converged"] for m in result.models)
         row_counts["input_rows"] = len(x)
+        if keep:
+            kept["x"] = x
         receipts |= {
             "profiles.parquet": canonical_frame(
                 result.profiles, ["season", "week", "cutoff_utc", "team"]
@@ -1385,7 +1409,7 @@ def compute_measurements(
         "first_failure": _first_failure(checks, failure),
         "failure": failure,
     }
-    return Computed(receipts, summary, inputs)
+    return Computed(receipts, summary, inputs, kept)
 
 
 def _publish_with_summary(
@@ -1406,6 +1430,23 @@ def _publish_with_summary(
 def _dry_run_env(env: Environment) -> Environment:
     head = lambda: benchmarks._git("rev-parse", "HEAD").decode().strip()  # noqa: E731
     return replace(env, commit=head)
+
+
+def _apply_rerun(computed: Computed, second: Computed) -> None:
+    """Record whether a second full build published byte-identical children."""
+    differing = sorted(
+        name
+        for name in {*computed.receipts, *second.receipts}
+        if name not in computed.receipts
+        or name not in second.receipts
+        or _child_bytes(computed.receipts[name]) != _child_bytes(second.receipts[name])
+    )
+    computed.summary["checks"]["deterministic_rerun"] = not differing
+    if differing:
+        computed.summary["status"] = "stopped"
+        computed.summary["first_failure"] = (
+            computed.summary["first_failure"] or f"non-deterministic: {differing}"
+        )
 
 
 def run_measurements(
@@ -1430,21 +1471,7 @@ def run_measurements(
     computed = compute_measurements(env, pre, seasons, log)
     if verify_rerun:
         log("verifying: full second build")
-        second = compute_measurements(env, pre, seasons, log)
-        differing = sorted(
-            name
-            for name in {*computed.receipts, *second.receipts}
-            if name not in computed.receipts
-            or name not in second.receipts
-            or _child_bytes(computed.receipts[name])
-            != _child_bytes(second.receipts[name])
-        )
-        computed.summary["checks"]["deterministic_rerun"] = not differing
-        if differing:
-            computed.summary["status"] = "stopped"
-            computed.summary["first_failure"] = (
-                computed.summary["first_failure"] or f"non-deterministic: {differing}"
-            )
+        _apply_rerun(computed, compute_measurements(env, pre, seasons, log))
     if smoke:
         return {
             **computed.summary,
@@ -1512,6 +1539,670 @@ def run_reliability(
     )
 
 
+# ------------------------------------------------------------------ stage commands
+MEASUREMENT_FRAMES = ("profiles.parquet", "input_frame.parquet", "rows.parquet")
+DONOR_MAPS = "donor_maps.parquet"
+ROW_KEY = ["season", "game_id", "team"]
+HEADLINE_ROW_COUNT = 2 * EXPECTED_HEADLINE_FBS_GAMES  # 5,996 team rows
+
+
+def _summary(checks: Mapping[str, object], failure: Mapping | None = None) -> dict:
+    first = _first_failure(checks, failure)
+    return {
+        "status": "stopped" if first else "ok",
+        "checks": dict(checks),
+        "first_failure": first,
+        "failure": failure,
+    }
+
+
+def _verified_stage(
+    reader: SelectiveStageReader,
+    key: str,
+    digest: str,
+    children: Iterable[str],
+    name: str,
+) -> StagePin:
+    """Pin an upstream stage by key and SHA-256; refuse one that is not status ok."""
+    pin = StagePin(key, digest, frozenset(children))
+    _, payload = reader.manifest(pin.key, pin.sha256)
+    _require(
+        payload["metadata"].get("status") == "ok", f"the {name} stage is not status ok"
+    )
+    return pin
+
+
+def load_measurement_frames(
+    reader: SelectiveStageReader, pin: StagePin
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The measurements stage frames: profiles T, game-row inputs X and rows R."""
+    t, x, rows = (
+        pd.read_parquet(io.BytesIO(reader.child(pin, name)))
+        for name in MEASUREMENT_FRAMES
+    )
+    return t, x, rows
+
+
+def _upstream_ref(pin: StagePin) -> dict[str, str]:
+    return {"key": pin.key, "sha256": pin.sha256}
+
+
+def _finish(
+    env: Environment,
+    kind: str,
+    pre: Mapping,
+    computed: Computed,
+    upstream: Mapping,
+    *,
+    dry_run: bool,
+) -> dict:
+    """Publish the stage (complete or stopped), or report a dry run publishing nothing."""
+    if dry_run:
+        validate_export(
+            kind,
+            {**computed.receipts, "summary.json": _plain(computed.summary)},
+            stage_identity(kind, pre["commit"]),
+        )
+        return {
+            **computed.summary,
+            "dry_run": True,
+            "children": sorted(computed.receipts),
+        }
+    return _publish_with_summary(env, kind, pre, computed, upstream)
+
+
+# ---- history (contract section 15 step 5)
+def _history_receipts(
+    env: Environment, pre: Mapping, pin: StagePin, log: Progress
+) -> Computed:
+    from scripts.research import e2_history as hist  # imports this module
+
+    reader = env.reader()
+    measured = compute_measurements(env, pre, SEASONS_ALL, log, keep=True)
+    kept, result = measured.kept, measured.kept["result"]
+    checks: dict[str, bool | None] = {
+        "clean_measurements_rebuilt": result is not None,
+        "clean_rebuild_matches_measurements_stage": None,
+        "earlier_folds_reproduce": None,
+        "max_season_seen_is_2021": None,
+        "leakage_receipts_passed": None,
+    }
+    receipts: dict = {}
+    failure = None
+    if result is not None:
+        profiles = measured.receipts["profiles.parquet"]
+        checks["clean_rebuild_matches_measurements_stage"] = sha256(
+            parquet_bytes(profiles)
+        ) == sha256(reader.child(pin, "profiles.parquet"))
+        x = kept["x"]
+        cutoffs = kept["rows"][["season", "week", "kickoff_utc"]].drop_duplicates()
+        leakage = hist.LeakageInputs(
+            kept["plays"],
+            kept["games"],
+            cutoffs.rename(columns={"kickoff_utc": "cutoff_utc"}),
+            result,
+            dict(BUILD_MINIMUMS),
+            layer_inputs=x[list(layer.INPUTS)].to_numpy(float),
+            layer_seasons=x["season"].to_numpy(),
+        )
+        log("clean measurements rebuilt; running history receipts")
+        try:
+            out = hist.run_history(env, leakage=leakage)
+        except (
+            hist.OutcomeIsolationError,
+            hist.OutOfFoldError,
+            hist.HistoryMismatchError,
+        ) as exc:
+            failure = _failure_record(exc)
+        else:
+            verdict = dict(out["receipt.json"])
+            receipts = {
+                "history_reproduction.json": out["history_reproduction.json"],
+                "leakage_receipts.json": verdict.pop("leakage"),
+                "audit.json": verdict,
+            }
+            checks["earlier_folds_reproduce"] = bool(verdict["earlier_folds_reproduce"])
+            checks["max_season_seen_is_2021"] = (
+                verdict["max_season_seen_in_scored_frames"] == SEASONS_TRAIN[-1]
+            )
+            checks["leakage_receipts_passed"] = bool(
+                receipts["leakage_receipts.json"]["passed"]
+            )
+        log("history receipts built")
+    counts = {"measurement_rows": len(kept.get("rows", ()))}
+    receipts |= _administrative(env, reader, pre, counts)
+    receipts["inputs.json"] = measured.inputs
+    return Computed(receipts, _summary(checks, failure), measured.inputs)
+
+
+def run_history(
+    env: Environment,
+    *,
+    measurements_key: str,
+    measurements_sha256: str,
+    dry_run: bool = False,
+    verify_rerun: bool = False,
+    **_unused,
+) -> dict:
+    """Contract step 5: earlier-fold reproduction and the leakage, 2020, temporal receipts.
+
+    The clean measurement result the leakage receipts compare against is rebuilt
+    in-command and checked byte-for-byte against the pinned measurements stage.
+    """
+    log = Progress()
+    env = _dry_run_env(env) if dry_run else env
+    pre = preflight(env)
+    pin = _verified_stage(
+        env.reader(),
+        measurements_key,
+        measurements_sha256,
+        MEASUREMENT_FRAMES,
+        "measurements",
+    )
+    computed = _history_receipts(env, pre, pin, log)
+    if verify_rerun:
+        log("verifying: full second build")
+        _apply_rerun(computed, _history_receipts(env, pre, pin, log))
+    upstream = {
+        "measurements": _upstream_ref(pin),
+        "verify_history": {
+            "key": VERIFY_HISTORY_PIN.key,
+            "sha256": pre["verify_history_receipt"]["receipt_sha256"],
+        },
+    }
+    return _finish(env, "history", pre, computed, upstream, dry_run=dry_run)
+
+
+# ---- derangements (contract section 15 step 6)
+def placebo_structure(rows: pd.DataFrame, x: pd.DataFrame) -> pd.DataFrame:
+    """Schema S for every FBS-vs-FBS row: rows R plus the opponent's prior-game band."""
+    structure = rows[
+        ["season", "week", "game_id", "team", "opponent", "kickoff_utc"]
+    ].merge(x[[*ROW_KEY, "band_opp"]], on=ROW_KEY, how="left", validate="one_to_one")
+    _require(not structure["band_opp"].isna().any(), "a row lacks its opponent's band")
+    return structure
+
+
+def donor_map_frame(maps: Mapping[str, list[placebo.DonorMap]]) -> pd.DataFrame:
+    """All 40 donor maps as one long table (arm, m, side, then each map's own columns)."""
+    parts = [
+        dm.table.assign(arm=arm, m=dm.m, side=dm.side)
+        for arm, variants in maps.items()
+        for dm in variants
+    ]
+    return canonical_frame(
+        pd.concat(parts, ignore_index=True),
+        ["arm", "m", "season", "week", "game_id", "team"],
+    )
+
+
+def donor_maps_from_frame(frame: pd.DataFrame) -> dict[str, list[placebo.DonorMap]]:
+    """Inverse of `donor_map_frame` (what `apply_derangement` needs; no diagnostics)."""
+    maps: dict[str, list[placebo.DonorMap]] = {}
+    for (arm, m), part in frame.groupby(["arm", "m"], sort=True):
+        side = str(part["side"].iat[0])
+        table = part.drop(columns=["arm", "m", "side"]).reset_index(drop=True)
+        if side == "defense":
+            table = table.drop(
+                columns=[
+                    c for c in table if c.startswith(("donor_offense", "offense_"))
+                ]
+            )
+        valid = bool(table["stratum_valid"].all())
+        maps.setdefault(str(arm), []).append(
+            placebo.DonorMap(int(m), side, table, valid, {}, ())
+        )
+    return maps
+
+
+def deranged_columns(donor_map: placebo.DonorMap) -> list[str]:
+    inputs = placebo.DEFENSE_INPUTS if donor_map.side == "defense" else placebo.INPUTS
+    return [c for k in inputs for c in (k, f"{k}_state")]
+
+
+def kept_inputs_receipt(
+    x: pd.DataFrame,
+    maps: Mapping[str, list[placebo.DonorMap]],
+    profiles: pd.DataFrame,
+) -> dict:
+    """Bitwise equality of every kept column of X under each valid derangement."""
+    records: dict[str, dict] = {}
+    for arm, variants in maps.items():
+        for dm in variants:
+            name = f"{arm}_{dm.m:02d}"
+            if not dm.valid:
+                records[name] = {"checked": False, "bitwise_equal": False}
+                continue
+            out = placebo.apply_derangement(x, dm, profiles)
+            moved = deranged_columns(dm)
+            kept = [c for c in x.columns if c not in moved]
+            records[name] = {
+                "checked": True,
+                "bitwise_equal": parquet_bytes(out[kept]) == parquet_bytes(x[kept]),
+                "n_deranged_columns": len(moved),
+                "values_changed": {
+                    c: int((~(out[c].eq(x[c]) | (out[c].isna() & x[c].isna()))).sum())
+                    for c in moved
+                    if not c.endswith("_state")
+                },
+            }
+    return {
+        "kept_columns_defense_side": [
+            c for c in x.columns if c not in deranged_columns(maps["int_plc"][0])
+        ],
+        "variants": records,
+        "all_bitwise_equal": all(r["bitwise_equal"] for r in records.values()),
+        "amendment16_record": ("not computed: requires 2022+ outcomes; look 13 only"),
+    }
+
+
+def _derangement_receipts(
+    env: Environment, pre: Mapping, pin: StagePin, log: Progress
+) -> Computed:
+    reader = env.reader()
+    t, x, rows = load_measurement_frames(reader, pin)
+    structure = placebo_structure(rows, x)
+    log(f"structure {len(structure)} rows; deranging 2 x {placebo.N_VARIANTS}")
+    maps = placebo.derange_all(structure)
+    validity = {
+        arm: {
+            "summary": placebo.validate_derangements(v, raise_on_invalid=False),
+            "by_m": [
+                {
+                    "m": dm.m,
+                    "valid": dm.valid,
+                    "failures": list(dm.failures),
+                    "week_merged_share": dict(dm.week_merged_share),
+                }
+                for dm in v
+            ],
+        }
+        for arm, v in maps.items()
+    }
+    log("derangements built; computing diagnostics")
+    training = x.loc[x["season"].isin(SEASONS_TRAIN)]
+    training_sd = {k: float(training[k].std()) for k in layer.INPUTS}
+    with warnings.catch_warnings():  # scipy's exact-KS fallback on large samples
+        warnings.filterwarnings("ignore", message="ks_2samp")
+        diagnostics = {
+            arm: [
+                placebo.derangement_diagnostics(dm, t, training_sd=training_sd)
+                for dm in v
+            ]
+            for arm, v in maps.items()
+        }
+    non_identical = placebo.identical_across_kickoffs(t)
+    for reports in diagnostics.values():
+        for report in reports:
+            report.pop("non_identical_team_weeks")
+    log("diagnostics done; checking kept inputs bitwise")
+    kept = kept_inputs_receipt(x, maps, t)
+    all_valid = all(r["summary"]["all_valid"] for r in validity.values())
+    checks = {
+        "every_derangement_valid": all_valid,
+        "kept_inputs_bitwise_equal": kept["all_bitwise_equal"],
+    }
+    inputs = {"structure": frame_sha256(structure), "measurements": pin.sha256}
+    receipts = {
+        "derangement_diagnostics.json": _plain(
+            {
+                "training_sd": training_sd,
+                "non_identical_team_weeks": non_identical,
+                "variants": diagnostics,
+            }
+        ),
+        "derangement_validity.json": _plain(validity),
+        "kept_inputs_receipt.json": _plain(kept),
+        DONOR_MAPS: donor_map_frame(maps),
+        **_administrative(
+            env,
+            reader,
+            pre,
+            {
+                "structure_rows": len(structure),
+                "structure_rows_by_season": structure["season"]
+                .value_counts()
+                .sort_index()
+                .to_dict(),
+                "profile_rows": len(t),
+            },
+        ),
+        "inputs.json": inputs,
+        "seeds.json": {
+            "derangement_seed_base": placebo.SEED_BASE,
+            "retry_cap": placebo.RETRY_CAP,
+        },
+    }
+    return Computed(receipts, _summary(checks), inputs)
+
+
+def run_derangements(
+    env: Environment,
+    *,
+    measurements_key: str,
+    measurements_sha256: str,
+    dry_run: bool = False,
+    verify_rerun: bool = False,
+    **_unused,
+) -> dict:
+    """Contract step 6: the 20 + 20 placebo derangements, validated and diagnosed.
+
+    An invalid derangement publishes a stopped stage that keeps all the evidence.
+    """
+    log = Progress()
+    env = _dry_run_env(env) if dry_run else env
+    pre = preflight(env)
+    pin = _verified_stage(
+        env.reader(),
+        measurements_key,
+        measurements_sha256,
+        MEASUREMENT_FRAMES,
+        "measurements",
+    )
+    computed = _derangement_receipts(env, pre, pin, log)
+    if verify_rerun:
+        log("verifying: full second build")
+        _apply_rerun(computed, _derangement_receipts(env, pre, pin, log))
+    upstream = {"measurements": _upstream_ref(pin)}
+    return _finish(env, "derangements", pre, computed, upstream, dry_run=dry_run)
+
+
+# ---- fold-2022 (contract section 15 step 7)
+def attach_blend(frame: pd.DataFrame, forecasts: pd.DataFrame) -> pd.DataFrame:
+    """`blend` (frozen expected team points) per row; row order is unchanged."""
+    points = forecasts.melt(
+        id_vars=["season", "game_id"],
+        value_vars=["blend_home", "blend_away"],
+        var_name="side",
+        value_name="blend",
+    ).assign(side=lambda f: f["side"].str.removeprefix("blend_"))
+    side = np.where(frame["is_home"], "home", "away")
+    return (
+        frame.assign(side=side)
+        .merge(
+            points, on=["season", "game_id", "side"], how="left", validate="many_to_one"
+        )
+        .drop(columns="side")
+    )
+
+
+def training_targets_per_row(frame: pd.DataFrame, targets: pd.DataFrame) -> np.ndarray:
+    """Actual team points per row; NaN for any season the target loader never returns."""
+    merged = frame[["season", "game_id", "is_home"]].merge(
+        targets[["season", "game_id", "home_points", "away_points"]],
+        on=["season", "game_id"],
+        how="left",
+        validate="many_to_one",
+    )
+    return np.where(
+        merged["is_home"], merged["home_points"], merged["away_points"]
+    ).astype(float)
+
+
+def _fit_record(fit: layer.FoldFit, inputs, r, interaction_inputs=None) -> dict:
+    """Training-row fit statistics (allowlist A: the 2022 fold has no headline season)."""
+    adjustment = layer.layer_adjustment(fit, inputs, interaction_inputs)
+    total = float(((r - r.mean()) ** 2).sum())
+    return {
+        **layer.training_fit_report(fit),
+        "n_training_rows": int(len(r)),
+        "training_target_sd": float(r.std(ddof=1)),
+        "fit_r2": float(1.0 - ((r - adjustment) ** 2).sum() / total),
+    }
+
+
+def _row_accounting(frame: pd.DataFrame, blend, actual, games) -> dict:
+    train = frame["season"].isin(SEASONS_TRAIN).to_numpy()
+    by_season = {}
+    for season in SEASONS_TRAIN:
+        mask = (frame["season"] == season).to_numpy()
+        no_blend, no_actual = np.isnan(blend[mask]), np.isnan(actual[mask])
+        by_season[str(season)] = {
+            "fbs_vs_fbs_rows": int(mask.sum()),
+            "missing_blend": int(no_blend.sum()),
+            "missing_actual_points": int(no_actual.sum()),
+            "used": int((~(no_blend | no_actual)).sum()),
+        }
+    headline = games.loc[games["season"].isin(SEASONS_HEADLINE)]
+    mixed = headline["home_fbs"].to_numpy(bool) ^ headline["away_fbs"].to_numpy(bool)
+    return {
+        "training_rows_by_season": by_season,
+        "training_rows_total": int(train.sum()),
+        "prediction_rows_by_season": {
+            str(s): int((frame["season"] == s).sum()) for s in SEASONS_HEADLINE
+        },
+        "fbs_vs_fcs_games_by_season": {
+            str(s): int(mixed[(headline["season"] == s).to_numpy()].sum())
+            for s in SEASONS_HEADLINE
+        },
+    }
+
+
+def _fold_receipts(
+    env: Environment,
+    pre: Mapping,
+    pins: Mapping[str, StagePin],
+    log: Progress,
+) -> Computed:
+    reader = env.reader()
+    t, x, rows = load_measurement_frames(reader, pins["measurements"])
+    maps = donor_maps_from_frame(
+        pd.read_parquet(io.BytesIO(reader.child(pins["derangements"], DONOR_MAPS)))
+    )
+    games = env.schedule_loader(env.lab_root, reader)
+    forecasts = env.forecast_loader(reader)
+    targets = env.target_loader(env.lab_root)
+    assert_targets_allowed(targets)
+    frame = x[ROW_KEY].merge(
+        rows[[*ROW_KEY, "week", "is_home"]], on=ROW_KEY, how="left", validate="1:1"
+    )
+    frame = attach_blend(frame, forecasts)
+    blend = frame["blend"].to_numpy(float)
+    actual = training_targets_per_row(frame, targets)
+    counts = _row_accounting(frame, blend, actual, games)
+    train = (
+        frame["season"].isin(SEASONS_TRAIN).to_numpy()
+        & np.isfinite(blend)
+        & np.isfinite(actual)
+    )
+    pred = frame["season"].isin(SEASONS_HEADLINE).to_numpy()
+    counts["training_rows_used"] = int(train.sum())
+    log(f"fold rows: {int(train.sum())} training, {int(pred.sum())} prediction")
+    inputs = x[list(layer.INPUTS)].to_numpy(float)
+    r = (actual - blend)[train]
+    checks: dict[str, bool | None] = {
+        "headline_rows_expected": int(pred.sum()) == HEADLINE_ROW_COUNT,
+        "prediction_blend_finite": bool(np.isfinite(blend[pred]).all()),
+        "no_zero_variance_column": None,
+        "training_column_means_zero": None,
+        "prediction_values_finite": None,
+    }
+    failure, receipts = None, {}
+    try:
+        fits = {arm: layer.fit_fold(inputs[train], r, arm=arm) for arm in layer.ARMS}
+        predictions = {
+            "blend": blend[pred],
+            **{
+                arm: layer.predict(fit, blend[pred], inputs[pred])
+                for arm, fit in fits.items()
+            },
+        }
+        records = {arm: _fit_record(fit, inputs[train], r) for arm, fit in fits.items()}
+        contributions = {
+            arm: layer.mean_contribution(fit, inputs[pred]) for arm, fit in fits.items()
+        }
+        placebo_records: dict[str, dict] = {}
+        placebo_contributions: dict[str, dict] = {}
+        for arm in ("int_plc", "add_plc"):
+            for dm in maps[arm]:
+                name = f"{arm}_{dm.m:02d}"
+                deranged = placebo.apply_derangement(x, dm, t)[
+                    list(layer.INPUTS)
+                ].to_numpy(float)
+                # int_plc: true main effects, deranged interactions; add_plc: deranged inputs
+                main, extra = (
+                    (inputs, deranged) if arm == "int_plc" else (deranged, None)
+                )
+                fit = layer.fit_fold(
+                    main[train],
+                    r,
+                    arm="int" if arm == "int_plc" else "add",
+                    interaction_inputs=None if extra is None else extra[train],
+                )
+                rows_pred = (main[pred], None if extra is None else extra[pred])
+                predictions[name] = layer.predict(fit, blend[pred], *rows_pred)
+                placebo_records[name] = _fit_record(
+                    fit, main[train], r, None if extra is None else extra[train]
+                )
+                placebo_contributions[name] = layer.mean_contribution(fit, *rows_pred)
+            log(f"{arm}: {len(maps[arm])} fits done")
+    except layer.ZeroVariance as exc:
+        failure = _failure_record(exc)
+        checks["no_zero_variance_column"] = False
+    else:
+        checks["no_zero_variance_column"] = True
+        checks["prediction_values_finite"] = all(
+            bool(np.isfinite(v).all()) for v in predictions.values()
+        )
+        all_fits = {**records, **placebo_records}
+        checks["training_column_means_zero"] = all(
+            f["training_column_means_within_tolerance"] for f in all_fits.values()
+        )
+        seasons = frame.loc[pred, "season"].to_numpy()
+        frame_pred = frame.loc[pred, ["season", "week", "game_id", "team", "is_home"]]
+        plc = lambda arm: [f"{arm}_{m:02d}" for m in range(1, placebo.N_VARIANTS + 1)]  # noqa: E731
+        diff = layer.difference_report
+        int_minus_add = predictions["int"] - predictions["add"]
+        receipts = {
+            "predictions.parquet": canonical_frame(
+                pd.concat(
+                    [
+                        frame_pred.reset_index(drop=True),
+                        pd.DataFrame(
+                            {
+                                n: predictions[n]
+                                for n in (
+                                    "blend",
+                                    "add",
+                                    "int",
+                                    *plc("int_plc"),
+                                    *plc("add_plc"),
+                                )
+                            }
+                        ),
+                    ],
+                    axis=1,
+                ),
+                ["season", "week", "game_id", "is_home"],
+            ),
+            "fold_parameters.json": _plain(
+                {
+                    "training_seasons": list(SEASONS_TRAIN),
+                    "n_training_rows": int(train.sum()),
+                    "arms": records,
+                    "placebo_fits": placebo_records,
+                }
+            ),
+            "prediction_differences.json": _plain(
+                {
+                    "int_minus_add": diff(
+                        predictions["int"], predictions["add"], seasons
+                    ),
+                    "add_minus_blend": diff(
+                        predictions["add"], predictions["blend"], seasons
+                    ),
+                    "int_plc_minus_int": {
+                        n: diff(predictions[n], predictions["int"], seasons)
+                        for n in plc("int_plc")
+                    },
+                    "add_plc_minus_add": {
+                        n: diff(predictions[n], predictions["add"], seasons)
+                        for n in plc("add_plc")
+                    },
+                }
+            ),
+            "rho_diagnostic.json": _plain(
+                {
+                    "pooled": layer.home_away_correlation(
+                        int_minus_add, frame_pred["is_home"], frame_pred["game_id"]
+                    ),
+                    "by_season": {
+                        str(s): layer.home_away_correlation(
+                            int_minus_add[seasons == s],
+                            frame_pred["is_home"].to_numpy()[seasons == s],
+                            frame_pred["game_id"].to_numpy()[seasons == s],
+                        )
+                        for s in SEASONS_HEADLINE
+                    },
+                }
+            ),
+            "mean_contribution.json": _plain(
+                {**contributions, "placebo_fits": placebo_contributions}
+            ),
+        }
+        counts["prediction_rows_with_unavailable_input"] = {
+            k: int(np.isnan(inputs[pred][:, j]).sum())
+            for j, k in enumerate(layer.INPUTS)
+        }
+    run_inputs = {
+        "measurements": pins["measurements"].sha256,
+        "derangements": pins["derangements"].sha256,
+        "training_targets": frame_sha256(targets),
+        "forecasts": frame_sha256(forecasts.reset_index(drop=True)),
+    }
+    receipts |= _administrative(env, reader, pre, counts)
+    receipts["access.json"] = _plain(access_receipt(env, reader, targets))
+    receipts["inputs.json"] = run_inputs
+    return Computed(receipts, _summary(checks, failure), run_inputs)
+
+
+def run_fold_2022(
+    env: Environment,
+    *,
+    measurements_key: str,
+    measurements_sha256: str,
+    derangements_key: str,
+    derangements_sha256: str,
+    history_key: str | None = None,
+    history_sha256: str | None = None,
+    dry_run: bool = False,
+    verify_rerun: bool = False,
+    **_unused,
+) -> dict:
+    """Contract step 7: add, int and 40 placebo fits on 2018/2019/2021, predictions 2022-2025.
+
+    Only pregame predictions leave this command; no 2022+ outcome is ever loaded.
+    """
+    log = Progress()
+    env = _dry_run_env(env) if dry_run else env
+    pre = preflight(env)
+    reader = env.reader()
+    pins = {
+        "measurements": _verified_stage(
+            reader,
+            measurements_key,
+            measurements_sha256,
+            MEASUREMENT_FRAMES,
+            "measurements",
+        ),
+        "derangements": _verified_stage(
+            reader, derangements_key, derangements_sha256, {DONOR_MAPS}, "derangements"
+        ),
+    }
+    if history_key:
+        pins["history"] = _verified_stage(
+            reader, history_key, history_sha256, (), "history"
+        )
+    # numpy 2 + Accelerate raises spurious FP flags in finite matmuls; finiteness is a check
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+        computed = _fold_receipts(env, pre, pins, log)
+        if verify_rerun:
+            log("verifying: full second build")
+            _apply_rerun(computed, _fold_receipts(env, pre, pins, log))
+    upstream = {name: _upstream_ref(pin) for name, pin in pins.items()}
+    return _finish(env, "fold-2022", pre, computed, upstream, dry_run=dry_run)
+
+
 def run_verify_currency(env: Environment, *, stage=(), **_unused) -> dict:
     """Which of the given stages (kind, key, SHA-256) are stale at HEAD."""
     return verify_currency(
@@ -1539,6 +2230,9 @@ COMMANDS = (
 HANDLERS = {name: _stub(name) for name in COMMANDS} | {
     "measurements": run_measurements,
     "reliability": run_reliability,
+    "history": run_history,
+    "derangements": run_derangements,
+    "fold-2022": run_fold_2022,
     "verify-currency": run_verify_currency,
 }
 
@@ -1555,6 +2249,16 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "reliability":
             sub.add_argument("--measurements-key", required=True)
             sub.add_argument("--measurements-sha256", required=True)
+        if name in {"history", "derangements", "fold-2022"}:
+            sub.add_argument("--measurements-key", required=True)
+            sub.add_argument("--measurements-sha256", required=True)
+            sub.add_argument("--dry-run", action="store_true", help="publish nothing")
+            sub.add_argument("--verify-rerun", action="store_true")
+        if name == "fold-2022":
+            sub.add_argument("--derangements-key", required=True)
+            sub.add_argument("--derangements-sha256", required=True)
+            sub.add_argument("--history-key")
+            sub.add_argument("--history-sha256")
         if name == "verify-currency":
             sub.add_argument(
                 "--stage", nargs=3, action="append", metavar=("KIND", "KEY", "SHA256")

@@ -956,7 +956,7 @@ def test_currency_propagates_only_to_dependents(published):
 
 
 # ------------------------------------------------------------------ command line
-@pytest.mark.parametrize("name", ["history", "derangements", "fold-2022", "summary"])
+@pytest.mark.parametrize("name", ["summary"])
 def test_unimplemented_command_bodies_are_stubs(name):
     with pytest.raises(NotImplementedError):
         e2.HANDLERS[name](None)
