@@ -1,9 +1,9 @@
 # Phase E — Predictive distributions on the Phase D research parent
 
-- **Status:** **In Progress.** Contract frozen 2026-12-18 before any Phase E code, fit or look. Baseline `c423b9c6`. Completed: implementation, historical verification, non-scoring preflights, corrective engineering (including the dated amendment P9), and the full non-scoring rehearsal with synthetic outcomes (see the receipts and rehearsal sections below). Outstanding: owner authorization, declaration, scoring (ledger look 12), report, export and disposition. **Declaration and ledger look 12 are not authorized by this contract.** Frozen statistical decisions and thresholds are unchanged; rehearsal results are synthetic and are not research evidence.
+- **Status:** **Implemented 2026-12-19, ledger look 12.** Contract frozen 2026-12-18 before any Phase E code, fit or look. The owner authorized the full run on 2026-12-19. Declaration commit `c427fa51`, one scoring look, report reproduced every output hash, finalist export written. **Finalist: B** (the F5-B variable-scale Gaussian); A and D do not advance; E is deferred. **`parent_adoption_status: blocked_by_amendment_16` — the result confers no operational adoption, no holdout eligibility and no production readiness.** Results are in [Look 12 results](#look-12-results). Frozen thresholds were not changed.
 - **Approval:** On 2026-12-18 the owner approved the Phase E revision 2 design and amendments P1–P8, subject to four final corrections (control dependency, power calculations, exact scoring conventions and multiplicity, preserved scope). They are incorporated below. Each amendment is dated 2026-12-18. Amendment P9 (fixed Holm family) was added the same day before any look; it is a tightening that loosens nothing.
 - **Parents:** [F5 contract](../2026-11-29/f5-predictive-distributions.md), [completion program, Phase E](../2026-12-14/v6-research-completion.md#phase-e-evaluate-predictive-distributions), [Phase D results](phase-d-expected-score-selection.md#results-and-decision-december-18-2026), [protocol](../2026-11-12/02-offseason-research-protocol.md) (Amendments 10, 12, 16, 18), [probabilistic research](../../research/probabilistic-modeling-2026-11.md).
-- **Log:** `session_logs/2026-12-18/02-phase-e-preflight.md`, `session_logs/2026-12-18/03-phase-e-rehearsal.md`.
+- **Log:** `session_logs/2026-12-18/02-phase-e-preflight.md`, `session_logs/2026-12-18/03-phase-e-rehearsal.md`, `session_logs/2026-12-19/02-phase-e-look12.md`.
 
 ## Questions
 
@@ -186,9 +186,99 @@ The receipts above were produced before P9, the `Environment` injection, SPA/MCS
 - **Resolved ambiguities.** "Twelve variances" means 3 parents by 4 seasons for the margin target (totals compared too); any quarantined game counts as quarantined OT; F5-R is a logistic recalibration of A's win probability; `D_perm` is labelled by `scale_control_status` (`constant`: identical to D and not applicable; `non_discriminating`: a differing forecast whose control cannot be told apart from D); the incremental SE assumption in the simulation is 0.006 with V5 SE 0.037.
 - **Library caveat.** The spurious `RuntimeWarning: invalid value in matmul` flags in `predictive_distributions.py` are resolved by `einsum`. The remaining flags in `scoring.py:281` and `phase_d_selection.py` (protected files) are reported only; results are finite and checked by the PMF gates.
 
-## Concrete blockers before look 12
+## Concrete blockers before look 12 (historical; all resolved by the 2026-12-19 authorization and run)
 
 1. Owner authorization to declare and register look 12 (not conferred by this work).
 2. `compute_scoring`, `evaluate_arms` and the finalist export have now run end to end on real pregame structure with synthetic outcomes (the rehearsal above); they have not run on real outcomes, which only look 12 provides.
 3. Historical V5 stand-in is unpinned (documented identity not reproduced); `v5-common` unavailable. Both are non-blocking and recorded.
 4. `verify-history` takes about 6 minutes cold (`f3.assemble`).
+
+## Look 12 results
+
+Recorded 2026-12-19. Exploratory: every headline season was examined before. 2,998 FBS-vs-FBS games, 2022–2025. Gains are the simpler arm's CRPS minus the complex arm's CRPS on identical rows (positive favors the complex arm); intervals are 95% season-week block intervals.
+
+**Amendment 16 restriction.** `parent_adoption_status: blocked_by_amendment_16`. The Phase D parent and the finalist carry no operational adoption and no holdout eligibility. The shuffled-input controls `B_perm` and `D_perm` also clear every V5 gate (`amendment_16_controls_clearing_v5_gates: [B_perm, D_perm]`), so clearing the V5 gates is not by itself evidence for the probability model; it mostly reflects the blend's improved mean. Only the incremental rules speak to Q2.
+
+**Integrity.** `integrity.failed` is empty and `invalidated_claims` is empty. No shared input (`V5`, `outcomes`) failed, and no arm failed. Scoring convergence: zero games over tolerance, zero games with errors, zero outcomes outside the frozen support.
+
+### Disposition
+
+| Arm | Advances | Reason |
+|---|---|---|
+| A | No | Not V5-eligible: recalibration slope 1.158 is above 1.15 |
+| **B** | **Yes** | V5-eligible, `LB(B > A) > 0`, `LB(B > B_perm) > 0` |
+| D | No | `LB(D > B_unitbin) <= 0`, `LB(D > D_plc) <= 0`, Holm guard |
+| E | No | Deferred: no cutoff-valid joint draws or calibrated `u_i` |
+
+**Finalists: B only** (maximum two).
+
+### V5 gates (answers Q1)
+
+| Arm | CRPS gain vs V5 (mean, 95% block interval) | Recalibration slope (0.85–1.15) | 90% coverage (0.87–0.93) | MAE non-regression |
+|---|---|---|---|---|
+| V5 (reference) | — | 1.022 | 0.924 | — |
+| A | 0.198 [0.116, 0.274] | **1.158 (fails)** | 0.911 | pass |
+| B | 0.209 [0.130, 0.281] | 1.137 | 0.911 | pass |
+| D | 0.221 [0.139, 0.299] | 1.133 | 0.906 | pass |
+
+Every gain exceeds the 0.025 floor and has a positive lower bound. The MAE non-regression gates pass for the blend mean against V5 (margin MAE 0.25 points better overall, total MAE 0.56 better; better in every season and in weeks 1–4). The calibration slopes are well above V5's and B and D sit close to the 1.15 ceiling.
+
+### Incremental and control comparisons (answers Q2)
+
+| Comparison | Mean gain | 95% block interval | Raw p | Observed MDE |
+|---|---|---|---|---|
+| B > A (rule) | 0.0103 | [0.0030, 0.0183] | 0.0080 | 0.0107 |
+| B > B_perm (rule) | 0.0262 | [0.0139, 0.0384] | 0.0010 | 0.0175 |
+| D > A_unitbin (rule) | 0.0215 | [0.0074, 0.0355] | 0.0020 | 0.0200 |
+| D > B_unitbin (rule) | 0.0112 | [−0.0006, 0.0233] | 0.0750 | 0.0175 |
+| D > D_plc (rule) | 0.0100 | [−0.0018, 0.0224] | 0.1249 | 0.0178 |
+| D > D_noKey (reported) | 0.0062 | [−0.0036, 0.0164] | 0.2469 | 0.0147 |
+| D > D_perm (reported) | 0.0228 | [0.0107, 0.0353] | 0.0010 | 0.0179 |
+| D_noKey > B_unitbin (reported) | 0.0049 | [0.0030, 0.0069] | 0.0010 | 0.0028 |
+
+**Holm over the fixed family {B, D}:** B raw 0.0080, adjusted **0.0160**; D raw 0.0750, adjusted **0.0750**. B clears 0.05; D does not.
+
+B's lower bound over A is 0.0030. Its mean (0.0103) is just below the observed MDE (0.0107): B's added value over the constant-scale Gaussian is real by the frozen rule but small. D's shape claim is unresolved: its lower bounds against `B_unitbin` and `D_plc` are slightly negative. The note in `decision.json` applies: insufficient evidence of additional shape improvement; this does not establish that D's improvement comes from B.
+
+### Practical magnitude (gain vs V5)
+
+| Arm | CRPS points | % of A's CRPS | Log-loss equivalent | Brier equivalent | Observed MDE (vs V5) | Above floor 0.025 by |
+|---|---|---|---|---|---|---|
+| A | 0.198 | 2.13% | 0.0100 | 0.0040 | 0.115 | 0.173 |
+| B | 0.209 | 2.24% | 0.0092 | 0.0036 | 0.109 | 0.184 |
+| D | 0.221 | 2.37% | 0.0090 | 0.0036 | 0.115 | 0.196 |
+
+B's gain over A is 0.0103 CRPS points, about 0.11% of A's CRPS (A's CRPS is about 9.31; B's is 9.300). All arms are well above 0.025 against V5; only the B-over-A margin is close to its MDE. Season gains for B vs V5: 0.172 (2022), 0.230 (2023), 0.225 (2024), 0.207 (2025). Weeks 1–4: 0.150.
+
+### Scale control
+
+`scale_control_status`: **discriminating** in 2022, 2023, 2024, 2025 and pooled (`tau = 0.03`). `D_perm` is reported only and never entered D's advancement.
+
+### Reported-only diagnostics
+
+- **SPA / MCS (CRPS):** SPA p = 0.000 (every arm beats V5). MCS at alpha 0.10 keeps only D; it eliminates V5 (p 0.000), A (0.000) and B (0.043). **Log-loss MCS** keeps A and B and eliminates V5 (0.0005) and D (0.067). These do not alter the frozen decision.
+- **Dropped-rule sensitivity** (no fixed Holm family): same finalist, B; Holm-adjusted B 0.0160, D 0.0750.
+- **Holm over three V5 claims** (A, B, D): 0.0030 each.
+- **Amendment 16 controls clearing V5 gates:** `B_perm`, `D_perm`.
+- **F5-R recalibration reference:** reported, never a finalist (`finalist_eligible: false`).
+- **FBS-vs-FCS (485 games):** margin MAE blend 14.49 vs V5 16.00; total MAE 12.63 vs 12.64; probabilities suppressed (pooled FCS entity inside the forecast mean).
+- **Null FWER synthetic sensitivity:** under every assumed null correlation, family-wise error stays below 0.019; decides nothing.
+
+### Evidence
+
+- Ledger entry 12: family `v6_phase_e_predictive_distributions`, arm `predictive_distributions`, run `phase-e-distributions-c427fa518666`, commit `c427fa518666d0eb78f5081cb9645a7fbedc0422` (declaration commit `c427fa51`), protocol hash `47678b7d83ff52ed5afe9c1cbe96287475dca5eebf7e185bb277aa1ec6c88785`.
+- Preflight stage: `ratings-lab/v1/runs/phase-e-preflight-6480686c6b38/preflight.json` (readiness receipts reused from `6480686c`; module hashes verified equal).
+- Scoring stage: `ratings-lab/v1/runs/phase-e-distributions-c427fa518666/scoring.json`, SHA-256 `cda3bef098f7e340fd161f3e49b6b2629243e3cfb35a491d7478c06859c9744e`.
+- Runtime stage: `.../runtime.json`, SHA-256 `2e24eadc8bc87bb42e1d5e54d17d4dcec072c70f1af50860bb7e7b0861d58f56`.
+- Output hashes (reproduced by `report`):
+  - `decision.json` `a7677bbfd1158e47428e65229669d6d00708117714e57f9a526a7ad7ee3b1bef`
+  - `metrics.json` `64da1c3849ee520cd1d51936edd06a3a8aa4f7b69dd18abe93cc65ef9a149e08`
+  - `folds.json` `08eaacde4a536b67385792995e8ac826b2fa2dcb1b71e135793f256dbb72321a`
+  - `paired_scores.parquet` `a5b402d95e37688ea88bccb668e269109c33e0200f1b2d30c41b59f1ca78f56b`
+  - `forecast_rows.parquet` `111e0979a76bd627daeff6dbd755b5b3a3dea11dfe2dce518656ba12ad0d9a5a`
+  - `outcomes.parquet` `d1f6e6bc0af753669f533e39e786013c70ffe63068e8ee73c5731f5a3e7000e5`
+- Finalist export: `ratings-lab/v1/runs/phase-e-finalists-c427fa518666/finalist-export.json`, SHA-256 `80d9982594d0efc93087ba90996896920da144c3d3575ba69f81beba2579888f`; `handoff.json` `3c5cbaecc965e0e63810973c6bcbaae968e714ae2f6aae5614c0ba2971c791d9`; `paired_rows.parquet` `7263a0eba3f7b1a9c2ec77c1a31c57b5f5ad74a2a4bbccc8d2683024cc0ec90f`. The export carries `parent_adoption_status: blocked_by_amendment_16`.
+
+### Handoff
+
+Both decisions are owner-only: first the [Amendment 2 (E2) decision](../2026-12-14/v6-research-completion.md#amendment-2), then Phase F authorization. Nothing here authorizes either.

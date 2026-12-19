@@ -4,7 +4,7 @@
 
 Closed contracts dated before 2026-10-01 (Implemented, Merged or Superseded) are archived under `docs/archive/plans/`; see the [archived contracts index](../archive/plans/index.md) and the [V5 contract archive](../archive/v5-contracts/index.md). Status is read from each file's own `Status` line.
 
-**Strategic proposal, December 19.** [Matchups and game environment](../planning/v6-matchup-and-game-environment.md) and [draft Amendment 2](2026-12-14/v6-research-completion.md#amendment-2) describe optional work after Phase E. No E2 or E3 execution is authorized.
+**Strategic proposal, December 19.** [Matchups and game environment](../planning/v6-matchup-and-game-environment.md) and [draft Amendment 2](2026-12-14/v6-research-completion.md#amendment-2) describe optional work after Phase E. Phase E is complete; no E2 or E3 execution is authorized.
 
 ## Current Execution
 
@@ -13,7 +13,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 | Contract | Role | State / next gate |
 | --- | --- | --- |
 | [Phase C power ratings](2026-12-17/phase-c-power-ratings.md) | Validate R0 and F3-A on the FBS point scale. | Implemented December 17, look 10. Neither rating validated. Phase D proceeded with unrestricted forecasts. |
-| [Phase E predictive distributions](2026-12-18/phase-e-predictive-distributions.md) | Evaluate F5-A, B and D on the frozen Phase D blend, with incremental rules against the simple baseline. | In Progress. Implementation, preflights, P9 corrective engineering and the synthetic rehearsal are complete. Declaration and look 12 await authorization. |
+| [Phase E predictive distributions](2026-12-18/phase-e-predictive-distributions.md) | Evaluate F5-A, B and D on the frozen Phase D blend, with incremental rules against the simple baseline. | Implemented December 19, look 12. Finalist: B (variable-scale Gaussian); A and D do not advance; E deferred. `parent_adoption_status: blocked_by_amendment_16`: no operational adoption or holdout eligibility. |
 | [Phase D expected-score selection](2026-12-18/phase-d-expected-score-selection.md) | Select V5, F3-A or an equal blend; full lifecycle through the Phase E handoff. | Implemented December 18, look 11. The equal blend of F3-A and V5 is the provisional research parent; Amendment 16 blocks adoption. |
 | [V6 F1: prior-anchored joint rating solver](2026-12-15/f1-rating-solver.md) | Three arms testing a replacement for V5's rating estimator on unchanged points-per-possession inputs, with tiered priors and a population-aware bridge. | Scored 2026-12-17 (ledger look 9): A early specialist, B retain, C close; no survivor (cumulative total worse than V5 by 0.17 against a 0.10 limit). V5 retained; nothing promoted. Disposition recorded. No additional F1 look. |
 | [V6 model direction](2026-12-14/v6-model-direction.md) | Canonical V6 product and architectural requirements (point-based power ratings, rating identities, independent rating validation); governs the model specification and the alignment of the roadmap and research completion contract. | Implemented 2026-12-14 (owner approved the same day): created the [V6 model specification](../planning/v6-model-specification.md), aligned the V6 planning documents and amended the research completion program (Amendment 1). |

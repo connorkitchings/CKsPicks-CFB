@@ -22,6 +22,10 @@ From 2026-12-14, every experiment contract states, before scoring:
 
 A change that affects the ratings is also judged against the specification's rating scorecard. Lower rating movement is not treated as better in itself.
 
+## Worked checkpoint for Phase E predictive distributions
+
+Look 12 shows how to read a result where the controls also pass the gate. The finalist B cleared every V5 gate, but so did the shuffled-input controls `B_perm` and `D_perm`, so the V5 gates measure the improved mean rather than the probability model. The decision therefore rests on the incremental rules: B beat the constant-scale baseline A (lower bound 0.0030, Holm-adjusted p 0.016) by a margin just under its minimum detectable effect, and D did not resolve its shape claim (Holm-adjusted p 0.075). Record both facts, keep `parent_adoption_status: blocked_by_amendment_16`, and link the [results](../plans/2026-12-18/phase-e-predictive-distributions.md#look-12-results).
+
 ## Proposed matchup checkpoint
 
 If [E2](v6-matchup-and-game-environment.md) is approved, record these decisions before the final freeze.

@@ -194,6 +194,8 @@ Apply the registered 0.025 CRPS improvement floor, positive paired interval, cal
 
 Freeze up to two eligible probabilistic finalists under the existing ranking rule. Exclude the recalibration null.
 
+**Outcome (2026-12-19, look 12).** Finalist B (variable-scale Gaussian); A not V5-eligible (slope 1.158), D failed its incremental rules (Holm-adjusted p 0.075), E deferred. `parent_adoption_status: blocked_by_amendment_16`: no operational adoption or holdout eligibility. Details: [Look 12 results](../2026-12-18/phase-e-predictive-distributions.md#look-12-results).
+
 The optional [E2 review](#amendment-2) would occur here only if approved. Phase E’s frozen results would remain intact.
 
 ### Phase F — Confirm on the 2026 holdout
