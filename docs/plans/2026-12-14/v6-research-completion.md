@@ -334,7 +334,7 @@ experiment and decide whether shared overtime facts need amendment.
 
 **Preflight-first sequence.** Each step needs its own owner decision.
 
-1. A [non-scoring feasibility contract](../2026-12-19/e2-feasibility-contract.md) (draft).
+1. A [non-scoring feasibility contract](../2026-12-19/e2-feasibility-contract.md) (revision 2; approved 2026-12-19 for non-scoring execution).
 2. Owner approval of that contract.
 3. Non-scoring preflight and synthetic sensitivity study.
 4. Owner decision on whether to proceed.

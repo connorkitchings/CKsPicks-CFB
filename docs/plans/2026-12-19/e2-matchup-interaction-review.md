@@ -242,3 +242,7 @@ Above, Below and Unresolved partition every interval.
 | Feasibility contract approval | Pending (draft linked above) |
 | Look 13 | A separate decision after the feasibility results |
 | Phase F | Separate governance and authorization |
+
+## Correction (2026-12-19)
+
+The no-intercept claim in §4 ("Training inputs are centred, so the slopes are unaffected") and the interaction definition in §3 ("not re-centred") are superseded by the centered interactions in [feasibility contract revision 2](e2-feasibility-contract.md): each interaction is `z_a·z_b − m_k`, with `m_k` the training-fold mean of the product. The contract governs wherever the two differ.
