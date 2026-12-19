@@ -35,4 +35,6 @@
 
 - [x] `uv run pytest tests/ratings_lab/test_e2_*.py tests/research` — see the results document for the final counts.
 - [x] Every real stage current at HEAD under `verify-currency`; ledger count 12.
-- [ ] `make check` and `git diff --check` — recorded below after the final run.
+- [x] `make check` passed (ruff, contracts, quality registry, pytest, mkdocs strict, web lint/typecheck/tests/build) on the final tree.
+- [x] `git diff --check` clean; the diff touches only the new E2 modules and tests, `docs/` and `session_logs/`; no pinned file changed.
+- [x] Ledger still holds 12 looks.
