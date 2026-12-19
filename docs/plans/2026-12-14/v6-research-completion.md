@@ -1,6 +1,6 @@
 # V6 research completion plan — Structural experiments through 2026 confirmation
 
-- **Status:** Approved
+- **Status:** Approved through Amendment 1. [Amendment 2](#amendment-2) is a draft.
 - **Created:** 2026-12-14
 - **Planner:** Sol
 - **Baseline:** Local `dev` at `4934d334`.
@@ -194,6 +194,8 @@ Apply the registered 0.025 CRPS improvement floor, positive paired interval, cal
 
 Freeze up to two eligible probabilistic finalists under the existing ranking rule. Exclude the recalibration null.
 
+The optional [E2 review](#amendment-2) would occur here only if approved. Phase E’s frozen results would remain intact.
+
 ### Phase F — Confirm on the 2026 holdout
 
 Prepare and approve a separate one-time scoring contract after development concludes.
@@ -311,3 +313,13 @@ experiment and decide whether shared overtime facts need amendment.
 - The registered statistical thresholds and the selection safeguards.
 - The proposed defaults in section 4.
 - This amendment did not itself change the contract's status; the owner approved the amended program later on 2026-12-14.
+
+### Amendment 2
+
+**Draft · December 19, 2026.** The owner requested roadmap documentation. Approval of this sequence and authorization of any experiment remain pending. The approved A–F order and Section 4 defaults continue to govern.
+
+**Reason.** The Phase D blend improves expected scores on development games. The control also improved on V5. These comparisons leave open whether matching offensive tendencies to defensive strengths adds information. Phase E holds the means fixed and does not resolve that question.
+
+**Proposed sequence.** After Phase E, review [matchups and game environment](../../planning/v6-matchup-and-game-environment.md). Screen historical feasibility before committing to at most one additional registered E2 look. Require a separate approved contract and declaration with the comparisons and stop rules in the [research checkpoints](../../planning/v6-checkpoints.md#proposed-matchup-checkpoint). Record advance, close or defer before final selection. Skip infeasible work and proceed with the existing eligible candidates. E3 defaults to the next cycle and has no look allocated here.
+
+**Boundaries.** Preserve Phase D, Amendment 16, Phase E P1–P9 and look 12. A changed mean requires its own earlier forecasts and calibration. Keep Task 4 approval, Phase F exclusions, finalist caps, Holm families, the single holdout evaluation and P3’s 2027 forward test intact. Future Phase G production evaluation still requires a separate promotion contract.

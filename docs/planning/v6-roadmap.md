@@ -4,7 +4,9 @@
 
 **December 2 objective, extended on December 14:** V6 aims to forecast the final scores of both teams before kickoff. The end product is a distribution over possible pairs of scores. From that distribution we can calculate expected home and away points, expected margin and total, prediction intervals, and each team’s chance of winning. A seven-point favorite can win a game 24–17 or 35–28. The first experiments ask whether the pregame offense and defense estimates distinguish those matchups.
 
-**Next action, December 18, 2026.** The [Phase E implementation](../plans/2026-12-18/phase-e-predictive-distributions.md), preflights and two full rehearsals with synthetic outcomes are complete. Look 12 awaits authorization. We have yet to evaluate the probability models on real outcomes. V5 remains operational.
+**Next action, December 19, 2026.** The [Phase E implementation](../plans/2026-12-18/phase-e-predictive-distributions.md), preflights and two full rehearsals with synthetic outcomes are complete. Look 12 awaits authorization. We have yet to evaluate the probability models on real outcomes. V5 remains operational.
+
+**Proposed after Phase E.** [Matchups and game environment](v6-matchup-and-game-environment.md) asks whether two teams’ styles change their expected scores or chances of winning. [Amendment 2](../plans/2026-12-14/v6-research-completion.md#amendment-2) would allow one bounded E2 experiment before confirmation. The current approval ends at the existing research boundaries. Look 12 stays unchanged.
 
 ### From predicted scores to win probability
 
@@ -61,7 +63,10 @@ There are two useful benchmarks for later work. The frozen P3 candidate averaged
 | Special teams (deferred) | A potential third rating component, only after validation |
 | Holdout confirmation | Evidence that the whole system generalizes |
 
-Revised sequence:
+## Approved sequence and proposed additions
+
+The approved sequence remains in force pending the December 19 proposal.
+
 1. The F3 possession preflight, plus the 2026 holdout inventory in parallel once Task 4 is approved.
 2. F1 and F3 structural experiments.
 3. Power rating construction and validation.
@@ -70,6 +75,18 @@ Revised sequence:
 6. Finalist freeze.
 7. One-time 2026 holdout confirmation.
 8. The 2027 forward evaluation.
+
+| Phase | Capability and current decision |
+| --- | --- |
+| A | Research infrastructure established. The Task 4 holdout inventory still needs separate approval. |
+| B | Structural comparisons complete. Possession efficiency advanced. No F1 solver qualified. |
+| C | Neither power rating validated. Revisit ratings separately. |
+| D | Expected team scores frozen for research. V5 remains operational. |
+| E | Probability models rehearsed on synthetic outcomes. Real performance awaits look 12. |
+| E2 · proposed | After E, prioritize rush/pass matchup effects. Audit clock tempo and variability. Allow at most one additional approved look before the final freeze. If infeasible, keep the existing finalists. |
+| E3 · deferred | A joint final-score distribution is a future objective. Default to the next cycle. |
+| F | Freeze eligible finalists and confirm once on the 2026 holdout after timing, exposure and approval checks. |
+| G · future | Evaluate promotion, migration and rollback under a separate contract. No production change follows automatically. |
 
 Details and dependencies are in the [research completion contract](../plans/2026-12-14/v6-research-completion.md).
 
@@ -86,7 +103,8 @@ Each row ends with a decision or an artifact that the next researcher can use. T
 | **4. Build structural challengers** · [success-rate ridge contract](../plans/2026-12-13/success-rate-ridge-comparison.md) scored 2026-12-13, **advances to selection (exploratory)**; [F1 solver scored 2026-12-17, no survivor](../plans/2026-12-15/f1-rating-solver.md#f1-scoring-results-look-9-2026-12-17) (margin gain 0.57 over V5 but cumulative total worse by 0.17; ledger look 9); [F3 possession corrections](../plans/2026-12-14/f3-possession-team-score.md) scored 2026-12-14, **points per possession retained (exploratory)** | Use increment 2's matched benchmarks. Declare measurement arms from findings increment 3 advances. Compare F1 team-strength estimators and F2 measurements. In parallel, F3 tests scoring efficiency and opportunity creation within a possession-based team-score forecast. Compare Bayesian partial pooling with a regularized solver and measure compute cost before contracting a full Bayesian state-space model. | Deliver forecasts, ablations, and a decision about which structural changes improve supported targets. F3 owns the joint team-score distribution. **First comparison:** one linear success-rate correction on the frozen ridge. Closing it retires only that correction on that baseline; it does not settle success rate in the F1/F2 solver arms or in F3. **Result:** advance; team-score MAE 9.458 to 9.401 (+0.057, block 95% +0.016 to +0.097), control flat, ledger look 6. Gains were +0.120, +0.074, −0.001 and +0.036 by season, and the predicted 2–5 game pattern did not appear. **Next authorized action:** none from this contract; R1 is an input to Increment 5 selection. [Results](../plans/2026-12-13/success-rate-ridge-comparison.md#results) **F3 result:** points-per-possession corrections advance; team-score MAE 9.458 to 9.359 (+0.099, block 95% +0.061 to +0.138), placebos flat, ledger look 8; opportunity creation inconclusive (+0.012), offensive finishing closed (−0.000). [F3 results](../plans/2026-12-14/f3-possession-team-score.md#results) [Track designs](../research/v6-alternative-tracks-2026-11.md) · [Family definitions](v6-research-program.md) |
 | **Power rating construction and validation** · [Phase C](../plans/2026-12-17/phase-c-power-ratings.md) | R0 and F3-A, 2022–2025 weekly rating scorecard. | Completed December 17, look 10. Neither validated. Continue to Phase D without a validated rating. |
 | **5. Select and freeze expected scores** · Phase D complete | [Look 7](../plans/2026-12-13/expected-score-selection.md#results) retained V5 after the composite failed its placebo check. [Look 11](../plans/2026-12-18/phase-d-expected-score-selection.md#results-and-decision-december-18-2026) selected the equal F3-A/V5 blend for research. | The validated `forecast_parent_v1` export supplies the frozen expected scores to Phase E. V5 remains the operational benchmark. |
-| **6. Evaluate uncertainty and win probability** · Phase E rehearsed, awaiting authorization | Compare a constant scale, a scale that can vary by matchup, and a discrete margin model with football scoring patterns and overtime. F3-A supplied point forecasts only. | [Phase E](../plans/2026-12-18/phase-e-predictive-distributions.md) tests each complete forecast against V5 and the added value of more complex distributions on the same blend. Phase F requires separate authorization. [G1](../plans/2026-11-29/g1-postgame-win-expectancy.md) remains a separate postgame diagnostic. |
+| **6. Evaluate uncertainty and win probability** · Phase E rehearsed, awaiting authorization | Compare a constant scale, a scale that can vary with completed games and expected margin, and a discrete margin model with football scoring patterns and overtime. F3-A supplied point forecasts only. | [Phase E](../plans/2026-12-18/phase-e-predictive-distributions.md) tests each complete forecast against V5 and the added value of more complex distributions on the same blend. Phase F requires separate authorization. [G1](../plans/2026-11-29/g1-postgame-win-expectancy.md) remains a separate postgame diagnostic. |
+| **Proposed after increment 6** · [Matchups and game environment](v6-matchup-and-game-environment.md) | Test a matchup forecast against both the frozen blend and the same inputs without interactions. | Record advance, close or defer. No additional scoring is authorized. |
 | **7. Confirm and decide on promotion** · close verified, awaits the holdout export and frozen finalists | Hash the verified 2026 holdout export, freeze finalists, and score once. **Still open:** durable lab storage (`CFB_R2_LAB_*`, unprovisioned). Disclose prior Weeks 0–6 exposure for the named candidates. Apply Holm correction across at most three finalists per margin or total target and separately across at most two probabilistic finalists in total. | Pass the confirmation result and the promotion decision to the promotion contract, with the 2027 forward test, including P3’s existing forward test. Production integration, public display, and rollback require a separate promotion contract. [Holdout replay](../plans/2026-11-12/05-holdout-replay-readiness.md) · [Research protocol](../plans/2026-11-12/02-offseason-research-protocol.md) |
 
 ## Exposure by window

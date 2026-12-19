@@ -209,12 +209,15 @@ A defensive profile mirrors this table. Profiles let readers tell an elite offen
 | --- | --- | --- | --- |
 | Strength | Underlying offensive, defensive and overall ability | `O`, `D`, `R` | Standardized ratings |
 | Style | How a team plays and what scoring environment it creates | Tempo, pass rate, explosiveness profile | Scoring environment and profiles. Never `R`. |
+| Matchup | How one team’s style interacts with the other’s strengths | Rush tendency against run defense, explosive plays against prevention | Game projection and outcome variability, subject to incremental validation |
 | Context | Validated game-specific conditions | Venue, weather, availability | Game projection only |
 | Uncertainty | Confidence in strength, and variability of outcomes | Prior weight, exposure, outcome variance | Rating uncertainty and predictive distributions |
 
 A slow or fast team must not look better or worse because of its pace. Possession volume may change a game's projected scores, but not the standardized rating.
 
 **No double counting.** If an estimator's `O` and `D` already absorb a team's typical possession volume, a separate style volume adjustment must not apply it again. Each rating or forecast contract declares where volume lives.
+
+A team can face two equally strong defenses and project differently against each. Test the offense against the opponent’s defense in both directions. Separate each unit’s own contribution from the extra information in the pairing. A matchup can change the expected points, the range of likely outcomes, or both. The [E2 proposal](v6-matchup-and-game-environment.md) describes how to test these effects.
 
 ### 6.2 From ratings to a game projection
 
@@ -307,7 +310,7 @@ The outputs are:
 - upset probability;
 - rating confidence.
 
-F5 builds distributions on a **fixed mean** from the selected forecast parent. It changes no point forecast and keeps the [F5 contract](../plans/2026-11-29/f5-predictive-distributions.md)'s compatibility requirements: score identities, verified earlier-season folds, and the double-counting guard when rating variance is propagated into outcomes. F3 owns the joint team-score distribution and F5 consumes it.
+F5 builds distributions on a **fixed mean** from the selected forecast parent. It changes no point forecast and keeps the [F5 contract](../plans/2026-11-29/f5-predictive-distributions.md)'s compatibility requirements: score identities, verified earlier-season folds, and the double-counting guard when rating variance is propagated into outcomes. F3 owns the joint team-score interface. The current F3-A supplies expected scores only. F5 can consume a compatible joint law when available. The [E3 proposal](v6-matchup-and-game-environment.md#e3-joint-final-scores) describes the remaining work.
 
 ## 8. Special teams (reserved, deferred)
 

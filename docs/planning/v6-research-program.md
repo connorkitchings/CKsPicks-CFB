@@ -8,6 +8,12 @@
 
 **December 14 model direction.** The owner approved the [V6 model specification](v6-model-specification.md) as the authoritative definition of what V6 must deliver: point-based power ratings, team profiles, game projections and probabilities, with independent rating validation. This page keeps the methodology and rationale. Where they differ on product requirements, the specification governs. It adds a power rating construction and validation stage (Phase 3b below) and leaves every family, registered threshold and owner decision on this page unchanged.
 
+## December 19 roadmap review
+
+The original F1–F5 designs below preserve the research questions as proposed. F1 closed without a survivor. F3-A supplied a scoring correction, and F4’s equal blend with V5 became the Phase D research forecast. The Phase E contract resolves the earlier F5 parent wording and preserves the restriction on adoption. See the [current roadmap](v6-roadmap.md).
+
+The [matchup proposal](v6-matchup-and-game-environment.md) revisits the [earlier measurement and pace tracks](../research/v6-alternative-tracks-2026-11.md) through a direct comparison of individual effects and interactions. Clock coverage remains unresolved. The original joint-score objective remains open for a later cycle. Neither proposal changes the active F5 experiment.
+
 ## 1. Purpose and authority
 
 This page sequences work that already exists and supersedes none of it. Every experiment still needs its own approved contract under `docs/plans/` before it runs. If this page and a source below disagree, the source wins and this page is corrected.

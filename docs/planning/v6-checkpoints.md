@@ -22,6 +22,17 @@ From 2026-12-14, every experiment contract states, before scoring:
 
 A change that affects the ratings is also judged against the specification's rating scorecard. Lower rating movement is not treated as better in itself.
 
+## Proposed matchup checkpoint
+
+If [E2](v6-matchup-and-game-environment.md) is approved, record these decisions before the final freeze.
+
+| Question | Evidence and stop rule |
+| --- | --- |
+| Can the input be reconstructed before kickoff? | Verify hashes, season coverage, small-sample rules and future-data perturbation. Missing clock evidence defers tempo. |
+| Does the pairing help? | Compare with both the frozen blend and an additive model on identical rows. Preserve additive inputs in the pairing placebo. Without a direct gain, make no interaction claim. |
+| Is the effect counted once? | Trace opponent adjustment, possession volume and uncertainty through the baseline and challenger. Resolve overlap before scoring. |
+| Can the result advance? | Require the applicable frozen safeguards, historical folds and direct incremental evidence. A changed mean needs fresh calibration. Record limitations and preserve existing finalists when no challenger qualifies. |
+
 ## Worked checkpoint for the pooled team-score experiment
 
 | Observation | Decision and consequence |
