@@ -282,3 +282,7 @@ B's gain over A is 0.0103 CRPS points, about 0.11% of A's CRPS (A's CRPS is abou
 ### Handoff
 
 Both decisions are owner-only: first the [Amendment 2 (E2) decision](../2026-12-14/v6-research-completion.md#amendment-2), then Phase F authorization. Nothing here authorizes either.
+
+## Clarification (2026-12-19): Phase F eligibility
+
+This section is a dated addition; no earlier sentence above is changed. The look 12 phrase "no holdout eligibility" means that neither the Phase D blend nor finalist B has **authorized** Phase F eligibility today. Independent confirmation eligibility is a separate Phase F governance decision (P7). Amendment 16 is unchanged, and the look 12 disposition is unchanged.

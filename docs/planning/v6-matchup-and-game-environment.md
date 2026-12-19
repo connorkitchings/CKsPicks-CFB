@@ -1,6 +1,6 @@
 # V6 matchup and game environment
 
-**Roadmap proposal · December 19, 2026.** [Amendment 2](../plans/2026-12-14/v6-research-completion.md#amendment-2) awaits approval. The next decision is still whether to authorize [Phase E](../plans/2026-12-18/phase-e-predictive-distributions.md) as frozen. This proposal authorizes no data acquisition, implementation, scoring or holdout access.
+**Roadmap proposal · December 19, 2026.** Phase E is complete, and the research direction was approved on 2026-12-19; see the [E2 planning review](../plans/2026-12-19/e2-matchup-interaction-review.md) and [Amendment 2](../plans/2026-12-14/v6-research-completion.md#amendment-2) (draft). This proposal authorizes no data acquisition, implementation, scoring or holdout access.
 
 ## What could change a prediction?
 

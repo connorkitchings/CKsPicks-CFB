@@ -1,6 +1,6 @@
 # V6 research completion plan — Structural experiments through 2026 confirmation
 
-- **Status:** Approved through Amendment 1. [Amendment 2](#amendment-2) is a draft.
+- **Status:** Approved through Amendment 1. [Amendment 2](#amendment-2) is a draft; its research direction was approved 2026-12-19.
 - **Created:** 2026-12-14
 - **Planner:** Sol
 - **Baseline:** Local `dev` at `4934d334`.
@@ -196,6 +196,8 @@ Freeze up to two eligible probabilistic finalists under the existing ranking rul
 
 **Outcome (2026-12-19, look 12).** Finalist B (variable-scale Gaussian); A not V5-eligible (slope 1.158), D failed its incremental rules (Holm-adjusted p 0.075), E deferred. `parent_adoption_status: blocked_by_amendment_16`: no operational adoption or holdout eligibility. Details: [Look 12 results](../2026-12-18/phase-e-predictive-distributions.md#look-12-results).
 
+**Clarification (2026-12-19).** The phrase "no holdout eligibility" above means that neither the Phase D blend nor B has **authorized** Phase F eligibility today; independent confirmation eligibility is a separate Phase F governance decision (P7). Amendment 16 and the disposition are unchanged.
+
 The optional [E2 review](#amendment-2) would occur here only if approved. Phase E’s frozen results would remain intact.
 
 ### Phase F — Confirm on the 2026 holdout
@@ -318,10 +320,29 @@ experiment and decide whether shared overtime facts need amendment.
 
 ### Amendment 2
 
-**Draft · December 19, 2026.** The owner requested roadmap documentation. Approval of this sequence and authorization of any experiment remain pending. The approved A–F order and Section 4 defaults continue to govern.
+**Draft, revised 2026-12-19. Research direction approved (A1–A5); execution not authorized.** Full analysis: [E2 planning review, revision 3](../2026-12-19/e2-matchup-interaction-review.md). The approved A–F order and Section 4 defaults continue to govern.
 
 **Reason.** The Phase D blend improves expected scores on development games. The control also improved on V5. These comparisons leave open whether matching offensive tendencies to defensive strengths adds information. Phase E holds the means fixed and does not resolve that question.
 
-**Proposed sequence.** After Phase E, review [matchups and game environment](../../planning/v6-matchup-and-game-environment.md). Screen historical feasibility before committing to at most one additional registered E2 look. Require a separate approved contract and declaration with the comparisons and stop rules in the [research checkpoints](../../planning/v6-checkpoints.md#proposed-matchup-checkpoint). Record advance, close or defer before final selection. Skip infeasible work and proceed with the existing eligible candidates. E3 defaults to the next cycle and has no look allocated here.
+**Approved research direction.**
 
-**Boundaries.** Preserve Phase D, Amendment 16, Phase E P1–P9 and look 12. A changed mean requires its own earlier forecasts and calibration. Keep Task 4 approval, Phase F exclusions, finalist caps, Holm families, the single holdout evaluation and P3’s 2027 forward test intact. Future Phase G production evaluation still requires a separate promotion contract.
+- The frozen Phase D blend is the primary reference; the metric is team-score MAE.
+- One joint hypothesis covers the three interactions (I1–I3).
+- At most one registered E2 look.
+- Finalist B stays frozen as the probability benchmark; no parameter is transferred to it.
+- Tempo and matchup uncertainty are deferred; E3 belongs to the next cycle and has no look allocated here.
+
+**Preflight-first sequence.** Each step needs its own owner decision.
+
+1. A [non-scoring feasibility contract](../2026-12-19/e2-feasibility-contract.md) (draft).
+2. Owner approval of that contract.
+3. Non-scoring preflight and synthetic sensitivity study.
+4. Owner decision on whether to proceed.
+5. An E2 execution contract and declaration.
+6. Look 13, under separate authorization.
+
+**Governance ladder.** Statistical eligibility, incremental predictive contribution, research finalist selection, independent confirmation eligibility (a separate Phase F contract only), production adoption (a promotion contract that resolves Amendment 16). No candidate has authorized Phase F eligibility today.
+
+**Sealed holdout.** If nothing qualifies, the record states that no confirmation evaluation occurred, V5 is retained, 2026 is not declared spent, and P3's 2027 forward test is kept.
+
+**Boundaries.** Preserve Phase D, Amendment 16, Phase E P1–P9 and look 12. A changed mean requires its own earlier forecasts and calibration. Keep Task 4 approval, Phase F exclusions, finalist caps, Holm families, the single holdout evaluation and P3's 2027 forward test intact. Future Phase G production evaluation still requires a separate promotion contract.
