@@ -80,8 +80,8 @@ REPRODUCE_REPLICATES = (1, 2, 3, 4, 5)
 KIND = "synthetic"
 
 MEASUREMENTS_PIN = e2.StagePin(
-    f"{e2.RUNS}/e2-feasibility-measurements-b37b6d92da69/measurements.json",
-    "b4dcc98a1db9fc6e5fc01f5db8795305a7eb3c91657c12a1584721fb9e65d596",
+    f"{e2.RUNS}/e2-feasibility-measurements-0e8e97b8489c/measurements.json",
+    "18e02ca3753f502947e20f9b6d111f570a0da542ba8f6c8380b8696c8e06c7f9",
     frozenset({"input_frame.parquet", "rows.parquet", "profiles.parquet"}),
 )
 DERANGEMENT_CHILD = "donor_maps.parquet"
