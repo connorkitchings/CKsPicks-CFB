@@ -60,15 +60,19 @@ import io
 import json
 import os
 import re
+import sys
+import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from cks_picks_cfb.preseason_features import canonical_team
+from cks_picks_cfb.ratings_lab import e2_measurements as e2m
 from cks_picks_cfb.ratings_lab import ledger
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import (
@@ -321,11 +325,11 @@ class Environment:
     play_loader: Callable[[Path, int], tuple[pd.DataFrame, dict]]
 
     @classmethod
-    def real(cls) -> Environment:
+    def real(cls, lab_root: str | Path | None = None) -> Environment:
         """Production wiring: local lab storage (logged), working-tree git."""
         return cls(
             storage=recording_storage(benchmarks._local_storage()),
-            lab_root=Path(os.environ["CFB_LAB_LOCAL_ROOT"]).expanduser(),
+            lab_root=Path(lab_root or os.environ["CFB_LAB_LOCAL_ROOT"]).expanduser(),
             commit=benchmarks._require_clean,
             git_show=lambda spec: benchmarks._git("show", spec),
             read_repo_file=lambda path: (ledger.REPO_ROOT / path).read_bytes(),
@@ -513,6 +517,7 @@ DROPPED_PLAY_COLUMNS = (
 )
 NEUTRAL_DIFF = 14
 GARBAGE_RULES = ((3, 35), (4, 27))  # (quarter, |diff| threshold)
+SACK_TYPE = re.compile(r"^\s*sack", re.IGNORECASE)
 PLAY_PATTERNS = {
     "kneel": re.compile(r"\bkneel", re.IGNORECASE),
     "spike": re.compile(r"\bspike", re.IGNORECASE),
@@ -765,6 +770,11 @@ def project_plays(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         name: text.str.contains(pattern, regex=True).to_numpy()
         for name, pattern in PLAY_PATTERNS.items()
     }
+    # The contract's sack check is on plays CODED "Sack" (play_type), not on any
+    # play whose text mentions a sack (fumble recoveries, safeties, penalties).
+    flags["sack_text"] = (
+        raw.play_type.fillna("").astype(str).str.contains(SACK_TYPE).to_numpy()
+    )
     out = raw.drop(columns=[*PLAY_SCORE_COLUMNS, "play_text"]).rename(
         columns={"yards_to_first": "distance"}
     )
@@ -890,6 +900,9 @@ ALLOWLIST_A = {
     "measurements": frozenset(
         {
             "profiles.parquet",
+            "input_frame.parquet",
+            "rows.parquet",
+            "play_checks.json",
             "covered_share.json",
             "expected_pass.json",
             "construction_reliability.json",
@@ -1026,11 +1039,29 @@ def stage_metadata(
     }
 
 
+def parquet_bytes(frame: pd.DataFrame) -> bytes:
+    """Reproducible parquet: no pandas metadata, fixed codec, version and row groups."""
+    table = pa.Table.from_pandas(frame, preserve_index=False).replace_schema_metadata(
+        None
+    )
+    sink = pa.BufferOutputStream()
+    pq.write_table(
+        table,
+        sink,
+        compression="zstd",
+        compression_level=3,
+        version="2.6",
+        data_page_version="2.0",
+        row_group_size=1_000_000,
+        use_dictionary=True,
+        write_statistics=True,
+    )
+    return sink.getvalue().to_pybytes()
+
+
 def _child_bytes(value) -> bytes:
     if isinstance(value, pd.DataFrame):
-        buffer = io.BytesIO()
-        value.to_parquet(buffer, index=False)
-        return buffer.getvalue()
+        return parquet_bytes(value)
     return canonical_json(signals._json(value))
 
 
@@ -1137,9 +1168,360 @@ def verify_currency(
     return {"stages": report, "reverify": sorted(stale)}
 
 
+# ------------------------------------------------------------------ measurement commands
+SMOKE_SEASONS = (2015, 2016, 2017, 2018)
+# overridable only by tests (a toy world cannot meet the frozen minimums)
+BUILD_MINIMUMS = {
+    "min_team_seasons": e2m.MIN_TEAM_SEASONS,
+    "min_pairs": e2m.MIN_LAMBDA_PAIRS,
+}
+ACCEPTANCE_OPTIONS = {
+    "resamples": e2m.ACCEPTANCE_RESAMPLES,
+    "seed": e2m.ACCEPTANCE_SEED,
+    "min_games": e2m.ACCEPTANCE_MIN_GAMES,
+    "min_plays": e2m.ACCEPTANCE_MIN_PLAYS,
+    "min_team_seasons": e2m.ACCEPTANCE_MIN_TEAM_SEASONS,
+}
+ROW_COLUMNS = [
+    "season",
+    "week",
+    "game_id",
+    "kickoff_utc",
+    "team",
+    "opponent",
+    "is_home",
+]
+MEASUREMENTS_CHILDREN = frozenset({"construction_reliability.json", "play_checks.json"})
+
+
+class Progress:
+    """Elapsed-time progress lines on stderr (never part of any receipt)."""
+
+    def __init__(self) -> None:
+        self.start = time.monotonic()
+
+    def __call__(self, message: str) -> None:
+        print(f"[+{time.monotonic() - self.start:8.1f}s] {message}", file=sys.stderr)
+
+
+def _plain(value):
+    """JSON-safe copy of a receipt (Timestamps as ISO text, non-finite floats None)."""
+    if isinstance(value, pd.DataFrame):
+        return _plain(value.to_dict("records"))
+    if isinstance(value, Mapping):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if value is pd.NaT:
+        return None
+    if isinstance(value, pd.Timestamp):
+        return value.isoformat()
+    return signals._json(value)
+
+
+def canonical_frame(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+    """Sorted rows and fixed dtypes, so the serialized bytes are reproducible."""
+    out = frame.sort_values(keys, kind="stable", ignore_index=True)
+    for name in out.columns:
+        column = out[name]
+        if isinstance(column.dtype, pd.DatetimeTZDtype):
+            out[name] = column.dt.tz_convert("UTC").astype("datetime64[ns, UTC]")
+        elif pd.api.types.is_bool_dtype(column):
+            continue
+        elif pd.api.types.is_integer_dtype(column):
+            out[name] = column.astype("int64")
+        elif pd.api.types.is_float_dtype(column):
+            out[name] = column.astype("float64")
+    return out
+
+
+def frame_sha256(frame: pd.DataFrame) -> str:
+    return sha256(parquet_bytes(frame))
+
+
+def _failure_record(exc: Exception) -> dict:
+    record = {"type": type(exc).__name__, "message": str(exc)}
+    if isinstance(exc, e2m.InputUnavailable):
+        record |= {
+            "input": exc.input,
+            "season": exc.season,
+            "reason": exc.reason,
+            "value": exc.value,
+        }
+    return record
+
+
+def _administrative(env: Environment, reader, pre: Mapping, counts: Mapping) -> dict:
+    return {
+        "receipt.json": _plain(pre),
+        "clarifications.json": _plain(pre["clarifications"]),
+        "access.json": _plain(access_receipt(env, reader)),
+        "row_counts.json": _plain(counts),
+    }
+
+
+@dataclass
+class Computed:
+    receipts: dict
+    summary: dict
+    inputs: dict
+
+
+def _first_failure(checks: Mapping[str, object], failure: Mapping | None) -> str | None:
+    if failure is not None:
+        return f"{failure['type']}: {failure['message']}"
+    broken = [name for name, ok in checks.items() if ok is False]
+    return f"failed check: {broken[0]}" if broken else None
+
+
+def compute_measurements(
+    env: Environment, pre: Mapping, seasons: tuple[int, ...], log: Progress
+) -> Computed:
+    """Everything the measurements stage holds, from loading to checks (no publishing)."""
+    reader = env.reader()
+    games = env.schedule_loader(env.lab_root, reader)
+    games = games[games.season.isin(seasons)].reset_index(drop=True)
+    forecasts = env.forecast_loader(reader)
+    forecasts = forecasts[forecasts.season.isin(seasons)]
+    rows = team_rows(games, forecasts)
+    rows = rows[rows.season >= e2m.FIRST_MODELED_SEASON].reset_index(drop=True)
+    inputs = {
+        "schedule": frame_sha256(games),
+        "forecasts": frame_sha256(forecasts.reset_index(drop=True)),
+    }
+    log(f"schedule {len(games)} games, {len(rows)} modeled team rows")
+
+    pieces, play_reports = [], {}
+    for season in seasons:
+        piece, play_reports[season] = env.play_loader(env.lab_root, season)
+        inputs[f"plays_{season}"] = frame_sha256(piece)
+        pieces.append(piece)
+        log(f"plays {season}: {len(piece)} rows")
+    plays = pd.concat(pieces, ignore_index=True)
+    del pieces
+
+    cutoffs = rows[["season", "week", "kickoff_utc"]].drop_duplicates()
+    headline = [s for s in seasons if s in SEASONS_HEADLINE]
+    failure, result = None, None
+    try:
+        result = e2m.build_profiles(
+            plays, games, cutoffs=cutoffs, seasons=seasons, **BUILD_MINIMUMS
+        )
+        counts = result.counts
+    except (e2m.InputUnavailable, e2m.ExpectedPassNotConverged) as exc:
+        failure = _failure_record(exc)
+        counts = e2m.eligible_plays(plays, games)[1]
+    del plays
+    log("profiles built" if result else f"profile construction stopped: {failure}")
+
+    play_checks = e2m.check_play_counts(counts)
+    row_counts = {
+        "schedule_games": len(games),
+        "modeled_team_rows": len(rows),
+        "play_loader": play_reports,
+        "profile_rows": 0 if result is None else len(result.profiles),
+    }
+    receipts: dict = {
+        "play_checks.json": play_checks,
+        "play_shares.json": counts,
+        "rows.parquet": canonical_frame(
+            rows[ROW_COLUMNS], ["season", "game_id", "is_home"]
+        ),
+    }
+    checks: dict[str, bool | None] = {
+        "construction_minimums": result is not None,
+        "expected_pass_converged": None,
+        "ambiguous_season_ok": all(play_checks["ambiguous_season_ok"].values()),
+        "ambiguous_pooled_ok": play_checks["ambiguous_pooled_ok"],
+        "garbage_agreement_ok": all(play_checks["garbage_agreement_ok"].values()),
+        "sack_dropback_ok": all(play_checks["sack_dropback_ok"].values()),
+        "headline_covered_share_floors": None,
+    }
+    if result is not None:
+        x = e2m.game_row_inputs(result.profiles, rows)
+        headline_table = (
+            e2m.coverage(x, rows, seasons=headline) if headline else pd.DataFrame()
+        )
+        training = {
+            str(s): e2m.coverage(x, rows, seasons=[s])
+            for s in SEASONS_TRAIN
+            if s in seasons
+        }
+        if headline:
+            checks["headline_covered_share_floors"] = bool(
+                headline_table.meets_floor.all()
+            )
+        checks["expected_pass_converged"] = all(m["converged"] for m in result.models)
+        row_counts["input_rows"] = len(x)
+        receipts |= {
+            "profiles.parquet": canonical_frame(
+                result.profiles, ["season", "week", "cutoff_utc", "team"]
+            ),
+            "input_frame.parquet": canonical_frame(x, ["season", "game_id", "team"]),
+            "covered_share.json": {
+                "headline_seasons": headline,
+                "headline": headline_table,
+                "training_by_season": training,
+                "floors": {
+                    "pooled": e2m.COVERAGE_FLOOR_POOLED,
+                    "band": e2m.COVERAGE_FLOOR_BAND,
+                },
+            },
+            "expected_pass.json": {"models": result.models},
+            "construction_reliability.json": {
+                "construction": result.construction,
+                "reconstruction": result.reconstruction,
+            },
+        }
+    receipts = {
+        name: _plain(v) if not isinstance(v, pd.DataFrame) else v
+        for name, v in receipts.items()
+    }
+    receipts |= _administrative(env, reader, pre, row_counts)
+    receipts["inputs.json"] = inputs
+    summary = {
+        "status": "stopped" if failure or _first_failure(checks, None) else "ok",
+        "checks": checks,
+        "first_failure": _first_failure(checks, failure),
+        "failure": failure,
+    }
+    return Computed(receipts, summary, inputs)
+
+
+def _publish_with_summary(
+    env: Environment, kind: str, pre: Mapping, computed: Computed, upstream: Mapping
+) -> dict:
+    """Publish the stage (complete or stopped); the summary is its own child."""
+    summary = computed.summary
+    receipts = {**computed.receipts, "summary.json": _plain(summary)}
+    metadata = {
+        **stage_metadata(env, pre, inputs=computed.inputs, upstream=upstream),
+        "status": summary["status"],
+        "first_failure": summary["first_failure"],
+    }
+    stage, _ = publish_stage(env, kind, pre["commit"], receipts, metadata)
+    return {**summary, "stage_key": stage.key, "stage_sha256": stage.sha256}
+
+
+def _dry_run_env(env: Environment) -> Environment:
+    head = lambda: benchmarks._git("rev-parse", "HEAD").decode().strip()  # noqa: E731
+    return replace(env, commit=head)
+
+
+def run_measurements(
+    env: Environment,
+    *,
+    smoke: bool = False,
+    verify_rerun: bool = False,
+    seasons: tuple[int, ...] | None = None,
+    **_unused,
+) -> dict:
+    """Contract steps 3-4: profiles, coverage and play checks as one stage.
+
+    A failed construction minimum, non-convergence or check publishes a stage whose
+    metadata says `status: stopped` with the evidence gathered so far; the summary
+    carries `first_failure`. `smoke` builds on a season subset and publishes nothing.
+    """
+    log = Progress()
+    seasons = tuple(seasons or (SMOKE_SEASONS if smoke else SEASONS_ALL))
+    env = _dry_run_env(env) if smoke else env
+    pre = preflight(env)
+    log("preflight ok")
+    computed = compute_measurements(env, pre, seasons, log)
+    if verify_rerun:
+        log("verifying: full second build")
+        second = compute_measurements(env, pre, seasons, log)
+        differing = sorted(
+            name
+            for name in {*computed.receipts, *second.receipts}
+            if name not in computed.receipts
+            or name not in second.receipts
+            or _child_bytes(computed.receipts[name])
+            != _child_bytes(second.receipts[name])
+        )
+        computed.summary["checks"]["deterministic_rerun"] = not differing
+        if differing:
+            computed.summary["status"] = "stopped"
+            computed.summary["first_failure"] = (
+                computed.summary["first_failure"] or f"non-deterministic: {differing}"
+            )
+    if smoke:
+        return {
+            **computed.summary,
+            "dry_run": True,
+            "children": sorted(computed.receipts),
+        }
+    return _publish_with_summary(env, "measurements", pre, computed, {})
+
+
+def run_reliability(
+    env: Environment,
+    *,
+    measurements_key: str,
+    measurements_sha256: str,
+    **_unused,
+) -> dict:
+    """Acceptance reliability (section 3.7) over the pre-2022 seasons, gated per input."""
+    log = Progress()
+    pre = preflight(env)
+    reader = env.reader()
+    pin = StagePin(measurements_key, measurements_sha256, MEASUREMENTS_CHILDREN)
+    _, upstream = reader.manifest(pin.key, pin.sha256)
+    _require(
+        upstream["metadata"].get("status") == "ok",
+        "the measurements stage is not status ok",
+    )
+    construction = json.loads(reader.child(pin, "construction_reliability.json"))
+    seasons = e2m.ACCEPTANCE_SEASONS
+    games = env.schedule_loader(env.lab_root, reader)
+    games = games[games.season.isin(seasons)].reset_index(drop=True)
+    inputs = {"schedule": frame_sha256(games)}
+    pieces = []
+    for season in seasons:
+        piece, _ = env.play_loader(env.lab_root, season)
+        inputs[f"plays_{season}"] = frame_sha256(piece)
+        pieces.append(piece)
+        log(f"plays {season}: {len(piece)} rows")
+    plays = pd.concat(pieces, ignore_index=True)
+    del pieces
+    report = e2m.acceptance_reliability(
+        plays, games, seasons=seasons, **ACCEPTANCE_OPTIONS
+    )
+    log("acceptance reliability computed")
+    stopped = sorted(name for name, entry in report.items() if entry["stop"])
+    summary = {
+        "status": "stopped" if stopped else "ok",
+        "checks": {f"{name}_reliable": name not in stopped for name in report},
+        "first_failure": f"acceptance reliability unavailable: {stopped[0]}"
+        if stopped
+        else None,
+        "failure": None,
+    }
+    receipts = {
+        "construction_reliability.json": construction,
+        "acceptance_reliability.json": _plain(
+            {"inputs": report, "seasons": list(seasons), **ACCEPTANCE_OPTIONS}
+        ),
+        **_administrative(env, reader, pre, {"plays": len(plays), "games": len(games)}),
+        "inputs.json": inputs,
+        "seeds.json": {"acceptance_bootstrap": ACCEPTANCE_OPTIONS["seed"]},
+    }
+    upstream_ref = {"measurements": {"key": pin.key, "sha256": pin.sha256}}
+    return _publish_with_summary(
+        env, "reliability", pre, Computed(receipts, summary, inputs), upstream_ref
+    )
+
+
+def run_verify_currency(env: Environment, *, stage=(), **_unused) -> dict:
+    """Which of the given stages (kind, key, SHA-256) are stale at HEAD."""
+    return verify_currency(
+        env.reader(), {kind: (key, digest) for kind, key, digest in stage or ()}
+    )
+
+
 # ------------------------------------------------------------------ command line
-def _stub(name: str) -> Callable[[Environment], dict]:
-    def handler(env: Environment) -> dict:
+def _stub(name: str) -> Callable[..., dict]:
+    def handler(env: Environment | None, **options) -> dict:
         raise NotImplementedError(f"e2_feasibility {name}: not implemented yet")
 
     return handler
@@ -1154,17 +1536,42 @@ COMMANDS = (
     "verify-currency",
     "summary",
 )
-HANDLERS = {name: _stub(name) for name in COMMANDS}
+HANDLERS = {name: _stub(name) for name in COMMANDS} | {
+    "measurements": run_measurements,
+    "reliability": run_reliability,
+    "verify-currency": run_verify_currency,
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lab-root", default=os.environ.get("CFB_LAB_LOCAL_ROOT"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in COMMANDS:
+        sub = commands.add_parser(name)
+        if name == "measurements":
+            sub.add_argument("--smoke", action="store_true", help="dry run, 2015-2018")
+            sub.add_argument("--verify-rerun", action="store_true")
+        if name == "reliability":
+            sub.add_argument("--measurements-key", required=True)
+            sub.add_argument("--measurements-sha256", required=True)
+        if name == "verify-currency":
+            sub.add_argument(
+                "--stage", nargs=3, action="append", metavar=("KIND", "KEY", "SHA256")
+            )
+    return parser
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    for name in COMMANDS:
-        commands.add_parser(name)
-    args = parser.parse_args(argv)
-    result = HANDLERS[args.command](Environment.real())
+    args = build_parser().parse_args(argv)
+    options = {k: v for k, v in vars(args).items() if k not in {"command", "lab_root"}}
+    if args.lab_root:  # the storage factory reads the lab root from the environment
+        os.environ["CFB_LAB_LOCAL_ROOT"] = args.lab_root
+    result = HANDLERS[args.command](Environment.real(args.lab_root), **options)
     print(json.dumps(result, indent=2))
+    if result.get("status") == "stopped":
+        print(f"STOPPED: {result['first_failure']}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

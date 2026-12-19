@@ -21,3 +21,7 @@ The code guards against division by zero and against negative `k`.
 **Relation to the frozen sections.** It adds no threshold and changes no frozen number in §§3.3–3.5. It only specifies the behavior at and just above zero, which the contract leaves open. The contract file is unchanged.
 
 **Provenance.** This section is committed before the first real measurement run. Every measurement-derived receipt carries a `clarifications` block with this text, its date, and the commit and file SHA-256 of this document as committed with the clarification.
+
+## Implementation notes (not scientific changes)
+
+- **Sack flag (2026-12-19, before any real stage was published).** The first loader flagged any play whose text matched `\bsack`, which also matches fumble recoveries, safeties and penalties. A read-only dry run therefore failed the contract's 100% check on "Sack" plays (agreement 0.91–0.93). The contract's check (§3, §12 item 5) is on plays coded "Sack", so the flag now uses `play_type` only. Plays coded "Sack" had `dropback = 1` in 100% of cases in that dry run. This is an implementation defect in the first loader, fixed under the same specification; no threshold changed.
