@@ -1,6 +1,6 @@
 # E2 outcome-blind synthetic supplement: execution contract
 
-- **Status:** Approved; owner approval 2026-12-19. Authorizes implementation and execution of the supplement defined below, and nothing else. Look 13, Phase F, real headline outcomes, 2026 data, Production or Neon changes and pushes are not authorized. The experiment ledger stays at 12 looks. The feasibility contract SHA-256 stays `4ab6b9736063e437052d46e44f1aad4674c99c72fca05b5cbd3aeef0ef1c5c4e`.
+- **Status:** Implemented 2026-12-19 (implementation commit `5b4440cb`; [results](e2-synthetic-supplement-results.md)); approved by the owner 2026-12-19. Authorized implementation and execution of the supplement defined below, and nothing else. Look 13, Phase F, real headline outcomes, 2026 data, Production or Neon changes and pushes are not authorized. The experiment ledger stays at 12 looks. The feasibility contract SHA-256 stays `4ab6b9736063e437052d46e44f1aad4674c99c72fca05b5cbd3aeef0ef1c5c4e`.
 - **Date:** 2026-12-19
 
 ## Design
