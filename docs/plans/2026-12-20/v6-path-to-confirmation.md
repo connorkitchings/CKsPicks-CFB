@@ -86,6 +86,7 @@ Order: R1 and 5a in parallel → A22 (after R1) → V2 (after A22). Workers are 
   - S6 is added and reported: the candidate is correct, including its level shift.
   - The simulation uses the 2025 structure of the verified weeks and the amendment 22 gates.
 - Unchanged: V1, V3, the Wilson rule, one-run discipline.
+- **Pre-registration:** [v6-control-validation-v2-preregistration.md](v6-control-validation-v2-preregistration.md) (locks every number and formula before the run).
 - Amendment 21 (revised) becomes operative only on PASS. FAIL or INCONCLUSIVE leaves amendment 16 in force.
 
 ### Task 5a: frozen fits and machinery (parallel)
