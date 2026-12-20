@@ -24,6 +24,7 @@ from botocore.exceptions import ClientError
 from cks_picks_cfb.season.archive import (
     CANONICAL_ARCHIVE_BUCKET,
     CANONICAL_ARCHIVE_PREFIX,
+    MANDATORY_REHEARSAL_CHECKS,
     MIN_MULTIPART_PART_SIZE_BYTES,
     REHEARSAL_RECEIPT_SCHEMA_VERSION,
     ArchiveAmbiguousWriteError,
@@ -66,6 +67,12 @@ from cks_picks_cfb.season.archive.codecs import (
     decompress_stream,
 )
 from cks_picks_cfb.season.archive.r2_store import _classify_client_error
+from cks_picks_cfb.season.archive.rehearsal import (
+    _probe_conditional_multipart_412,
+    _probe_conditional_put_412,
+    _probe_interrupted_multipart_abort,
+    _probe_readonly_token_rejects_write,
+)
 from cks_picks_cfb.season.archive.store import (
     archive_manifest_rel_path,
     blob_rel_path,
@@ -601,6 +608,284 @@ def test_rehearsal_cli_requires_confirmation_and_cannot_target_canonical(
     )
     assert rc_bad_slug == 2
     assert "Invalid --rehearsal-id" in capsys.readouterr().err
+
+    # Mandatory multipart checks cannot be bypassed via CLI flags
+    with pytest.raises(SystemExit) as exc_skip:
+        rehearsal_cli.main(["--confirm-rehearsal", "--skip-multipart"])
+    assert exc_skip.value.code == 2
+
+
+def test_readonly_permission_probe_strict_403_access_denied_and_rejects_broken_auth(
+    tmp_path: Path,
+) -> None:
+    bucket = FakeR2Bucket()
+    r_cfg, w_cfg = _make_pair_configs(prefix="rehearsal/n1b/ro-strict-01")
+
+    # 1. Valid read-only token: ListObjectsV2 succeeds and PutObject returns 403 AccessDenied
+    ro_client = FakeR2Client(bucket, read_only=True)
+    res_ok = _probe_readonly_token_rejects_write(
+        r_cfg, ro_client, positive_read_list_verified=True
+    )
+    assert res_ok["passed"] is True
+    assert res_ok["observed_http_status"] == 403
+    assert res_ok["observed_error_code"] == "AccessDenied"
+    assert res_ok["positive_read_list_verified"] is True
+
+    # 2. Missing prior positive read/list verification fails closed
+    with pytest.raises(ArchiveAuthError, match="positive read/list"):
+        _probe_readonly_token_rejects_write(
+            r_cfg, ro_client, positive_read_list_verified=False
+        )
+
+    # 3. Expired, invalid, mis-signed, account-problem, or ambiguous auth errors MUST be rejected!
+    for bad_code, bad_status in [
+        ("ExpiredToken", 401),
+        ("SignatureDoesNotMatch", 403),
+        ("InvalidAccessKeyId", 403),
+        ("AccountProblem", 403),
+        ("403", 403),
+        ("", 403),
+        ("AccessDenied", 401),
+    ]:
+        bad_client = FakeR2Client(
+            bucket,
+            read_only=True,
+            hook=lambda op, kw, _c=bad_code, _s=bad_status: (
+                (_ for _ in ()).throw(_client_error(_c, _s, operation=op))
+                if op == "PutObject"
+                else None
+            ),
+        )
+        with pytest.raises(ArchiveAuthError, match="non-authorization error"):
+            _probe_readonly_token_rejects_write(
+                r_cfg, bad_client, positive_read_list_verified=True
+            )
+
+    # 4. Write-enabled reader token (PutObject succeeds) is rejected with SECURITY VIOLATION
+    rw_client = FakeR2Client(bucket, read_only=False)
+    with pytest.raises(ArchiveAuthError, match="SECURITY VIOLATION"):
+        _probe_readonly_token_rejects_write(
+            r_cfg, rw_client, positive_read_list_verified=True
+        )
+
+    # 5. End-to-end rehearsal rejects 401 ExpiredToken and 403 SignatureDoesNotMatch even if ListObjectsV2 passed
+    for bad_code, bad_status, slug in [
+        ("ExpiredToken", 401, "ro-expired-e2e"),
+        ("SignatureDoesNotMatch", 403, "ro-sig-e2e"),
+    ]:
+        fresh_bucket = FakeR2Bucket()
+        rc, wc = _make_pair_configs(prefix=f"rehearsal/n1b/{slug}")
+        with pytest.raises(ArchiveAuthError, match="non-authorization error"):
+            run_r2_archive_rehearsal(
+                reader_config=rc,
+                writer_config=wc,
+                work_dir=tmp_path / slug,
+                reader_client_factory=lambda _c,
+                _code=bad_code,
+                _st=bad_status,
+                _b=fresh_bucket: (
+                    FakeR2Client(
+                        _b,
+                        read_only=True,
+                        hook=lambda op, kw: (
+                            (_ for _ in ()).throw(
+                                _client_error(_code, _st, operation=op)
+                            )
+                            if op == "PutObject"
+                            else None
+                        ),
+                    )
+                ),
+                writer_client_factory=lambda _c, _b=fresh_bucket: FakeR2Client(
+                    _b, read_only=False
+                ),
+            )
+
+
+def test_conditional_put_and_multipart_412_probes_and_failure_modes() -> None:
+    mp_bytes = (5 * 1024 * 1024) + (64 * 1024)
+
+    # 1. Positive path on unlocked FakeR2Bucket
+    bucket_ok = FakeR2Bucket()
+    r_cfg, w_cfg = _make_pair_configs(
+        prefix="rehearsal/n1b/cond-412-ok",
+        part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,
+    )
+    put_res = _probe_conditional_put_412(
+        reader_factory=lambda: R2ArchiveStoreReader(
+            r_cfg, client=FakeR2Client(bucket_ok, read_only=True)
+        ),
+        writer_factory=lambda: R2ArchiveStoreWriter(
+            w_cfg, client=FakeR2Client(bucket_ok, read_only=False)
+        ),
+    )
+    assert put_res["passed"] is True
+    assert put_res["observed_http_status"] == 412
+    assert put_res["observed_error_code"] == "PreconditionFailed"
+    assert put_res["original_bytes_preserved"] is True
+
+    mp_res = _probe_conditional_multipart_412(
+        reader_factory=lambda: R2ArchiveStoreReader(
+            r_cfg, client=FakeR2Client(bucket_ok, read_only=True)
+        ),
+        mp_writer_factory=lambda: R2ArchiveStoreWriter(
+            w_cfg, client=FakeR2Client(bucket_ok, read_only=False)
+        ),
+        multipart_bytes=mp_bytes,
+    )
+    assert mp_res["passed"] is True
+    assert mp_res["observed_http_status"] == 412
+    assert mp_res["observed_error_code"] == "PreconditionFailed"
+    assert mp_res["original_bytes_preserved"] is True
+    assert bucket_ok.multiparts == {}
+
+    # 2. Misbehaving provider ignoring IfNoneMatch="*" on PutObject fails loudly
+    bucket_ow = FakeR2Bucket()
+    put_count = {"n": 0}
+
+    def _ignore_inm_put(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "PutObject":
+            put_count["n"] += 1
+            if put_count["n"] == 2:
+                # Silently overwrite ignoring IfNoneMatch="*"
+                bucket_ow.objects[kwargs["Key"]] = kwargs["Body"]
+                return {"ETag": '"overwritten"'}
+        return None
+
+    with pytest.raises(ArchiveIntegrityError, match="unexpectedly overwrote"):
+        _probe_conditional_put_412(
+            reader_factory=lambda: R2ArchiveStoreReader(
+                r_cfg, client=FakeR2Client(bucket_ow, read_only=True)
+            ),
+            writer_factory=lambda: R2ArchiveStoreWriter(
+                w_cfg, client=FakeR2Client(bucket_ow, hook=_ignore_inm_put)
+            ),
+        )
+
+    # 3. Wrong error code (500 instead of 412) on PutObject fails loudly
+    bucket_wrong = FakeR2Bucket()
+    put_count2 = {"n": 0}
+
+    def _wrong_err_put(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "PutObject":
+            put_count2["n"] += 1
+            if put_count2["n"] == 2:
+                raise _client_error("InternalError", 500, operation="PutObject")
+        return None
+
+    with pytest.raises(
+        ArchiveIntegrityError, match="expected HTTP 412 PreconditionFailed"
+    ):
+        _probe_conditional_put_412(
+            reader_factory=lambda: R2ArchiveStoreReader(
+                r_cfg, client=FakeR2Client(bucket_wrong, read_only=True)
+            ),
+            writer_factory=lambda: R2ArchiveStoreWriter(
+                w_cfg, client=FakeR2Client(bucket_wrong, hook=_wrong_err_put)
+            ),
+        )
+
+    # 4. Misbehaving provider returning 409 instead of 412 on CompleteMultipartUpload fails loudly
+    bucket_mp_bad = FakeR2Bucket()
+    mp_comp_count = {"n": 0}
+
+    def _wrong_err_mp(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "CompleteMultipartUpload":
+            mp_comp_count["n"] += 1
+            if mp_comp_count["n"] == 2:
+                raise _client_error(
+                    "Conflict", 409, operation="CompleteMultipartUpload"
+                )
+        return None
+
+    with pytest.raises(
+        ArchiveIntegrityError, match="expected HTTP 412 PreconditionFailed"
+    ):
+        _probe_conditional_multipart_412(
+            reader_factory=lambda: R2ArchiveStoreReader(
+                r_cfg, client=FakeR2Client(bucket_mp_bad, read_only=True)
+            ),
+            mp_writer_factory=lambda: R2ArchiveStoreWriter(
+                w_cfg, client=FakeR2Client(bucket_mp_bad, hook=_wrong_err_mp)
+            ),
+            multipart_bytes=mp_bytes,
+        )
+
+    # 5. Misbehaving provider silently overwriting on CompleteMultipartUpload(IfNoneMatch="*") fails loudly
+    bucket_mp_ow = FakeR2Bucket()
+    mp_ow_count = {"n": 0}
+
+    def _ignore_inm_mp(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "CompleteMultipartUpload":
+            mp_ow_count["n"] += 1
+            if mp_ow_count["n"] == 2:
+                bucket_mp_ow.objects[kwargs["Key"]] = b"overwritten-mp"
+                bucket_mp_ow.multiparts.pop(kwargs["UploadId"], None)
+                return {"ETag": '"overwritten-mp-2"'}
+        return None
+
+    with pytest.raises(ArchiveIntegrityError, match="unexpectedly overwrote"):
+        _probe_conditional_multipart_412(
+            reader_factory=lambda: R2ArchiveStoreReader(
+                r_cfg, client=FakeR2Client(bucket_mp_ow, read_only=True)
+            ),
+            mp_writer_factory=lambda: R2ArchiveStoreWriter(
+                w_cfg, client=FakeR2Client(bucket_mp_ow, hook=_ignore_inm_mp)
+            ),
+            multipart_bytes=mp_bytes,
+        )
+
+
+def test_interrupted_multipart_abort_probe_confirmed_vs_unresolved() -> None:
+    mp_bytes = (5 * 1024 * 1024) + (64 * 1024)
+    limits = ArchiveResourceLimits()
+
+    # 1. Confirmed AbortMultipartUpload cleanup + HeadObject 404 absence proof
+    bucket_ok = FakeR2Bucket()
+    r_cfg, w_cfg = _make_pair_configs(
+        prefix="rehearsal/n1b/abort-probe-ok",
+        part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,
+    )
+    res = _probe_interrupted_multipart_abort(
+        mp_writer_cfg=w_cfg,
+        writer_client_factory=lambda _c: FakeR2Client(bucket_ok, read_only=False),
+        reader_factory=lambda: R2ArchiveStoreReader(
+            r_cfg, client=FakeR2Client(bucket_ok, read_only=True), limits=limits
+        ),
+        multipart_bytes=mp_bytes,
+        limits=limits,
+    )
+    assert res["passed"] is True
+    assert res["part_1_uploaded"] is True
+    assert res["primary_error_preserved"] is True
+    assert res["abort_attempted"] == 1
+    assert res["abort_succeeded"] == 1
+    assert res["abort_unresolved"] == 0
+    assert res["cleanup_status"] == "confirmed"
+    assert res["object_absent_confirmed"] is True
+    assert bucket_ok.multiparts == {}
+    assert len(bucket_ok.aborted_uploads) == 1
+
+    # 2. Unresolved AbortMultipartUpload failure MUST fail the probe loudly
+    bucket_fail = FakeR2Bucket()
+
+    def _fail_abort(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "AbortMultipartUpload":
+            raise _client_error("InternalError", 500, operation="AbortMultipartUpload")
+        return None
+
+    with pytest.raises(ArchiveIntegrityError, match="cleanup_status.*unresolved"):
+        _probe_interrupted_multipart_abort(
+            mp_writer_cfg=w_cfg,
+            writer_client_factory=lambda _c: FakeR2Client(
+                bucket_fail, read_only=False, hook=_fail_abort
+            ),
+            reader_factory=lambda: R2ArchiveStoreReader(
+                r_cfg, client=FakeR2Client(bucket_fail, read_only=True), limits=limits
+            ),
+            multipart_bytes=mp_bytes,
+            limits=limits,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -1349,7 +1634,6 @@ def test_full_synthetic_r2_rehearsal_and_locked_409_experiment_offline(
         work_dir=tmp_path / "rehearsal_work",
         reader_client_factory=lambda _c: FakeR2Client(bucket, read_only=True),
         writer_client_factory=lambda _c: FakeR2Client(bucket, read_only=False),
-        include_multipart_case=True,
         multipart_payload_bytes=(5 * 1024 * 1024) + (64 * 1024),
         locked_reader_config=lr_cfg,
         locked_writer_config=lw_cfg,
@@ -1357,22 +1641,56 @@ def test_full_synthetic_r2_rehearsal_and_locked_409_experiment_offline(
 
     receipt = report.to_dict()
     assert receipt["schema_version"] == REHEARSAL_RECEIPT_SCHEMA_VERSION
+    assert receipt["overall_passed"] is True
+    assert receipt["mandatory_checks_complete"] is True
+    assert receipt["missing_mandatory_checks"] == []
     assert receipt["bucket"] == CANONICAL_ARCHIVE_BUCKET
     assert receipt["rehearsal_prefix"] == "rehearsal/n1b/full-offline-01"
     assert receipt["locked_rehearsal_prefix"] == "rehearsal-locked/n1b/lock-probe-01"
 
-    for check_name in (
-        "cold_start_prefix_empty",
-        "readonly_negative_write_probe",
-        "primary_resume_v2_19file",
-        "historical_core_v1_18file",
-        "idempotent_and_cross_encoder_reuse",
-        "three_way_conflict_classification",
-        "concurrent_publish_race",
-        "multipart_over_5mib_roundtrip",
-        "bucket_lock_409_experiment",
-    ):
+    for check_name in (*MANDATORY_REHEARSAL_CHECKS, "bucket_lock_409_experiment"):
         assert receipt["checks"][check_name]["passed"] is True
+
+    # Confirm explicit Task 5 probes recorded exact HTTP codes & confirmed cleanup
+    assert (
+        receipt["checks"]["readonly_negative_write_probe"]["observed_http_status"]
+        == 403
+    )
+    assert (
+        receipt["checks"]["readonly_negative_write_probe"]["observed_error_code"]
+        == "AccessDenied"
+    )
+    assert receipt["checks"]["conditional_put_412_probe"]["observed_http_status"] == 412
+    assert (
+        receipt["checks"]["conditional_put_412_probe"]["observed_error_code"]
+        == "PreconditionFailed"
+    )
+    assert (
+        receipt["checks"]["conditional_put_412_probe"]["original_bytes_preserved"]
+        is True
+    )
+    assert (
+        receipt["checks"]["conditional_multipart_412_probe"]["observed_http_status"]
+        == 412
+    )
+    assert (
+        receipt["checks"]["conditional_multipart_412_probe"]["observed_error_code"]
+        == "PreconditionFailed"
+    )
+    assert (
+        receipt["checks"]["conditional_multipart_412_probe"]["original_bytes_preserved"]
+        is True
+    )
+    assert (
+        receipt["checks"]["interrupted_multipart_abort_probe"]["cleanup_status"]
+        == "confirmed"
+    )
+    assert (
+        receipt["checks"]["interrupted_multipart_abort_probe"][
+            "object_absent_confirmed"
+        ]
+        is True
+    )
 
     # Confirm Bucket Lock experiment observed both single-part and multipart 409 + abort
     lock_check = receipt["checks"]["bucket_lock_409_experiment"]
@@ -1394,6 +1712,17 @@ def test_full_synthetic_r2_rehearsal_and_locked_409_experiment_offline(
     for secret in (TEST_READER_AK, TEST_READER_SK, TEST_WRITER_AK, TEST_WRITER_SK):
         assert secret not in serialized
 
+    # Confirm rehearsal refuses shrinking multipart payload below MIN_MULTIPART_PART_SIZE_BYTES
+    with pytest.raises(ArchiveValidationError, match="MIN_MULTIPART_PART_SIZE_BYTES"):
+        run_r2_archive_rehearsal(
+            reader_config=r_cfg,
+            writer_config=w_cfg,
+            work_dir=tmp_path / "rehearsal_too_small_mp",
+            reader_client_factory=lambda _c: FakeR2Client(bucket, read_only=True),
+            writer_client_factory=lambda _c: FakeR2Client(bucket, read_only=False),
+            multipart_payload_bytes=1024,
+        )
+
     # Confirm cold-start check rejects re-running against an already-populated prefix
     with pytest.raises(ArchiveConflictError, match="non-empty"):
         run_r2_archive_rehearsal(
@@ -1402,7 +1731,6 @@ def test_full_synthetic_r2_rehearsal_and_locked_409_experiment_offline(
             work_dir=tmp_path / "rehearsal_repeat",
             reader_client_factory=lambda _c: FakeR2Client(bucket, read_only=True),
             writer_client_factory=lambda _c: FakeR2Client(bucket, read_only=False),
-            include_multipart_case=False,
         )
 
     # Confirm read-only negative probe fails loudly if reader token has write privileges!
@@ -1414,7 +1742,6 @@ def test_full_synthetic_r2_rehearsal_and_locked_409_experiment_offline(
             work_dir=tmp_path / "rehearsal_bad_ro",
             reader_client_factory=lambda _c: FakeR2Client(bucket, read_only=False),
             writer_client_factory=lambda _c: FakeR2Client(bucket, read_only=False),
-            include_multipart_case=False,
         )
 
 

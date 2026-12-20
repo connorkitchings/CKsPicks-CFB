@@ -7,6 +7,7 @@ strictly from original local synthetic candidates (never from the remote archive
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import threading
@@ -24,6 +25,10 @@ from cks_picks_cfb.season.archive.builder import (
     create_prepared_archive,
     inspect_local_prepared_candidate,
 )
+from cks_picks_cfb.season.archive.codecs import (
+    compress_gzip_stream,
+    decompress_stream,
+)
 from cks_picks_cfb.season.archive.contracts import (
     INVENTORY_CONTRACT_VERSION,
     N1A_CAPABILITIES,
@@ -38,6 +43,7 @@ from cks_picks_cfb.season.archive.errors import (
     ArchiveAuthError,
     ArchiveConflictError,
     ArchiveIntegrityError,
+    ArchiveTransportError,
     ArchiveValidationError,
     ProvenanceVariantError,
     RunUriVariantError,
@@ -45,6 +51,7 @@ from cks_picks_cfb.season.archive.errors import (
 )
 from cks_picks_cfb.season.archive.identity import (
     compute_release_id,
+    sha256_hex,
     strict_json_object_loads,
 )
 from cks_picks_cfb.season.archive.r2_store import (
@@ -55,7 +62,7 @@ from cks_picks_cfb.season.archive.r2_store import (
     R2ArchiveStoreWriter,
     R2TransportMetrics,
     S3ArchiveClient,
-    _classify_client_error,
+    _extract_client_error_details,
     audit_archive_orphans,
     create_hermetic_r2_client,
     validate_reader_writer_pair,
@@ -71,6 +78,27 @@ REHEARSAL_RECEIPT_SCHEMA_VERSION = "r2_archive_rehearsal_receipt_v1"
 # Default synthetic multipart payload target (> 5 MiB compressed so multipart UploadPart
 # and CompleteMultipartUpload(IfNoneMatch="*") are genuinely exercised).
 DEFAULT_MULTIPART_SYNTHETIC_BYTES = (5 * 1024 * 1024) + (256 * 1024)
+
+# Every mandatory Task 5 verification check that MUST exist and pass for overall_passed=True.
+MANDATORY_REHEARSAL_CHECKS: tuple[str, ...] = (
+    "cold_start_prefix_empty",
+    "readonly_positive_read_list",
+    "readonly_negative_write_probe",
+    "conditional_put_412_probe",
+    "conditional_multipart_412_probe",
+    "interrupted_multipart_abort_probe",
+    "primary_resume_v2_19file",
+    "historical_core_v1_18file",
+    "idempotent_and_cross_encoder_reuse",
+    "three_way_conflict_classification",
+    "concurrent_publish_race",
+    "multipart_over_5mib_roundtrip",
+    "independent_reader_strong_consistency",
+)
+
+
+def _md5_b64(data: bytes) -> str:
+    return base64.b64encode(hashlib.md5(data).digest()).decode("ascii")
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +118,9 @@ class RehearsalReport:
     """Sanitized operational receipt of a synthetic R2 archive rehearsal (zero secrets)."""
 
     schema_version: str
+    overall_passed: bool
+    mandatory_checks_complete: bool
+    missing_mandatory_checks: tuple[str, ...]
     bucket: str
     rehearsal_prefix: str
     locked_rehearsal_prefix: str | None
@@ -107,6 +138,9 @@ class RehearsalReport:
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
+            "overall_passed": self.overall_passed,
+            "mandatory_checks_complete": self.mandatory_checks_complete,
+            "missing_mandatory_checks": list(self.missing_mandatory_checks),
             "bucket": self.bucket,
             "rehearsal_prefix": self.rehearsal_prefix,
             "locked_rehearsal_prefix": self.locked_rehearsal_prefix,
@@ -274,8 +308,22 @@ def verify_archive_independently(
 def _probe_readonly_token_rejects_write(
     reader_config: R2ArchiveConfig,
     reader_client: S3ArchiveClient,
+    *,
+    positive_read_list_verified: bool,
 ) -> dict[str, Any]:
-    """Verify the read-only token is rejected with 403/AccessDenied on a PutObject attempt."""
+    """Verify the read-only token returns genuine HTTP 403 AccessDenied on PutObject.
+
+    Cloudflare R2's S3 API returns HTTP 403 with symbolic XML ``<Code>AccessDenied</Code>``
+    when a valid ``Object Read`` token attempts ``PutObject``. Credential/signing failures
+    (``401 ExpiredToken``, ``403 SignatureDoesNotMatch``, ``403 InvalidAccessKeyId``,
+    ``403 AccountProblem``, or ambiguous/missing error codes) are explicitly REJECTED so
+    broken credentials can never masquerade as a passing read-only authorization check.
+    """
+    if not positive_read_list_verified:
+        raise ArchiveAuthError(
+            "read-only negative write probe requires prior positive read/list verification "
+            "with the same reader credentials"
+        )
     probe_key = f"{reader_config.prefix}/_auth_readonly_probe"
     try:
         reader_client.put_object(
@@ -286,16 +334,20 @@ def _probe_readonly_token_rejects_write(
             IfNoneMatch="*",
         )
     except ClientError as exc:
-        disp = _classify_client_error(exc)
-        if disp.kind == "auth":
+        status_code, error_code = _extract_client_error_details(exc)
+        if status_code == 403 and error_code == "AccessDenied":
             return {
                 "passed": True,
-                "status_code": disp.status_code,
-                "error_code": disp.error_code,
+                "probe_key": probe_key,
+                "observed_http_status": status_code,
+                "observed_error_code": error_code,
+                "positive_read_list_verified": True,
             }
-        raise ArchiveValidationError(
-            f"read-only negative write probe failed with unexpected error "
-            f"(kind={disp.kind}, code={disp.error_code}, status={disp.status_code})"
+        raise ArchiveAuthError(
+            f"read-only negative write probe rejected non-authorization error "
+            f"(expected status=403 and code='AccessDenied', observed "
+            f"status={status_code!r}, code={error_code!r}); refusing to treat "
+            "expired, invalid, or mis-signed credentials as read-only proof"
         ) from exc
     raise ArchiveAuthError(
         "SECURITY VIOLATION: read-only R2 archive token unexpectedly succeeded on PutObject! "
@@ -309,12 +361,377 @@ def _generate_incompressible_bytes(target_bytes: int, *, seed: int = 20261220) -
     remaining = target_bytes
     counter = 0
     while remaining > 0:
-        # 64-byte SHA-512 stream -> fast, deterministic, high-entropy
         digest = hashlib.sha512(f"n1b-mp:{seed}:{counter}".encode()).digest()
         blocks.append(digest[:remaining])
         remaining -= len(digest)
         counter += 1
     return b"".join(blocks)
+
+
+def _probe_conditional_put_412(
+    *,
+    reader_factory: Callable[[], R2ArchiveStoreReader],
+    writer_factory: Callable[[], R2ArchiveStoreWriter],
+) -> dict[str, Any]:
+    """Deterministically prove live PutObject(IfNoneMatch='*') returns 412 PreconditionFailed."""
+    rel_key = "_probes/conditional_put_sentinel.json"
+    original_bytes = b'{"probe":"n1b_conditional_put_412_original","v":1}'
+    conflicting_bytes = b'{"probe":"n1b_conditional_put_412_conflicting","v":2}'
+    original_sha = sha256_hex(original_bytes)
+
+    with writer_factory() as writer:
+        full_key = writer._full_key(rel_key)
+        created = writer._publish_json_once(rel_key, original_bytes)
+        if not created:
+            raise ArchiveConflictError(
+                f"conditional PutObject probe sentinel {full_key!r} already existed"
+            )
+
+    with reader_factory() as reader:
+        before_bytes = reader._read_bounded_object(
+            full_key,
+            max_bytes=reader.limits.max_manifest_bytes,
+            not_found_message=f"missing conditional put sentinel: {full_key}",
+        )
+        if before_bytes != original_bytes:
+            raise ArchiveIntegrityError(
+                "conditional PutObject sentinel readback did not match original bytes"
+            )
+
+    # Raw conditional PutObject(IfNoneMatch="*") with conflicting bytes -> MUST return 412 PreconditionFailed!
+    observed_status: int | None = None
+    observed_code: str | None = None
+    with writer_factory() as writer:
+        writer.metrics.record_request("PutObject")
+        try:
+            writer._client.put_object(
+                Bucket=writer.config.bucket,
+                Key=full_key,
+                Body=conflicting_bytes,
+                ContentLength=len(conflicting_bytes),
+                ContentMD5=_md5_b64(conflicting_bytes),
+                ContentType="application/json",
+                IfNoneMatch="*",
+            )
+        except ClientError as exc:
+            observed_status, observed_code = _extract_client_error_details(exc)
+        else:
+            raise ArchiveIntegrityError(
+                f"conditional PutObject(IfNoneMatch='*') unexpectedly overwrote {full_key!r}!"
+            )
+
+        if observed_status != 412 or observed_code != "PreconditionFailed":
+            raise ArchiveIntegrityError(
+                f"conditional PutObject(IfNoneMatch='*') expected HTTP 412 PreconditionFailed, "
+                f"observed status={observed_status!r}, code={observed_code!r}"
+            )
+
+        # Also prove R2ArchiveStoreWriter._publish_json_once handles 412 cleanly and increments counter
+        before_412 = writer.metrics.conflicts_412_count
+        recreated = writer._publish_json_once(rel_key, conflicting_bytes)
+        if recreated is not False or writer.metrics.conflicts_412_count <= before_412:
+            raise ArchiveIntegrityError(
+                "R2ArchiveStoreWriter._publish_json_once did not resolve 412 PreconditionFailed cleanly"
+            )
+
+    # Confirm original object remains 100% byte-identical via independent fresh reader
+    with reader_factory() as reader:
+        after_bytes = reader._read_bounded_object(
+            full_key,
+            max_bytes=reader.limits.max_manifest_bytes,
+            not_found_message=f"conditional put sentinel vanished: {full_key}",
+        )
+        if after_bytes != original_bytes:
+            raise ArchiveIntegrityError(
+                "conditional PutObject sentinel bytes changed after rejected overwrite!"
+            )
+
+    return {
+        "passed": True,
+        "key": full_key,
+        "observed_http_status": observed_status,
+        "observed_error_code": observed_code,
+        "writer_conflicts_412_incremented": True,
+        "original_bytes_preserved": True,
+        "original_sha256": original_sha,
+    }
+
+
+def _probe_conditional_multipart_412(
+    *,
+    reader_factory: Callable[[], R2ArchiveStoreReader],
+    mp_writer_factory: Callable[[], R2ArchiveStoreWriter],
+    multipart_bytes: int,
+) -> dict[str, Any]:
+    """Deterministically prove live CompleteMultipartUpload(IfNoneMatch='*') returns 412 PreconditionFailed."""
+    rel_key = "_probes/conditional_multipart_sentinel.bin"
+    original_bytes = _generate_incompressible_bytes(multipart_bytes, seed=301)
+    conflicting_bytes = _generate_incompressible_bytes(multipart_bytes, seed=302)
+    original_sha = sha256_hex(original_bytes)
+    part_size = MIN_MULTIPART_PART_SIZE_BYTES
+    assert len(original_bytes) > part_size
+
+    def _upload_all_parts(
+        writer: R2ArchiveStoreWriter, full_key: str, upload_id: str, data: bytes
+    ) -> list[dict[str, Any]]:
+        parts: list[dict[str, Any]] = []
+        offset = 0
+        part_num = 1
+        while offset < len(data):
+            chunk = data[offset : offset + part_size]
+            writer.metrics.record_request("UploadPart")
+            resp = writer._client.upload_part(
+                Bucket=writer.config.bucket,
+                Key=full_key,
+                UploadId=upload_id,
+                PartNumber=part_num,
+                Body=chunk,
+                ContentLength=len(chunk),
+                ContentMD5=_md5_b64(chunk),
+            )
+            parts.append({"PartNumber": part_num, "ETag": resp["ETag"]})
+            offset += len(chunk)
+            part_num += 1
+        return parts
+
+    # 1. Create initial >5 MiB sentinel object via CompleteMultipartUpload(IfNoneMatch="*")
+    with mp_writer_factory() as writer:
+        full_key = writer._full_key(rel_key)
+        upload_id_1 = writer._create_multipart_with_retry(key=full_key)
+        completed_1 = False
+        try:
+            parts_1 = _upload_all_parts(writer, full_key, upload_id_1, original_bytes)
+            writer.metrics.record_request("CompleteMultipartUpload")
+            resp_1 = writer._client.complete_multipart_upload(
+                Bucket=writer.config.bucket,
+                Key=full_key,
+                UploadId=upload_id_1,
+                MultipartUpload={"Parts": parts_1},
+                IfNoneMatch="*",
+            )
+            if not resp_1.get("ETag"):
+                raise ArchiveIntegrityError(
+                    "initial conditional multipart sentinel completion returned empty ETag"
+                )
+            completed_1 = True
+            writer.metrics.record_multipart_completed()
+        finally:
+            if not completed_1:
+                writer._abort_multipart_best_effort(key=full_key, upload_id=upload_id_1)
+
+    # 2. Verify initial >5 MiB bytes via independent fresh reader
+    with reader_factory() as reader:
+        before_bytes = reader._read_bounded_object(
+            full_key,
+            max_bytes=reader.limits.max_compressed_artifact_bytes,
+            not_found_message=f"missing conditional multipart sentinel: {full_key}",
+        )
+        if (
+            len(before_bytes) != len(original_bytes)
+            or sha256_hex(before_bytes) != original_sha
+        ):
+            raise ArchiveIntegrityError(
+                "initial conditional multipart sentinel readback mismatch"
+            )
+
+    # 3. Attempt conflicting >5 MiB CompleteMultipartUpload(IfNoneMatch="*") -> MUST return 412 PreconditionFailed!
+    observed_status: int | None = None
+    observed_code: str | None = None
+    with mp_writer_factory() as writer:
+        upload_id_2 = writer._create_multipart_with_retry(key=full_key)
+        completed_2 = False
+        try:
+            parts_2 = _upload_all_parts(
+                writer, full_key, upload_id_2, conflicting_bytes
+            )
+            writer.metrics.record_request("CompleteMultipartUpload")
+            try:
+                writer._client.complete_multipart_upload(
+                    Bucket=writer.config.bucket,
+                    Key=full_key,
+                    UploadId=upload_id_2,
+                    MultipartUpload={"Parts": parts_2},
+                    IfNoneMatch="*",
+                )
+                completed_2 = True
+            except ClientError as exc:
+                observed_status, observed_code = _extract_client_error_details(exc)
+        finally:
+            if not completed_2:
+                writer._abort_multipart_best_effort(key=full_key, upload_id=upload_id_2)
+
+        if completed_2:
+            raise ArchiveIntegrityError(
+                f"conditional CompleteMultipartUpload(IfNoneMatch='*') unexpectedly overwrote {full_key!r}!"
+            )
+        if observed_status != 412 or observed_code != "PreconditionFailed":
+            raise ArchiveIntegrityError(
+                f"conditional CompleteMultipartUpload(IfNoneMatch='*') expected HTTP 412 "
+                f"PreconditionFailed, observed status={observed_status!r}, code={observed_code!r}"
+            )
+        writer.metrics.record_conflict_412()
+
+    # 4. Confirm original >5 MiB object remains 100% byte-identical via independent fresh reader
+    with reader_factory() as reader:
+        after_bytes = reader._read_bounded_object(
+            full_key,
+            max_bytes=reader.limits.max_compressed_artifact_bytes,
+            not_found_message=f"conditional multipart sentinel vanished: {full_key}",
+        )
+        if (
+            len(after_bytes) != len(original_bytes)
+            or sha256_hex(after_bytes) != original_sha
+        ):
+            raise ArchiveIntegrityError(
+                "conditional multipart sentinel bytes changed after rejected overwrite!"
+            )
+
+    return {
+        "passed": True,
+        "key": full_key,
+        "observed_http_status": observed_status,
+        "observed_error_code": observed_code,
+        "original_bytes_preserved": True,
+        "original_sha256": original_sha,
+        "original_size_bytes": len(original_bytes),
+    }
+
+
+class _InterruptOnPart2Client:
+    """Thin client wrapper injecting a deterministic non-retryable fault on UploadPart #2."""
+
+    def __init__(self, inner: S3ArchiveClient) -> None:
+        self._inner = inner
+        self.part_1_uploaded = False
+        self.part_1_etag: str | None = None
+        self.interrupted_part_2 = False
+
+    def head_object(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.head_object(**kwargs)
+
+    def get_object(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.get_object(**kwargs)
+
+    def list_objects_v2(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.list_objects_v2(**kwargs)
+
+    def put_object(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.put_object(**kwargs)
+
+    def create_multipart_upload(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.create_multipart_upload(**kwargs)
+
+    def upload_part(self, **kwargs: Any) -> dict[str, Any]:
+        part_num = int(kwargs["PartNumber"])
+        if part_num == 2:
+            self.interrupted_part_2 = True
+            raise ClientError(
+                {
+                    "Error": {
+                        "Code": "InvalidArgument",
+                        "Message": "n1b synthetic rehearsal injected interruption at part 2",
+                    },
+                    "ResponseMetadata": {"HTTPStatusCode": 400},
+                },
+                "UploadPart",
+            )
+        resp = self._inner.upload_part(**kwargs)
+        if part_num == 1 and resp.get("ETag"):
+            self.part_1_uploaded = True
+            self.part_1_etag = str(resp["ETag"])
+        return resp
+
+    def complete_multipart_upload(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.complete_multipart_upload(**kwargs)
+
+    def abort_multipart_upload(self, **kwargs: Any) -> dict[str, Any]:
+        return self._inner.abort_multipart_upload(**kwargs)
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+def _probe_interrupted_multipart_abort(
+    *,
+    mp_writer_cfg: R2ArchiveConfig,
+    writer_client_factory: Callable[[R2ArchiveConfig], S3ArchiveClient],
+    reader_factory: Callable[[], R2ArchiveStoreReader],
+    multipart_bytes: int,
+    limits: ArchiveResourceLimits,
+) -> dict[str, Any]:
+    """Deliberately interrupt a >5 MiB multipart upload after Part 1 and verify AbortMultipartUpload."""
+    rel_key = "_probes/interrupted_multipart_target.bin"
+    payload = _generate_incompressible_bytes(multipart_bytes, seed=404)
+    probe_metrics = R2TransportMetrics()
+    wrapped_client = _InterruptOnPart2Client(writer_client_factory(mp_writer_cfg))
+
+    primary_error_preserved = False
+    full_key = f"{mp_writer_cfg.prefix}/{rel_key}"
+    with R2ArchiveStoreWriter(
+        mp_writer_cfg,
+        client=wrapped_client,
+        limits=limits,
+        metrics=probe_metrics,
+    ) as mp_writer:
+        with mp_writer.open_scratch_file(prefix="interrupted-mp-probe") as (
+            tmp_fd,
+            write_chunk,
+        ):
+            stats = compress_gzip_stream((payload,), write_chunk, limits=limits)
+            os.fsync(tmp_fd)
+            assert stats.stored_size_bytes > mp_writer_cfg.part_size_bytes
+            try:
+                mp_writer._upload_blob_multipart(
+                    key=full_key, tmp_fd=tmp_fd, stats=stats
+                )
+            except ArchiveTransportError as exc:
+                if (
+                    exc.operation == "UploadPart"
+                    and exc.error_code == "InvalidArgument"
+                ):
+                    primary_error_preserved = True
+                else:
+                    raise ArchiveIntegrityError(
+                        f"unexpected error from interrupted multipart probe: {exc}"
+                    ) from exc
+
+    # Verify via fresh read-only reader that NO completed object was published
+    with reader_factory() as reader:
+        object_absent_confirmed = reader._head_object(full_key) is None
+
+    abort_attempted = probe_metrics.multipart_aborts_attempted
+    abort_succeeded = probe_metrics.multipart_aborts_succeeded
+    abort_unresolved = probe_metrics.multipart_aborts_unresolved
+    cleanup_status = (
+        "confirmed"
+        if (abort_attempted >= 1 and abort_succeeded >= 1 and abort_unresolved == 0)
+        else "unresolved"
+    )
+
+    result = {
+        "passed": bool(
+            wrapped_client.part_1_uploaded
+            and wrapped_client.interrupted_part_2
+            and primary_error_preserved
+            and cleanup_status == "confirmed"
+            and object_absent_confirmed
+        ),
+        "key": full_key,
+        "part_1_uploaded": wrapped_client.part_1_uploaded,
+        "interrupted_at_part": 2,
+        "primary_error_preserved": primary_error_preserved,
+        "abort_attempted": abort_attempted,
+        "abort_succeeded": abort_succeeded,
+        "abort_unresolved": abort_unresolved,
+        "cleanup_status": cleanup_status,
+        "cleanup_verified_by": "AbortMultipartUpload_success_and_HeadObject_404",
+        "object_absent_confirmed": object_absent_confirmed,
+    }
+    if not result["passed"]:
+        raise ArchiveIntegrityError(
+            f"interrupted multipart abort probe failed: {result!r}"
+        )
+    return result
 
 
 def _run_locked_prefix_experiment(
@@ -323,7 +740,6 @@ def _run_locked_prefix_experiment(
     locked_writer_cfg: R2ArchiveConfig,
     reader_factory: Callable[[R2ArchiveConfig], S3ArchiveClient],
     writer_factory: Callable[[R2ArchiveConfig], S3ArchiveClient],
-    include_multipart_probe: bool,
     multipart_bytes: int,
 ) -> dict[str, Any]:
     """Verify 409 ObjectLockedByBucketPolicy + explicit AbortMultipartUpload on a locked prefix."""
@@ -355,14 +771,11 @@ def _run_locked_prefix_experiment(
         client=writer_factory(locked_writer_cfg),
         metrics=locked_metrics,
     ) as l_writer:
-        # 1. Create sentinel once
         created = l_writer._publish_json_once("_lock_sentinel.json", sentinel_bytes)
         if not created:
             raise ArchiveConflictError(
                 f"locked sentinel {sentinel_key!r} already existed unexpectedly"
             )
-        # 2. Attempt unconditional overwrite (or conditional write) against locked key
-        #    On an R2 Bucket-Locked prefix, R2 evaluates lock BEFORE If-None-Match and returns 409 ObjectLockedByBucketPolicy.
         before_409 = locked_metrics.conflicts_409_lock_count
         recreated = l_writer._publish_json_once("_lock_sentinel.json", sentinel_bytes)
         if recreated:
@@ -376,68 +789,61 @@ def _run_locked_prefix_experiment(
                 "(got 412 PreconditionFailed instead — confirm Bucket Lock rule covers this prefix)"
             )
 
-        multipart_409_observed = False
-        multipart_abort_succeeded = False
-        if include_multipart_probe:
-            mp_cfg = R2ArchiveConfig(
-                mode="rehearsal",
-                bucket=locked_writer_cfg.bucket,
-                account_id=locked_writer_cfg.account_id,
-                access_key_id=locked_writer_cfg.access_key_id,
-                secret_access_key=locked_writer_cfg.secret_access_key,
-                prefix=locked_writer_cfg.prefix,
-                endpoint_url=locked_writer_cfg.endpoint_url,
-                part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,
-                connect_timeout_s=locked_writer_cfg.connect_timeout_s,
-                read_timeout_s=locked_writer_cfg.read_timeout_s,
-                retry_policy=locked_writer_cfg.retry_policy,
-                allow_locked_rehearsal_prefix=True,
-                allow_noncanonical_bucket=locked_writer_cfg.allow_noncanonical_bucket,
-            )
-            with R2ArchiveStoreWriter(
-                mp_cfg,
-                client=writer_factory(mp_cfg),
-                metrics=locked_metrics,
-            ) as mp_writer:
-                payload = _generate_incompressible_bytes(multipart_bytes, seed=99)
-                stats, first_created = mp_writer.store_gzip_blob_once((payload,))
-                if not first_created:
-                    raise ArchiveConflictError("multipart lock blob already existed")
-                # Force direct multipart upload path against the locked blob key to prove
-                # 409 ObjectLockedByBucketPolicy + explicit AbortMultipartUpload cleanup!
-                before_mp_409 = locked_metrics.conflicts_409_lock_count
-                before_aborts = locked_metrics.multipart_aborts_succeeded
-                with mp_writer.open_scratch_file(prefix="lock-mp-probe") as (
-                    tmp_fd,
-                    write_chunk,
-                ):
-                    from cks_picks_cfb.season.archive.codecs import compress_gzip_stream
-
-                    stats2 = compress_gzip_stream(
-                        (payload,), write_chunk, limits=mp_writer.limits
-                    )
-                    os.fsync(tmp_fd)
-                    blob_key = mp_writer._full_key(
-                        f"blobs/sha256/{stats2.stored_sha256[:2]}/{stats2.stored_sha256}"
-                    )
-                    mp_created = mp_writer._upload_blob_multipart(
-                        key=blob_key, tmp_fd=tmp_fd, stats=stats2
-                    )
-                    if mp_created:
-                        raise ArchiveIntegrityError(
-                            "locked multipart probe unexpectedly reported created=True"
-                        )
-                multipart_409_observed = (
-                    locked_metrics.conflicts_409_lock_count > before_mp_409
+        mp_cfg = R2ArchiveConfig(
+            mode="rehearsal",
+            bucket=locked_writer_cfg.bucket,
+            account_id=locked_writer_cfg.account_id,
+            access_key_id=locked_writer_cfg.access_key_id,
+            secret_access_key=locked_writer_cfg.secret_access_key,
+            prefix=locked_writer_cfg.prefix,
+            endpoint_url=locked_writer_cfg.endpoint_url,
+            part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,
+            connect_timeout_s=locked_writer_cfg.connect_timeout_s,
+            read_timeout_s=locked_writer_cfg.read_timeout_s,
+            retry_policy=locked_writer_cfg.retry_policy,
+            allow_locked_rehearsal_prefix=True,
+            allow_noncanonical_bucket=locked_writer_cfg.allow_noncanonical_bucket,
+        )
+        with R2ArchiveStoreWriter(
+            mp_cfg,
+            client=writer_factory(mp_cfg),
+            metrics=locked_metrics,
+        ) as mp_writer:
+            payload = _generate_incompressible_bytes(multipart_bytes, seed=99)
+            _stats, first_created = mp_writer.store_gzip_blob_once((payload,))
+            if not first_created:
+                raise ArchiveConflictError("multipart lock blob already existed")
+            before_mp_409 = locked_metrics.conflicts_409_lock_count
+            before_aborts = locked_metrics.multipart_aborts_succeeded
+            with mp_writer.open_scratch_file(prefix="lock-mp-probe") as (
+                tmp_fd,
+                write_chunk,
+            ):
+                stats2 = compress_gzip_stream(
+                    (payload,), write_chunk, limits=mp_writer.limits
                 )
-                multipart_abort_succeeded = (
-                    locked_metrics.multipart_aborts_succeeded > before_aborts
+                os.fsync(tmp_fd)
+                blob_key = mp_writer._full_key(
+                    f"blobs/sha256/{stats2.stored_sha256[:2]}/{stats2.stored_sha256}"
                 )
-                if not (multipart_409_observed and multipart_abort_succeeded):
+                mp_created = mp_writer._upload_blob_multipart(
+                    key=blob_key, tmp_fd=tmp_fd, stats=stats2
+                )
+                if mp_created:
                     raise ArchiveIntegrityError(
-                        "locked multipart probe did not confirm both 409 ObjectLockedByBucketPolicy "
-                        "and explicit AbortMultipartUpload cleanup"
+                        "locked multipart probe unexpectedly reported created=True"
                     )
+            multipart_409_observed = (
+                locked_metrics.conflicts_409_lock_count > before_mp_409
+            )
+            multipart_abort_succeeded = (
+                locked_metrics.multipart_aborts_succeeded > before_aborts
+            )
+            if not (multipart_409_observed and multipart_abort_succeeded):
+                raise ArchiveIntegrityError(
+                    "locked multipart probe did not confirm both 409 ObjectLockedByBucketPolicy "
+                    "and explicit AbortMultipartUpload cleanup"
+                )
 
     return {
         "passed": True,
@@ -456,20 +862,26 @@ def run_r2_archive_rehearsal(
     work_dir: Path,
     reader_client_factory: Callable[[R2ArchiveConfig], S3ArchiveClient] | None = None,
     writer_client_factory: Callable[[R2ArchiveConfig], S3ArchiveClient] | None = None,
-    include_multipart_case: bool = True,
     multipart_payload_bytes: int = DEFAULT_MULTIPART_SYNTHETIC_BYTES,
     locked_reader_config: R2ArchiveConfig | None = None,
     locked_writer_config: R2ArchiveConfig | None = None,
     limits: ArchiveResourceLimits | None = None,
 ) -> RehearsalReport:
-    """Execute the full synthetic R2 immutable archive publication & recovery rehearsal.
+    """Execute the full mandatory synthetic R2 immutable archive rehearsal.
 
     Hard-refuses any ``mode != "rehearsal"`` configuration so canonical archive prefixes
-    can never be targeted by this harness.
+    can never be targeted by this harness. Never reports overall success unless EVERY
+    mandatory check in ``MANDATORY_REHEARSAL_CHECKS`` executes and passes.
     """
     if reader_config.mode != "rehearsal" or writer_config.mode != "rehearsal":
         raise ArchiveValidationError(
             "run_r2_archive_rehearsal refuses non-rehearsal R2ArchiveConfig modes"
+        )
+    if multipart_payload_bytes <= MIN_MULTIPART_PART_SIZE_BYTES:
+        raise ArchiveValidationError(
+            f"multipart_payload_bytes ({multipart_payload_bytes}) must exceed "
+            f"MIN_MULTIPART_PART_SIZE_BYTES ({MIN_MULTIPART_PART_SIZE_BYTES}) "
+            "so mandatory multipart probes are genuinely exercised"
         )
     validate_reader_writer_pair(reader_config, writer_config)
 
@@ -485,6 +897,22 @@ def run_r2_archive_rehearsal(
     r_factory = reader_client_factory or create_hermetic_r2_client
     w_factory = writer_client_factory or create_hermetic_r2_client
     eff_limits = limits or ArchiveResourceLimits()
+
+    mp_writer_cfg = R2ArchiveConfig(
+        mode="rehearsal",
+        bucket=writer_config.bucket,
+        account_id=writer_config.account_id,
+        access_key_id=writer_config.access_key_id,
+        secret_access_key=writer_config.secret_access_key,
+        prefix=writer_config.prefix,
+        endpoint_url=writer_config.endpoint_url,
+        part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,
+        connect_timeout_s=writer_config.connect_timeout_s,
+        read_timeout_s=writer_config.read_timeout_s,
+        retry_policy=writer_config.retry_policy,
+        allow_locked_rehearsal_prefix=writer_config.allow_locked_rehearsal_prefix,
+        allow_noncanonical_bucket=writer_config.allow_noncanonical_bucket,
+    )
 
     started_at = datetime.now(timezone.utc).isoformat()
     t_total_start = time.perf_counter()
@@ -517,7 +945,8 @@ def run_r2_archive_rehearsal(
             metrics=writer_metrics,
         )
 
-    # 1. Cold-start non-empty prefix check + live read-only negative write 403 probe
+    # 1. Cold-start non-empty prefix check (also proves positive read/list with reader token)
+    #    + strict read-only negative write probe (requires HTTP 403 AccessDenied only)
     with _fresh_reader() as cold_reader:
         if not cold_reader.is_namespace_empty():
             raise ArchiveConflictError(
@@ -528,11 +957,38 @@ def run_r2_archive_rehearsal(
             "passed": True,
             "prefix": reader_config.prefix,
         }
+        checks["readonly_positive_read_list"] = {
+            "passed": True,
+            "operation": "ListObjectsV2",
+            "prefix": reader_config.prefix,
+        }
         checks["readonly_negative_write_probe"] = _probe_readonly_token_rejects_write(
-            reader_config, cold_reader._client
+            reader_config,
+            cold_reader._client,
+            positive_read_list_verified=True,
         )
 
-    # 2. Primary resume_v2 (19-file with pinned score exceptions) publish + binding + independent reader verify
+    # 2. Deterministic conditional-write 412 PreconditionFailed probes (PutObject & CompleteMultipartUpload)
+    checks["conditional_put_412_probe"] = _probe_conditional_put_412(
+        reader_factory=_fresh_reader,
+        writer_factory=_fresh_writer,
+    )
+    checks["conditional_multipart_412_probe"] = _probe_conditional_multipart_412(
+        reader_factory=_fresh_reader,
+        mp_writer_factory=lambda: _fresh_writer(mp_writer_cfg),
+        multipart_bytes=multipart_payload_bytes,
+    )
+
+    # 3. Deterministic interrupted multipart upload + AbortMultipartUpload cleanup probe
+    checks["interrupted_multipart_abort_probe"] = _probe_interrupted_multipart_abort(
+        mp_writer_cfg=mp_writer_cfg,
+        writer_client_factory=w_factory,
+        reader_factory=_fresh_reader,
+        multipart_bytes=multipart_payload_bytes,
+        limits=eff_limits,
+    )
+
+    # 4. Primary resume_v2 (19-file with pinned score exceptions) publish + binding + independent reader verify
     fix_primary = write_synthetic_prepared_run(
         work_path / "prep_resume_v2",
         label="n1b-resume-v2",
@@ -580,8 +1036,15 @@ def run_r2_archive_rehearsal(
         "extracted_files": indep_primary.extracted_file_count,
         "binding_verified": indep_primary.binding_verified,
     }
+    checks["independent_reader_strong_consistency"] = {
+        "passed": True,
+        "resolved_immediately_via_list_objects_v2": True,
+        "bundle_id": indep_primary.bundle_id,
+        "trust_status": indep_primary.report.trust_status.value,
+        "binding_verified": indep_primary.binding_verified,
+    }
 
-    # 3. Historical-shape core_v1 (18-file) publish + independent reader verify
+    # 5. Historical-shape core_v1 (18-file) publish + independent reader verify
     fix_core = write_synthetic_prepared_run(
         work_path / "prep_core_v1",
         label="n1b-core-v1",
@@ -613,7 +1076,7 @@ def run_r2_archive_rehearsal(
         "extracted_files": indep_core.extracted_file_count,
     }
 
-    # 4. Idempotent re-publish + cross-gzip-level reuse (no overwrites)
+    # 6. Idempotent re-publish + cross-gzip-level reuse (no overwrites)
     with _fresh_writer() as writer:
         pub_idem = create_prepared_archive(
             fix_primary.run_dir, writer, pinned_root=fix_primary.pinned_root
@@ -637,7 +1100,7 @@ def run_r2_archive_rehearsal(
         "bundle_id": pub_primary.bundle_id,
     }
 
-    # 5. Three-way conflict suite (Class A default refused, Class A allowed + anchor disambiguated, Class B refused, Class C refused)
+    # 7. Three-way conflict suite (Class A default refused, Class A allowed + anchor disambiguated, Class B refused, Class C refused)
     fix_uri = write_synthetic_prepared_run(
         work_path / "prep_uri_var",
         label="n1b-resume-v2",
@@ -726,7 +1189,7 @@ def run_r2_archive_rehearsal(
         "uri_variant_bundle_id": pub_uri.bundle_id,
     }
 
-    # 6. Concurrent multi-thread publish race on a fresh synthetic run
+    # 8. Concurrent multi-thread publish race on a fresh synthetic run
     fix_race = write_synthetic_prepared_run(
         work_path / "prep_race",
         label="n1b-concurrent-race",
@@ -781,69 +1244,47 @@ def run_r2_archive_rehearsal(
         "bundle_id": race_outcomes[0][1][0],
     }
 
-    # 7. > 5 MiB multipart blob case (exercises CreateMultipartUpload + UploadPart + CompleteMultipartUpload(IfNoneMatch="*"))
-    if include_multipart_case:
-        mp_writer_cfg = R2ArchiveConfig(
-            mode="rehearsal",
-            bucket=writer_config.bucket,
-            account_id=writer_config.account_id,
-            access_key_id=writer_config.access_key_id,
-            secret_access_key=writer_config.secret_access_key,
-            prefix=writer_config.prefix,
-            endpoint_url=writer_config.endpoint_url,
-            part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,
-            connect_timeout_s=writer_config.connect_timeout_s,
-            read_timeout_s=writer_config.read_timeout_s,
-            retry_policy=writer_config.retry_policy,
-            allow_locked_rehearsal_prefix=writer_config.allow_locked_rehearsal_prefix,
-            allow_noncanonical_bucket=writer_config.allow_noncanonical_bucket,
+    # 9. > 5 MiB multipart blob round-trip via R2ArchiveStoreWriter + independent reader verify
+    mp_before = writer_metrics.multipart_uploads_completed
+    mp_payload = _generate_incompressible_bytes(multipart_payload_bytes, seed=2026)
+    with _fresh_writer(mp_writer_cfg) as mp_writer:
+        t0 = time.perf_counter()
+        mp_stats, mp_created = mp_writer.store_gzip_blob_once((mp_payload,))
+        publish_ms_total += (time.perf_counter() - t0) * 1000.0
+        peak_writer_temp = max(peak_writer_temp, mp_writer.temp_tracker.peak_bytes)
+    if not mp_created or writer_metrics.multipart_uploads_completed <= mp_before:
+        raise ArchiveIntegrityError(
+            "multipart rehearsal case did not execute CompleteMultipartUpload"
         )
-        mp_before = writer_metrics.multipart_uploads_completed
-        mp_payload = _generate_incompressible_bytes(multipart_payload_bytes, seed=2026)
-        with _fresh_writer(mp_writer_cfg) as mp_writer:
-            t0 = time.perf_counter()
-            mp_stats, mp_created = mp_writer.store_gzip_blob_once((mp_payload,))
-            publish_ms_total += (time.perf_counter() - t0) * 1000.0
-            peak_writer_temp = max(peak_writer_temp, mp_writer.temp_tracker.peak_bytes)
-        if not mp_created or writer_metrics.multipart_uploads_completed <= mp_before:
-            raise ArchiveIntegrityError(
-                "multipart rehearsal case did not execute CompleteMultipartUpload"
-            )
-        # Re-submit identical >5 MiB blob to confirm HeadObject pre-check reuse
-        with _fresh_writer(mp_writer_cfg) as mp_writer:
-            mp_stats2, mp_created2 = mp_writer.store_gzip_blob_once((mp_payload,))
-        if mp_created2 or mp_stats2.stored_sha256 != mp_stats.stored_sha256:
-            raise ArchiveIntegrityError(
-                "multipart blob idempotent reuse did not return created=False"
-            )
-        # Independent reader full-stream readback + SHA-256 verification
-        with _fresh_reader() as indep_reader:
-            from cks_picks_cfb.season.archive.codecs import decompress_stream
+    with _fresh_writer(mp_writer_cfg) as mp_writer:
+        mp_stats2, mp_created2 = mp_writer.store_gzip_blob_once((mp_payload,))
+    if mp_created2 or mp_stats2.stored_sha256 != mp_stats.stored_sha256:
+        raise ArchiveIntegrityError(
+            "multipart blob idempotent reuse did not return created=False"
+        )
+    with _fresh_reader() as indep_reader:
+        t0 = time.perf_counter()
+        decompress_stream(
+            indep_reader.stream_blob(mp_stats.stored_sha256),
+            lambda _chunk: None,
+            codec=mp_stats.codec,
+            limits=eff_limits,
+            expected_stored_sha256=mp_stats.stored_sha256,
+            expected_stored_size_bytes=mp_stats.stored_size_bytes,
+            expected_raw_sha256=mp_stats.raw_sha256,
+            expected_raw_size_bytes=mp_stats.raw_size_bytes,
+            label="rehearsal-multipart-blob",
+        )
+        verify_ms_total += (time.perf_counter() - t0) * 1000.0
+        peak_reader_temp = max(peak_reader_temp, indep_reader.temp_tracker.peak_bytes)
+    checks["multipart_over_5mib_roundtrip"] = {
+        "passed": True,
+        "stored_sha256": mp_stats.stored_sha256,
+        "raw_size_bytes": mp_stats.raw_size_bytes,
+        "stored_size_bytes": mp_stats.stored_size_bytes,
+    }
 
-            t0 = time.perf_counter()
-            decompress_stream(
-                indep_reader.stream_blob(mp_stats.stored_sha256),
-                lambda _chunk: None,
-                codec=mp_stats.codec,
-                limits=eff_limits,
-                expected_stored_sha256=mp_stats.stored_sha256,
-                expected_stored_size_bytes=mp_stats.stored_size_bytes,
-                expected_raw_sha256=mp_stats.raw_sha256,
-                expected_raw_size_bytes=mp_stats.raw_size_bytes,
-                label="rehearsal-multipart-blob",
-            )
-            verify_ms_total += (time.perf_counter() - t0) * 1000.0
-            peak_reader_temp = max(
-                peak_reader_temp, indep_reader.temp_tracker.peak_bytes
-            )
-        checks["multipart_over_5mib_roundtrip"] = {
-            "passed": True,
-            "stored_sha256": mp_stats.stored_sha256,
-            "raw_size_bytes": mp_stats.raw_size_bytes,
-            "stored_size_bytes": mp_stats.stored_size_bytes,
-        }
-
-    # 8. Optional Bucket Lock 409 ObjectLockedByBucketPolicy experiment
+    # 10. Optional Bucket Lock 409 ObjectLockedByBucketPolicy experiment
     locked_prefix_used: str | None = None
     if locked_reader_config is not None or locked_writer_config is not None:
         if locked_reader_config is None or locked_writer_config is None:
@@ -856,20 +1297,36 @@ def run_r2_archive_rehearsal(
             locked_writer_cfg=locked_writer_config,
             reader_factory=r_factory,
             writer_factory=w_factory,
-            include_multipart_probe=include_multipart_case,
             multipart_bytes=multipart_payload_bytes,
         )
 
-    # 9. Read-only orphan accounting across rehearsal namespace (zero deletions)
+    # 11. Read-only orphan accounting across rehearsal namespace (zero deletions)
     with _fresh_reader() as audit_reader:
         orphan_report: ArchiveOrphanReport = audit_archive_orphans(audit_reader)
         peak_reader_temp = max(peak_reader_temp, audit_reader.temp_tracker.peak_bytes)
+
+    # 12. Fail-closed completeness assertion across all mandatory checks
+    missing_mandatory = tuple(
+        name
+        for name in MANDATORY_REHEARSAL_CHECKS
+        if name not in checks or checks[name].get("passed") is not True
+    )
+    all_executed_passed = all(entry.get("passed") is True for entry in checks.values())
+    mandatory_complete = len(missing_mandatory) == 0
+    overall_passed = mandatory_complete and all_executed_passed
+    if not overall_passed:
+        raise ArchiveIntegrityError(
+            f"rehearsal failed mandatory completeness check: missing_or_failed={missing_mandatory!r}"
+        )
 
     total_ms = (time.perf_counter() - t_total_start) * 1000.0
     completed_at = datetime.now(timezone.utc).isoformat()
 
     return RehearsalReport(
         schema_version=REHEARSAL_RECEIPT_SCHEMA_VERSION,
+        overall_passed=overall_passed,
+        mandatory_checks_complete=mandatory_complete,
+        missing_mandatory_checks=missing_mandatory,
         bucket=reader_config.bucket,
         rehearsal_prefix=reader_config.prefix,
         locked_rehearsal_prefix=locked_prefix_used,

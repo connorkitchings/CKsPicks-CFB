@@ -8,8 +8,10 @@ Safety invariants
 2. Refuses execution unless ``--confirm-rehearsal`` is explicitly passed.
 3. Loads reader and writer credentials strictly from ``CFB_R2_ARCHIVE_READ_*`` and
    ``CFB_R2_ARCHIVE_WRITE_*`` with zero fallback to lake/preview/source R2 variables.
-4. Uses synthetic fixtures exclusively; never touches Neon or real 2026 datasets.
-5. Emits sanitized JSON receipts only (IDs, digests, counts, durations — zero secrets).
+4. Executes ALL mandatory Task 5 checks (no skip flag) and exits non-zero if any
+   mandatory check is incomplete or fails.
+5. Uses synthetic fixtures exclusively; never touches Neon or real 2026 datasets.
+6. Emits sanitized JSON receipts only (IDs, digests, counts, durations — zero secrets).
 """
 
 from __future__ import annotations
@@ -40,8 +42,8 @@ def _default_rehearsal_id() -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Run a synthetic Cloudflare R2 immutable archive rehearsal under "
-            "rehearsal/n1b/<rehearsal-id> (structurally incapable of targeting canonical archives)."
+            "Run the complete mandatory synthetic Cloudflare R2 immutable archive rehearsal "
+            "under rehearsal/n1b/<rehearsal-id> (structurally incapable of targeting canonical archives)."
         )
     )
     parser.add_argument(
@@ -61,11 +63,6 @@ def build_parser() -> argparse.ArgumentParser:
             "Optional slug appended to 'rehearsal-locked/n1b/' to run the Bucket Lock "
             "409 ObjectLockedByBucketPolicy + AbortMultipartUpload experiment."
         ),
-    )
-    parser.add_argument(
-        "--skip-multipart",
-        action="store_true",
-        help="Skip the >5 MiB multipart upload round-trip check.",
     )
     parser.add_argument(
         "--receipt-out",
@@ -135,7 +132,6 @@ def main(argv: list[str] | None = None) -> int:
             reader_config=reader_cfg,
             writer_config=writer_cfg,
             work_dir=Path(tmp_dir),
-            include_multipart_case=not args.skip_multipart,
             multipart_payload_bytes=DEFAULT_MULTIPART_SYNTHETIC_BYTES,
             locked_reader_config=locked_reader_cfg,
             locked_writer_config=locked_writer_cfg,
@@ -146,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         args.receipt_out.parent.mkdir(parents=True, exist_ok=True)
         args.receipt_out.write_text(serialized, encoding="utf-8")
     print(serialized, end="")
-    return 0
+    return 0 if (report.overall_passed and report.mandatory_checks_complete) else 1
 
 
 if __name__ == "__main__":

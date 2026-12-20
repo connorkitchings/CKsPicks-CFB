@@ -105,6 +105,7 @@ from cks_picks_cfb.season.archive.r2_store import (
 )
 from cks_picks_cfb.season.archive.rehearsal import (
     DEFAULT_MULTIPART_SYNTHETIC_BYTES,
+    MANDATORY_REHEARSAL_CHECKS,
     REHEARSAL_RECEIPT_SCHEMA_VERSION,
     IndependentVerificationResult,
     RehearsalReport,
@@ -173,6 +174,7 @@ __all__ = [
     "IndependentVerificationResult",
     "LAKE_BUCKET_DENYLIST",
     "LocalArchiveStore",
+    "MANDATORY_REHEARSAL_CHECKS",
     "MAX_MULTIPART_PART_SIZE_BYTES",
     "MIN_MULTIPART_PART_SIZE_BYTES",
     "N1A_CAPABILITIES",

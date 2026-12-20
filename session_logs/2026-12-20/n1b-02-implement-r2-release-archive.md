@@ -3,7 +3,7 @@
 ## TL;DR
 
 - **Worked On:** Offline Phase 1 implementation (Tasks 1–4) of the approved `N1b` contract: pre-`N1b` `N1a` hardening fixes, dedicated hermetic Cloudflare R2 archive reader/writer (`r2_store.py`), synthetic rehearsal harness & strictly rehearsal-scoped CLI (`rehearsal.py`, `scripts/ops/rehearse_r2_archive.py`), and comprehensive offline fake-R2/fault-injection test suite (`tests/test_season_archive_r2.py`).
-- **Outcome:** Completed and validated Tasks 1–4 strictly offline on stacked branch `infra/n1b-r2-release-archive` inside `.worktrees/n1a-local-release-archive` (`46 passed` in archive suites, `251 passed` in related season suites, all 8 offline gates passing). Stopped at the Task 5 live rehearsal authorization gate with zero cloud calls, zero DB access, and zero edits to `dev` or `infra/n1a-local-release-archive`.
+- **Outcome:** Completed and validated Tasks 1–4 plus all owner pre-Task-5 rehearsal harness review corrections strictly offline on stacked branch `infra/n1b-r2-release-archive` inside `.worktrees/n1a-local-release-archive` (`49 passed` in archive suites, `251 passed` in related season suites, all 8 offline gates passing). Stopped at the Task 5 live rehearsal authorization gate with zero cloud calls, zero DB access, and zero edits to `dev` or `infra/n1a-local-release-archive`.
 - **Plan Contract:** [`docs/plans/2026-12-20/n1b-r2-release-archive-transport.md`](../../docs/plans/2026-12-20/n1b-r2-release-archive-transport.md)
 - **Approval / Status:** `In Progress` — Phase 1 (Tasks 1–4) complete and validated; Task 5 (live synthetic R2 rehearsal) gated on owner bucket/credential provisioning and separate explicit authorization.
 - **Blockers:** Task 5 intentionally gated (awaiting `cks-picks-cfb-archive` bucket, bucket-scoped `CFB_R2_ARCHIVE_READ_*` / `CFB_R2_ARCHIVE_WRITE_*` tokens, optional 1-day `rehearsal-locked/n1b/` Bucket Lock, and explicit live execution approval).
@@ -27,6 +27,11 @@
 - **Task 2 (`58b032fc`):** Implemented `src/cks_picks_cfb/season/archive/r2_store.py` (`R2ArchiveConfig`, `validate_reader_writer_pair`, `R2RetryPolicy`, `R2TransportMetrics`, `S3ArchiveClient`, `create_hermetic_r2_client`, `R2ArchiveStoreReader`, `R2ArchiveStoreWriter`, `ArchiveOrphanReport`, `audit_archive_orphans`) and exported public symbols in `__init__.py`.
 - **Task 3 (`c4f18932`):** Factored `inspect_local_prepared_candidate()` in `builder.py`; implemented `src/cks_picks_cfb/season/archive/rehearsal.py` (`build_local_candidate_anchor`, `verify_archive_independently`, `run_r2_archive_rehearsal`, optional Bucket Lock `409` experiment) and `scripts/ops/rehearse_r2_archive.py` (structurally incapable of targeting canonical namespace).
 - **Task 4 (`cc13176e`):** Implemented `tests/test_season_archive_r2.py` with a thread-safe strongly consistent `FakeR2Bucket`/`FakeR2Client` simulator and 12 comprehensive test groups covering credential/bucket/endpoint/prefix isolation, symbolic `200`-to-`500` classification, `412`/`409` conflicts, `> 5 MiB` multipart upload & abort cleanup, all 4 ambiguous-write states on both `PutObject` and `CompleteMultipartUpload`, streaming read retries & truncation, `SSLError` exclusion, concurrent cross-zlib writers & bindings, interrupted Step 1–4 recovery, orphan accounting, and full rehearsal + Bucket Lock `409` execution.
+- **Pre-Task-5 Owner Review Corrections:**
+  1. Tightened `_probe_readonly_token_rejects_write()` to require prior positive read/list verification (`readonly_positive_read_list`) AND exact HTTP `403` + `AccessDenied`, explicitly rejecting `401 ExpiredToken`, `403 SignatureDoesNotMatch`, `403 InvalidAccessKeyId`, `403 AccountProblem`, missing/numeric-only codes, and write-enabled reader tokens.
+  2. Added deterministic unlocked-namespace conditional-write probes `_probe_conditional_put_412()` and `_probe_conditional_multipart_412()` verifying HTTP `412 PreconditionFailed` and byte-identical original object preservation on both `PutObject(IfNoneMatch="*")` and `CompleteMultipartUpload(IfNoneMatch="*")`.
+  3. Added deterministic unlocked-namespace `_probe_interrupted_multipart_abort()` interrupting a `> 5 MiB` upload at Part 2 after Part 1 succeeds, exercising the real `AbortMultipartUpload` cleanup path, confirming `HeadObject -> 404`, and distinguishing `cleanup_status="confirmed"` vs. `"unresolved"`.
+  4. Added `MANDATORY_REHEARSAL_CHECKS` fail-closed completeness enforcement (`overall_passed`, `mandatory_checks_complete`, `missing_mandatory_checks`), removed `--skip-multipart` from `scripts/ops/rehearse_r2_archive.py`, added 3 targeted regression test suites (`15 passed` in `tests/test_season_archive_r2.py`), and verified worktree execution using the shared repository `.venv` (`../../.venv/bin/python` and `UV_PROJECT_ENVIRONMENT=../../.venv uv run --no-sync python`).
 
 ## Files Modified
 
@@ -45,13 +50,14 @@
 
 ## Validation
 
-- [x] `PYTHONPATH=src:. /Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/pytest -q tests/test_season_archive_local.py tests/test_season_archive_r2.py` (`46 passed in 15.25s`)
-- [x] `PYTHONPATH=src:. /Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/pytest -q tests/test_season_verification.py tests/test_season_projection_common.py tests/test_season_release.py` (`251 passed in 10.75s`)
-- [x] `/Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/ruff check src/cks_picks_cfb/season/archive scripts/ops/rehearse_r2_archive.py tests/season_archive_fixtures.py tests/test_season_archive_local.py tests/test_season_archive_r2.py` (`All checks passed!`)
-- [x] `/Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/ruff format --check src/cks_picks_cfb/season/archive scripts/ops/rehearse_r2_archive.py tests/season_archive_fixtures.py tests/test_season_archive_local.py tests/test_season_archive_r2.py` (`15 files already formatted`)
-- [x] `PYTHONPATH=src:. /Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/python contracts/validation.py` (`Contracts validation passed.`)
-- [x] `PYTHONPATH=src:. /Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/python -m cks_picks_cfb.quality --verify-registry` (`{"checks": 32, "problems": []}`)
-- [x] `PYTHONPATH=src:. /Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.venv/bin/mkdocs build --strict -d /tmp/n1b-mkdocs-check` (`Documentation built in 4.16 seconds`)
+- [x] `PYTHONPATH=src:. ../../.venv/bin/pytest -q tests/test_season_archive_local.py tests/test_season_archive_r2.py` (`49 passed` = `34` local + `15` R2/rehearsal)
+- [x] `PYTHONPATH=src:. ../../.venv/bin/pytest -q tests/test_season_verification.py tests/test_season_projection_common.py tests/test_season_release.py` (`251 passed`)
+- [x] `../../.venv/bin/ruff check src/cks_picks_cfb/season/archive scripts/ops/rehearse_r2_archive.py tests/season_archive_fixtures.py tests/test_season_archive_local.py tests/test_season_archive_r2.py` (`All checks passed!`)
+- [x] `../../.venv/bin/ruff format --check src/cks_picks_cfb/season/archive scripts/ops/rehearse_r2_archive.py tests/season_archive_fixtures.py tests/test_season_archive_local.py tests/test_season_archive_r2.py` (`15 files already formatted`)
+- [x] `PYTHONPATH=src:. ../../.venv/bin/python contracts/validation.py` (`Contracts validation passed.`)
+- [x] `PYTHONPATH=src:. ../../.venv/bin/python -m cks_picks_cfb.quality --verify-registry` (`{"checks": 32, "problems": []}`)
+- [x] `../../.venv/bin/mkdocs build --strict -d /tmp/n1b-mkdocs-check` (`Documentation built cleanly`)
+- [x] `PYTHONPATH=src:. ../../.venv/bin/python scripts/ops/rehearse_r2_archive.py --help` and `UV_PROJECT_ENVIRONMENT=../../.venv PYTHONPATH=src:. uv run --no-sync python scripts/ops/rehearse_r2_archive.py --help` (verified in worktree without local `.venv`)
 - [x] `git diff --check` and `git status --short` (clean tree, zero unauthorized edits)
 
 ## Amendments and Blockers
