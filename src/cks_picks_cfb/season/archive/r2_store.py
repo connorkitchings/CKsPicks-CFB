@@ -49,6 +49,7 @@ from cks_picks_cfb.season.archive.contracts import (
 from cks_picks_cfb.season.archive.errors import (
     ArchiveAmbiguousWriteError,
     ArchiveAuthError,
+    ArchiveCodecError,
     ArchiveIntegrityError,
     ArchiveNotFoundError,
     ArchivePathSafetyError,
@@ -1371,6 +1372,11 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
                 expected_raw_size_bytes=stats.raw_size_bytes,
                 label=f"ambiguous-blob:{stats.stored_sha256}",
             )
+        except (ArchiveIntegrityError, ArchiveCodecError) as conflict_err:
+            self._metrics.record_ambiguous_resolved_conflict()
+            raise ArchiveIntegrityError(
+                f"remote blob {key!r} failed integrity verification after ambiguous write: {conflict_err}"
+            ) from conflict_err
         except (ArchiveTransportError, ArchiveAuthError) as read_err:
             self._metrics.record_ambiguous_unresolved()
             raise ArchiveAmbiguousWriteError(
