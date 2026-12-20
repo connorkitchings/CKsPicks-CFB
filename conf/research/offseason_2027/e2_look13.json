@@ -1,0 +1,125 @@
+{
+  "arm": "e2_matchup_interaction",
+  "constants": {
+    "arm": "e2_matchup_interaction",
+    "delta": 0.03,
+    "early_week_max": 4,
+    "expected_look": 13,
+    "family": "v6_e2_matchup_interaction",
+    "feasibility_contract_sha256": "4ab6b9736063e437052d46e44f1aad4674c99c72fca05b5cbd3aeef0ef1c5c4e",
+    "headline_games": 2998,
+    "holm_family": [
+      "H_int",
+      "H_add"
+    ],
+    "ledger_looks_before": 12,
+    "season_tolerance": 0.1,
+    "tau_interaction": 0.25,
+    "tau_main": 0.5
+  },
+  "expected_look": 13,
+  "family": "v6_e2_matchup_interaction",
+  "inputs": {
+    "calibration_file_sha256": "f60282acca5d9cd5cf039002462ec0b2028ecfeb10f80c2b098a8a3f240044bc",
+    "document:docs/plans/2026-12-19/e2-synthetic-supplement-contract.md": "8f0ea95d24b17ff45796bc91e552a7fa845aa5b7b4ec997f8f97dfebb3e777e0",
+    "document:docs/plans/2026-12-19/e2-synthetic-supplement-results.md": "640b9bcb6ad08b9bf20bdbfc1a6b43dfc8323acea0232439219abc39bcc27266",
+    "document:docs/plans/2026-12-20/e2-look13-execution-contract.md": "b4f47bd71d60cd8869003d73f60c499328815b9c89857d4560d92c3925a2cd01",
+    "headline_games": 2998,
+    "headline_keys_sha256": "dcebc0fb9abff2e69c2be418519c4b41834d802563e1a14f1ed35fb8bb039c2d",
+    "structure_content_sha256": "52e58ba5aa7058c8c8d690b7d30d9f63a5076b49960837b1915524abd8e41767",
+    "supplement_summary_stage_sha256": "9dd9d9bd5c9e6706ee631051e677808e40f7a3550afa8211f2109293b3efd519"
+  },
+  "modules": {
+    "scripts/research/e2_feasibility.py": "476125b1b8bd4cec1adfb0197e1774673c003ca2b2d21aa53fc17a7f5f9e7c40",
+    "scripts/research/e2_look13.py": "e43159b3e590cbf18e25bbd30d62fe63b70acdd77bf2e55a979708efb422d1ae",
+    "scripts/research/e2_look13_rehearsal.py": "65014bfacea359ef761153654ed20dfa2956f2cdd605c266582dcb537f38eb7c",
+    "scripts/research/e2_look13_scoring.py": "8073906c36e9bd1fac040022b71e8f3dc53509094562cc123fc598b67895883b",
+    "scripts/research/e2_supplement.py": "fa5832136328d238937caacb37e7222fbb07a7f625bc4be2e3f9637b96af619b",
+    "scripts/research/e2_supplement_analysis.py": "ee9a56c279c8c2c8f9b13eccf102bc56204f03e3cf6c7645a97b1e1b88c8a085",
+    "scripts/research/e2_supplement_worker.py": "17848efc476ec920e6fa1a1a4e77c88d79d80a64529fd9145e8f1ec43f4c5414",
+    "scripts/research/e2_synthetic.py": "7715bf2aa8fb17048b4ee11a33533b638c6e3b074c74a347643ca43d59d9b8ed",
+    "scripts/research/e2_synthetic_worker.py": "a8b778c79a2ec664515efc8706581ed9cc10c3872ff0e7728b6d6d63d71c648e",
+    "src/cks_picks_cfb/data/play_filters.py": "c8b8e7e4047e86f3ffa17ce2e54d2f2ee1375c658298416cc831379c9f81b8dc",
+    "src/cks_picks_cfb/ratings_lab/adjusted_game.py": "f91bc5c83eba18b43d05f9f9584672799f868b659d0c8f1d848e186f19777a52",
+    "src/cks_picks_cfb/ratings_lab/artifacts.py": "1a11db17ff2789c6d547a26acacb7e2dda70a353275c988a251dd434485ca89f",
+    "src/cks_picks_cfb/ratings_lab/contracts.py": "65eabdfdf1ee8afd97f7239d21bed3cb0509bc12780b8985650410a2da6f0f96",
+    "src/cks_picks_cfb/ratings_lab/e2_decisions.py": "04de6a908ab929cc5b21d0a8aa097218e12691f69f1862738fc6065449e87d9d",
+    "src/cks_picks_cfb/ratings_lab/e2_layer.py": "34303621360d770e28d9cfb7febfb51b0ddcec2eb73c6311959025d2967006da",
+    "src/cks_picks_cfb/ratings_lab/e2_measurements.py": "ace3c977acdbb3cbe113bacc14c90956f862f7981351ada7638e2e3343aa8d5a",
+    "src/cks_picks_cfb/ratings_lab/e2_placebo.py": "6c0699054ee5df154d1cdcc2082627c8467082e4f84bccf55cad5d36f64dbdb5",
+    "src/cks_picks_cfb/ratings_lab/ledger.py": "6653cd4f0e664f7a9cc954c965fd78b11765b00059d6d58f03cea18979598d42",
+    "src/cks_picks_cfb/ratings_lab/measurements.py": "2486a56ca92b923e0f5d79b6a7e89c55e0d7805e3e0737ac9f310cb9d69b52fc",
+    "src/cks_picks_cfb/ratings_lab/predictive_distributions.py": "2e9226bd7b1d49f93215ded9610b13b3fb0c8f8d3031e217cb4ced2bb4067126",
+    "src/cks_picks_cfb/ratings_lab/scoring.py": "5da4cde6d5545527dd05b1986fb6444552116fa61977718fe4f2904b00e85927"
+  },
+  "preflight_stage": {
+    "key": "ratings-lab/v1/runs/e2-look13-preflight-05f772232669/preflight.json",
+    "sha256": "d1e3e236e7efe69a075b3a3a6e7236fd2e86f127935140d7a688d398e0c84bac"
+  },
+  "stages": {
+    "derangements": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-derangements-0e8e97b8489c/derangements.json",
+      "sha256": "902e4d90fc6f424310dc6296fe49ede3e6799430a0a66e067eb2498a071e80e8"
+    },
+    "fold-2022": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-fold-2022-0e8e97b8489c/fold-first-headline.json",
+      "sha256": "35eb4f5c07eaba70f4b86c05f5d4039ef15d99b287863359ebfab33b29d7db30"
+    },
+    "history": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-history-0e8e97b8489c/history.json",
+      "sha256": "969b6587582bbe9d3d3f99b31beb0f5703c10d42e84c0fe27a4e98c74a6dc612"
+    },
+    "measurements": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-measurements-0e8e97b8489c/measurements.json",
+      "sha256": "18e02ca3753f502947e20f9b6d111f570a0da542ba8f6c8380b8696c8e06c7f9"
+    },
+    "receipts-summary": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-summary-088e063980ee/acceptance-summary.json",
+      "sha256": "0b800112b31090a55e80ec75bc93073563ab369d0f6f0d52f422087e18d081ac"
+    },
+    "reliability": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-reliability-0e8e97b8489c/reliability.json",
+      "sha256": "1bfc941269126950be4c5350560d38ff70300b86e0d467e7d4f5798a53b875d5"
+    },
+    "supplement-benchmark": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-supplement-benchmark-5b4440cb9f5b/synthetic.json",
+      "sha256": "b1824649dd5387d4c106bd673b00b41f946ae545777ac8df073827a350e3b2b5"
+    },
+    "supplement-declaration": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-supplement-declaration-5b4440cb9f5b/synthetic.json",
+      "sha256": "3db7bc7d9a27e94beef0f8afd76194df73db487a7aab6e874979be05ef8714d4"
+    },
+    "supplement-reproduce": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-supplement-reproduce-5b4440cb9f5b/synthetic.json",
+      "sha256": "f58e58ee2b9462c5edd7987e603d9615a6103e4e0b599a0a9360c0272deec7ce"
+    },
+    "supplement-study": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-supplement-study-5b4440cb9f5b/synthetic.json",
+      "sha256": "3eddd4261e637d8b3987140de5c45df29eca21cefcb9aa4ca424096712c07cef"
+    },
+    "supplement-summary": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-supplement-summary-5b4440cb9f5b/synthetic.json",
+      "sha256": "9dd9d9bd5c9e6706ee631051e677808e40f7a3550afa8211f2109293b3efd519"
+    },
+    "synthetic-benchmark": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-benchmark-5287e26795b7/synthetic.json",
+      "sha256": "95bad8e5c74ad929504292533939740092c583405431ca5c4c64ab1d867e7e7b"
+    },
+    "synthetic-declaration": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-declaration-5287e26795b7/synthetic.json",
+      "sha256": "ed02d937f157473fe3103b54e52c08601278769a61d1c8e0c0aac557fb6d393e"
+    },
+    "synthetic-reproduce": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-reproduce-5287e26795b7/synthetic.json",
+      "sha256": "54d889dae8b0e473fa54df386f064ca49a792a5877f9a7742af3110704751940"
+    },
+    "synthetic-study": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-study-5287e26795b7/synthetic.json",
+      "sha256": "fb7b4897164af817c12b17594e1a54bba494219993ccc5f99b0ec1e94da3c1d2"
+    },
+    "synthetic-summary": {
+      "key": "ratings-lab/v1/runs/e2-feasibility-synthetic-summary-5287e26795b7/synthetic.json",
+      "sha256": "afb90fb99d18717708aa406effa1cab854fae21c3347235a21a4184fb1bad2ca"
+    }
+  }
+}
