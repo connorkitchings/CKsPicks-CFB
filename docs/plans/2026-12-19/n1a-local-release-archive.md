@@ -1,10 +1,10 @@
 # N1a: Local Prepared-Release Archive Construction, Identity, Verification, and Recovery Evidence
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-12-19
 - **Planner:** Sol
 - **Approval source:** Owner approved N1a architectural direction, `allow_uri_variant=False` default, library-only scope, required contract corrections 1–10, persistence at this path, and fresh-session implementation in chat on 2026-12-19.
-- **Implementation log:** `session_logs/2026-12-19/n1a-02-implement-local-release-archive.md` (to be created in the Terra implementation session; planning log at `session_logs/2026-12-19/n1a-01-plan-local-release-archive.md`)
+- **Implementation log:** `session_logs/2026-12-19/n1a-02-implement-local-release-archive.md` (planning log at `session_logs/2026-12-19/n1a-01-plan-local-release-archive.md`)
 - **Commit policy:** Separate plan commit on isolated worktree branch `infra/n1a-local-release-archive` before implementation; commit implementation locally on `infra/n1a-local-release-archive` as tasks complete. Do not merge into `dev` while concurrent E2 research is active; do not push.
 
 ## Goal and acceptance
@@ -237,9 +237,12 @@ Mandatory test scenarios verified by `tests/test_season_archive_local.py`:
 
 ## Handoff/amendments
 
-- **Approval state:** Approved by owner on 2026-12-19.
+- **Approval state:** Approved by owner on 2026-12-19; implemented and verified in `.worktrees/n1a-local-release-archive` on branch `infra/n1a-local-release-archive`.
 - **Isolation rule:** Execute in a fresh Terra implementation session exclusively inside `/Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.worktrees/n1a-local-release-archive` on branch `infra/n1a-local-release-archive`. Do not touch `/Users/connorkitchings/Desktop/Repositories/ckspicks-cfb` (`dev`), any other worktree, Neon, R2, research directories, or 2026 data. Keep all commits local on `infra/n1a-local-release-archive` (no merge to `dev`, no push).
 - **Amendment rule:** Mechanical implementation adjustments that preserve every interface, invariant, scope boundary, and acceptance criterion above must be recorded under this heading. Any material conflict or any apparent need to modify an existing repository file requires an immediate stop and escalation back to planning.
+- **Mechanical implementation notes (zero material amendments):**
+  - Conditional `score_reconciliation_exceptions` restores under `pinned/<validated_relative_uri>` (`logical_uri = "season-pinned:<validated_relative_uri>"`) so repository-relative pinned paths can never collide with top-level prepared directory filenames and extracted 19-file bundles re-archive round-trip to the exact same `bundle_id`.
+  - On macOS/Darwin, `os.open(..., os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)` returns `ENOTDIR` on directory symlinks; `fs_safety.py` inspects `lstat` (`follow_symlinks=False`) on open errors so symlinked directories consistently raise `ArchivePathSafetyError` with explicit symlink-refusal diagnostics.
 
 ### Copy-ready Terra handoff prompt
 
