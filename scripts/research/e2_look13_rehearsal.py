@@ -185,6 +185,14 @@ def outcome_frames(structure, y: np.ndarray) -> tuple[pd.DataFrame, pd.DataFrame
     return games[early].reset_index(drop=True), games[~early].reset_index(drop=True)
 
 
+def structure_derived_headline_keys(structure) -> pd.DataFrame:
+    """Headline `(season, game_id)` keys read off the structure: the rehearsal lab holds
+    no pinned feature frame, so the real `look13.headline_game_keys` cannot run here."""
+    table = structure.table
+    keys = table.loc[table.season.isin(e2.SEASONS_HEADLINE), ["season", "game_id"]]
+    return keys.drop_duplicates().sort_values(["season", "game_id"], ignore_index=True)
+
+
 def synthetic_v5(structure) -> pd.DataFrame:
     """Synthetic V5 margin and total predictions for the headline games."""
     rng = np.random.default_rng(V5_SEED)
@@ -412,6 +420,9 @@ class Lab:
             training_loader=spy("training", lambda: self.training),
             headline_loader=spy("headline", lambda: self.headline),
             v5_loader=spy("v5", v5),
+            headline_keys_loader=lambda _root: structure_derived_headline_keys(
+                self.spec.structure
+            ),
         )
 
     @contextlib.contextmanager
