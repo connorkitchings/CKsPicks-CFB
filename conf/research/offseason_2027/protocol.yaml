@@ -125,3 +125,29 @@ forward_test_2027_role:
 phase_f_governing_rule:
   negative_control_governing: amendment_16   # amendment 21 inoperative; control validation v2 FAIL 2026-12-20, decision returns to the owner
   control_validation_v2: {runs: 1, criteria: own_preregistration_commit, verdict: FAIL, receipt: claim-control-validation-v2-a62dcf01b071, amendment_21_operative: false}
+# Amendment 23 (2026-12-20): Phase F controls under literal amendment 16; population corrected to 445.
+# Registered before any 2026 forecast or outcome. No numeric threshold changes. Amendment 22's
+# recorded 446 above is historical and unchanged. Authority: docs/plans/2026-11-12/02-offseason-research-protocol.md (amendment 23).
+phase_f_controls:
+  governing: amendment_16
+  registered: {blend: blend_pa_v5}
+  not_registered_ineligible:
+    add_plc: {reason: week_15_donor_identity_in_week_14_strata, week_14_row_assignments_affected: 74, variants: 20}
+    b_perm: {reason: later_week_g_sigma_inputs, games_with_later_week_input: 182, of_games: 446, share: 0.408}
+  ineligible_frozen_fits_status: development_evidence_only_not_forecast
+  clears: {definition: control_substituted_for_blend_passes_blend_gate_on_a_target, holm_alpha: 0.05, lower_bound_above: 0, not_worse_gate_pooled_mae: 0.10}
+  adoption_blocked_if_clears_any_target: true   # amendment_16_blocks_adoption = bool(cleared)
+  families_without_eligible_control: {stack: reported_not_adoptable, b: reported_not_adoptable}
+  future_control_requires: new_prospective_amendment_and_unseen_population
+  amendment_19_rule: stack_passes_both_targets_not_beating_blend_and_blend_fails_retains_v5_stack_descriptive
+  control_fit_manifest_sha256: c52287d163024494ebb444461cd89c5e895d761195b431d242ad12782a883d2b
+  control_fit_commit: 1a7636a9a9efe7ab4ce188482cc67cdcdd680027
+  candidate_fit_manifest_sha256: 68867e9c379cd601be29e371979864bf79b7b646bb0b19ccd50e796c1e6a216e
+phase_f_population_correction:
+  games: 445
+  games_per_week: [59, 56, 56, 62, 67, 66, 69, 9, 1]
+  excluded_game: {game_id: 401874049, week: 14, reason: absent_from_week_14_pre_cutoff_schedule_strict_point_in_time}
+  supersedes_for_phase_f: phase_f_population.games   # amendment 22's 446 stays as the historical record
+  earlier_week_results_as_later_inputs: permitted_when_available_before_the_cutoff
+  r0_2026_verification: synthetic_fixtures_only_no_pinned_2026_file
+  neutral_site: {source_2026: week_pre_cutoff_schedule_neutral_site_column, matches_registered_convention: true, missing_flags: 0, differences_vs_final_close: 0}
