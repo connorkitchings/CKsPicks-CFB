@@ -42,6 +42,8 @@ make contracts-check
 
 ### Apply migrations
 
+> **Complex migration? Switch Gemini to Carbon High before planning or reviewing SQL.** Use Claude Opus for the equivalent review. Examples include multi-table backfills, trigger or privilege changes, long locks and changes that could break rollback to a retained release. Check the recovery plan and verify the target before execution. See [model choice and subagents](../.agent/CONTEXT.md#model-choice-and-subagents).
+
 ```bash
 PYTHONPATH=src uv run python scripts/pipeline/migrate_db.py \
   --database-url "$REVIEWED_MIGRATOR_DATABASE_URL"

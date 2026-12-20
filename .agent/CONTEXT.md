@@ -58,9 +58,29 @@ Python remains at the root; web owns its npm toolchain in `web/`. Use Make for p
 
 ## Validation and workflow
 
+### Model choice and subagents
+
+Use these project preferences when the model is selectable. Follow the owner's instructions and applicable agent rules. Model choice grants no additional permissions.
+
+| Work | Claude | Gemini in Antigravity |
+|---|---|---|
+| Documentation, focused tests, routine debugging | Sonnet | Neon Medium |
+| Implementation against an approved contract, refactoring, repository audits | Sonnet | Neon High (default) |
+| Complex migration design, concurrency, recovery, scientific judgment or independent review of high-risk changes | Opus | Carbon High |
+
+**Before a complex migration, remind the owner to switch Gemini to Carbon High** or use Claude Opus for design and final review. Flag changes involving multiple tables, backfills, destructive operations, locks, triggers, permissions, or retained-release compatibility. Review rollback and failure recovery before writing SQL. See [migration instructions](../contracts/README.md#apply-migrations).
+
+### Assigning work
+
+- **Lead agent.** Check existing worktrees and name the files each agent owns. Follow the global delegation rules for implementation. Keep a small read-only question with the lead when delegation is optional.
+- **Parallel workers.** Split independent deliverables after agreeing on interfaces. For example, one worker can build the archive reader while another writes synthetic fixtures. Keep tightly coupled changes together. Serialize edits to shared schemas, migrations and plan indexes.
+- **Worker brief.** Give each worker one objective, the relevant contract or commit, allowed files and data, exclusions, validation commands and stop conditions. Use the implementation tier by default. Reserve deeper reasoning for a specific unresolved risk. Workers report changed files, test results and blockers to the lead without delegating further or pushing.
+- **Single writer.** The lead coordinates integration, shared validation and any separately authorized ledger registration, migration or release. A separate worktree still shares the lab, credentials and databases. Workers use isolated fixtures and temporary outputs.
+- **Handoff.** Reuse the approved plan and report only new findings. Once scope and interfaces are settled, implement and test. Reopen planning only for a material conflict with the contract or an authorization boundary.
+
 Use [quickstart](../.codex/QUICKSTART.md) and `make help` for commands. `make check` mirrors CI (Ruff, contracts, quality registry, pytest, strict MkDocs, web lint/typecheck/tests/build); finish with `git diff --check`. CI combines Python-suite coverage with a 60% threshold. Database suites use disposable local clusters, never serving databases.
 
-Substantial work follows a durable Sol-to-Terra contract in `docs/plans/`; review recent logs before editing, preserve unrelated changes, and leave staging/commits to the owner. Update status only when current release/week state changes. Historical contracts and dated logs are evidence, not operating authority.
+Substantial work follows a durable Sol-to-Terra contract in `docs/plans/`; review recent logs before editing, preserve unrelated changes, and follow the [branch and commit workflow](../AGENTS.md#workflow). Update status only when current release/week state changes. Historical contracts and dated logs are evidence, not operating authority.
 
 ## Site and Stats publication
 
