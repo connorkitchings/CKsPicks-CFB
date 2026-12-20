@@ -1,6 +1,6 @@
 # E2 look 13 readiness record (machinery implemented; scoring not authorized)
 
-- **Status:** Implemented-ready 2026-12-20; headline loader corrected the same day (see the implementation note). Look 13 is not declared, registered or scored. The experiment ledger holds 12 looks. No headline outcome loader, `outcomes.parquet` or `pairs.parquet` was opened. Phase F, 2026 data, Production, Neon and pushes remain unauthorized.
+- **Status:** Declared at `ecf6be53` (2026-12-20) and scored once; `report` reproduced it and the experiment ledger holds 13 looks. See the [results](e2-look13-results.md). The text below records the pre-declaration state. Phase F, 2026 data, Production, Neon and pushes remain unauthorized.
 - **Contract:** [execution contract](e2-look13-execution-contract.md) (unchanged since commit `bc8e329c`; its hash is recorded in the preflight, so its status is stated here instead of editing it).
 
 ## What was built (commit `18061470`)
@@ -44,9 +44,9 @@ Look 13 stays justified, but chiefly for `H_add`, not `H_int`.
 
 ## Next owner gates (nothing below has been run)
 
-1. Review and merge this branch state into `dev` (already local; no push).
-2. Declaration gate: `uv run python -m scripts.research.e2_look13 --lab-root /Users/connorkitchings/cfb_ratings_lab_v6 --work-dir /Users/connorkitchings/cfb_ratings_lab_v6/work/e2-look13 declare --authorized --preflight-stage <key from the declaration preflight at the final clean HEAD>`, then commit `conf/research/offseason_2027/e2_look13.json`. Authorization text needed: "Authorized: declare E2 look 13."
-3. Scoring gate: same command with `score --authorized`, then `report`. Authorization text needed: "Authorized: score E2 look 13." Scoring registers ledger look 13 and reads real outcomes.
+1. Done. Review and merge this branch state into `dev` (already local; no push).
+2. Done (declared at `ecf6be53`). Declaration gate: `uv run python -m scripts.research.e2_look13 --lab-root /Users/connorkitchings/cfb_ratings_lab_v6 --work-dir /Users/connorkitchings/cfb_ratings_lab_v6/work/e2-look13 declare --authorized --preflight-stage <key from the declaration preflight at the final clean HEAD>`, then commit `conf/research/offseason_2027/e2_look13.json`. Authorization text needed: "Authorized: declare E2 look 13."
+3. Done (scored and reproduced; see results). Scoring gate: same command with `score --authorized`, then `report`. Authorization text needed: "Authorized: score E2 look 13." Scoring registers ledger look 13 and reads real outcomes.
 
 ## Risks to confirm before the scoring gate
 
