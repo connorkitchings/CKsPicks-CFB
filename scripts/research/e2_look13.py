@@ -180,16 +180,69 @@ def _require_registered(entry) -> None:
         )
 
 
+def headline_game_keys(root: Path) -> pd.DataFrame:
+    """`(season, game_id)` of the 2022-2025 FBS-FBS regular-season games; outcome-free.
+
+    Mirrors the `e2.load_schedule` population rule and never reads a points column.
+    """
+    games = e2._read_pinned(
+        root,
+        e2.FEATURE_FRAME,
+        columns=["season", "week", "game_id"],
+        filters=[("season", "in", list(e2.SEASONS_HEADLINE))],
+    )
+    if games.game_id.duplicated().any():
+        raise ValueError("game_id is not unique across the headline seasons")
+    postseason = e2._regular_season_keys(root)  # the postseason list, despite the name
+    games = games.loc[
+        [
+            (int(s), str(g)) not in postseason
+            for s, g in zip(games.season, games.game_id)
+        ]
+    ]
+    population = e2._read_pinned(
+        root,
+        benchmarks.GAME_POPULATION,
+        columns=[
+            "season",
+            "week",
+            "game_id",
+            "home_classification",
+            "away_classification",
+        ],
+    )
+    games = games.merge(
+        population, on=["season", "week", "game_id"], validate="one_to_one"
+    )
+    fbs = games.home_classification.eq("fbs") & games.away_classification.eq("fbs")
+    keys = games.loc[fbs, ["season", "game_id"]]
+    if len(keys) != EXPECTED_HEADLINE_GAMES:
+        raise ValueError(
+            f"expected {EXPECTED_HEADLINE_GAMES} headline games, found {len(keys)}"
+        )
+    return keys.sort_values(["season", "game_id"], ignore_index=True)
+
+
 def load_headline_targets(root: Path, entry: Mapping) -> pd.DataFrame:
     """Final points of the 2022-2025 headline games; refuses unless look 13 is registered."""
     _require_registered(entry)
+    keys = headline_game_keys(root)
+    # Filtering on game_id alone is sound only because headline game_ids are unique;
+    # the exact (season, game_id) join below still drops any cross-season match.
     frame = e2._read_pinned(
         root,
         e2.FEATURE_FRAME,
         columns=e2.TARGET_COLUMNS,
-        filters=[("season", "in", list(e2.SEASONS_HEADLINE))],
+        filters=[
+            ("season", "in", list(e2.SEASONS_HEADLINE)),
+            ("game_id", "in", keys.game_id.tolist()),
+        ],
     )
-    if len(frame) != EXPECTED_HEADLINE_GAMES:
+    frame = frame.merge(keys, on=["season", "game_id"], how="inner")
+    if (
+        len(frame) != EXPECTED_HEADLINE_GAMES
+        or frame.duplicated(["season", "game_id"]).any()
+    ):
         raise ValueError(
             f"expected {EXPECTED_HEADLINE_GAMES} headline games, found {len(frame)}"
         )
@@ -215,7 +268,9 @@ class LookEnvironment:
     `structure_builder(base)` returns `(structure, report)`; `training_loader(root)`
     returns the 2018/2019/2021 targets; `headline_loader(root, entry)` and
     `v5_loader(root, entry)` return the headline targets and V5 predictions and are
-    called only by `score` and `report`, after look 13 is registered. `protocol_reader`
+    called only by `score` and `report`, after look 13 is registered.
+    `headline_keys_loader(root)` returns the outcome-free headline game keys for
+    preflight. `protocol_reader`
     reads protocol.yaml at a commit; `module_paths` and `repo_root` name the hashed
     modules; `clock` times `runtime.json` only.
     """
@@ -232,6 +287,7 @@ class LookEnvironment:
     training_loader: Callable[[Path], pd.DataFrame]
     headline_loader: Callable[[Path, Mapping], pd.DataFrame]
     v5_loader: Callable[[Path, Mapping], pd.DataFrame]
+    headline_keys_loader: Callable[[Path], pd.DataFrame]
     clock: Callable[[], float] = time.perf_counter
 
     @classmethod
@@ -252,6 +308,7 @@ class LookEnvironment:
             training_loader=e2.load_training_targets,
             headline_loader=load_headline_targets,
             v5_loader=load_v5_team_points,
+            headline_keys_loader=headline_game_keys,
         )
 
     def module_hashes(self) -> dict[str, str]:
@@ -508,6 +565,10 @@ def _check_ledger_before(looks: list[dict]) -> None:
 
 
 # ------------------------------------------------------------------ preflight
+def _key_set(frame: pd.DataFrame) -> set[tuple[int, str]]:
+    return {(int(s), str(g)) for s, g in zip(frame.season, frame.game_id)}
+
+
 def preflight(env: LookEnvironment) -> dict:
     """Outcome-blind, deterministic; publishes `e2-look13-preflight-<commit12>`."""
     base = env.base
@@ -543,7 +604,16 @@ def preflight(env: LookEnvironment) -> dict:
     if opened := sorted(e2.PROHIBITED_CHILDREN & touched):
         raise e2.StageAccessError(f"prohibited files were opened: {opened}")
     pins = {label: {"key": k, "sha256": s} for label, (k, s) in EXPECTED_STAGES.items()}
+    keys = env.headline_keys_loader(base.lab_root)
+    headline = structure.table.loc[
+        structure.table.season.isin(e2.SEASONS_HEADLINE), ["season", "game_id"]
+    ].drop_duplicates()
+    if _key_set(keys) != _key_set(headline):
+        raise e2.PreflightError("headline game keys differ from the structure's")
+    key_bytes = "\n".join(f"{s},{g}" for s, g in sorted(_key_set(keys))).encode()
     inputs = {
+        "headline_games": len(keys),
+        "headline_keys_sha256": sha256(key_bytes),
         "structure_content_sha256": structure.sha256,
         "calibration_file_sha256": calibration_sha,
         "supplement_summary_stage_sha256": SUMMARY_PIN.sha256,

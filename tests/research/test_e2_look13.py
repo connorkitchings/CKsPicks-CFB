@@ -124,6 +124,12 @@ def truth(structure):
     }
 
 
+def headline_keys(structure) -> pd.DataFrame:
+    table = structure.table
+    keys = table.loc[table.season.isin(e2.SEASONS_HEADLINE), ["season", "game_id"]]
+    return keys.drop_duplicates().sort_values(["season", "game_id"], ignore_index=True)
+
+
 def sha_of(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -250,6 +256,7 @@ def world(tmp_path, structure, truth, monkeypatch):
         training_loader=w.spy("training", lambda: w.truth["training"]),
         headline_loader=w.spy("headline", lambda: w.truth["headline"]),
         v5_loader=w.spy("v5", v5_frame),
+        headline_keys_loader=lambda _root: headline_keys(structure),
     )
     w.append_looks(12)
     monkeypatch.setattr(look13, "STRUCTURE_CONTENT_SHA256", structure.sha256)
@@ -826,28 +833,101 @@ def test_real_loaders_refuse_without_the_registered_entry(tmp_path):
 REGISTERED = {"family": look13.FAMILY, "arm": look13.ARM, "look_count": 13}
 
 
-def test_headline_loader_filters_seasons_and_asserts_the_game_count(
-    tmp_path, monkeypatch
-):
-    frame = pd.DataFrame(
-        {
-            "season": [2019, 2022, 2022, 2025],
-            "game_id": [1, 2, 3, 4],
-            "home_points": [1.0, 2, 3, 4],
-            "away_points": [1.0, 2, 3, 4],
-            "extra": [0, 0, 0, 0],
-        }
+def write_pinned_lab(tmp_path, monkeypatch, *, extra_rows=()):
+    """Synthetic pinned files in the real layout; returns the three eligible game keys.
+
+    Eligible: (2022, 1), (2022, 2), (2023, 5). Excluded: a postseason FBS-FBS game,
+    an FBS-FCS game, and (2019, 1), which matches an eligible game_id but not its season.
+    """
+    # season, week, game_id, home class, away class
+    games = [
+        (2022, 1, 1, "fbs", "fbs"),
+        (2022, 2, 2, "fbs", "fbs"),
+        (2022, 3, 3, "fbs", "fcs"),
+        (2022, 15, 4, "fbs", "fbs"),
+        (2023, 1, 5, "fbs", "fbs"),
+        (2019, 1, 1, "fbs", "fbs"),
+        *extra_rows,
+    ]
+    frame = pd.DataFrame(games, columns=["season", "week", "game_id", "h", "a"])
+    features = frame[["season", "week", "game_id"]].assign(
+        home_points=frame.game_id * 10.0, away_points=frame.game_id * 1.0
     )
-    path = tmp_path / "features.parquet"
-    frame.to_parquet(path, index=False)
-    pin = {"path": "features.parquet", "sha256": sha_of(path)}
-    monkeypatch.setattr(e2, "FEATURE_FRAME", pin)
+    population = frame.rename(
+        columns={"h": "home_classification", "a": "away_classification"}
+    )
+    features.to_parquet(tmp_path / "features.parquet", index=False)
+    population.to_parquet(tmp_path / "population.parquet", index=False)
+    (tmp_path / "postseason.json").write_text(json.dumps([[2022, 4]]))
+
+    def pin(name):
+        return {"path": name, "sha256": sha_of(tmp_path / name)}
+
+    monkeypatch.setattr(e2, "FEATURE_FRAME", pin("features.parquet"))
+    monkeypatch.setattr(e2, "POSTSEASON", pin("postseason.json"))
+    monkeypatch.setattr(benchmarks, "GAME_POPULATION", pin("population.parquet"))
     monkeypatch.setattr(look13, "EXPECTED_HEADLINE_GAMES", 3)
+    return {(2022, 1), (2022, 2), (2023, 5)}
+
+
+def test_headline_loaders_keep_only_regular_season_fbs_games(tmp_path, monkeypatch):
+    eligible = write_pinned_lab(tmp_path, monkeypatch)
+    keys = look13.headline_game_keys(tmp_path)
+    assert list(keys.columns) == ["season", "game_id"]
+    assert set(zip(keys.season, keys.game_id)) == eligible
     out = look13.load_headline_targets(tmp_path, REGISTERED)
-    assert list(out.columns) == e2.TARGET_COLUMNS and set(out.season) == {2022, 2025}
+    assert list(out.columns) == e2.TARGET_COLUMNS
+    assert list(zip(out.season, out.game_id)) == sorted(eligible)
+    assert list(out.home_points) == [10.0, 20.0, 50.0]
+
+
+def test_headline_loaders_stop_on_a_wrong_game_count(tmp_path, monkeypatch):
+    write_pinned_lab(tmp_path, monkeypatch)
     monkeypatch.setattr(look13, "EXPECTED_HEADLINE_GAMES", 2998)
     with pytest.raises(ValueError, match="2998"):
+        look13.headline_game_keys(tmp_path)
+    with pytest.raises(ValueError, match="2998"):
         look13.load_headline_targets(tmp_path, REGISTERED)
+
+
+def test_headline_loaders_stop_on_a_game_id_repeated_across_seasons(
+    tmp_path, monkeypatch
+):
+    write_pinned_lab(tmp_path, monkeypatch, extra_rows=[(2024, 1, 1, "fbs", "fbs")])
+    with pytest.raises(ValueError, match="not unique"):
+        look13.headline_game_keys(tmp_path)
+    with pytest.raises(ValueError, match="not unique"):
+        look13.load_headline_targets(tmp_path, REGISTERED)
+
+
+def test_outcome_columns_are_read_only_with_a_game_key_filter(tmp_path, monkeypatch):
+    write_pinned_lab(tmp_path, monkeypatch)
+    reads = []
+    real = look13.pq.read_table
+
+    def spy(*args, **kwargs):
+        reads.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(look13.pq, "read_table", spy)
+    look13.headline_game_keys(tmp_path)
+    assert reads and not any(
+        {"home_points", "away_points"} & set(r.get("columns") or ["home_points"])
+        for r in reads
+    )
+    reads.clear()
+    look13.load_headline_targets(tmp_path, REGISTERED)
+    outcome_reads = [r for r in reads if "home_points" in (r.get("columns") or [])]
+    assert len(outcome_reads) == 1
+    assert any(f[0] == "game_id" for f in outcome_reads[0]["filters"])
+
+
+def test_preflight_stops_when_headline_keys_differ_from_the_structure(world):
+    keys = headline_keys(world.structure)
+    for broken in (keys.iloc[1:], keys.assign(game_id=keys.game_id + 1000)):
+        env = replace(world.env, headline_keys_loader=lambda _root, b=broken: b)
+        with pytest.raises(e2.PreflightError, match="headline game keys"):
+            look13.preflight(env)
 
 
 def test_v5_loader_projects_columns_and_never_reads_actual(tmp_path, monkeypatch):
