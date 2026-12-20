@@ -1,6 +1,6 @@
 # 2026 CFP Enhanced Experience & Interactive Bracket
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Created:** 2026-12-20
 - **Planner:** Sol
 - **Approval source:** Owner explicitly approved the plan, all four recommended design/implementation decisions, and additional guidance on 2026-12-20.
@@ -156,3 +156,8 @@ Run and pass every check in `.worktrees/cfp-bracket-experience`:
 - **Approval & resume gate:** Approved by owner on 2026-12-20 for local implementation in `.worktrees/cfp-bracket-experience` (`cfp/bracket-experience`). Push, Preview deployment, and Production release remain separately gated and are **not** authorized by this contract.
 - **Commit policy:** Plan persisted in its own commit on `cfp/bracket-experience`; implementation commits follow cleanly on the same branch.
 - **Amendments:** A mechanical amendment may proceed only if architecture, interfaces, scope, and acceptance criteria remain intact. Any material conflict (such as missing Week 15 rating verification, unexpected R2 lineage mismatch, or scope expansion into hypothetical forecasting) must stop and return to Sol for review.
+  - *Mechanical amendment (2026-12-20):* Moved `CfpMatchupSheet.tsx` from `web/src/components/slate/` to `web/src/components/matchup/` and kept `CfpGameCard.tsx` free of `/teams/[team]` links so the repository's dense-slate card guard (`web/src/lib/matchup-gate.test.ts`) remains satisfied; team page links remain in `CfpMatchupSheet`. Passed plain serializable `roundHrefs`/`viewHrefs` maps from `page.tsx` to the client `CfpSlate` component.
+
+## Implementation evidence
+
+Implemented on 2026-12-20 in `.worktrees/cfp-bracket-experience` (`cfp/bracket-experience`). Metadata-only R2 refresh produced `lake/cfp/season=2026/projections/sha256=5cfa82580dc999e8332e94dc96e7ffd121729488ee2f4d000cb03b0b6cb22e2a.json` with all 8 existing forecasts, market lines, grades, and retrospective flags verified numerically identical to `af36672f`. Full validation passed: `publish_cfp.py validate`, `pytest tests/test_cfp_projection.py` (10 passed), `make check` (706 files formatted, ruff, contracts, 32 quality checks, full pytest suite, `mkdocs --strict`, web lint/typecheck/585 unit tests/build), `make web-e2e` (561 passed, 10 skipped), `git diff --check`, and visual screenshot review across `1440×900`, `1280×800`, and `390×844` (light & dark) with zero horizontal overflow. No push or deployment performed.

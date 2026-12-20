@@ -28,6 +28,15 @@ def bracket_schedule(bracket: dict, provider_rows: list[dict]) -> list[dict]:
     """Match only explicitly confirmed official pairings to CFBD game identities."""
     if not bracket["games"]:
         raise ValueError("CFP bracket is empty")
+    seeds = {
+        canonical_team(team): int(seed)
+        for team, seed in bracket.get("seeds", {}).items()
+    }
+    bye_teams = {
+        canonical_team(slot["byeTeam"])
+        for slot in bracket.get("bracketSlots", [])
+        if slot.get("byeTeam")
+    }
     games = []
     for slot in bracket["games"]:
         round_number = slot["round"]
@@ -62,18 +71,34 @@ def bracket_schedule(bracket: dict, provider_rows: list[dict]) -> list[dict]:
                 raise ValueError(
                     f"CFP final disagrees with the official bracket: {slot}"
                 )
-        games.append(
-            {
-                "gameId": int(game["id"]),
-                "round": round_number,
-                "startDate": utc(game["start_date"]).isoformat(),
-                "homeTeam": canonical_team(game["home_team"]),
-                "awayTeam": canonical_team(game["away_team"]),
-                "neutralSite": game.get("neutral_site"),
-                "homePoints": game.get("home_points") if completed else None,
-                "awayPoints": game.get("away_points") if completed else None,
-            }
-        )
+        home_team = canonical_team(game["home_team"])
+        away_team = canonical_team(game["away_team"])
+        entry: dict = {
+            "gameId": int(game["id"]),
+            "round": round_number,
+            "startDate": utc(game["start_date"]).isoformat(),
+            "homeTeam": home_team,
+            "awayTeam": away_team,
+            "neutralSite": game.get("neutral_site"),
+            "homePoints": game.get("home_points") if completed else None,
+            "awayPoints": game.get("away_points") if completed else None,
+        }
+        if slot.get("slotId"):
+            entry["slotId"] = slot["slotId"]
+        if slot.get("bowlName"):
+            entry["bowlName"] = slot["bowlName"]
+        if slot.get("location"):
+            entry["location"] = slot["location"]
+        if game.get("venue"):
+            entry["venue"] = str(game["venue"])
+        if home_team in seeds:
+            entry["homeSeed"] = seeds[home_team]
+        if away_team in seeds:
+            entry["awaySeed"] = seeds[away_team]
+        if bye_teams:
+            entry["homeBye"] = round_number == 2 and home_team in bye_teams
+            entry["awayBye"] = round_number == 2 and away_team in bye_teams
+        games.append(entry)
     if len({g["gameId"] for g in games}) != len(games):
         raise ValueError("duplicate CFP game identity")
     if any(
@@ -84,6 +109,68 @@ def bracket_schedule(bracket: dict, provider_rows: list[dict]) -> list[dict]:
     return sorted(
         games, key=lambda game: (game["round"], game["startDate"], game["gameId"])
     )
+
+
+def enrich_rest_days(
+    games: list[dict], regular_schedule: pd.DataFrame | None
+) -> list[dict]:
+    """Compute verified integer days of rest since each team's prior game."""
+    team_dates: dict[str, list[pd.Timestamp]] = {}
+    if regular_schedule is not None and not regular_schedule.empty:
+        sched = regular_schedule[regular_schedule["week"].le(15)]
+        for row in sched.itertuples(index=False):
+            kickoff = utc(row.kickoff_utc)
+            for team in (canonical_team(row.home_team), canonical_team(row.away_team)):
+                if team:
+                    team_dates.setdefault(team, []).append(kickoff)
+    for g in games:
+        kickoff = utc(g["startDate"])
+        for team in (g["homeTeam"], g["awayTeam"]):
+            team_dates.setdefault(team, []).append(kickoff)
+    enriched = []
+    for g in games:
+        item = dict(g)
+        kickoff = utc(g["startDate"])
+        for key, team in (
+            ("homeRestDays", g["homeTeam"]),
+            ("awayRestDays", g["awayTeam"]),
+        ):
+            prior = [dt for dt in team_dates.get(team, []) if dt < kickoff]
+            if prior:
+                latest = max(prior)
+                item[key] = int(round((kickoff - latest).total_seconds() / 86400))
+            else:
+                item[key] = None
+        enriched.append(item)
+    return enriched
+
+
+def build_bracket_topology(bracket: dict, games: list[dict]) -> dict | None:
+    """Build canonical 11-slot bracket graph linked to confirmed game IDs."""
+    raw_slots = bracket.get("bracketSlots")
+    if not raw_slots:
+        return None
+    game_by_slot = {g["slotId"]: g["gameId"] for g in games if g.get("slotId")}
+    seeds = {
+        canonical_team(team): int(seed)
+        for team, seed in bracket.get("seeds", {}).items()
+    }
+    slots = []
+    for raw in raw_slots:
+        slot = {
+            "id": raw["id"],
+            "round": int(raw["round"]),
+            "bowlName": raw["bowlName"],
+            "location": raw.get("location"),
+            "venue": raw.get("venue"),
+            "startDate": utc(raw["startDate"]).isoformat(),
+            "feedsInto": raw.get("feedsInto"),
+            "feedsSide": raw.get("feedsSide"),
+            "byeTeam": canonical_team(raw["byeTeam"]) if raw.get("byeTeam") else None,
+            "gameId": game_by_slot.get(raw["id"]),
+        }
+        slots.append(slot)
+    return {"seeds": seeds, "slots": slots}
 
 
 def forecast_games(
@@ -291,6 +378,7 @@ def project_games(
     as_of: str,
     previous: dict | None = None,
     allow_retrospective: bool = False,
+    bracket_topology: dict | None = None,
 ) -> dict:
     cutoff = utc(as_of)
     prior = {g["gameId"]: g for g in (previous or {}).get("games", [])}
@@ -354,6 +442,8 @@ def project_games(
             game[f"{target}Result"] = _grade(game, target)
         result.append(game)
     projection = {"season": 2026, "updatedAt": as_of, "games": result}
+    if bracket_topology is not None:
+        projection["bracket"] = bracket_topology
     validate_projection(projection)
     return projection
 
@@ -408,3 +498,15 @@ def validate_projection(projection: dict) -> None:
         count > ROUND_CAPACITY[round_number] for round_number, count in counts.items()
     ):
         raise ValueError("too many games for CFP round")
+    if "bracket" in projection and projection["bracket"] is not None:
+        slots = projection["bracket"].get("slots", [])
+        slot_ids = {s["id"] for s in slots}
+        if len(slot_ids) != len(slots):
+            raise ValueError("duplicate CFP bracket slot id")
+        for s in slots:
+            if s["round"] not in ROUND_CAPACITY:
+                raise ValueError("invalid CFP bracket slot round")
+            if s.get("feedsInto") is not None and s["feedsInto"] not in slot_ids:
+                raise ValueError("CFP bracket slot feedsInto unknown slot")
+            if s.get("gameId") is not None and s["gameId"] not in ids:
+                raise ValueError("CFP bracket slot references unknown gameId")

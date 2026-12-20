@@ -21,6 +21,8 @@ from cks_picks_cfb.data.storage import get_storage
 from cks_picks_cfb.data.the_odds_api import MARKET_QUOTES_ENTITY, TheOddsAPIAdapter
 from cks_picks_cfb.season.cfp import (
     bracket_schedule,
+    build_bracket_topology,
+    enrich_rest_days,
     forecast_games,
     match_quotes,
     project_games,
@@ -184,6 +186,8 @@ def prepare(
     }
     targets = [g for g in schedule if g["gameId"] not in old_forecasts]
     inputs = load_inputs(storage, model, revision, 15)
+    schedule = enrich_rest_days(schedule, inputs.schedule)
+    bracket_topology = build_bracket_topology(capture_payload["bracket"], schedule)
     forecasts = forecast_games(
         inputs,
         revision,
@@ -205,6 +209,7 @@ def prepare(
         as_of=as_of,
         previous=old,
         allow_retrospective=allow_retro,
+        bracket_topology=bracket_topology,
     )
     projection["provenance"] = {
         "capture": capture_ref,

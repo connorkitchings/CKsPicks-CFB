@@ -1,9 +1,12 @@
 from copy import deepcopy
 
+import pandas as pd
 import pytest
 
 from cks_picks_cfb.season.cfp import (
     bracket_schedule,
+    build_bracket_topology,
+    enrich_rest_days,
     match_quotes,
     project_games,
     validate_projection,
@@ -164,3 +167,100 @@ def test_retrospective_round_backfill_is_explicitly_flagged_and_graded():
     assert game["spreadResult"] == "win"
     assert game["totalResult"] == "win"
     validate_projection(out)
+
+
+def test_zero_edge_grades_as_away_and_under():
+    games = bracket_schedule(bracket(), [provider_game()])
+    final = [{**games[0], "homePoints": 24, "awayPoints": 22}]
+    # predictedSpread + homeLine = 3.5 + (-3.5) = 0 -> away (+3.5) covers 22 vs 24
+    # predictedTotal == totalLine = 45.5 -> under 45.5 loses when total is 46
+    zero_edge_forecast = {
+        100: {"predictedSpread": 3.5, "predictedTotal": 45.5, "forecastAt": BEFORE}
+    }
+    out = project_games(
+        final, zero_edge_forecast, match_quotes(games, [quote()]), as_of=AFTER
+    )
+    assert out["games"][0]["spreadResult"] == "win"
+    assert out["games"][0]["totalResult"] == "loss"
+
+
+def test_bracket_metadata_rest_days_and_topology_preserve_frozen_forecasts():
+    rich_bracket = {
+        "seeds": {"Texas": 5, "Iowa": 11},
+        "bracketSlots": [
+            {
+                "id": "qf-1",
+                "round": 2,
+                "bowlName": "Test Bowl",
+                "location": "Dallas, TX",
+                "startDate": KICKOFF,
+                "feedsInto": "sf-1",
+                "feedsSide": "home",
+                "byeTeam": "Texas",
+            },
+            {
+                "id": "sf-1",
+                "round": 3,
+                "bowlName": "Semifinal Bowl",
+                "location": "Miami, FL",
+                "startDate": "2027-01-15T00:30:00Z",
+                "feedsInto": None,
+                "feedsSide": None,
+            },
+        ],
+        "games": [
+            {
+                "slotId": "qf-1",
+                "round": 2,
+                "teams": ["Iowa", "Texas"],
+                "kickoff": KICKOFF,
+                "bowlName": "Test Bowl",
+                "location": "Dallas, TX",
+            }
+        ],
+    }
+    games = bracket_schedule(
+        rich_bracket, [{**provider_game(), "venue": "AT&T Stadium"}]
+    )
+    reg = pd.DataFrame(
+        [
+            {
+                "week": 14,
+                "home_team": "Texas",
+                "away_team": "Georgia",
+                "kickoff_utc": "2026-12-05T21:00:00Z",
+            },
+            {
+                "week": 14,
+                "home_team": "Iowa",
+                "away_team": "Nebraska",
+                "kickoff_utc": "2026-12-19T17:00:00Z",
+            },
+        ]
+    )
+    enriched = enrich_rest_days(games, reg)
+    assert enriched[0]["homeSeed"] == 5
+    assert enriched[0]["awaySeed"] == 11
+    assert enriched[0]["homeBye"] is True
+    assert enriched[0]["awayBye"] is False
+    assert enriched[0]["homeRestDays"] == 25
+    assert enriched[0]["awayRestDays"] == 11
+    assert enriched[0]["venue"] == "AT&T Stadium"
+    topo = build_bracket_topology(rich_bracket, enriched)
+    assert topo is not None
+    assert topo["slots"][0]["gameId"] == 100
+    old = project_games(
+        bracket_schedule(bracket(), [provider_game()]),
+        forecast(),
+        match_quotes(games, [quote()]),
+        as_of=BEFORE,
+    )
+    refreshed = project_games(
+        enriched, {}, {}, as_of=BEFORE, previous=old, bracket_topology=topo
+    )
+    assert (
+        refreshed["games"][0]["predictedSpread"] == old["games"][0]["predictedSpread"]
+    )
+    assert refreshed["games"][0]["homeTeamSpreadLine"] == -3.5
+    assert refreshed["bracket"]["slots"][0]["gameId"] == 100
+    validate_projection(refreshed)
