@@ -544,6 +544,7 @@ EXCEPTIONS_READERS = {
     "scripts/pipeline/build_season_revision.py": "pin_copy",
     "scripts/pipeline/refresh_score_exceptions.py": "writer",
     "scripts/research/export_2026_holdout.py": "timing_inventory",
+    "scripts/research/phase_f_inputs.py": "pin_copy",
     "scripts/research/run_score_attribution_investigation.py": "research_report",
     "scripts/research/verify_2026_manifest_pins.py": "pin_integrity",
     "src/cks_picks_cfb/season/inputs.py": "verification_gate",

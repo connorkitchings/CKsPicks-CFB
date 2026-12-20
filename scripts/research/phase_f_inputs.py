@@ -572,7 +572,7 @@ def load_week_sources(
 
 @contextmanager
 def _repository_pins(revision: Mapping, guarded: PinReader) -> Iterator[None]:
-    """`season.inputs.score_exceptions` reads its pin from the working tree; point it at a
+    """The season loader of the score-exceptions pin reads from the working tree; point it at a
     temporary tree holding the revision's own committed version of that file."""
     import tempfile
 
