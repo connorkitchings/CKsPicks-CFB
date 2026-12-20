@@ -1,0 +1,122 @@
+"""Typed exception hierarchy for local prepared season-release archives (N1a)."""
+
+from __future__ import annotations
+
+
+class SeasonArchiveError(Exception):
+    """Base error for all season release archive operations."""
+
+
+class ArchiveValidationError(SeasonArchiveError):
+    """Candidate, manifest, schema, or inventory validation failed."""
+
+
+class ArchiveJsonError(ArchiveValidationError):
+    """JSON input violated strict UTF-8, duplicate-key, or finite-number rules."""
+
+
+class ArchiveSchemaError(ArchiveValidationError):
+    """An archive or control document used an unknown or malformed schema."""
+
+
+class ArchiveInventoryError(ArchiveValidationError):
+    """Prepared or archived artifact inventory is incomplete, unexpected, or inconsistent."""
+
+
+class UnsupportedCodecError(ArchiveValidationError):
+    """Storage codec or codec parameter metadata is unsupported."""
+
+
+class ArchiveResourceLimitError(SeasonArchiveError):
+    """An operation exceeded a configured archive resource budget."""
+
+
+class ArchivePathSafetyError(SeasonArchiveError):
+    """Filesystem path validation, symlink refusal, or fstat stability check failed."""
+
+
+class ArchiveCodecError(SeasonArchiveError):
+    """Compressed stream is corrupt, truncated, or carries trailing/unexpected bytes."""
+
+
+class ArchiveIntegrityError(SeasonArchiveError):
+    """Stored archive representation or decompressed content failed integrity verification."""
+
+
+class ArchiveNotFoundError(SeasonArchiveError):
+    """Requested archive bundle, run record, blob, or release binding does not exist."""
+
+
+class ArchiveConflictError(SeasonArchiveError):
+    """Concurrent or pre-existing archive state conflicts with the requested operation."""
+
+
+class ScientificPayloadDivergenceError(ArchiveConflictError):
+    """Class C: Same run_id claims differing scientific or serving payload content."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        run_id: str,
+        differing_fields: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(message)
+        self.run_id = run_id
+        self.differing_fields = differing_fields
+
+
+class ProvenanceVariantError(ArchiveConflictError):
+    """Class B: Same run_id differs in correction-report or non-allowlisted control fields."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        run_id: str,
+        differing_fields: tuple[str, ...],
+    ) -> None:
+        super().__init__(message)
+        self.run_id = run_id
+        self.differing_fields = differing_fields
+
+
+class RunUriVariantError(ArchiveConflictError):
+    """Class A: Same run_id differs only in allowlisted local URIs while allow_uri_variant=False."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        run_id: str,
+        existing_bundle_id: str,
+        candidate_bundle_id: str,
+    ) -> None:
+        super().__init__(message)
+        self.run_id = run_id
+        self.existing_bundle_id = existing_bundle_id
+        self.candidate_bundle_id = candidate_bundle_id
+
+
+class ReleaseBundleConflictError(ArchiveConflictError):
+    """Release environment binding already exists for a conflicting bundle or digest set."""
+
+
+class AmbiguousRunArchiveError(ArchiveConflictError):
+    """Run resolves to multiple URI-variant bundles without an explicit bundle_id or anchor."""
+
+
+class ArchiveIncompleteStateError(SeasonArchiveError):
+    """Archive store contains an uncommitted or interrupted publication state."""
+
+
+class IncompleteBundleRegistrationError(ArchiveIncompleteStateError):
+    """Bundle manifest exists without a committed run-to-bundle registration record."""
+
+
+class IncompleteRunPublicationError(ArchiveIncompleteStateError):
+    """Run claimed scientific-identity.json without any committed bundle registration."""
+
+
+class UntrustedArchiveError(SeasonArchiveError):
+    """Archive failed authentication against a supplied TrustedArchiveAnchor."""
