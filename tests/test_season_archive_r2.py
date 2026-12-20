@@ -545,6 +545,23 @@ def test_r2_config_isolation_redaction_and_pair_validation(
             prefix="rehearsal/n1b/run-1",
         )
 
+    # N1c rehearsal prefix is accepted in rehearsal mode (and rejected in canonical mode)
+    n1c_reader, n1c_writer = _make_pair_configs(
+        mode="rehearsal", prefix="rehearsal/n1c/restore-001"
+    )
+    assert n1c_reader.prefix == "rehearsal/n1c/restore-001"
+    assert n1c_writer.prefix == "rehearsal/n1c/restore-001"
+
+    with pytest.raises(ArchiveValidationError):
+        R2ArchiveConfig(
+            mode="canonical",
+            bucket=CANONICAL_ARCHIVE_BUCKET,
+            account_id=TEST_ACCOUNT_ID,
+            access_key_id=TEST_READER_AK,
+            secret_access_key=TEST_READER_SK,
+            prefix="rehearsal/n1c/run-1",
+        )
+
     # Pair validation rejects identical credentials or mismatched namespace
     with pytest.raises(ArchiveValidationError, match="distinct"):
         validate_reader_writer_pair(reader_cfg, reader_cfg)
