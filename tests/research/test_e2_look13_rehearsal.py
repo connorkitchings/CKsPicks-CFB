@@ -85,7 +85,13 @@ def _write_calibration(directory: Path, calibration) -> Path:
 
 
 @pytest.fixture(scope="module")
-def rehearsal(tmp_path_factory, structure, calibration):
+def canonical_config_before():
+    """Canonical look 13 config bytes before the rehearsal runs (None if absent)."""
+    return look13.CONFIG.read_bytes() if look13.CONFIG.exists() else None
+
+
+@pytest.fixture(scope="module")
+def rehearsal(tmp_path_factory, structure, calibration, canonical_config_before):
     tmp = tmp_path_factory.mktemp("rehearsal")
     spec = make_spec(tmp, structure, calibration)
     return spec, rh.rehearse(spec)
@@ -154,12 +160,15 @@ def test_canonical_ledger_and_conf_are_unchanged(rehearsal):
     )
 
 
-def test_rehearsal_receipt_is_written_to_the_work_dir(rehearsal):
+def test_rehearsal_receipt_is_written_to_the_work_dir(
+    rehearsal, canonical_config_before
+):
     spec, receipt = rehearsal
     path = spec.work_dir / "rehearsal" / "receipt.json"
     assert json.loads(path.read_text())["ok"] == receipt["ok"]
     assert (spec.work_dir / "rehearsal" / "runtime.json").exists()
-    assert not look13.CONFIG.exists()
+    after = look13.CONFIG.read_bytes() if look13.CONFIG.exists() else None
+    assert after == canonical_config_before
 
 
 @pytest.mark.parametrize(
