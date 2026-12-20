@@ -183,3 +183,24 @@ Each task: focused tests, `make check`, `git diff --check`, `uv run mkdocs build
 - **Resume gate:** met for Tasks 2–4. Tasks 5–7 need their own authorization.
 - **Commit policy:** local commits; no push.
 - **Amendments:** none recorded. A mechanical amendment may proceed only if architecture, interfaces, scope and acceptance are unchanged; a material conflict stops work and returns to the owner.
+
+## Results: Task 3 synthetic control validation
+
+**Verdict: FAIL. Amendment 21 is not operative.** The original amendment 16 rules continue to govern Phase F. The control is not revised, retuned or rerun.
+
+One run from clean code commit `ffc731a4c0db` (full hash `ffc731a4c0db206c3a56aec2696b36e28a090aee`), 762 games of the 2025 pregame structure, 500 replicates per candidate and scenario, 20 variants. Receipt: `ratings-lab/v1/runs/claim-control-validation-ffc731a4c0db/receipt.json` (SHA-256 `99f8b3431e03b233e04adba0025ee00edca12c85dd8def82654a698f8db46e4f`). Inputs are the 2025 rows of the look 13 predictions file (V5, blend, stack team points; no outcome file opened) and the Phase D variance estimator (2025 margin 287.42, total 275.25). Outcomes are synthetic. The ledger held 13 looks before and after.
+
+Definitions fixed before the run (the contract left them open): candidates are the blend and the stack, and every criterion must hold for both. A forecast clears when, on margin and total, the lower 95% week-block bound of the V5-minus-forecast MAE gain is above 0 and the weeks 0 to 4 gain is not below 0. Cross-variant spread is the max-minus-min of the per-variant mean control MAE, averaged over replicates and taken at the worst scenario, target and candidate. Wilson bounds are one-sided 95%.
+
+| Criterion | Blend | Stack | Status |
+|---|---|---|---|
+| V1 confirmed under S0 and S1 at most 5% | 0/500 and 0/500 (upper 0.005) | 0/500 and 0/500 (upper 0.005) | holds |
+| V2 control clears given candidate clears, S2 / S3, at least 80% | denominators 7 / 3 | denominators 12 / 1 | unsupported (under 100) |
+| V3 control clears under S4 strong at most 10% | 0/500 (upper 0.005) | 0/500 (upper 0.005) | holds |
+| V3 candidate gain over control has a lower bound above 0, at least 80% | 402/500 = 0.804 (lower 0.773) | 480/500 = 0.960 (lower 0.943) | blend undetermined, stack holds |
+| V4 spread of control MAE at most 0.02 | worst 0.374 | worst 0.441 | **violated** |
+| V4 merged-cell share at most 5% | 0.0 | 0.0 | holds |
+
+The FAIL comes from V4: the range of per-variant control MAE across the 20 variants averages about 0.3 to 0.44 points in the scenarios with a real increment, an order of magnitude above 0.02. The 0.02 limit appears unattainable for a roughly 760-game season under this definition; that is recorded as a finding, not acted on. V2 could not be evaluated because the candidates almost never clear under S2 and S3.
+
+Reported without criterion (candidate clears / control clears / gain over control positive, out of 500): blend S4 weak 1 / 0 / 95, stack S4 weak 0 / 0 / 173; blend S5 0 / 0 / 82, stack S5 0 / 0 / 151; blend S4 strong candidate clears 70, stack 141. Week-group merged share of games is 0.92 (about 50 games per week, so most weeks pair). Any further validation needs a new owner authorization.
