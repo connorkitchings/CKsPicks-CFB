@@ -141,7 +141,21 @@ The official 2026 record ends with the last regular-season week, **week 15** (Ar
 - **Every gate still applies.** Verification (`season_verification_v2`), parity, Preview before Production, the expected-previous-release check and the live health probe are unchanged; the health probe expects week 15.
 - **After it.** Later scheduled runs (Sunday backup, Monday, every following week) detect that the active release's revision manifest is the committed week-16 manifest and skip green with "the final regular-season close (week 15) is already live". A run never fails and never opens a postseason week. If a week-16 regular game ever appears in the provider schedule, the run skips with "past the final regular-season week" instead of closing, and `FINAL_REGULAR_WEEK` needs a decision.
 - **Owner checks after the close.** `/api/health` reports the final release at week 15 with no later slate; the Model page record includes week 15; the home page shows "Regular season complete" with the final record; the next scheduled run skips with the reason above. If the Sunday run is late or missing, dispatch `close-week` (the Monday run also completes it as a catch-up).
-- **Deliberately not done.** No postseason schedule, lines, predictions or grades are ingested or shown, and the record is not extended to bowls or the playoff. Postseason modeling is an offseason item ([backlog](../planning/offseason-2027-backlog.md)).
+- **Postseason coverage.** The weekly regular-season workflow ends here. The [CFP coverage contract](../plans/2026-12-20/cfp-coverage.md) authorizes a separate manually refreshed 2026 playoff slate and record; other bowls are excluded. Full postseason modeling remains an offseason item ([backlog](../planning/offseason-2027-backlog.md)).
+
+### Refresh the 2026 CFP slate
+
+The first-round results and quarterfinal forecasts use a small, separate public projection. As teams advance, update `conf/season/2026/cfp_bracket.json` with confirmed team pairs and UTC kickoffs from the [official CFP schedule](https://collegefootballplayoff.com/sports/football/schedule/2026-27), retain previous slots, and add official final scores to completed games. Refresh before kickoff and again after final results are available. The scheduled regular-season workflow remains closed.
+
+From the repository root, confirm the R2 backend and Preview credentials, then run:
+
+```bash
+CFB_ARTIFACT_ENV=preview PYTHONPATH=src:. uv run python scripts/pipeline/publish_cfp.py --env-file .env refresh --output web/src/data/cfp-2026.json
+PYTHONPATH=src:. uv run python scripts/pipeline/publish_cfp.py validate --projection web/src/data/cfp-2026.json
+```
+
+The live refresh captures the CFBD schedule and Odds API board into immutable R2 evidence under `lake/cfp/season=2026/`, and writes a hash-pinned projection after readback. If preparation fails after capture, repeat only `prepare` with the printed `--capture-uri` and `--capture-sha256` and the same `--output`. `--no-odds` skips the paid board request when settling results; previously captured lines are carried forward. The forecast model and final regular-season inputs are pinned by the model and EPA revision manifests. Playoff market comparisons use the latest eligible snapshot's consensus or provider median, with no retrospective fallback. Inspect the projected games and grades against the official bracket before committing the JSON and releasing the web app through the normal Preview and owner-approved Production workflow.
+
 - **Before it runs.** The controller runs from `dev`, and the workflow file is unchanged. The web notice reaches the public site with a `dev` to `main` release, which must land before the week-15 games finish. A `plan-only` dispatch after that release confirms detection with no provider call or write.
 
 Everything below is the manual procedure the automation mirrors; use it when the automation is disabled or stops.

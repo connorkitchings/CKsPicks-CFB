@@ -6,6 +6,9 @@ import {
   getCurrentWeek,
   getUnderdogRecord,
 } from "@/lib/queries";
+import { CfpSlate } from "@/components/slate/CfpSlate";
+import { cfpRound, showCfp, CFP_ROUND_LABELS, type CfpProjection } from "@/lib/cfp";
+import cfpData from "@/data/cfp-2026.json";
 import { SlateView } from "@/components/slate/SlateView";
 import { isRegularSeasonComplete, isRetrospective, topLeansRecord, underdogRecord, type Tally } from "@/lib/slate";
 import { publicationScope } from "@/lib/publication";
@@ -108,7 +111,31 @@ async function resolveTarget(
   };
 }
 
+async function playoffProjection(params: Awaited<SlateSearchParams>): Promise<CfpProjection> {
+  if (isUiTestMode()) {
+    return params.fixture === "cfp" ? (await import("@/test/fixtures/cfp")).cfpFixture : { season: 2026, updatedAt: "2026-12-20T00:00:00Z", games: [] };
+  }
+  return cfpData as CfpProjection;
+}
+
+function gamesHref(params: Awaited<SlateSearchParams>, selection: { cfp: string } | { week: string }): string {
+  const query = new URLSearchParams({ ...selection });
+  if (params.season) query.set("season", params.season);
+  if (isUiTestMode()) {
+    for (const key of ["fixture", "mode", "now", "finalWeek"] as const) {
+      if (params[key]) query.set(key, params[key]);
+    }
+  }
+  return `/?${query}`;
+}
+
 export async function generateMetadata({ searchParams }: { searchParams: SlateSearchParams }): Promise<Metadata> {
+  const params = await searchParams;
+  const playoff = await playoffProjection(params);
+  if (showCfp(playoff, params, slateSeason(params))) {
+    const round = cfpRound(playoff.games, params.cfp, pageNow(params));
+    return pageMetadata(`CFP ${CFP_ROUND_LABELS[round]}`, "College Football Playoff forecasts and results.", `/?cfp=${round}`);
+  }
   // `getCurrentWeek` and `getAvailableWeeks` are request- and release-cached, so this adds no extra reads.
   const week = await resolveTarget(searchParams).then((t) => t.week).catch(() => null);
   return week === null
@@ -123,6 +150,14 @@ export default async function Home({
 }) {
   const params = await searchParams;
   const publicationMode = slatePublicationMode(params);
+  const playoff = await playoffProjection(params);
+  const hasPlayoff = playoff.season === slateSeason(params) && playoff.games.length > 0;
+  if (showCfp(playoff, params, slateSeason(params))) {
+    const now = pageNow(params);
+    return <CfpSlate projection={playoff} round={cfpRound(playoff.games, params.cfp, now)} mode={publicationMode} now={now}
+      roundHref={(round) => gamesHref(params, { cfp: String(round) })}
+      regularHref={gamesHref(params, { week: isUiTestMode() ? "4" : "15" })} allowedSeasons={publicationScope.allowedSeasons} />;
+  }
 
   let targetError = false;
   let target: Awaited<ReturnType<typeof resolveTarget>>;
@@ -208,6 +243,7 @@ export default async function Home({
       retrospectiveRepair={data.retrospectiveRepair}
       displayOnlyNotice={data.displayOnlyText}
       regularSeasonComplete={regularSeasonComplete}
+      cfpHref={hasPlayoff ? gamesHref(params, { cfp: "upcoming" }) : undefined}
       initialSort={slateSort(params)}
       now={pageNow(params)}
     />

@@ -12,6 +12,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
+| [2026 CFP coverage](2026-12-20/cfp-coverage.md) | Publish a separate V5 playoff slate and record using final regular-season ratings. | In Progress; local implementation and verification. |
 | [Phase C power ratings](2026-12-17/phase-c-power-ratings.md) | Validate R0 and F3-A on the FBS point scale. | Implemented December 17, look 10. Neither rating validated. Phase D proceeded with unrestricted forecasts. |
 | [Phase E predictive distributions](2026-12-18/phase-e-predictive-distributions.md) | Evaluate F5-A, B and D on the frozen Phase D blend, with incremental rules against the simple baseline. | Implemented December 19, look 12. Finalist: B (variable-scale Gaussian); A and D do not advance; E deferred. `parent_adoption_status: blocked_by_amendment_16`: no operational adoption or holdout eligibility (see the dated clarification). |
 | [E2 feasibility contract](2026-12-19/e2-feasibility-contract.md) | Non-scoring preflight, 2022-fold diagnostics and synthetic sensitivity study for the E2 matchup-interaction layer. | Revision 2; approved 2026-12-19 for non-scoring execution; look 13, Phase F, 2026 access and pushes not authorized. **Executed 2026-12-19**: all 15 acceptance criteria pass; look 13 recommendation: revise before proceeding ([results](2026-12-19/e2-feasibility-results.md)). |

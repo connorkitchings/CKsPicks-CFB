@@ -2,6 +2,11 @@
 
 Stratum CFB follows [semantic versioning](https://semver.org/) for the website: a major version for a redesign, a minor version for a new feature, a patch for a fix. Weekly data releases do not change the version. The version lives in `web/package.json` (shown in the site footer and reported by `/api/health`); `pyproject.toml` carries the same number. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.0] - unreleased (date set on merge)
+
+### Added
+- College Football Playoff coverage on Games, with round navigation, V5 forecasts from final regular-season ratings, market comparisons and a separate CFP record.
+
 ## [2.0.0] - unreleased (date set on merge)
 
 ### Added
