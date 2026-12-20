@@ -7,7 +7,17 @@ import {
   getUnderdogRecord,
 } from "@/lib/queries";
 import { CfpSlate } from "@/components/slate/CfpSlate";
-import { cfpRound, showCfp, CFP_ROUND_LABELS, type CfpProjection } from "@/lib/cfp";
+import {
+  CFP_ROUND_LABELS,
+  cfpRound,
+  cfpView,
+  sanitizeCfpProjection,
+  showCfp,
+  verifyWeek15Ratings,
+  type CfpProjection,
+  type CfpTeamRating,
+} from "@/lib/cfp";
+import { getCurrentRatings } from "@/lib/v5";
 import cfpData from "@/data/cfp-2026.json";
 import { SlateView } from "@/components/slate/SlateView";
 import { isRegularSeasonComplete, isRetrospective, topLeansRecord, underdogRecord, type Tally } from "@/lib/slate";
@@ -118,8 +128,14 @@ async function playoffProjection(params: Awaited<SlateSearchParams>): Promise<Cf
   return cfpData as CfpProjection;
 }
 
-function gamesHref(params: Awaited<SlateSearchParams>, selection: { cfp: string } | { week: string }): string {
-  const query = new URLSearchParams({ ...selection });
+function gamesHref(
+  params: Awaited<SlateSearchParams>,
+  selection: { cfp: string; view?: string } | { week: string },
+): string {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(selection)) {
+    if (v !== undefined) query.set(k, v);
+  }
   if (params.season) query.set("season", params.season);
   if (isUiTestMode()) {
     for (const key of ["fixture", "mode", "now", "finalWeek"] as const) {
@@ -134,6 +150,10 @@ export async function generateMetadata({ searchParams }: { searchParams: SlateSe
   const playoff = await playoffProjection(params);
   if (showCfp(playoff, params, slateSeason(params))) {
     const round = cfpRound(playoff.games, params.cfp, pageNow(params));
+    const view = cfpView(params.view);
+    if (view === "bracket") {
+      return pageMetadata("CFP Bracket", "2026 College Football Playoff interactive 12-team bracket and forecasts.", `/?cfp=${round}&view=bracket`);
+    }
     return pageMetadata(`CFP ${CFP_ROUND_LABELS[round]}`, "College Football Playoff forecasts and results.", `/?cfp=${round}`);
   }
   // `getCurrentWeek` and `getAvailableWeeks` are request- and release-cached, so this adds no extra reads.
@@ -154,9 +174,40 @@ export default async function Home({
   const hasPlayoff = playoff.season === slateSeason(params) && playoff.games.length > 0;
   if (showCfp(playoff, params, slateSeason(params))) {
     const now = pageNow(params);
-    return <CfpSlate projection={playoff} round={cfpRound(playoff.games, params.cfp, now)} mode={publicationMode} now={now}
-      roundHref={(round) => gamesHref(params, { cfp: String(round) })}
-      regularHref={gamesHref(params, { week: isUiTestMode() ? "4" : "15" })} allowedSeasons={publicationScope.allowedSeasons} />;
+    const activeRound = cfpRound(playoff.games, params.cfp, now);
+    const activeView = cfpView(params.view);
+    let ratings: Record<string, CfpTeamRating> | null = null;
+    if (publicationMode === "predictions") {
+      if (isUiTestMode()) {
+        ratings = (await import("@/test/fixtures/cfp")).cfpFixtureRatings;
+      } else {
+        const rawRatings = await getCurrentRatings(playoff.season).catch(() => []);
+        ratings = verifyWeek15Ratings(rawRatings);
+      }
+    }
+    const safeProjection = sanitizeCfpProjection(playoff, publicationMode);
+    return (
+      <CfpSlate
+        projection={safeProjection}
+        round={activeRound}
+        view={activeView}
+        mode={publicationMode}
+        now={now}
+        ratings={ratings}
+        roundHrefs={{
+          1: gamesHref(params, { cfp: "1" }),
+          2: gamesHref(params, { cfp: "2" }),
+          3: gamesHref(params, { cfp: "3" }),
+          4: gamesHref(params, { cfp: "4" }),
+        }}
+        viewHrefs={{
+          games: gamesHref(params, { cfp: String(activeRound) }),
+          bracket: gamesHref(params, { cfp: String(activeRound), view: "bracket" }),
+        }}
+        regularHref={gamesHref(params, { week: isUiTestMode() ? "4" : "15" })}
+        allowedSeasons={publicationScope.allowedSeasons}
+      />
+    );
   }
 
   let targetError = false;

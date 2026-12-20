@@ -1,86 +1,230 @@
 {
   "source": "https://collegefootballplayoff.com/sports/football/schedule/2026-27",
   "reviewedAt": "2026-12-20",
+  "seeds": {
+    "Georgia": 1,
+    "Utah": 2,
+    "Notre Dame": 3,
+    "Wake Forest": 4,
+    "Texas": 5,
+    "Tennessee": 6,
+    "Miami": 7,
+    "BYU": 8,
+    "Indiana": 9,
+    "Texas Tech": 10,
+    "Iowa": 11,
+    "Boise State": 12
+  },
+  "bracketSlots": [
+    {
+      "id": "r1-peach",
+      "round": 1,
+      "bowlName": "First Round",
+      "location": "Provo, UT",
+      "startDate": "2026-12-19T01:00:00Z",
+      "feedsInto": "qf-peach",
+      "feedsSide": "away"
+    },
+    {
+      "id": "r1-rose",
+      "round": 1,
+      "bowlName": "First Round",
+      "location": "Austin, TX",
+      "startDate": "2026-12-19T20:30:00Z",
+      "feedsInto": "qf-rose",
+      "feedsSide": "away"
+    },
+    {
+      "id": "r1-fiesta",
+      "round": 1,
+      "bowlName": "First Round",
+      "location": "Miami Gardens, FL",
+      "startDate": "2026-12-20T00:30:00Z",
+      "feedsInto": "qf-fiesta",
+      "feedsSide": "away"
+    },
+    {
+      "id": "r1-cotton",
+      "round": 1,
+      "bowlName": "First Round",
+      "location": "Knoxville, TN",
+      "startDate": "2026-12-19T17:00:00Z",
+      "feedsInto": "qf-cotton",
+      "feedsSide": "away"
+    },
+    {
+      "id": "qf-peach",
+      "round": 2,
+      "bowlName": "Chick-fil-A Peach Bowl",
+      "location": "Atlanta, GA",
+      "startDate": "2027-01-01T21:00:00Z",
+      "feedsInto": "sf-orange",
+      "feedsSide": "home",
+      "byeTeam": "Georgia"
+    },
+    {
+      "id": "qf-rose",
+      "round": 2,
+      "bowlName": "Rose Bowl Game",
+      "location": "Pasadena, CA",
+      "startDate": "2027-01-02T01:00:00Z",
+      "feedsInto": "sf-orange",
+      "feedsSide": "away",
+      "byeTeam": "Wake Forest"
+    },
+    {
+      "id": "qf-fiesta",
+      "round": 2,
+      "bowlName": "Vrbo Fiesta Bowl",
+      "location": "Glendale, AZ",
+      "startDate": "2026-12-31T00:30:00Z",
+      "feedsInto": "sf-sugar",
+      "feedsSide": "home",
+      "byeTeam": "Utah"
+    },
+    {
+      "id": "qf-cotton",
+      "round": 2,
+      "bowlName": "Goodyear Cotton Bowl Classic",
+      "location": "Arlington, TX",
+      "startDate": "2027-01-01T17:00:00Z",
+      "feedsInto": "sf-sugar",
+      "feedsSide": "away",
+      "byeTeam": "Notre Dame"
+    },
+    {
+      "id": "sf-orange",
+      "round": 3,
+      "bowlName": "Capital One Orange Bowl",
+      "location": "Miami Gardens, FL",
+      "startDate": "2027-01-15T00:30:00Z",
+      "feedsInto": "ncg",
+      "feedsSide": "home"
+    },
+    {
+      "id": "sf-sugar",
+      "round": 3,
+      "bowlName": "Allstate Sugar Bowl",
+      "location": "New Orleans, LA",
+      "startDate": "2027-01-16T00:30:00Z",
+      "feedsInto": "ncg",
+      "feedsSide": "away"
+    },
+    {
+      "id": "ncg",
+      "round": 4,
+      "bowlName": "CFP National Championship",
+      "location": "Las Vegas, NV",
+      "venue": "Allegiant Stadium",
+      "startDate": "2027-01-26T00:30:00Z",
+      "feedsInto": null,
+      "feedsSide": null
+    }
+  ],
   "games": [
     {
+      "slotId": "r1-peach",
       "round": 1,
       "teams": [
         "Indiana",
         "BYU"
       ],
       "kickoff": "2026-12-19T01:00:00Z",
+      "bowlName": "First Round",
+      "location": "Provo, UT",
       "scores": {
         "Indiana": 21,
         "BYU": 31
       }
     },
     {
+      "slotId": "r1-cotton",
       "round": 1,
       "teams": [
         "Iowa",
         "Tennessee"
       ],
       "kickoff": "2026-12-19T17:00:00Z",
+      "bowlName": "First Round",
+      "location": "Knoxville, TN",
       "scores": {
         "Iowa": 25,
         "Tennessee": 24
       }
     },
     {
+      "slotId": "r1-rose",
       "round": 1,
       "teams": [
         "Boise State",
         "Texas"
       ],
       "kickoff": "2026-12-19T20:30:00Z",
+      "bowlName": "First Round",
+      "location": "Austin, TX",
       "scores": {
         "Boise State": 18,
         "Texas": 44
       }
     },
     {
+      "slotId": "r1-fiesta",
       "round": 1,
       "teams": [
         "Texas Tech",
         "Miami"
       ],
       "kickoff": "2026-12-20T00:30:00Z",
+      "bowlName": "First Round",
+      "location": "Miami Gardens, FL",
       "scores": {
         "Texas Tech": 33,
         "Miami": 35
       }
     },
     {
+      "slotId": "qf-fiesta",
       "round": 2,
       "teams": [
         "Miami",
         "Utah"
       ],
-      "kickoff": "2026-12-31T00:30:00Z"
+      "kickoff": "2026-12-31T00:30:00Z",
+      "bowlName": "Vrbo Fiesta Bowl",
+      "location": "Glendale, AZ"
     },
     {
+      "slotId": "qf-cotton",
       "round": 2,
       "teams": [
         "Iowa",
         "Notre Dame"
       ],
-      "kickoff": "2027-01-01T17:00:00Z"
+      "kickoff": "2027-01-01T17:00:00Z",
+      "bowlName": "Goodyear Cotton Bowl Classic",
+      "location": "Arlington, TX"
     },
     {
+      "slotId": "qf-peach",
       "round": 2,
       "teams": [
         "BYU",
         "Georgia"
       ],
-      "kickoff": "2027-01-01T21:00:00Z"
+      "kickoff": "2027-01-01T21:00:00Z",
+      "bowlName": "Chick-fil-A Peach Bowl",
+      "location": "Atlanta, GA"
     },
     {
+      "slotId": "qf-rose",
       "round": 2,
       "teams": [
         "Texas",
         "Wake Forest"
       ],
-      "kickoff": "2027-01-02T01:00:00Z"
+      "kickoff": "2027-01-02T01:00:00Z",
+      "bowlName": "Rose Bowl Game",
+      "location": "Pasadena, CA"
     }
   ]
 }
