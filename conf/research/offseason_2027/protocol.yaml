@@ -78,12 +78,12 @@ phase_f:
   comparator: operational_v5
   point_finalists: [stack_blend_plus_e2_additive, blend_f3a_v5]
   probability_finalists: [b_on_blend]
-  claim_population: fbs_vs_fbs_regular_season_weeks_0_15
+  claim_population: fbs_vs_fbs_regular_season_weeks_7_15   # amendment 22 (was weeks_0_15 under amendment 19)
   hypotheses: [margin_mae_vs_v5, total_mae_vs_v5]
   multiplicity: holm
   full_promotion_requires: [margin, total]
   single_target_pass: partial_confirmation
-  reduced_population: requires_prospective_amendment
+  reduced_population: registered_by_amendment_22
 descriptive_readout:
   is_scoring_run: false
   requires: [predeclared_table, hash_verified_inputs, reproduces_registered_statistics, receipt, register_entry, disclosure, byte_identical_repeat]
@@ -94,3 +94,34 @@ claim_matched_control:
   operative_on: synthetic_validation_receipt_pass
   status: inoperative   # validation FAIL 2026-12-20, receipt claim-control-validation-ffc731a4c0db
   inconclusive_activates: false
+# Amendment 22 (2026-12-20): Phase F population, claim limits and 2027 role.
+# Registered before any 2026 outcome is accessed. No numeric threshold changes.
+# Authority: docs/plans/2026-11-12/02-offseason-research-protocol.md (amendment 22) and
+# docs/plans/2026-12-20/v6-path-to-confirmation.md.
+phase_f_population:
+  season: 2026
+  weeks: [7, 8, 9, 10, 11, 12, 13, 14, 15]
+  games_per_week: [59, 56, 56, 62, 67, 66, 69, 10, 1]
+  games: 446
+  population: fbs_vs_fbs_regular_season
+  excluded_weeks: [0, 1, 2, 3, 4, 5, 6]   # football-input timing unrecovered; no recovery attempted
+  excluded_games: 329
+  evidence_file: docs/plans/2026-12-20/evidence/holdout-week-evidence-2026-12-20.json
+  evidence_sha256: 2d0ec58aa60983096b3f24f91416d94d9c3680dbae855addf202bafab2563c7f
+  week_7_market_quotes: uncovered_0_of_59   # missing market coverage does not block; market is L2 only
+  fallback_population_if_exceptions_ruling_reversed: {weeks_excluded: [7, 14], games: 377}
+phase_f_claim_limits:
+  early_week_claim_2026: none               # no Weeks 0-4 or early-season claim on 2026
+  pooled_weeks_0_4_gate_2026: not_evaluated # moves to the 2027 forward test
+  most_likely_outcome: partial_confirmation_total_only
+  control_clears_requires_weeks_0_4: false  # amendment 21 "clears" without the weeks 0-4 condition
+  control_clears: {margin_and_total_v5_minus_control_gain_block_lower_bound_above: 0}
+forward_test_2027_role:
+  early_week_gate: pooled_weeks_0_4_not_worse_than_v5
+  margin: true
+  applies_to: partially_confirmed_candidate
+  reporting: separate_from_2026
+  pooling_with_2026: false
+phase_f_governing_rule:
+  negative_control_governing: amendment_16   # amendment 21 inoperative; control validation v2 pending
+  control_validation_v2: {runs: 1, criteria: own_preregistration_commit}
