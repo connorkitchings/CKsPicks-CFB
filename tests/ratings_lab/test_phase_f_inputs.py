@@ -326,3 +326,17 @@ def test_pin_reader_serves_a_repository_pin_from_its_own_revision():
     )
     assert reader.read_bytes("conf/x.json") == b"old"
     assert seen == [("conf/x.json", "abc")]
+
+
+def test_late_scheduled_game_is_excluded_not_invented(monkeypatch):
+    schedule = _schedule()
+    src, _ = _sources(monkeypatch, 3, schedule, _finals(schedule, 3))
+    monkeypatch.setattr(inp, "POPULATION", {3: 5})
+    monkeypatch.setattr(inp, "LATE_SCHEDULED", {3: (999,)})
+    _, _, receipt = inp.build_week(src)
+    assert receipt["games"] == 4 and receipt["excluded_not_in_pregame_schedule"] == [
+        999
+    ]
+    monkeypatch.setattr(inp, "LATE_SCHEDULED", {3: (int(schedule.game_id.iloc[8]),)})
+    with pytest.raises(inp.HoldoutInputError, match="late-scheduled"):
+        inp.build_week(src)

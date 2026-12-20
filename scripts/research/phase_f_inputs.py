@@ -51,6 +51,11 @@ from scripts.research import success_rate_ridge as ridge
 HOLDOUT_SEASON = 2026
 #: Amendment 22 population: FBS-vs-FBS games per verified week (446 in total).
 POPULATION = {7: 59, 8: 56, 9: 56, 10: 62, 11: 67, 12: 66, 13: 69, 14: 10, 15: 1}
+#: Games in the amendment 22 population that were NOT in their week's pre-cutoff
+#: schedule: the Mountain West Championship (New Mexico v North Dakota State) first
+#: appears in the Week 15 revision's schedule. Strict point-in-time eligibility excludes
+#: it from Week 14's inputs (V5 could not have forecast it); the shortfall is reported.
+LATE_SCHEDULED = {14: (401874049,)}
 PLACEBO_ARM = "a"
 SCHEMA = "phase_f_task5b_inputs_v1"
 MODULES = ("scripts/research/phase_f_inputs.py",)
@@ -390,9 +395,13 @@ def build_week(src: WeekSources) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     w = src.week
     games = games_frame(src)
     rows = team_side_rows(src.schedule, w)
-    if len(rows) != 2 * POPULATION[w]:
+    late = LATE_SCHEDULED.get(w, ())
+    if set(late) & set(rows.game_id):
+        raise HoldoutInputError(f"Week {w}: a late-scheduled game is in the schedule")
+    expected = POPULATION[w] - len(late)
+    if len(rows) != 2 * expected:
         raise HoldoutInputError(
-            f"Week {w}: {len(rows) // 2} FBS-vs-FBS games, expected {POPULATION[w]}"
+            f"Week {w}: {len(rows) // 2} FBS-vs-FBS games, expected {expected}"
         )
     weekly, placebo = week_terms(src.plays, games, w)
     r0 = r0_week(
@@ -443,6 +452,7 @@ def build_week(src: WeekSources) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     receipt = {
         "week": w,
         "games": int(len(inputs) // 2),
+        "excluded_not_in_pregame_schedule": [int(g) for g in late],
         "team_rows": int(len(inputs)),
         "completed_games_used": int(games.outcome_valid.sum()),
         "active_ppp_offense": int((inputs.w_ppp_offense > 0).sum()),
