@@ -180,121 +180,127 @@ def decompress_stream(
     label: str = "artifact",
 ) -> DecodedStreamStats:
     """Bounded streaming decompression enforcing compressed, raw, ratio, framing, and hash rules."""
-    validate_supported_codec(codec)
-    effective_max_raw = limits.max_single_artifact_raw_bytes
-    if max_raw_bytes is not None:
-        effective_max_raw = min(effective_max_raw, max_raw_bytes)
+    it = iter(compressed_chunks)
+    try:
+        validate_supported_codec(codec)
+        effective_max_raw = limits.max_single_artifact_raw_bytes
+        if max_raw_bytes is not None:
+            effective_max_raw = min(effective_max_raw, max_raw_bytes)
 
-    stored_hasher = hashlib.sha256()
-    raw_hasher = hashlib.sha256()
-    stored_size = 0
-    raw_size = 0
-    decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
-    saw_input = False
+        stored_hasher = hashlib.sha256()
+        raw_hasher = hashlib.sha256()
+        stored_size = 0
+        raw_size = 0
+        decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        saw_input = False
 
-    def _emit_decompressed(out: bytes) -> None:
-        nonlocal raw_size
-        if not out:
-            return
-        raw_size += len(out)
-        if raw_size > effective_max_raw:
-            raise ArchiveResourceLimitError(
-                f"{label}: decompressed output {raw_size} exceeds budget {effective_max_raw} bytes"
-            )
-        if (
-            raw_size > limits.compression_ratio_floor_bytes
-            and stored_size > 0
-            and (raw_size / stored_size) > limits.max_compression_ratio
-        ):
-            raise ArchiveResourceLimitError(
-                f"{label}: decompression ratio {raw_size / stored_size:.2f} exceeds "
-                f"max_compression_ratio={limits.max_compression_ratio}"
-            )
-        raw_hasher.update(out)
-        on_decompressed_chunk(out)
+        def _emit_decompressed(out: bytes) -> None:
+            nonlocal raw_size
+            if not out:
+                return
+            raw_size += len(out)
+            if raw_size > effective_max_raw:
+                raise ArchiveResourceLimitError(
+                    f"{label}: decompressed output {raw_size} exceeds budget {effective_max_raw} bytes"
+                )
+            if (
+                raw_size > limits.compression_ratio_floor_bytes
+                and stored_size > 0
+                and (raw_size / stored_size) > limits.max_compression_ratio
+            ):
+                raise ArchiveResourceLimitError(
+                    f"{label}: decompression ratio {raw_size / stored_size:.2f} exceeds "
+                    f"max_compression_ratio={limits.max_compression_ratio}"
+                )
+            raw_hasher.update(out)
+            on_decompressed_chunk(out)
 
-    for chunk in compressed_chunks:
-        if not chunk:
-            continue
-        saw_input = True
-        if decompressor.eof:
+        for chunk in it:
+            if not chunk:
+                continue
+            saw_input = True
+            if decompressor.eof:
+                raise ArchiveCodecError(
+                    f"{label}: unexpected trailing bytes after gzip stream end"
+                )
+            stored_size += len(chunk)
+            if stored_size > limits.max_compressed_artifact_bytes:
+                raise ArchiveResourceLimitError(
+                    f"{label}: compressed input {stored_size} exceeds "
+                    f"max_compressed_artifact_bytes={limits.max_compressed_artifact_bytes}"
+                )
+            if (
+                expected_stored_size_bytes is not None
+                and stored_size > expected_stored_size_bytes
+            ):
+                raise ArchiveIntegrityError(
+                    f"{label}: stored blob length exceeds declared {expected_stored_size_bytes} bytes"
+                )
+            stored_hasher.update(chunk)
+
+            pending: bytes = chunk
+            while pending:
+                step_budget = min(
+                    limits.chunk_size_bytes,
+                    max(1, effective_max_raw - raw_size + 1),
+                )
+                try:
+                    out = decompressor.decompress(pending, step_budget)
+                except zlib.error as err:
+                    raise ArchiveCodecError(
+                        f"{label}: corrupted gzip stream ({err})"
+                    ) from err
+                if out:
+                    _emit_decompressed(out)
+                if decompressor.eof:
+                    if decompressor.unused_data:
+                        raise ArchiveCodecError(
+                            f"{label}: unexpected trailing bytes after gzip trailer"
+                        )
+                    break
+                pending = decompressor.unconsumed_tail
+
+        if not saw_input or not decompressor.eof:
             raise ArchiveCodecError(
-                f"{label}: unexpected trailing bytes after gzip stream end"
+                f"{label}: truncated gzip stream (EOF reached before gzip trailer)"
             )
-        stored_size += len(chunk)
-        if stored_size > limits.max_compressed_artifact_bytes:
-            raise ArchiveResourceLimitError(
-                f"{label}: compressed input {stored_size} exceeds "
-                f"max_compressed_artifact_bytes={limits.max_compressed_artifact_bytes}"
-            )
+        try:
+            flushed = decompressor.flush()
+        except zlib.error as err:
+            raise ArchiveCodecError(f"{label}: gzip flush failed ({err})") from err
+        if flushed:
+            _emit_decompressed(flushed)
+
+        stored_sha = stored_hasher.hexdigest()
+        raw_sha = raw_hasher.hexdigest()
+
         if (
             expected_stored_size_bytes is not None
-            and stored_size > expected_stored_size_bytes
+            and stored_size != expected_stored_size_bytes
         ):
             raise ArchiveIntegrityError(
-                f"{label}: stored blob length exceeds declared {expected_stored_size_bytes} bytes"
+                f"{label}: stored size {stored_size} != expected {expected_stored_size_bytes}"
             )
-        stored_hasher.update(chunk)
-
-        pending: bytes = chunk
-        while pending:
-            step_budget = min(
-                limits.chunk_size_bytes,
-                max(1, effective_max_raw - raw_size + 1),
+        if expected_stored_sha256 is not None and stored_sha != expected_stored_sha256:
+            raise ArchiveIntegrityError(
+                f"{label}: stored sha256 {stored_sha} != expected {expected_stored_sha256}"
             )
-            try:
-                out = decompressor.decompress(pending, step_budget)
-            except zlib.error as err:
-                raise ArchiveCodecError(
-                    f"{label}: corrupted gzip stream ({err})"
-                ) from err
-            if out:
-                _emit_decompressed(out)
-            if decompressor.eof:
-                if decompressor.unused_data:
-                    raise ArchiveCodecError(
-                        f"{label}: unexpected trailing bytes after gzip trailer"
-                    )
-                break
-            pending = decompressor.unconsumed_tail
+        if expected_raw_size_bytes is not None and raw_size != expected_raw_size_bytes:
+            raise ArchiveIntegrityError(
+                f"{label}: decompressed size {raw_size} != expected {expected_raw_size_bytes}"
+            )
+        if expected_raw_sha256 is not None and raw_sha != expected_raw_sha256:
+            raise ArchiveIntegrityError(
+                f"{label}: decompressed sha256 {raw_sha} != expected {expected_raw_sha256}"
+            )
 
-    if not saw_input or not decompressor.eof:
-        raise ArchiveCodecError(
-            f"{label}: truncated gzip stream (EOF reached before gzip trailer)"
+        return DecodedStreamStats(
+            raw_sha256=raw_sha,
+            raw_size_bytes=raw_size,
+            stored_sha256=stored_sha,
+            stored_size_bytes=stored_size,
         )
-    try:
-        flushed = decompressor.flush()
-    except zlib.error as err:
-        raise ArchiveCodecError(f"{label}: gzip flush failed ({err})") from err
-    if flushed:
-        _emit_decompressed(flushed)
-
-    stored_sha = stored_hasher.hexdigest()
-    raw_sha = raw_hasher.hexdigest()
-
-    if (
-        expected_stored_size_bytes is not None
-        and stored_size != expected_stored_size_bytes
-    ):
-        raise ArchiveIntegrityError(
-            f"{label}: stored size {stored_size} != expected {expected_stored_size_bytes}"
-        )
-    if expected_stored_sha256 is not None and stored_sha != expected_stored_sha256:
-        raise ArchiveIntegrityError(
-            f"{label}: stored sha256 {stored_sha} != expected {expected_stored_sha256}"
-        )
-    if expected_raw_size_bytes is not None and raw_size != expected_raw_size_bytes:
-        raise ArchiveIntegrityError(
-            f"{label}: decompressed size {raw_size} != expected {expected_raw_size_bytes}"
-        )
-    if expected_raw_sha256 is not None and raw_sha != expected_raw_sha256:
-        raise ArchiveIntegrityError(
-            f"{label}: decompressed sha256 {raw_sha} != expected {expected_raw_sha256}"
-        )
-
-    return DecodedStreamStats(
-        raw_sha256=raw_sha,
-        raw_size_bytes=raw_size,
-        stored_sha256=stored_sha,
-        stored_size_bytes=stored_size,
-    )
+    finally:
+        close_fn = getattr(it, "close", None)
+        if callable(close_fn):
+            close_fn()

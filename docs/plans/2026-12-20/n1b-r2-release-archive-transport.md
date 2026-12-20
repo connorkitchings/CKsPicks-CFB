@@ -1,10 +1,10 @@
 # N1b: Cloudflare R2 Archive Transport and Immutable Publication Rehearsal
 
-- **Status:** Approved
+- **Status:** In Progress
 - **Created:** 2026-12-20
 - **Planner:** Sol (with Carbon High independent architectural review)
 - **Approval source:** Owner approved dedicated archive bucket `cks-picks-cfb-archive`, two-phase execution boundary (offline Tasks 1–4 authorized; live Task 5 separately gated), stacked branch `infra/n1b-r2-release-archive` off `9acaa719`, optional Bucket Lock rehearsal experiment design, pre-N1b N1a hardening fixes, and Refinements A–G in chat on 2026-12-20.
-- **Implementation log:** Pending (`session_logs/2026-12-20/n1b-02-implement-r2-release-archive.md`; planning log at `session_logs/2026-12-20/n1b-01-plan-r2-release-archive.md`)
+- **Implementation log:** `session_logs/2026-12-20/n1b-02-implement-r2-release-archive.md` (planning log at `session_logs/2026-12-20/n1b-01-plan-r2-release-archive.md`)
 - **Commit policy:** Separate plan commit on isolated branch `infra/n1b-r2-release-archive` (stacked off `9acaa719` inside `.worktrees/n1a-local-release-archive`, preserving `infra/n1a-local-release-archive` at `9acaa719`) before implementation; commit offline implementation locally on `infra/n1b-r2-release-archive` as tasks complete. Do not merge into `dev` while concurrent V6 research is active; do not push.
 
 ## Goal and acceptance

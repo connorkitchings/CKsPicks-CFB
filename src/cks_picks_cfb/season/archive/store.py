@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import os
 import stat
+import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -109,6 +110,55 @@ def release_binding_rel_path(environment: str, release_id: str) -> str:
     return f"releases/{environment}/{release_id}/binding.json"
 
 
+@contextlib.contextmanager
+def open_private_scratch_file(
+    *,
+    prefix: str,
+    tracker: TempStagingTracker,
+    scratch_dir: Path | None = None,
+) -> Iterator[tuple[int, Callable[[bytes], None]]]:
+    """Allocate a tracked temporary scratch file outside any archive store root.
+
+    When ``scratch_dir`` is omitted, creates and removes a per-call private ``0o700``
+    directory so read-only stores never mutate their store root and callers that do
+    not invoke ``.close()`` never leak temporary directories.
+    """
+    ephemeral_dir: Path | None = None
+    scratch_fd: int | None = None
+    try:
+        if scratch_dir is not None:
+            scratch_fd = open_nofollow_dir(Path(scratch_dir))
+        else:
+            ephemeral_dir = Path(tempfile.mkdtemp(prefix="cfb-archive-scratch-"))
+            scratch_fd = open_nofollow_dir(ephemeral_dir)
+            st = os.fstat(scratch_fd)
+            if not stat.S_ISDIR(st.st_mode):
+                raise ArchivePathSafetyError(
+                    f"ephemeral scratch path is not a directory: {ephemeral_dir}"
+                )
+            if (st.st_mode & 0o777) != 0o700:
+                raise ArchivePathSafetyError(
+                    f"ephemeral scratch directory permissions not 0o700: {oct(st.st_mode & 0o777)}"
+                )
+            if hasattr(os, "getuid") and st.st_uid != os.getuid():
+                raise ArchivePathSafetyError(
+                    "ephemeral scratch directory owner does not match current user"
+                )
+        with tracked_temp_file(scratch_fd, prefix=prefix, tracker=tracker) as (
+            tmp_fd,
+            _tmp_name,
+            write_chunk,
+        ):
+            yield tmp_fd, write_chunk
+    finally:
+        if scratch_fd is not None:
+            with contextlib.suppress(OSError):
+                os.close(scratch_fd)
+        if ephemeral_dir is not None:
+            with contextlib.suppress(OSError):
+                os.rmdir(ephemeral_dir)
+
+
 @runtime_checkable
 class ArchiveStoreReader(Protocol):
     """Restricted read-only archive store interface for inspect, verify, lookup, and extract."""
@@ -192,10 +242,12 @@ class LocalArchiveStore:
         *,
         limits: ArchiveResourceLimits | None = None,
         create_if_missing: bool = True,
+        scratch_dir: Path | None = None,
     ) -> None:
         self._root = Path(root)
         self._limits = limits or ArchiveResourceLimits()
         self._temp_tracker = TempStagingTracker(self._limits.max_temp_staging_bytes)
+        self._scratch_dir = Path(scratch_dir) if scratch_dir is not None else None
         if create_if_missing:
             fd = ensure_root_dir_nofollow(self._root)
             os.close(fd)
@@ -234,17 +286,13 @@ class LocalArchiveStore:
     def open_scratch_file(
         self, *, prefix: str
     ) -> Iterator[tuple[int, Callable[[bytes], None]]]:
-        """Allocate a tracked temporary scratch file inside the store's scratch dir."""
-        with self._open_root_fd(create=True) as root_fd:
-            scratch_fd = traverse_dir_fd(root_fd, ("blobs", ".staging"), create=True)
-            try:
-                with tracked_temp_file(
-                    scratch_fd, prefix=prefix, tracker=self._temp_tracker
-                ) as (tmp_fd, _tmp_name, write_chunk):
-                    yield tmp_fd, write_chunk
-            finally:
-                with contextlib.suppress(OSError):
-                    os.close(scratch_fd)
+        """Allocate a tracked temporary scratch file outside the archive store root."""
+        with open_private_scratch_file(
+            prefix=prefix,
+            tracker=self._temp_tracker,
+            scratch_dir=self._scratch_dir,
+        ) as handle:
+            yield handle
 
     def has_blob(self, stored_sha256: str) -> bool:
         rel = blob_rel_path(stored_sha256)
@@ -480,8 +528,14 @@ class LocalArchiveStore:
 class ReadOnlyArchiveStore:
     """Strict read-only capability adapter exposing only ArchiveStoreReader methods."""
 
-    def __init__(self, inner: ArchiveStoreReader) -> None:
+    def __init__(
+        self,
+        inner: ArchiveStoreReader,
+        *,
+        scratch_dir: Path | None = None,
+    ) -> None:
         self._inner = inner
+        self._scratch_dir = Path(scratch_dir) if scratch_dir is not None else None
 
     @property
     def limits(self) -> ArchiveResourceLimits:
@@ -530,5 +584,13 @@ class ReadOnlyArchiveStore:
     def open_scratch_file(
         self, *, prefix: str
     ) -> Iterator[tuple[int, Callable[[bytes], None]]]:
+        if self._scratch_dir is not None:
+            with open_private_scratch_file(
+                prefix=prefix,
+                tracker=self._inner.temp_tracker,
+                scratch_dir=self._scratch_dir,
+            ) as handle:
+                yield handle
+            return
         with self._inner.open_scratch_file(prefix=prefix) as handle:
             yield handle

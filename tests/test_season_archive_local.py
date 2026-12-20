@@ -1265,3 +1265,160 @@ def test_zip_bomb_and_resource_limits_abort_cleanly_with_zero_partial_artifacts(
     )
     assert good_store.temp_tracker.active_bytes == 0
     _assert_no_temp_files(tmp_path)
+
+
+def test_readonly_store_verifies_on_readonly_root_without_mutating_or_leaking_scratch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Task 1.2: open_scratch_file() never writes into <store_root> or leaks /tmp dirs."""
+    import os
+    import shutil
+
+    fixture = write_synthetic_prepared_run(tmp_path / "prep", label="ro-mount")
+    store_root = tmp_path / "ro_store"
+    writer = LocalArchiveStore(store_root)
+    res = create_prepared_archive(fixture.run_dir, writer)
+
+    # Remove blobs/.staging completely so any attempt to create it under read-only root fails.
+    staging_dir = store_root / "blobs" / ".staging"
+    if staging_dir.exists():
+        shutil.rmtree(staging_dir)
+
+    isolated_tmp = tmp_path / "ephemeral_tmp"
+    isolated_tmp.mkdir()
+    monkeypatch.setenv("TMPDIR", str(isolated_tmp))
+
+    ro_dirs = [store_root, store_root / "blobs", store_root / "bundles"]
+    try:
+        for d in ro_dirs:
+            os.chmod(d, 0o555)
+        ro_reader = ReadOnlyArchiveStore(
+            LocalArchiveStore(store_root, create_if_missing=False)
+        )
+        report = verify_archive_bundle(ro_reader, res.bundle_id)
+        assert report.bundle_id == res.bundle_id
+        assert not staging_dir.exists()
+        assert list(isolated_tmp.iterdir()) == []
+        assert ro_reader.temp_tracker.active_bytes == 0
+    finally:
+        for d in ro_dirs:
+            os.chmod(d, 0o755)
+
+
+def test_preflight_scientific_claim_rejects_conflicts_with_zero_orphan_blobs(
+    tmp_path: Path,
+) -> None:
+    """Task 1.3: Non-racing Class A/B/C conflicts abort before uploading any new blobs."""
+    store = LocalArchiveStore(tmp_path / "store")
+    base = write_synthetic_prepared_run(
+        tmp_path / "prep_base", label="preflight-run", uri_prefix="/host-a"
+    )
+    create_prepared_archive(base.run_dir, store)
+
+    blobs_before = sorted(
+        str(p.relative_to(store.root))
+        for p in (store.root / "blobs" / "sha256").rglob("*")
+        if p.is_file()
+    )
+
+    # Class A (URI variant, default allow_uri_variant=False)
+    uri_variant = write_synthetic_prepared_run(
+        tmp_path / "prep_uri", label="preflight-run", uri_prefix="/host-b"
+    )
+    with pytest.raises(RunUriVariantError):
+        create_prepared_archive(uri_variant.run_dir, store, allow_uri_variant=False)
+
+    # Class B (correction_report provenance change)
+    prov_variant = write_synthetic_prepared_run(
+        tmp_path / "prep_prov",
+        label="preflight-run",
+        uri_prefix="/host-a",
+        previous_revision_sha256="b" * 64,
+    )
+    with pytest.raises(ProvenanceVariantError):
+        create_prepared_archive(prov_variant.run_dir, store, allow_uri_variant=True)
+
+    # Class C (scientific divergence)
+    sci_variant = write_synthetic_prepared_run(
+        tmp_path / "prep_sci",
+        label="preflight-run",
+        uri_prefix="/host-a",
+        mutate_payload=rename_venue,
+    )
+    with pytest.raises(ScientificPayloadDivergenceError):
+        create_prepared_archive(sci_variant.run_dir, store, allow_uri_variant=True)
+
+    blobs_after = sorted(
+        str(p.relative_to(store.root))
+        for p in (store.root / "blobs" / "sha256").rglob("*")
+        if p.is_file()
+    )
+    assert blobs_after == blobs_before
+
+
+def test_bind_release_unconditional_readback_catches_noncanonical_and_conflicting_bytes(
+    tmp_path: Path,
+) -> None:
+    """Task 1.3: bind_release_to_bundle always reads back and validates canonical bytes."""
+    fixture = write_synthetic_prepared_run(tmp_path / "prep", label="bind-readback")
+    store = LocalArchiveStore(tmp_path / "store")
+    res = create_prepared_archive(fixture.run_dir, store)
+
+    class _NonCanonicalReadbackStore(LocalArchiveStore):
+        def read_release_binding_bytes(
+            self, environment: str, release_id: str
+        ) -> bytes:
+            raw = super().read_release_binding_bytes(environment, release_id)
+            # Semantically identical JSON with non-canonical whitespace
+            return json.dumps(json.loads(raw), indent=2).encode("utf-8")
+
+    tampered = _NonCanonicalReadbackStore(tmp_path / "store")
+    with pytest.raises(ArchiveIntegrityError, match="canonical payload"):
+        bind_release_to_bundle(tampered, environment="preview", bundle_id=res.bundle_id)
+
+
+def test_decompress_stream_closes_generator_on_preloop_and_midstream_abort() -> None:
+    """Task 1.4: decompress_stream closes source generator even on early/mid-stream errors."""
+    limits = ArchiveResourceLimits(max_single_artifact_raw_bytes=128)
+    codec = build_gzip_codec_metadata()
+
+    # 1. Pre-loop abort (unsupported codec) still calls close() on the iterator
+    class _ClosableChunks:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def __iter__(self):
+            return self
+
+        def __next__(self) -> bytes:
+            raise AssertionError("should not iterate before codec validation")
+
+        def close(self) -> None:
+            self.closed = True
+
+    bad_codec = build_gzip_codec_metadata()
+    bad_codec = type(bad_codec)(
+        encoding="zstd",
+        codec_params=bad_codec.codec_params,
+        codec_implementation=bad_codec.codec_implementation,
+    )
+    closable = _ClosableChunks()
+    with pytest.raises(UnsupportedCodecError):
+        decompress_stream(closable, lambda _c: None, codec=bad_codec, limits=limits)
+    assert closable.closed is True
+
+    # 2. Active generator mid-stream abort (oversize decompressed payload) closes immediately
+    midstream_closed = False
+    payload = gzip.compress(b"A" * 2048, mtime=0)
+
+    def _midstream_gen():
+        nonlocal midstream_closed
+        try:
+            yield payload[:24]
+            yield payload[24:]
+        finally:
+            midstream_closed = True
+
+    with pytest.raises(ArchiveResourceLimitError):
+        decompress_stream(_midstream_gen(), lambda _c: None, codec=codec, limits=limits)
+    assert midstream_closed is True

@@ -223,6 +223,35 @@ def _try_reuse_existing_bundle_manifest(
     return existing, manifest_bytes, compute_archive_manifest_sha256(manifest_bytes)
 
 
+def _validate_against_existing_scientific_claim(
+    store: ArchiveStoreWriter,
+    summary: CandidateIdentitySummary,
+    *,
+    allow_uri_variant: bool,
+) -> None:
+    existing_claim_bytes = store.read_scientific_identity_bytes(
+        summary.season, summary.run_id
+    )
+    existing_claim = ScientificIdentityClaim.from_dict(
+        strict_json_object_loads(
+            existing_claim_bytes,
+            max_bytes=store.limits.max_manifest_bytes,
+            label="scientific-identity.json",
+        )
+    )
+    existing_scrubbed_docs = None
+    if store.has_archive_manifest(existing_claim.initial_bundle_id):
+        existing_scrubbed_docs = load_scrubbed_control_docs_from_bundle(
+            store, existing_claim.initial_bundle_id
+        )
+    enforce_run_difference_policy(
+        existing_claim,
+        summary,
+        allow_uri_variant=allow_uri_variant,
+        existing_scrubbed_control_docs=existing_scrubbed_docs,
+    )
+
+
 def create_prepared_archive(
     prepared_dir: Path,
     store: ArchiveStoreWriter,
@@ -470,6 +499,12 @@ def create_prepared_archive(
             limits=limits,
         )
 
+        # Pre-flight: reject non-racing Class A/B/C conflicts before uploading any blobs
+        if store.has_scientific_identity(summary.season, summary.run_id):
+            _validate_against_existing_scientific_claim(
+                store, summary, allow_uri_variant=allow_uri_variant
+            )
+
         # Pre-check: legitimate cross-zlib / identical bundle reuse
         reused = _try_reuse_existing_bundle_manifest(store, summary, raw_descriptors)
         reused_existing_manifest = reused is not None
@@ -601,26 +636,8 @@ def create_prepared_archive(
             summary.season, summary.run_id, claim_bytes
         )
         if not claimed:
-            existing_claim_bytes = store.read_scientific_identity_bytes(
-                summary.season, summary.run_id
-            )
-            existing_claim = ScientificIdentityClaim.from_dict(
-                strict_json_object_loads(
-                    existing_claim_bytes,
-                    max_bytes=limits.max_manifest_bytes,
-                    label="scientific-identity.json",
-                )
-            )
-            existing_scrubbed_docs = None
-            if store.has_archive_manifest(existing_claim.initial_bundle_id):
-                existing_scrubbed_docs = load_scrubbed_control_docs_from_bundle(
-                    store, existing_claim.initial_bundle_id
-                )
-            enforce_run_difference_policy(
-                existing_claim,
-                summary,
-                allow_uri_variant=allow_uri_variant,
-                existing_scrubbed_control_docs=existing_scrubbed_docs,
+            _validate_against_existing_scientific_claim(
+                store, summary, allow_uri_variant=allow_uri_variant
             )
 
         # Step 3: Atomic write-once archive-manifest.json publication
@@ -726,21 +743,23 @@ def bind_release_to_bundle(
         projection_checks_sha256=report.projection_checks_sha256,
     )
     binding_bytes = canonical_json_bytes(binding.to_dict())
-    created = store.publish_release_binding_once(environment, release_id, binding_bytes)
-    if not created:
-        existing_bytes = store.read_release_binding_bytes(environment, release_id)
-        existing = ReleaseBindingRecord.from_dict(
-            strict_json_object_loads(
-                existing_bytes,
-                max_bytes=store.limits.max_manifest_bytes,
-                label="binding.json",
-            )
+    store.publish_release_binding_once(environment, release_id, binding_bytes)
+    readback_bytes = store.read_release_binding_bytes(environment, release_id)
+    existing = ReleaseBindingRecord.from_dict(
+        strict_json_object_loads(
+            readback_bytes,
+            max_bytes=store.limits.max_manifest_bytes,
+            label="binding.json",
         )
-        if existing != binding:
-            raise ReleaseBundleConflictError(
-                f"release {release_id} is already bound to bundle {existing.bundle_id} "
-                f"(archive_manifest_sha256={existing.archive_manifest_sha256}); "
-                f"cannot rebind to {binding.bundle_id}"
-            )
-        return existing
-    return binding
+    )
+    if existing != binding:
+        raise ReleaseBundleConflictError(
+            f"release {release_id} is already bound to bundle {existing.bundle_id} "
+            f"(archive_manifest_sha256={existing.archive_manifest_sha256}); "
+            f"cannot rebind to {binding.bundle_id}"
+        )
+    if readback_bytes != binding_bytes:
+        raise ArchiveIntegrityError(
+            f"release binding readback bytes differ from canonical payload for {release_id}"
+        )
+    return existing

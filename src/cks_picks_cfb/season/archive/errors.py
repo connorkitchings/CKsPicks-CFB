@@ -120,3 +120,54 @@ class IncompleteRunPublicationError(ArchiveIncompleteStateError):
 
 class UntrustedArchiveError(SeasonArchiveError):
     """Archive failed authentication against a supplied TrustedArchiveAnchor."""
+
+
+class ArchiveAuthError(SeasonArchiveError):
+    """Remote archive authentication or authorization failed (401/403/AccessDenied)."""
+
+
+class ArchiveTransportError(SeasonArchiveError):
+    """Remote archive transport, protocol, or exhausted-retry failure."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        operation: str,
+        key: str | None = None,
+        attempts: int = 1,
+        status_code: int | None = None,
+        error_code: str | None = None,
+        ambiguous_write: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.operation = operation
+        self.key = key
+        self.attempts = attempts
+        self.status_code = status_code
+        self.error_code = error_code
+        self.ambiguous_write = ambiguous_write
+
+
+class ArchiveAmbiguousWriteError(ArchiveTransportError):
+    """Remote write outcome could not be resolved after timeout or empty-ETag response."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        operation: str,
+        key: str | None = None,
+        attempts: int = 1,
+        status_code: int | None = None,
+        error_code: str | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            operation=operation,
+            key=key,
+            attempts=attempts,
+            status_code=status_code,
+            error_code=error_code,
+            ambiguous_write=True,
+        )

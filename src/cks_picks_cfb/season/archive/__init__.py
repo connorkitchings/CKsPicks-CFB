@@ -43,6 +43,8 @@ from cks_picks_cfb.season.archive.contracts import (
 )
 from cks_picks_cfb.season.archive.errors import (
     AmbiguousRunArchiveError,
+    ArchiveAmbiguousWriteError,
+    ArchiveAuthError,
     ArchiveCodecError,
     ArchiveConflictError,
     ArchiveIncompleteStateError,
@@ -53,6 +55,7 @@ from cks_picks_cfb.season.archive.errors import (
     ArchivePathSafetyError,
     ArchiveResourceLimitError,
     ArchiveSchemaError,
+    ArchiveTransportError,
     ArchiveValidationError,
     IncompleteBundleRegistrationError,
     IncompleteRunPublicationError,
@@ -95,6 +98,8 @@ from cks_picks_cfb.season.archive.verifier import (
 __all__ = [
     "ARCHIVE_SCHEMA_VERSION",
     "AmbiguousRunArchiveError",
+    "ArchiveAmbiguousWriteError",
+    "ArchiveAuthError",
     "ArchiveCapability",
     "ArchiveCodecError",
     "ArchiveConflictError",
@@ -114,6 +119,7 @@ __all__ = [
     "ArchiveSchemaError",
     "ArchiveStoreReader",
     "ArchiveStoreWriter",
+    "ArchiveTransportError",
     "ArchiveValidationError",
     "ArchiveVerificationReport",
     "ArtifactFormat",
