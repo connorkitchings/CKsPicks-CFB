@@ -21,9 +21,9 @@ Done when: amendments 19–21 are in the protocol and its YAML mirror; the histo
 | Candidates developed and selected (Phases C–E, E2) | Finished |
 | Look 13 scored, reproduced, documented | Finished |
 | Governance freeze, amendments 19–21 | **Finished** (this change) |
-| Task 2: historical scorecard | Approved; to execute |
-| Task 3: synthetic control validation | Approved; to execute |
-| Task 4: 2026 holdout inventory | Approved; to execute. Probable blocker: Weeks 0–6 timing proof |
+| Task 2: historical scorecard | **Done** 2026-12-20; [results](v6-historical-scorecard.md); two-run byte-identical receipt; ledger 13 |
+| Task 3: synthetic control validation | **Done: FAIL** (V4 spread); amendment 21 not operative; see Results below |
+| Task 4: 2026 holdout inventory | **Done: inventory complete, reproducible; confirmation blocked** (Weeks 0–6 all inputs, Week 7 and Week 14 named inputs); D7 is the owner's decision |
 | Frozen 2026 forecast machinery and generation, outcome-blind rehearsal | **Not authorized**; separate authorization |
 | Phase F declaration and one-time scoring | **Not authorized**; exact text "Authorized: score Phase F." |
 | Production promotion | **Not authorized**; separate promotion contract |
@@ -76,9 +76,9 @@ Amendments 19, 20 and 21 are recorded in the [research protocol](../2026-11-12/0
 | # | Task | Status | Files owned | Worker |
 |---|---|---|---|---|
 | 1 | Governance freeze: amendments 19–21, YAML mirror, roadmap and program-header status corrections, this contract | **Done** (this change) | protocol, `protocol.yaml`, roadmap, program header, this contract | Orchestrator |
-| 2 | Historical scorecard | **Approved** | `scripts/research/historical_scorecard.py`, `conf/research/offseason_2027/historical_scorecard.json`, `tests/research/test_historical_scorecard.py`, `docs/plans/2026-12-20/v6-historical-scorecard.md` | worker-large |
-| 3 | Synthetic control validation | **Approved** | `src/cks_picks_cfb/ratings_lab/claim_control.py`, `scripts/research/claim_control_validation.py`, tests, a results section appended to this contract | worker-large |
-| 4 | 2026 holdout inventory (extended Task 4) | **Approved** (read-only, no evaluation) | `scripts/research/export_2026_holdout.py`, `tests/test_export_2026_holdout.py`, the holdout contract entry | worker-large |
+| 2 | Historical scorecard | **Done** | `scripts/research/historical_scorecard.py`, `conf/research/offseason_2027/historical_scorecard.json`, `tests/research/test_historical_scorecard_readout.py` (renamed to avoid a basename collision with `tests/test_historical_scorecard.py`), `docs/plans/2026-12-20/v6-historical-scorecard.md` | worker-large |
+| 3 | Synthetic control validation | **Done: FAIL** | `src/cks_picks_cfb/ratings_lab/claim_control.py`, `scripts/research/claim_control_validation.py`, tests, a results section appended to this contract | worker-large |
+| 4 | 2026 holdout inventory (extended Task 4) | **Done: confirmation blocked** (read-only, no evaluation) | `scripts/research/export_2026_holdout.py`, `tests/test_export_2026_holdout.py`, the holdout contract entry | worker-large |
 | 5 | Frozen forecast machinery, real 2026 forecast generation, outcome-blind rehearsal | **Requires separate authorization** | not yet assigned | not yet assigned |
 | 6 | Phase F declaration and one-time scoring | **Requires separate authorization** ("Authorized: score Phase F.") | not yet assigned | not yet assigned |
 | 7 | Production promotion | **Requires a separate promotion contract and decision** | not yet assigned | not yet assigned |
@@ -204,3 +204,8 @@ Definitions fixed before the run (the contract left them open): candidates are t
 The FAIL comes from V4: the range of per-variant control MAE across the 20 variants averages about 0.3 to 0.44 points in the scenarios with a real increment, an order of magnitude above 0.02. The 0.02 limit appears unattainable for a roughly 760-game season under this definition; that is recorded as a finding, not acted on. V2 could not be evaluated because the candidates almost never clear under S2 and S3.
 
 Reported without criterion (candidate clears / control clears / gain over control positive, out of 500): blend S4 weak 1 / 0 / 95, stack S4 weak 0 / 0 / 173; blend S5 0 / 0 / 82, stack S5 0 / 0 / 151; blend S4 strong candidate clears 70, stack 141. Week-group merged share of games is 0.92 (about 50 games per week, so most weeks pair). Any further validation needs a new owner authorization.
+
+## Results: Task 2 and Task 4 summary
+
+- **Task 2:** published in [the historical scorecard](v6-historical-scorecard.md). All reproduction anchors passed; the V5 team-score anchor is gated on the registered Phase D value (9.58545), the contract's quoted 9.586 being a double rounding (owner decision 2026-12-20). The contract text was not edited.
+- **Task 4:** inventory complete and reproducible (two runs, identical hashes). Confirmation is blocked: Weeks 0–6 have no pre-cutoff manifest (every football input unverified), Week 7 has `observations`, `scoring_events`, `venues`, the exceptions file and the manifest capture stamped after the cutoff, and Week 14 has the exceptions file committed 61 seconds after the cutoff. Weeks 8–13 and 15 verify. Remediation options and the D7 decision remain with the owner; details in the Task 4 entry of the [holdout readiness plan](../2026-11-12/05-holdout-replay-readiness.md).
