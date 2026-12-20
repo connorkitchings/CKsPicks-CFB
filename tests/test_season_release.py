@@ -914,3 +914,237 @@ def test_candidate_with_a_failed_chart_check_is_refused():
     sealed = candidate("bad-chart", edit_payload=fail)
     with pytest.raises(ValueError):
         stage(db, sealed=sealed)
+
+
+# ---------------------------------------------------------------- N1c Task 1 regressions
+
+
+def _sealed_from_prepared_fixture(
+    tmp_path, *, label: str, projection_set: str, pre_0029: bool = False
+):
+    from tests.season_archive_fixtures import write_synthetic_prepared_run
+
+    fix = write_synthetic_prepared_run(
+        tmp_path / f"{label}_{projection_set}_{int(pre_0029)}",
+        label=label,
+        projection_set=projection_set,
+        pre_0029_team_game_stats=pre_0029,
+    )
+    return {
+        "manifest_raw": fix.original_bytes["run-manifest.json"],
+        "verification_raw": fix.original_bytes["verification.json"],
+        "projection_raw": fix.original_bytes["serving-projections.json"],
+        "revision_raw": fix.original_bytes["revision-manifest.json"],
+    }
+
+
+@pytest.mark.parametrize(
+    "projection_set",
+    ["core_v1", "charts_v1", "charts_v2", "charts_v3", "resume_v1"],
+)
+def test_operational_default_staging_strictly_refuses_all_non_staging_sets(
+    tmp_path, projection_set
+):
+    db = Database()
+    schema_for(db, staged_payload("head-schema"))
+    schema_for(db, payload_for("head-schema-ppa"))
+    sealed = _sealed_from_prepared_fixture(
+        tmp_path, label=f"op-refuse-{projection_set}", projection_set=projection_set
+    )
+    with pytest.raises(r.SeasonReleaseError, match=f"{projection_set} candidates"):
+        r.stage_release(
+            db,
+            run_manifest_uri=manifest_uri(sealed),
+            environment="preview",
+            **sealed,
+        )
+    assert not db.rows and not db.projections
+
+
+@pytest.mark.parametrize("declared_set", [None, "resume_v2"])
+def test_operational_and_resume_v2_staging_refuse_missing_0029_columns(
+    tmp_path, declared_set
+):
+    db = Database()
+    schema_for(db, staged_payload("head-schema"))
+    sealed = _sealed_from_prepared_fixture(
+        tmp_path, label="missing-0029", projection_set="resume_v2", pre_0029=True
+    )
+    kwargs = {"projection_set": declared_set} if declared_set is not None else {}
+    with pytest.raises(
+        r.SeasonReleaseError, match="projection columns differ: team_game_stats"
+    ):
+        r.stage_release(
+            db,
+            run_manifest_uri=manifest_uri(sealed),
+            environment="preview",
+            **kwargs,
+            **sealed,
+        )
+    assert not db.rows and not db.projections
+
+
+@pytest.mark.parametrize(
+    ("projection_set", "pre_0029"),
+    [
+        ("core_v1", False),
+        ("charts_v1", False),
+        ("charts_v2", True),
+        ("charts_v2", False),
+        ("charts_v3", False),
+        ("resume_v1", True),
+        ("resume_v1", False),
+        ("resume_v2", False),
+    ],
+)
+def test_explicit_historical_projection_sets_stage_and_verify_readback(
+    tmp_path, projection_set, pre_0029
+):
+    db = Database()
+    # Full HEAD (0030) column layout across all tables (including 0029 OT columns).
+    schema_for(db, payload_for("head-ppa"))
+    schema_for(db, staged_payload("head-epa"))
+    sealed = _sealed_from_prepared_fixture(
+        tmp_path,
+        label=f"hist-{projection_set}-{int(pre_0029)}",
+        projection_set=projection_set,
+        pre_0029=pre_0029,
+    )
+    release_id = r.stage_release(
+        db,
+        run_manifest_uri=manifest_uri(sealed),
+        environment="preview",
+        projection_set=projection_set,
+        **sealed,
+    )
+    verification_doc = json.loads(sealed["verification_raw"])
+    if pre_0029:
+        stored_tgs = db.projections[(release_id, "team_game_stats")]
+        assert stored_tgs
+        assert all(
+            row["off_success_ot_n"] is None and row["off_success_ot_sum"] is None
+            for row in stored_tgs
+        )
+    db.read_only = True
+    readback = r.verify_release_readback(
+        db,
+        release_id=release_id,
+        environment="preview",
+        expected_projection_checks=verification_doc["projection_checks"],
+        require_read_only=True,
+    )
+    assert readback["projection_set"] == projection_set
+    assert readback["projection_checks"] == verification_doc["projection_checks"]
+    assert readback["readback_sha256"] == sha(
+        canonical(verification_doc["projection_checks"])
+    )
+
+
+def test_explicit_historical_staging_still_refuses_bad_revision_and_mixed_columns(
+    tmp_path,
+):
+    db = Database()
+    schema_for(db, payload_for("head-ppa"))
+    schema_for(db, staged_payload("head-epa"))
+
+    # Even on core_v1 (which has no chart_yardage_recomputed), revision_raw sha256 must match.
+    sealed_core = _sealed_from_prepared_fixture(
+        tmp_path, label="bad-rev-core", projection_set="core_v1"
+    )
+    with pytest.raises(r.SeasonReleaseError, match="revision manifest bytes differ"):
+        r.stage_release(
+            db,
+            run_manifest_uri=manifest_uri(sealed_core),
+            environment="preview",
+            projection_set="core_v1",
+            **{**sealed_core, "revision_raw": b"{}"},
+        )
+
+    # Mixed 0029 presence across rows is refused at tables_complete.
+    def drop_ot_on_first_row_only(payload):
+        payload["team_game_stats"][0].pop("off_success_ot_n", None)
+        payload["team_game_stats"][0].pop("off_success_ot_sum", None)
+
+    from tests.season_archive_fixtures import write_synthetic_prepared_run
+
+    fix_mixed = write_synthetic_prepared_run(
+        tmp_path / "mixed_0029",
+        label="mixed-0029",
+        projection_set="resume_v1",
+        mutate_payload=drop_ot_on_first_row_only,
+    )
+    with pytest.raises(
+        r.SeasonReleaseError, match="candidate check failed: tables_complete"
+    ):
+        r.stage_release(
+            db,
+            manifest_raw=fix_mixed.original_bytes["run-manifest.json"],
+            run_manifest_uri=json.loads(fix_mixed.original_bytes["run-manifest.json"])[
+                "run_manifest_logical_uri"
+            ],
+            verification_raw=fix_mixed.original_bytes["verification.json"],
+            projection_raw=fix_mixed.original_bytes["serving-projections.json"],
+            revision_raw=fix_mixed.original_bytes["revision-manifest.json"],
+            environment="preview",
+            projection_set="resume_v1",
+        )
+
+    # Uniformly omitting only ONE of the two 0029 columns is refused by stage_release column check.
+    def drop_one_ot_col(payload):
+        for row in payload["team_game_stats"]:
+            row.pop("off_success_ot_n", None)
+
+    fix_partial_ot = write_synthetic_prepared_run(
+        tmp_path / "partial_0029",
+        label="partial-0029",
+        projection_set="resume_v1",
+        mutate_payload=drop_one_ot_col,
+    )
+    with pytest.raises(
+        r.SeasonReleaseError, match="projection columns differ: team_game_stats"
+    ):
+        r.stage_release(
+            db,
+            manifest_raw=fix_partial_ot.original_bytes["run-manifest.json"],
+            run_manifest_uri=json.loads(
+                fix_partial_ot.original_bytes["run-manifest.json"]
+            )["run_manifest_logical_uri"],
+            verification_raw=fix_partial_ot.original_bytes["verification.json"],
+            projection_raw=fix_partial_ot.original_bytes["serving-projections.json"],
+            revision_raw=fix_partial_ot.original_bytes["revision-manifest.json"],
+            environment="preview",
+            projection_set="resume_v1",
+        )
+
+
+def test_verify_release_readback_enforces_readonly_environment_checks_and_drift():
+    db = Database()
+    release_id = stage(db, "rb-target")
+    checks = db.rows[release_id]["projection_checks"]
+
+    with pytest.raises(r.SeasonReleaseError, match="read-only"):
+        r.verify_release_readback(
+            db, release_id=release_id, environment="preview", require_read_only=True
+        )
+
+    db.read_only = True
+    with pytest.raises(r.SeasonReleaseError, match="another environment"):
+        r.verify_release_readback(
+            db, release_id=release_id, environment="production", require_read_only=True
+        )
+
+    bad_expected = {**checks, "games": {"rows": 999, "sha256": "0" * 64}}
+    with pytest.raises(r.SeasonReleaseError, match="differ from expected"):
+        r.verify_release_readback(
+            db,
+            release_id=release_id,
+            environment="preview",
+            expected_projection_checks=bad_expected,
+            require_read_only=True,
+        )
+
+    db.projections[(release_id, "games")][0]["game_id"] = 999999
+    with pytest.raises(r.SeasonReleaseError, match="readback differs"):
+        r.verify_release_readback(
+            db, release_id=release_id, environment="preview", require_read_only=True
+        )
