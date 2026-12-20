@@ -3,7 +3,7 @@
 ## TL;DR
 
 - **Worked On:** Implemented the approved 2026 CFP enhanced experience contract in `.worktrees/cfp-bracket-experience` (`cfp/bracket-experience`): enriched CFP bracket metadata/topology on R2, enhanced `2×2` CFP Games cards with projected/actual scores and winner-disagreement callouts, split Prospective/Retrospective CFP records, fixed zero-edge grading parity, built the centerpiece interactive 12-team bracket (`Games | Bracket`) for desktop and mobile, and added the in-page Matchup Comparison Drawer with strictly verified Week 15 V5 ratings.
-- **Outcome:** All acceptance criteria, `make check`, `make web-e2e` (561 passed, 10 skipped), and desktop/mobile/dark-mode visual QA passed cleanly. Committed locally on `cfp/bracket-experience`.
+- **Outcome:** All acceptance criteria, refinement pass (`ec684779`), local merge into `dev` (`4c3083a4`), `make check`, `make web-e2e` (561 passed, 10 skipped), and desktop/mobile/dark-mode visual QA passed cleanly. Feature worktree and branch cleaned up.
 - **Plan Contract:** [`docs/plans/2026-12-20/cfp-enhanced-experience.md`](../../plans/2026-12-20/cfp-enhanced-experience.md) (Status: `Implemented`)
 - **Approval / Status:** Owner explicitly authorized local implementation in `.worktrees/cfp-bracket-experience`. No push, deployment, or Production change performed.
 - **Blockers:** None.
@@ -45,6 +45,8 @@
 - [x] `make check` — ruff format/check (706 files), contracts-check, quality-check (32 checks), full pytest suite, `mkdocs --strict`, web lint, typecheck, 585 web unit tests (1 skipped), production build all passed.
 - [x] `make web-e2e` — 561 passed, 10 skipped, 0 failed.
 - [x] Visual QA screenshots inspected on real data at `1440×900`, `1280×800`, and `390×844` (light & dark) across Games (R1 + R2), Bracket (default + BYU path highlight), and Matchup Drawer (Georgia vs BYU with verified Week 15 ratings) — 0px overflow.
+- [x] Integrated into local `dev` via merge commit `4c3083a4` (preserving concurrent V6 work and untracked file `0`); re-ran `make check` (712 files formatted, ruff, contracts, 32 quality checks, full pytest suite, `mkdocs --strict`, web lint, typecheck, 586 unit tests / 1 skipped, production build, 14 noon-dispatch tests) and `make web-e2e` (561 passed, 10 skipped) on integrated `dev`.
+- [x] Removed `.worktrees/cfp-bracket-experience` and deleted merged branch `cfp/bracket-experience`.
 - [x] `git diff --check` — clean.
 
 ## Handoff Notes
