@@ -4,7 +4,7 @@
 
 **December 2 objective, extended on December 14:** V6 aims to forecast the final scores of both teams before kickoff. The end product is a distribution over possible pairs of scores. From that distribution we can calculate expected home and away points, expected margin and total, prediction intervals, and each team’s chance of winning. A seven-point favorite can win a game 24–17 or 35–28. The first experiments ask whether the pregame offense and defense estimates distinguish those matchups.
 
-**Next action, December 20, 2026.** Phase E (look 12) and the E2 program (look 13) are complete. The Phase D blend plus the E2 additive team-profile layer is the leading expected-score research candidate, with the Phase D blend as the simpler alternative and finalist B on the blend as the probability finalist; the matchup interaction is closed for this cycle. V5 remains operational. The [V6 completion contract](../plans/2026-12-20/v6-completion-contract.md) freezes the Phase F rules (protocol amendments 19 to 21) and authorizes three tasks: a descriptive historical scorecard of the frozen predictions, an outcome-blind validation of the claim-matched negative control, and the 2026 holdout inventory. Real 2026 forecast generation, the Phase F declaration and one-time scoring, and production promotion each need separate authorization. [Look 12 results](../plans/2026-12-18/phase-e-predictive-distributions.md#look-12-results) and [look 13 results](../plans/2026-12-20/e2-look13-results.md) are unchanged.
+**Next action, December 20, 2026.** Phase E (look 12) and the E2 program (look 13) are complete. The Phase D blend plus the E2 additive team-profile layer is the leading expected-score research candidate, with the Phase D blend as the simpler alternative and finalist B on the blend as the probability finalist; the matchup interaction is closed for this cycle. V5 remains operational. The [V6 completion contract](../plans/2026-12-20/v6-completion-contract.md) freezes the Phase F rules (protocol amendments 19 to 21) and authorized three tasks, now executed. The [historical scorecard](../plans/2026-12-20/v6-historical-scorecard.md) is published (exploratory; the stack improves on V5 by 3.85% on team score, 2.32% on margin and 4.71% on total). The claim-matched control validation **failed** (cross-variant spread far above its limit), so amendment 21 is inoperative and amendment 16 governs. The 2026 holdout inventory is complete and reproducible but **confirmation is blocked**: no pre-cutoff manifest exists for Weeks 0 to 6, and named inputs for Week 7 and Week 14 are stamped after their cutoffs. Open owner decisions: D7 (timing remediation or a prospective reduced-population amendment) and whether the control needs a new authorization. Real 2026 forecast generation, the Phase F declaration and one-time scoring, and production promotion each need separate authorization. [Look 12 results](../plans/2026-12-18/phase-e-predictive-distributions.md#look-12-results) and [look 13 results](../plans/2026-12-20/e2-look13-results.md) are unchanged.
 
 **E2 outcome (December 20).** [Look 13](../plans/2026-12-20/e2-look13-results.md) found an additive-only improvement and no interaction claim; the interaction direction is closed for this cycle. [Matchups and game environment](v6-matchup-and-game-environment.md) remains the source of the deferred E3 and tempo ideas, which are next-cycle work.
 
@@ -67,7 +67,7 @@ There are two useful benchmarks for later work. The frozen P3 candidate averaged
 
 The approved sequence remains in force pending the December 19 proposal.
 
-1. The F3 possession preflight, plus the 2026 holdout inventory in parallel once Task 4 is approved.
+1. The F3 possession preflight, plus the 2026 holdout inventory (done 2026-12-20; confirmation blocked, see the next action above).
 2. F1 and F3 structural experiments.
 3. Power rating construction and validation.
 4. Expected-score selection with F4 blending, comparing constructions A, B and C.
@@ -78,7 +78,7 @@ The approved sequence remains in force pending the December 19 proposal.
 
 | Phase | Capability and current decision |
 | --- | --- |
-| A | Research infrastructure established. The Task 4 holdout inventory still needs separate approval. |
+| A | Research infrastructure established. The 2026 holdout inventory is complete (2026-12-20) and records confirmation blocked pending the owner's D7 decision. |
 | B | Structural comparisons complete. Possession efficiency advanced. No F1 solver qualified. |
 | C | Neither power rating validated. Revisit ratings separately. |
 | D | Expected team scores frozen for research. V5 remains operational. |

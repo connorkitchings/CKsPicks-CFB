@@ -92,4 +92,5 @@ claim_matched_control:
   variants: 20
   seed_base: 20260928
   operative_on: synthetic_validation_receipt_pass
+  status: inoperative   # validation FAIL 2026-12-20, receipt claim-control-validation-ffc731a4c0db
   inconclusive_activates: false
