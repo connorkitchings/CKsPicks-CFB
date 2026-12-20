@@ -131,3 +131,16 @@ Near-kickoff captures are listed separately as analysis only.
 - **Validation:** tests for the manifest exclusion, the Week 7 real-manifest case, per-input timing (pass, fail and unverifiable) and identical bytes across two runs; `make check`; `git diff --check`; `uv run mkdocs build --strict`.
 - **Access:** read-only Preview lake and repository history.
 - **Stop gates:** a manifest pin that does not resolve (report which); any step that needs a provider call (ask first).
+
+### Task 4 results (2026-12-20): inventory complete, reproducible; confirmation blocked
+
+Executed under the [V6 completion contract](../2026-12-20/v6-completion-contract.md#task-4-2026-holdout-inventory). Inventory only: no candidate was evaluated, no forecast or residual was produced, finals were referenced by pinned hash and never read, and the schedule and quote tables were read for identity and capture-stamp columns only. Pins were read from the Preview lake (hash-verified) and repository history; no provider was called.
+
+- **Lineage:** 17 manifests, `w7_v1` through `w16_v1`. `w16_epa_v1` and `w16_epa_v2` are excluded explicitly and listed with the reason; a regression test covers the exclusion and rejects unrecognized or post-close names. Every pinned input resolved and matched its hash.
+- **Reproducibility:** two runs wrote identical hashes (`~/cfb_ratings_lab_v6/output/holdout-2026/`, second run in `rerun/` with `reproducibility.json`). Export manifest `b5eee0b255c8ca221be0adb45a9f2d3077f9680643a4e92cf72e861ffebe98dd`; inventory `e353041d1b06a151de7cf50d060441626475f33aaaf2815055713c5ac12ae50c`; readable table `8a7f56704e81e5436484847473bc915526bf1585f9a769eea162565ea2b60a8e`.
+- **Weeks 0–6 provenance (gap):** no manifest was captured by those cutoffs. The earliest pin is `w7_v1` (captured 2026-10-14), whose football objects are stamped 2026-10-11 or later, after every Week 0–6 cutoff. Those weeks are marked retrospective and unverified.
+- **Week 7:** football inputs `observations`, `scoring_events`, `venues` and the exceptions file, and the manifest itself, are stamped after the 2026-10-13 18:00 UTC cutoff. The exporter's capture guard is now a recorded finding, not a rejection. Market coverage for Week 7 is 0 of 59 games (all quote rows were captured late and none is relabelled); the owner rule is unchanged and market coverage never blocks.
+- **Week 14:** only `score_reconciliation_exceptions` fails: its pinned version was committed 61 seconds after the cutoff (commit time is author-asserted). Weeks 8–13 and 15 verify.
+- **Verdict:** inventory complete, reproducible; **confirmation blocked** for Weeks 0–7 and Week 14, with the inputs named in `inventory.md`. Remediation options (recover availability evidence; rebuild from pre-cutoff captures under its own contract; the owner's D7 amendment path) are listed there. D7 is not decided here.
+- **Exposure audit:** the only component shared between the finalists and the exposed candidates (baseline, B1s, B3, P1–P4) is the V5 forecast (documentary registry, not a coefficient comparison); the comparator's public record is disclosed.
+- **Caveat:** the pinned schedule holds FBS-vs-FBS games only.
