@@ -108,18 +108,51 @@ def holdout_season_admitted(season: int = HOLDOUT_SEASON) -> Iterator[None]:
 
 
 # ------------------------------------------------------------------ pinned reading
+def git_blob_by_sha256(path: str, digest: str) -> bytes:
+    """The committed version of `path` whose SHA-256 is `digest` (a repository pin)."""
+    import subprocess
+
+    repo = Path(__file__).resolve().parents[2]
+    commits = subprocess.run(
+        ["git", "log", "--format=%H", "--", path],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    for commit in commits:
+        blob = subprocess.run(
+            ["git", "show", f"{commit}:{path}"],
+            cwd=repo,
+            capture_output=True,
+        ).stdout
+        if sha256(blob) == digest:
+            return blob
+    raise HoldoutInputError(f"no committed version of {path} has SHA-256 {digest}")
+
+
 class PinReader:
     """Wraps a `season.inputs.Reader`; logs every URI read and refuses any other pin."""
 
-    def __init__(self, reader, allowed_uris: set[str]) -> None:
+    def __init__(
+        self,
+        reader,
+        allowed_uris: set[str],
+        repo_pins: Mapping[str, str] | None = None,
+        git_blob: Callable[[str, str], bytes] | None = None,
+    ) -> None:
         self._reader = reader
         self.allowed = allowed_uris
+        self.repo_pins = dict(repo_pins or {})
+        self.git_blob = git_blob or git_blob_by_sha256
         self.read: list[str] = []
 
     def read_bytes(self, uri: str) -> bytes:
         if uri not in self.allowed:
             raise HoldoutInputError(f"{uri} is not a pin of this week's manifest")
         self.read.append(uri)
+        if uri in self.repo_pins:  # a repository file pinned at an earlier revision
+            return self.git_blob(uri, self.repo_pins[uri])
         return self._reader.read_bytes(uri)
 
     def object_metadata(self, uri: str):
@@ -492,7 +525,10 @@ def load_week_sources(
     if sha(model_raw) != export["model"]["manifest_sha256"]:
         raise HoldoutInputError("model manifest differs from the exported hash")
     model = json.loads(model_raw)
-    guarded = PinReader(reader, pins_of(entry, export["model"]))
+    repo_pins = {
+        i["uri"]: i["sha256"] for i in entry["inputs"] if i["uri"].startswith("conf/")
+    }
+    guarded = PinReader(reader, pins_of(entry, export["model"]), repo_pins)
     inputs = load_inputs(guarded, model, revision, week - 1)
     assert_pregame_finals(inputs.finals, inputs.schedule, week)
     out = compute(

@@ -310,3 +310,19 @@ def test_outputs_sum_to_population_and_hash_identically(monkeypatch, tmp_path):
     assert first["manifest_sha256"] == second["manifest_sha256"]
     with pytest.raises(FileExistsError):
         inp.write_outputs(tmp_path / "a", built)
+
+
+def test_pin_reader_serves_a_repository_pin_from_its_own_revision():
+    class Base:
+        def read_bytes(self, uri):
+            raise AssertionError("the lake must not serve a repository pin")
+
+    seen = []
+    reader = inp.PinReader(
+        Base(),
+        {"conf/x.json"},
+        {"conf/x.json": "abc"},
+        git_blob=lambda path, digest: seen.append((path, digest)) or b"old",
+    )
+    assert reader.read_bytes("conf/x.json") == b"old"
+    assert seen == [("conf/x.json", "abc")]
