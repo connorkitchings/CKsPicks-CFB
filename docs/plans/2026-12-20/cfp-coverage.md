@@ -29,3 +29,7 @@ Focused pipeline unit tests cover bracket filtering, missing lines, frozen forec
 ## Handoff and amendments
 
 The plan is authorized for local implementation. Production publication remains subject to owner-approved release and Preview rehearsal. Manual round refresh is deliberately limited to 2026 CFP. Record any material conflict before changing the agreed behavior.
+
+## Implementation evidence
+
+Local implementation and real-data rehearsal completed on 2026-12-20. Four quarterfinal forecasts and eight market targets were verified against the official eight-game bracket and reproduced exactly from the pinned V5 inputs. All 560 executed browser tests passed (10 skipped). The full Python suite had one unrelated V6 rehearsal test failure on the original worktree; the concurrently corrected assertion passed after integration with all CFP tests. Strict docs, lint, typecheck, web unit tests, production build and dispatcher tests passed. Remote Preview and Production publication remain pending.
