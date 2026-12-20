@@ -130,8 +130,18 @@ def main(argv: list[str] | None = None) -> int:
     n1c_reader_cfg: R2ArchiveConfig | None = None
     n1c_writer_cfg: R2ArchiveConfig | None = None
     if args.confirm_rehearsal:
-        rehearsal_slug = args.rehearsal_id or _default_rehearsal_id()
-        if "/" in rehearsal_slug or ".." in rehearsal_slug:
+        if args.rehearsal_id is not None and not args.rehearsal_id.strip():
+            print(
+                "Invalid --rehearsal-id: must be a non-empty single path slug.",
+                file=sys.stderr,
+            )
+            return 2
+        rehearsal_slug = (
+            args.rehearsal_id.strip()
+            if args.rehearsal_id is not None
+            else _default_rehearsal_id()
+        )
+        if "/" in rehearsal_slug or ".." in rehearsal_slug or " " in rehearsal_slug:
             print(
                 f"Invalid --rehearsal-id {rehearsal_slug!r}: must be a single path slug.",
                 file=sys.stderr,

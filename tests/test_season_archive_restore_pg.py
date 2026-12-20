@@ -24,6 +24,7 @@ from cks_picks_cfb.season.archive import (
     N1C_CAPABILITIES,
     RESTORE_REHEARSAL_RECEIPT_SCHEMA_VERSION,
     RESTORE_REPORT_SCHEMA_VERSION,
+    ArchiveCodecError,
     ArchiveIntegrityError,
     ArchiveRestoreEquivalenceError,
     ArchiveRestoreSchemaError,
@@ -51,8 +52,12 @@ from cks_picks_cfb.season.archive import (
     run_r2_pg_restore_rehearsal,
     verify_multi_release_lifecycle_in_disposable_pg,
 )
-from cks_picks_cfb.season.archive.pg_disposable import DISPOSABLE_PIPELINE_ROLES
+from cks_picks_cfb.season.archive.pg_disposable import (
+    DISPOSABLE_PIPELINE_ROLES,
+    _sanitized_pg_env,
+)
 from cks_picks_cfb.season.archive.store import (
+    archive_manifest_rel_path,
     blob_rel_path,
     bundle_registration_rel_path,
     release_binding_rel_path,
@@ -358,7 +363,7 @@ def test_multi_era_upgrade_and_owner_rollback_roundtrip(tmp_path, shared_cluster
         projection_set="resume_v1",
         pre_0029=True,
     )
-    _, pub_r2, anc_r2, _, _, _ = _publish_fixture_to_fake_r2(
+    fix_r2, pub_r2, anc_r2, _, _, _ = _publish_fixture_to_fake_r2(
         tmp_path,
         bucket,
         prefix=prefix,
@@ -398,7 +403,7 @@ def test_multi_era_upgrade_and_owner_rollback_roundtrip(tmp_path, shared_cluster
         None,
         "charts_v3",
     ]
-    assert lifecycle.final_active_release_id.startswith("preview-season-2026-")
+    assert lifecycle.final_active_release_id == f"preview-{fix_r2.run_id}"
     assert lifecycle.cluster_cleaned_up is True
 
 
@@ -627,13 +632,30 @@ def test_detects_corrupt_r2_blob_truncated_stream_tampered_binding_and_uncommitt
                 cluster=shared_cluster,
             )
 
-    # 2. Tampered ReleaseBindingRecord rejected
+    # 2. Tampered ReleaseBindingRecord rejected (scientific-identity.json & bundle-registration.json)
     binding_key = f"{prefix}/{release_binding_rel_path('preview', bindings['preview'].release_id)}"
     orig_binding_bytes = bucket.objects[binding_key]
     tampered_binding = json.loads(orig_binding_bytes)
     tampered_binding["projection_checks_sha256"] = "f" * 64
     bucket.objects[binding_key] = json.dumps(tampered_binding).encode("utf-8")
     try:
+        with R2ArchiveStoreReader(
+            reader_cfg, client=FakeR2Client(bucket, read_only=True)
+        ) as reader:
+            with pytest.raises(
+                ArchiveIntegrityError, match="disagrees with scientific-identity.json"
+            ):
+                restore_archive_bundle_to_disposable_pg(
+                    reader,
+                    environment="preview",
+                    release_id=bindings["preview"].release_id,
+                    anchor=anchor,
+                    cluster=shared_cluster,
+                )
+
+        tampered_reg_binding = json.loads(orig_binding_bytes)
+        tampered_reg_binding["archive_manifest_sha256"] = "e" * 64
+        bucket.objects[binding_key] = json.dumps(tampered_reg_binding).encode("utf-8")
         with R2ArchiveStoreReader(
             reader_cfg, client=FakeR2Client(bucket, read_only=True)
         ) as reader:
@@ -662,7 +684,7 @@ def test_detects_corrupt_r2_blob_truncated_stream_tampered_binding_and_uncommitt
         with R2ArchiveStoreReader(
             reader_cfg, client=FakeR2Client(bucket, read_only=True)
         ) as reader:
-            with pytest.raises((ArchiveIntegrityError, Exception)):
+            with pytest.raises((ArchiveCodecError, ArchiveIntegrityError)):
                 restore_archive_bundle_to_disposable_pg(
                     reader,
                     environment="preview",
@@ -672,6 +694,36 @@ def test_detects_corrupt_r2_blob_truncated_stream_tampered_binding_and_uncommitt
                 )
     finally:
         bucket.objects[ratings_key] = orig_ratings_bytes
+
+    # 3b. TOCTOU manifest swap between verify and extract fails closed
+    manifest_key = f"{prefix}/{archive_manifest_rel_path(pub.bundle_id)}"
+    orig_manifest_bytes = bucket.objects[manifest_key]
+    manifest_reads = {"count": 0}
+
+    def _toctou_manifest_hook(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "GetObject" and kwargs.get("Key") == manifest_key:
+            manifest_reads["count"] += 1
+            if manifest_reads["count"] >= 2:
+                swapped = orig_manifest_bytes + b" "
+                return {
+                    "Body": FakeStreamingBody(swapped),
+                    "ContentLength": len(swapped),
+                    "ETag": '"toctou-swapped"',
+                }
+        return None
+
+    with R2ArchiveStoreReader(
+        reader_cfg,
+        client=FakeR2Client(bucket, read_only=True, hook=_toctou_manifest_hook),
+    ) as toctou_reader:
+        with pytest.raises(ArchiveIntegrityError, match="TOCTOU"):
+            restore_archive_bundle_to_disposable_pg(
+                toctou_reader,
+                environment="preview",
+                bundle_id=pub.bundle_id,
+                anchor=anchor,
+                cluster=shared_cluster,
+            )
 
     # 4. Missing bundle registration (uncommitted bundle) fails closed
     reg_key = f"{prefix}/{bundle_registration_rel_path(fix.season, fix.run_id, pub.bundle_id)}"
@@ -802,9 +854,9 @@ def test_detects_missing_schema_migration_post_stage_db_tampering_and_crash_clea
 
     assert captured["root"] is not None and not captured["root"].exists()
     assert captured["socket"] is not None and not captured["socket"].exists()
-    if captured["pid"] is not None:
-        with pytest.raises(ProcessLookupError):
-            os.kill(captured["pid"], 0)
+    assert captured["pid"] is not None
+    with pytest.raises(ProcessLookupError):
+        os.kill(captured["pid"], 0)
 
 
 # --------------------------------------------------------------------------
@@ -870,6 +922,42 @@ def test_offline_rehearsal_harness_scenarios_a_and_b_and_cli(tmp_path, monkeypat
         == 2
     )
     assert restore_cli.main(["--confirm-rehearsal", "--rehearsal-id", "../escape"]) == 2
+    assert restore_cli.main(["--confirm-rehearsal", "--rehearsal-id", ""]) == 2
+
+    # Namespace enforcement in library entrypoint (Scenario A requires rehearsal/n1b/, B requires rehearsal/n1c/)
+    wrong_a_cfg, _ = _r2_configs("rehearsal/n1c/wrong-for-a")
+    with pytest.raises(ArchiveValidationError, match="rehearsal/n1b/"):
+        run_r2_pg_restore_rehearsal(
+            work_dir=tmp_path / "bad_a",
+            n1b_reader_config=wrong_a_cfg,
+            n1b_receipt=n1b_receipt_dict,
+            pg_bin_dir=PG_BIN,
+        )
+    wrong_b_r, wrong_b_w = _r2_configs("rehearsal/n1b/wrong-for-b")
+    with pytest.raises(ArchiveValidationError, match="rehearsal/n1c/"):
+        run_r2_pg_restore_rehearsal(
+            work_dir=tmp_path / "bad_b",
+            n1c_reader_config=wrong_b_r,
+            n1c_writer_config=wrong_b_w,
+            pg_bin_dir=PG_BIN,
+        )
+
+    # Scenario A tampered manifest fails closed with UntrustedArchiveError
+    p_bundle_id = n1b_receipt_dict["checks"]["primary_resume_v2_19file"]["bundle_id"]
+    p_manifest_key = f"{n1b_prefix}/{archive_manifest_rel_path(p_bundle_id)}"
+    orig_p_manifest = bucket.objects[p_manifest_key]
+    bucket.objects[p_manifest_key] = orig_p_manifest + b" "
+    try:
+        with pytest.raises(UntrustedArchiveError, match="N1b receipt pin"):
+            run_r2_pg_restore_rehearsal(
+                work_dir=tmp_path / "tampered_a",
+                n1b_reader_config=n1b_reader_cfg,
+                n1b_receipt=n1b_receipt_dict,
+                reader_client_factory=lambda _c: FakeR2Client(bucket, read_only=True),
+                pg_bin_dir=PG_BIN,
+            )
+    finally:
+        bucket.objects[p_manifest_key] = orig_p_manifest
 
     n1b_receipt_path = tmp_path / "n1b-receipt.json"
     n1b_receipt_path.write_text(json.dumps(n1b_receipt_dict), encoding="utf-8")
@@ -903,3 +991,84 @@ def test_offline_rehearsal_harness_scenarios_a_and_b_and_cli(tmp_path, monkeypat
     assert cli_receipt["overall_passed"] is True
     assert cli_receipt["writer_metrics"] is None
     assert set(cli_receipt["checks"]) == set(MANDATORY_RESTORE_SCENARIO_A_CHECKS)
+
+    # Exercise Scenario B via CLI with separate reader/writer credentials
+    monkeypatch.setenv("CFB_R2_ARCHIVE_WRITE_BUCKET", CANONICAL_ARCHIVE_BUCKET)
+    monkeypatch.setenv("CFB_R2_ARCHIVE_WRITE_ACCOUNT_ID", TEST_ACCOUNT_ID)
+    monkeypatch.setenv("CFB_R2_ARCHIVE_WRITE_ACCESS_KEY", TEST_WRITER_AK)
+    monkeypatch.setenv("CFB_R2_ARCHIVE_WRITE_SECRET_KEY", TEST_WRITER_SK)
+    monkeypatch.setattr(
+        "cks_picks_cfb.season.archive.restore.create_hermetic_r2_client",
+        lambda cfg: FakeR2Client(
+            bucket, read_only=(cfg.access_key_id == TEST_READER_AK)
+        ),
+    )
+    out_b_path = tmp_path / "cli-scenario-b-receipt.json"
+    rc_b = restore_cli.main(
+        [
+            "--confirm-rehearsal",
+            "--rehearsal-id",
+            "20261220-cli-b",
+            "--pg-bin-dir",
+            str(PG_BIN),
+            "--receipt-out",
+            str(out_b_path),
+        ]
+    )
+    assert rc_b == 0
+    cli_b_receipt = json.loads(out_b_path.read_text(encoding="utf-8"))
+    assert cli_b_receipt["overall_passed"] is True
+    assert set(cli_b_receipt["checks"]) == set(MANDATORY_RESTORE_SCENARIO_B_CHECKS)
+
+
+def test_sanitized_pg_env_strips_ambient_secrets_and_pg_vars(monkeypatch):
+    monkeypatch.setenv("CFB_R2_ARCHIVE_WRITE_SECRET_KEY", "super-secret-r2")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "super-secret-aws")
+    monkeypatch.setenv("CFBD_API_KEY", "super-secret-cfbd")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://bad@host/db")
+    monkeypatch.setenv("PGPASSWORD", "super-secret-pg")
+    monkeypatch.setenv("LC_ALL", "C")
+
+    env = _sanitized_pg_env()
+    assert "CFB_R2_ARCHIVE_WRITE_SECRET_KEY" not in env
+    assert "AWS_SECRET_ACCESS_KEY" not in env
+    assert "CFBD_API_KEY" not in env
+    assert "DATABASE_URL" not in env
+    assert "PGPASSWORD" not in env
+    assert env.get("LC_ALL") == "C"
+    assert "PATH" in env
+
+
+def test_real_postgres_explicit_charts_v3_refuses_pre_0029_columns(
+    tmp_path, shared_cluster
+):
+    fix = write_synthetic_prepared_run(
+        tmp_path / "strict_charts_v3_pre0029",
+        label="strict-charts-v3-pre0029",
+        projection_set="charts_v3",
+        pre_0029_team_game_stats=True,
+    )
+    manifest_raw = fix.original_bytes["run-manifest.json"]
+    manifest_doc = json.loads(manifest_raw)
+    dbname = shared_cluster.create_database(prefix="strict_v3")
+    try:
+        with shared_cluster.connect(
+            dbname, user=DISPOSABLE_PIPELINE_ROLES["preview"]
+        ) as conn:
+            with pytest.raises(
+                season_release.SeasonReleaseError,
+                match="projection columns differ: team_game_stats",
+            ):
+                season_release.stage_release(
+                    conn,
+                    manifest_raw=manifest_raw,
+                    run_manifest_uri=manifest_doc["run_manifest_logical_uri"],
+                    verification_raw=fix.original_bytes["verification.json"],
+                    projection_raw=fix.original_bytes["serving-projections.json"],
+                    revision_raw=fix.original_bytes["revision-manifest.json"],
+                    environment="preview",
+                    projection_set="charts_v3",
+                )
+            conn.rollback()
+    finally:
+        shared_cluster.drop_database(dbname)

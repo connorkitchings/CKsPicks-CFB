@@ -21,7 +21,6 @@ Design invariants
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import shutil
@@ -46,6 +45,7 @@ from cks_picks_cfb.season.archive.builder import (
 )
 from cks_picks_cfb.season.archive.contracts import (
     SUPPORTED_ENVIRONMENTS,
+    ArchiveManifest,
     ArchiveResourceLimits,
     ReleaseBindingRecord,
     TrustedArchiveAnchor,
@@ -91,7 +91,6 @@ from cks_picks_cfb.season.archive.rehearsal import build_local_candidate_anchor
 from cks_picks_cfb.season.archive.store import ArchiveStoreReader, ArchiveStoreWriter
 from cks_picks_cfb.season.archive.verifier import (
     extract_archive_bundle,
-    inspect_archive_bundle,
     resolve_release_binding,
     resolve_run_bundle,
 )
@@ -121,6 +120,7 @@ N1C_CAPABILITIES: tuple[RestoredCapability, ...] = (
 MANDATORY_RESTORE_SCENARIO_A_CHECKS: tuple[str, ...] = (
     "n1b_resume_v2_19file_binding_restore",
     "n1b_core_v1_18file_restore",
+    "cluster_teardown_verified",
 )
 
 MANDATORY_RESTORE_SCENARIO_B_CHECKS: tuple[str, ...] = (
@@ -481,6 +481,13 @@ def _extract_verified_staging_bundle(
             require_registered=True,
         )
         ver_report = extraction.verification_report
+        if run_id is not None and (
+            ver_report.season != season or ver_report.run_id != run_id
+        ):
+            raise ArchiveIntegrityError(
+                f"verified bundle {resolved_bundle_id} scope "
+                f"({ver_report.season}/{ver_report.run_id}) != requested ({season}/{run_id})"
+            )
         if binding is not None:
             if (
                 ver_report.bundle_id != binding.bundle_id
@@ -595,7 +602,7 @@ def _check_web_release_context_sql(
 ) -> str | None:
     """Execute the exact SQL shape of ``web/src/lib/season-release-context.ts`` as ``cks_web_reader``."""
     cur.execute(
-        "SELECT release_id, environment, season, active_week, status, "
+        "SELECT release_id, environment, season, active_week, status, activated_at, "
         "ARRAY(SELECT jsonb_object_keys(projection_checks) ORDER BY 1) AS projection_keys, "
         "(SELECT bool_and(to_regclass('public.' || name) IS NOT NULL) "
         " FROM unnest(%s::text[]) AS names(name)) AS charts_v1_relations, "
@@ -625,6 +632,7 @@ def _check_web_release_context_sql(
         got_season,
         got_week,
         got_status,
+        got_activated_at,
         projection_keys,
         v1_ok,
         v2_ok,
@@ -641,6 +649,19 @@ def _check_web_release_context_sql(
         raise ArchiveRestoreEquivalenceError(
             f"web context metadata mismatch for {release_id!r}: "
             f"got=({got_rel_id}, {got_env}, {got_season}, {got_week}, {got_status})"
+        )
+    if expected_status == "active":
+        if (
+            not isinstance(got_activated_at, datetime)
+            or got_activated_at.tzinfo is None
+        ):
+            raise ArchiveRestoreEquivalenceError(
+                f"active release {release_id!r} missing timezone-aware activated_at: "
+                f"{got_activated_at!r}"
+            )
+    elif expected_status == "staged" and got_activated_at is not None:
+        raise ArchiveRestoreEquivalenceError(
+            f"staged release {release_id!r} unexpectedly has activated_at={got_activated_at!r}"
         )
     if missing_core:
         raise ArchiveRestoreEquivalenceError(
@@ -755,18 +776,33 @@ def _verify_runtime_privilege_and_trigger_guards(
                     raise ArchiveRestoreEquivalenceError(
                         f"SECURITY VIOLATION: {DISPOSABLE_WEB_ROLE} unexpectedly succeeded on: {stmt}"
                     )
-            cur.execute("SAVEPOINT sp_web_write")
-            try:
-                cur.execute(
-                    "DELETE FROM season_releases WHERE release_id = %s", (release_id,)
-                )
-            except (pg_errors.InsufficientPrivilege, pg_errors.ReadOnlySqlTransaction):
-                cur.execute("ROLLBACK TO SAVEPOINT sp_web_write")
-            else:
-                raise ArchiveRestoreEquivalenceError(
-                    f"SECURITY VIOLATION: {DISPOSABLE_WEB_ROLE} unexpectedly deleted from season_releases"
-                )
         web_conn.rollback()
+
+    # Probe write denials on a writable session so ReadOnlySqlTransaction cannot mask bad grants.
+    with cluster.connect(
+        dbname, user=DISPOSABLE_WEB_ROLE, read_only=False
+    ) as web_rw_conn:
+        with web_rw_conn.cursor() as cur:
+            for stmt, params in (
+                (
+                    "DELETE FROM season_releases WHERE release_id = %s",
+                    (release_id,),
+                ),
+                (
+                    "UPDATE season_release_games SET week = week WHERE release_id = %s",
+                    (release_id,),
+                ),
+            ):
+                cur.execute("SAVEPOINT sp_web_write")
+                try:
+                    cur.execute(stmt, params)
+                except pg_errors.InsufficientPrivilege:
+                    cur.execute("ROLLBACK TO SAVEPOINT sp_web_write")
+                else:
+                    raise ArchiveRestoreEquivalenceError(
+                        f"SECURITY VIOLATION: {DISPOSABLE_WEB_ROLE} unexpectedly succeeded on: {stmt}"
+                    )
+        web_rw_conn.rollback()
 
     # 2. Pipeline role privilege boundaries
     pipeline_role = DISPOSABLE_PIPELINE_ROLES[environment]
@@ -812,22 +848,29 @@ def _verify_runtime_privilege_and_trigger_guards(
                     "immutability trigger did not block DELETE on season_releases"
                 )
 
-            cur.execute("SAVEPOINT sp_trig_proj")
-            try:
-                cur.execute(
+            for stmt, label in (
+                (
                     "UPDATE season_release_games SET week = week WHERE release_id = %s",
-                    (release_id,),
-                )
-            except pg_errors.RaiseException as exc:
-                if "immutable" not in str(exc):
+                    "UPDATE",
+                ),
+                (
+                    "DELETE FROM season_release_games WHERE release_id = %s",
+                    "DELETE",
+                ),
+            ):
+                cur.execute("SAVEPOINT sp_trig_proj")
+                try:
+                    cur.execute(stmt, (release_id,))
+                except pg_errors.RaiseException as exc:
+                    if "immutable" not in str(exc):
+                        raise ArchiveRestoreEquivalenceError(
+                            f"unexpected trigger message on season_release_games {label}: {exc}"
+                        ) from exc
+                    cur.execute("ROLLBACK TO SAVEPOINT sp_trig_proj")
+                else:
                     raise ArchiveRestoreEquivalenceError(
-                        f"unexpected trigger message on season_release_games UPDATE: {exc}"
-                    ) from exc
-                cur.execute("ROLLBACK TO SAVEPOINT sp_trig_proj")
-            else:
-                raise ArchiveRestoreEquivalenceError(
-                    "immutability trigger did not block UPDATE on season_release_games"
-                )
+                        f"immutability trigger did not block {label} on season_release_games"
+                    )
         own_conn.rollback()
 
     return True, True
@@ -846,6 +889,9 @@ def verify_restored_serving_state(
     expected_projection_checks: Mapping[str, Any],
     expected_readback_sha256: str,
     expected_prediction_runs: Sequence[Mapping[str, Any]],
+    expected_manifest_doc: Mapping[str, Any] | None = None,
+    expected_run_manifest_sha256: str | None = None,
+    expected_verification_sha256: str | None = None,
     expected_status: str = "active",
     strict_prediction_run_stamps: bool = True,
     verify_security_guards: bool = True,
@@ -876,6 +922,27 @@ def verify_restored_serving_state(
             raise ArchiveRestoreEquivalenceError(
                 f"restored readback_sha256 {db_readback['readback_sha256']} != "
                 f"expected {expected_readback_sha256}"
+            )
+        if expected_manifest_doc is not None:
+            for field in season_release.IDENTITY_FIELDS:
+                if db_readback.get(field) != expected_manifest_doc.get(field):
+                    raise ArchiveRestoreEquivalenceError(
+                        f"restored season_releases.{field} {db_readback.get(field)!r} != "
+                        f"archived {expected_manifest_doc.get(field)!r}"
+                    )
+        if (
+            expected_run_manifest_sha256 is not None
+            and db_readback.get("run_manifest_sha256") != expected_run_manifest_sha256
+        ):
+            raise ArchiveRestoreEquivalenceError(
+                "restored season_releases.run_manifest_sha256 differs from archived manifest"
+            )
+        if (
+            expected_verification_sha256 is not None
+            and db_readback.get("verification_sha256") != expected_verification_sha256
+        ):
+            raise ArchiveRestoreEquivalenceError(
+                "restored season_releases.verification_sha256 differs from archived verification"
             )
 
         expected_run_uri = f"season-run:{run_id}/run-manifest.json"
@@ -1005,7 +1072,17 @@ def _stage_and_maybe_activate(
             conn.commit()
     except (season_release.SeasonReleaseError, psycopg.Error) as err:
         msg = str(err)
-        if "projection schema missing" in msg or "does not exist" in msg:
+        if (
+            isinstance(
+                err,
+                (
+                    pg_errors.UndefinedTable,
+                    pg_errors.UndefinedColumn,
+                    pg_errors.UndefinedFunction,
+                ),
+            )
+            or "projection schema missing" in msg
+        ):
             raise ArchiveRestoreSchemaError(
                 f"disposable PostgreSQL schema incompatible with {extracted.projection_set}: {err}"
             ) from err
@@ -1121,25 +1198,6 @@ def restore_archive_bundle_to_disposable_pg(
                 activate=activate,
             )
 
-        if not activate:
-            with eff_cluster.connect(
-                target_db, user=DISPOSABLE_OWNER_ROLE, autocommit=True
-            ) as conn:
-                hist_count = int(
-                    conn.execute(
-                        "SELECT count(*) FROM season_release_history"
-                    ).fetchone()[0]
-                )
-                active_count = int(
-                    conn.execute(
-                        "SELECT count(*) FROM season_releases WHERE status = 'active'"
-                    ).fetchone()[0]
-                )
-                if hist_count != 0 or active_count != 0:
-                    raise ArchiveRestoreEquivalenceError(
-                        f"stage_only restore expected 0 history/active rows, got "
-                        f"history={hist_count}, active={active_count}"
-                    )
         stage_activate_ms = (time.perf_counter() - t_stage) * 1000.0
 
         # Optional deterministic test hook (e.g. simulating post-stage corruption before readback)
@@ -1148,6 +1206,41 @@ def restore_archive_bundle_to_disposable_pg(
 
         # Phase 4: Independent read-only serving-state equivalence check as cks_web_reader
         t_verify = time.perf_counter()
+        with eff_cluster.connect(
+            target_db, user=DISPOSABLE_OWNER_ROLE, autocommit=True
+        ) as hist_conn:
+            hist_rows = hist_conn.execute(
+                "SELECT environment, season, prior_release_id, release_id, action, readback_sha256 "
+                "FROM season_release_history ORDER BY activation_id"
+            ).fetchall()
+            active_count = int(
+                hist_conn.execute(
+                    "SELECT count(*) FROM season_releases WHERE status = 'active'"
+                ).fetchone()[0]
+            )
+            if not activate:
+                if len(hist_rows) != 0 or active_count != 0:
+                    raise ArchiveRestoreEquivalenceError(
+                        f"stage_only restore expected 0 history/active rows, got "
+                        f"history={len(hist_rows)}, active={active_count}"
+                    )
+            else:
+                expected_hist = [
+                    (
+                        environment,
+                        extracted.season,
+                        None,
+                        staged_rel_id,
+                        "activate",
+                        extracted.projection_checks_sha256,
+                    )
+                ]
+                if hist_rows != expected_hist or active_count != 1:
+                    raise ArchiveRestoreEquivalenceError(
+                        f"persisted season_release_history mismatch for {staged_rel_id!r}: "
+                        f"got={hist_rows!r}, expected={expected_hist!r}, active_count={active_count}"
+                    )
+
         equivalence = verify_restored_serving_state(
             eff_cluster,
             target_db,
@@ -1160,6 +1253,9 @@ def restore_archive_bundle_to_disposable_pg(
             expected_projection_checks=extracted.verification_doc["projection_checks"],
             expected_readback_sha256=extracted.projection_checks_sha256,
             expected_prediction_runs=extracted.projection_doc["prediction_runs"],
+            expected_manifest_doc=extracted.manifest_doc,
+            expected_run_manifest_sha256=sha256_hex(extracted.manifest_raw),
+            expected_verification_sha256=sha256_hex(extracted.verification_raw),
             expected_status="active" if activate else "staged",
             strict_prediction_run_stamps=True,
             verify_security_guards=True,
@@ -1169,10 +1265,18 @@ def restore_archive_bundle_to_disposable_pg(
         if owns_cluster:
             cluster_cleaned_up = eff_cluster.stop()
         else:
+            drop_ok = True
             for dbname in reversed(created_dbs):
-                with contextlib.suppress(Exception):
+                try:
                     eff_cluster.drop_database(dbname)
-            cluster_cleaned_up = True
+                except Exception:
+                    drop_ok = False
+            cluster_cleaned_up = drop_ok
+
+    if not cluster_cleaned_up:
+        raise ArchiveRestoreClusterError(
+            "disposable PostgreSQL cleanup did not complete cleanly"
+        )
 
     total_ms = (time.perf_counter() - t_total) * 1000.0
     return ArchiveRestoreReport(
@@ -1229,6 +1333,10 @@ def verify_multi_release_lifecycle_in_disposable_pg(
     if len(bundle_targets) < 2:
         raise ArchiveValidationError(
             "multi-release lifecycle verification requires at least 2 archived bundles"
+        )
+    if environment != "preview":
+        raise ArchiveValidationError(
+            "multi-release lifecycle verification supports environment='preview' only"
         )
     _assert_strict_readonly_reader(reader)
     t_start = time.perf_counter()
@@ -1292,6 +1400,9 @@ def verify_multi_release_lifecycle_in_disposable_pg(
                 expected_projection_checks=item.verification_doc["projection_checks"],
                 expected_readback_sha256=item.projection_checks_sha256,
                 expected_prediction_runs=item.projection_doc["prediction_runs"],
+                expected_manifest_doc=item.manifest_doc,
+                expected_run_manifest_sha256=sha256_hex(item.manifest_raw),
+                expected_verification_sha256=sha256_hex(item.verification_raw),
                 expected_status="active",
                 strict_prediction_run_stamps=False,
                 verify_security_guards=(idx == 0),
@@ -1315,17 +1426,24 @@ def verify_multi_release_lifecycle_in_disposable_pg(
         for idx in range(len(extracted_seq) - 2, -1, -1):
             target_id = staged_ids[idx]
             target_item = extracted_seq[idx]
-            with eff_cluster.connect(dbname, user=DISPOSABLE_OWNER_ROLE) as own_conn:
-                rb = season_release.rollback_release(
-                    own_conn,
-                    environment=environment,
-                    season=season,
-                    release_id=target_id,
-                    expected_previous_release_id=current_active,
-                    owner_authorized=True,
-                    decision_ref=f"{DISPOSABLE_ROLLBACK_DECISION_REF}:back:{idx}",
-                )
-                own_conn.commit()
+            try:
+                with eff_cluster.connect(
+                    dbname, user=DISPOSABLE_OWNER_ROLE
+                ) as own_conn:
+                    rb = season_release.rollback_release(
+                        own_conn,
+                        environment=environment,
+                        season=season,
+                        release_id=target_id,
+                        expected_previous_release_id=current_active,
+                        owner_authorized=True,
+                        decision_ref=f"{DISPOSABLE_ROLLBACK_DECISION_REF}:back:{idx}",
+                    )
+                    own_conn.commit()
+            except (season_release.SeasonReleaseError, psycopg.Error) as err:
+                raise ArchiveRestoreStageError(
+                    f"owner rollback to {target_id!r} failed: {err}"
+                ) from err
             if rb["readback_sha256"] != target_item.projection_checks_sha256:
                 raise ArchiveRestoreEquivalenceError(
                     f"rollback readback_sha256 mismatch for {target_id!r}"
@@ -1344,6 +1462,9 @@ def verify_multi_release_lifecycle_in_disposable_pg(
                 ],
                 expected_readback_sha256=target_item.projection_checks_sha256,
                 expected_prediction_runs=target_item.projection_doc["prediction_runs"],
+                expected_manifest_doc=target_item.manifest_doc,
+                expected_run_manifest_sha256=sha256_hex(target_item.manifest_raw),
+                expected_verification_sha256=sha256_hex(target_item.verification_raw),
                 expected_status="active",
                 strict_prediction_run_stamps=False,
                 verify_security_guards=False,
@@ -1364,17 +1485,22 @@ def verify_multi_release_lifecycle_in_disposable_pg(
         # Roll forward back to the latest release as cks_owner
         latest_id = staged_ids[-1]
         latest_item = extracted_seq[-1]
-        with eff_cluster.connect(dbname, user=DISPOSABLE_OWNER_ROLE) as own_conn:
-            rb_fwd = season_release.rollback_release(
-                own_conn,
-                environment=environment,
-                season=season,
-                release_id=latest_id,
-                expected_previous_release_id=current_active,
-                owner_authorized=True,
-                decision_ref=f"{DISPOSABLE_ROLLBACK_DECISION_REF}:forward",
-            )
-            own_conn.commit()
+        try:
+            with eff_cluster.connect(dbname, user=DISPOSABLE_OWNER_ROLE) as own_conn:
+                rb_fwd = season_release.rollback_release(
+                    own_conn,
+                    environment=environment,
+                    season=season,
+                    release_id=latest_id,
+                    expected_previous_release_id=current_active,
+                    owner_authorized=True,
+                    decision_ref=f"{DISPOSABLE_ROLLBACK_DECISION_REF}:forward",
+                )
+                own_conn.commit()
+        except (season_release.SeasonReleaseError, psycopg.Error) as err:
+            raise ArchiveRestoreStageError(
+                f"owner roll-forward to {latest_id!r} failed: {err}"
+            ) from err
         if rb_fwd["readback_sha256"] != latest_item.projection_checks_sha256:
             raise ArchiveRestoreEquivalenceError(
                 "roll-forward readback_sha256 mismatch"
@@ -1393,6 +1519,9 @@ def verify_multi_release_lifecycle_in_disposable_pg(
             ],
             expected_readback_sha256=latest_item.projection_checks_sha256,
             expected_prediction_runs=latest_item.projection_doc["prediction_runs"],
+            expected_manifest_doc=latest_item.manifest_doc,
+            expected_run_manifest_sha256=sha256_hex(latest_item.manifest_raw),
+            expected_verification_sha256=sha256_hex(latest_item.verification_raw),
             expected_status="active",
             strict_prediction_run_stamps=False,
             verify_security_guards=True,
@@ -1413,19 +1542,55 @@ def verify_multi_release_lifecycle_in_disposable_pg(
         with eff_cluster.connect(
             dbname, user=DISPOSABLE_OWNER_ROLE, autocommit=True
         ) as conn:
-            history_actions = [
-                str(r[0])
-                for r in conn.execute(
-                    "SELECT action FROM season_release_history ORDER BY activation_id"
-                ).fetchall()
+            persisted_history = conn.execute(
+                "SELECT environment, season, prior_release_id, release_id, action, readback_sha256 "
+                "FROM season_release_history ORDER BY activation_id"
+            ).fetchall()
+            expected_history = [
+                (
+                    environment,
+                    season,
+                    t["prior_release_id"],
+                    t["release_id"],
+                    t["action"],
+                    t["readback_sha256"],
+                )
+                for t in transitions
             ]
+            if persisted_history != expected_history:
+                raise ArchiveRestoreEquivalenceError(
+                    f"multi-release season_release_history mismatch: "
+                    f"got={persisted_history!r}, expected={expected_history!r}"
+                )
+            statuses = {
+                str(r[0]): str(r[1])
+                for r in conn.execute(
+                    "SELECT release_id, status FROM season_releases"
+                ).fetchall()
+            }
+            if statuses.get(latest_id) != "active" or any(
+                statuses.get(rid) != "rolled_back" for rid in staged_ids[:-1]
+            ):
+                raise ArchiveRestoreEquivalenceError(
+                    f"unexpected final multi-release statuses: {statuses!r}"
+                )
+            history_actions = [str(row[4]) for row in persisted_history]
     finally:
         if owns_cluster:
             cluster_cleaned_up = eff_cluster.stop()
         elif dbname is not None:
-            with contextlib.suppress(Exception):
+            try:
                 eff_cluster.drop_database(dbname)
+                cluster_cleaned_up = True
+            except Exception:
+                cluster_cleaned_up = False
+        else:
             cluster_cleaned_up = True
+
+    if not cluster_cleaned_up:
+        raise ArchiveRestoreClusterError(
+            "disposable PostgreSQL multi-release cleanup did not complete cleanly"
+        )
 
     total_ms = (time.perf_counter() - t_start) * 1000.0
     return MultiReleaseLifecycleReport(
@@ -1487,16 +1652,64 @@ def _build_n1b_cross_session_anchor(
             f"remote archive-manifest.json sha256 {observed_manifest_sha} != "
             f"N1b receipt pin {expected_archive_manifest_sha256}"
         )
-    summary = inspect_archive_bundle(reader, expected_bundle_id)
-    if summary.run_id != expected_run_id or summary.bundle_id != expected_bundle_id:
-        raise UntrustedArchiveError(
-            f"remote bundle {expected_bundle_id} does not match N1b receipt run_id {expected_run_id}"
-        )
+    manifest_doc = strict_json_object_loads(
+        raw_manifest,
+        max_bytes=reader.limits.max_manifest_bytes,
+        label=f"bundles/{expected_bundle_id}/archive-manifest.json",
+    )
+    manifest = ArchiveManifest.from_dict(manifest_doc)
+    expected_invariants: list[tuple[str, Any, Any]] = [
+        ("bundle_id", manifest.bundle_id, expected_bundle_id),
+        ("run_id", manifest.run_id, expected_run_id),
+        ("season", manifest.season, local_summary.season),
+        ("projection_set", manifest.projection_set, local_summary.projection_set),
+        (
+            "model_manifest_sha256",
+            manifest.model_manifest_sha256,
+            local_descriptors["model_manifest"].raw_sha256,
+        ),
+        (
+            "revision_manifest_sha256",
+            manifest.revision_manifest_sha256,
+            local_descriptors["revision_manifest"].raw_sha256,
+        ),
+        (
+            "correction_report_sha256",
+            manifest.correction_report_sha256,
+            local_summary.correction_report_sha256,
+        ),
+        (
+            "projection_payload_sha256",
+            manifest.projection_payload_sha256,
+            local_summary.projection_payload_sha256,
+        ),
+        (
+            "projection_checks_sha256",
+            manifest.projection_checks_sha256,
+            local_summary.projection_checks_sha256,
+        ),
+        (
+            "scientific_content_sha256",
+            manifest.scientific_content_sha256,
+            local_summary.scientific_content_sha256,
+        ),
+        (
+            "control_allowlist_invariant_sha256",
+            manifest.control_allowlist_invariant_sha256,
+            local_summary.control_allowlist_invariant_sha256,
+        ),
+    ]
+    for field_name, actual, expected in expected_invariants:
+        if actual != expected:
+            raise UntrustedArchiveError(
+                f"remote bundle {expected_bundle_id} failed deterministic N1b anchor invariant "
+                f"on {field_name}: remote={actual!r}, expected={expected!r}"
+            )
     return TrustedArchiveAnchor(
         run_id=local_summary.run_id,
         season=local_summary.season,
-        run_manifest_sha256=summary.manifest.run_manifest_sha256,
-        verification_sha256=summary.manifest.verification_sha256,
+        run_manifest_sha256=manifest.run_manifest_sha256,
+        verification_sha256=manifest.verification_sha256,
         projection_payload_sha256=local_summary.projection_payload_sha256,
         expected_readback_sha256=local_summary.projection_checks_sha256,
         bundle_id=expected_bundle_id,
@@ -1536,6 +1749,11 @@ def run_r2_pg_restore_rehearsal(
         assert n1b_reader_config is not None
         if n1b_reader_config.mode != "rehearsal":
             raise ArchiveValidationError("Scenario A requires mode='rehearsal'")
+        if not n1b_reader_config.prefix.startswith("rehearsal/n1b/"):
+            raise ArchiveValidationError(
+                f"Scenario A requires an existing 'rehearsal/n1b/' prefix, "
+                f"got {n1b_reader_config.prefix!r}"
+            )
         if n1b_receipt is None:
             raise ArchiveValidationError(
                 "Scenario A requires an external N1b receipt dict to anchor cross-session verification"
@@ -1550,6 +1768,13 @@ def run_r2_pg_restore_rehearsal(
             or n1c_writer_config.mode != "rehearsal"
         ):
             raise ArchiveValidationError("Scenario B requires mode='rehearsal'")
+        if not n1c_reader_config.prefix.startswith(
+            "rehearsal/n1c/"
+        ) or not n1c_writer_config.prefix.startswith("rehearsal/n1c/"):
+            raise ArchiveValidationError(
+                f"Scenario B requires a dedicated 'rehearsal/n1c/' prefix, "
+                f"got reader={n1c_reader_config.prefix!r}, writer={n1c_writer_config.prefix!r}"
+            )
         validate_reader_writer_pair(n1c_reader_config, n1c_writer_config)
 
     try:
@@ -1605,9 +1830,30 @@ def run_r2_pg_restore_rehearsal(
         # ---------------- Scenario A: Read-only cross-session N1b live prefix restore ----------------
         if run_scenario_a:
             assert n1b_reader_config is not None and n1b_receipt is not None
-            n1b_checks = n1b_receipt.get("checks", {})
-            p_info = n1b_checks["primary_resume_v2_19file"]
-            c_info = n1b_checks["historical_core_v1_18file"]
+            n1b_checks = n1b_receipt.get("checks")
+            if not isinstance(n1b_checks, Mapping):
+                raise ArchiveValidationError(
+                    "N1b receipt missing 'checks' mapping for Scenario A"
+                )
+            p_info = n1b_checks.get("primary_resume_v2_19file")
+            c_info = n1b_checks.get("historical_core_v1_18file")
+            if (
+                not isinstance(p_info, Mapping)
+                or not isinstance(c_info, Mapping)
+                or not all(
+                    k in p_info
+                    for k in (
+                        "run_id",
+                        "bundle_id",
+                        "archive_manifest_sha256",
+                        "release_id",
+                    )
+                )
+                or not all(k in c_info for k in ("run_id", "bundle_id"))
+            ):
+                raise ArchiveValidationError(
+                    "N1b receipt missing required Scenario A check pins"
+                )
 
             with _fresh_reader(n1b_reader_config) as n1b_reader:
                 anchor_p = _build_n1b_cross_session_anchor(
@@ -1654,7 +1900,7 @@ def run_r2_pg_restore_rehearsal(
                 rep_c = restore_archive_bundle_to_disposable_pg(
                     n1b_reader,
                     environment="preview",
-                    season=2026,
+                    season=anchor_c.season,
                     run_id=str(c_info["run_id"]),
                     anchor=anchor_c,
                     activate=True,
@@ -1899,30 +2145,44 @@ def run_r2_pg_restore_rehearsal(
     finally:
         cluster_cleaned_up = cluster.stop()
 
-    if run_scenario_b:
-        checks["cluster_teardown_verified"] = {
-            "passed": bool(cluster_cleaned_up),
-            "cluster_cleaned_up": bool(cluster_cleaned_up),
-        }
+    checks["cluster_teardown_verified"] = {
+        "passed": bool(cluster_cleaned_up),
+        "cluster_cleaned_up": bool(cluster_cleaned_up),
+    }
 
     expected_mandatory: list[str] = []
     if run_scenario_a:
         expected_mandatory.extend(MANDATORY_RESTORE_SCENARIO_A_CHECKS)
     if run_scenario_b:
-        expected_mandatory.extend(MANDATORY_RESTORE_SCENARIO_B_CHECKS)
+        expected_mandatory.extend(
+            name
+            for name in MANDATORY_RESTORE_SCENARIO_B_CHECKS
+            if name not in expected_mandatory
+        )
 
     missing_mandatory = tuple(
         name
         for name in expected_mandatory
         if name not in checks or checks[name].get("passed") is not True
     )
+    orphan_clean = True
+    if run_scenario_b:
+        orphan_clean = (
+            orphan_report_dict is not None
+            and orphan_report_dict.get("orphaned_blobs_count") == 0
+            and not orphan_report_dict.get("uncommitted_manifests")
+            and not orphan_report_dict.get("uncommitted_runs")
+            and not orphan_report_dict.get("unparseable_keys")
+        )
     all_passed = all(entry.get("passed") is True for entry in checks.values())
     mandatory_complete = len(missing_mandatory) == 0
-    overall_passed = mandatory_complete and all_passed and cluster_cleaned_up
+    overall_passed = (
+        mandatory_complete and all_passed and cluster_cleaned_up and orphan_clean
+    )
     if not overall_passed:
         raise ArchiveIntegrityError(
             f"N1c restore rehearsal failed completeness check: missing_or_failed={missing_mandatory!r}, "
-            f"cluster_cleaned_up={cluster_cleaned_up}"
+            f"cluster_cleaned_up={cluster_cleaned_up}, orphan_clean={orphan_clean}"
         )
 
     total_ms = (time.perf_counter() - t_total_start) * 1000.0

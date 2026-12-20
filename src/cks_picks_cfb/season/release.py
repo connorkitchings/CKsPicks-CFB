@@ -309,6 +309,35 @@ POST_STAGING_NULLABLE_COLUMNS = {
     "team_game_stats": ("off_success_ot_n", "off_success_ot_sum"),
 }
 
+#: Projection sets that existed prior to each post-staging nullable column addition.
+#: Only sets listed here may omit those columns during historical staging or readback;
+#: newer sets (e.g. ``charts_v3`` and ``resume_v2`` introduced after migration 0029)
+#: must always carry the full post-migration column set.
+_POST_STAGING_NULLABLE_PRE_SETS: dict[str, frozenset[str]] = {
+    "team_game_stats": frozenset({"charts_v1", "charts_v2", "resume_v1"}),
+}
+
+_CHART_TABLES: tuple[str, ...] = (
+    "team_season_roster",
+    "team_game_stats",
+    "team_game_yardage",
+    "team_adjusted_epa",
+    "team_game_epa",
+    "team_epa_snapshots",
+)
+
+
+def _legacy_nullable_columns(
+    base: str, projection_set: str | None, columns: Collection[str]
+) -> tuple[str, ...]:
+    """Return post-staging nullable columns eligible for omission in ``projection_set``."""
+    if projection_set is None:
+        return ()
+    eligible_sets = _POST_STAGING_NULLABLE_PRE_SETS.get(base)
+    if eligible_sets is None or projection_set not in eligible_sets:
+        return ()
+    return tuple(c for c in POST_STAGING_NULLABLE_COLUMNS.get(base, ()) if c in columns)
+
 
 def _columns(cur, base: str) -> tuple[dict[str, str], tuple[str, ...]]:
     """(payload columns -> data type, server-filled columns), in schema order."""
@@ -348,9 +377,7 @@ def _readback(cur, release_id: str, checks: Mapping, environment: str) -> dict:
         )
         rows = [dict(zip(columns, row, strict=True)) for row in cur.fetchall()]
         actual[base] = projection_check(rows)
-        registered = [
-            c for c in POST_STAGING_NULLABLE_COLUMNS.get(base, ()) if c in columns
-        ]
+        registered = list(_legacy_nullable_columns(base, recorded, columns))
         if (
             actual[base] != checks.get(base)
             and registered
@@ -562,6 +589,8 @@ def _check_chart_scope(projections: Mapping, active_week: int) -> None:
     candidate must also carry no PPA values.
     """
     if "team_season_roster" not in projections:
+        if any(table in projections for table in _CHART_TABLES):
+            raise SeasonReleaseError("incomplete chart projection tables")
         return
     if not projections["team_season_roster"]:
         raise SeasonReleaseError("the FBS team roster is required")
@@ -736,15 +765,10 @@ def stage_release(
         ):
             raise SeasonReleaseError("active release changed since review")
         schemas = {base: _columns(cur, base) for base in order}
-        allow_legacy_nullable = (
-            projection_set is not None and projection_set != STAGING_PROJECTION_SET
-        )
         for base, rows in projections.items():
             schema_cols = set(schemas[base][0])
-            legacy_nullable = (
-                set(POST_STAGING_NULLABLE_COLUMNS.get(base, ())) & schema_cols
-                if allow_legacy_nullable
-                else set()
+            legacy_nullable = set(
+                _legacy_nullable_columns(base, projection_set, schema_cols)
             )
             allowed_sets = (
                 (schema_cols, schema_cols - legacy_nullable)
@@ -793,9 +817,11 @@ def stage_release(
                         (
                             *(filled[k] for k in server),
                             *(
-                                Jsonb(row.get(k))
-                                if columns[k] == "jsonb"
-                                else row.get(k)
+                                None
+                                if k not in row
+                                else (
+                                    Jsonb(row[k]) if columns[k] == "jsonb" else row[k]
+                                )
                                 for k in columns
                             ),
                         )

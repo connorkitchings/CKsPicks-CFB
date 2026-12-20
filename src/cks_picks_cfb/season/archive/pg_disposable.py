@@ -20,7 +20,6 @@ Design invariants
 
 from __future__ import annotations
 
-import atexit
 import contextlib
 import os
 import re
@@ -29,9 +28,11 @@ import signal
 import stat
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 import weakref
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -84,6 +85,58 @@ _SOCKET_PORT = 5432
 # macOS sockaddr_un.sun_path limit is 103 bytes; leave headroom for "/.s.PGSQL.5432".
 _MAX_SOCKET_DIR_LEN = 80
 _DB_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,50}$")
+_ALLOWED_PG_CHILD_ENV_KEYS: frozenset[str] = frozenset(
+    {"PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "TZ"}
+)
+_PG_ENV_LOCK = threading.Lock()
+_ACTIVE_CLUSTERS_LOCK = threading.Lock()
+_ACTIVE_CLUSTERS: weakref.WeakSet[DisposablePgCluster] = weakref.WeakSet()
+_SIGTERM_INSTALLED = False
+_PREV_SIGTERM_HANDLER: object = None
+
+
+def _handle_sigterm(signum: int, frame: object) -> None:
+    with _ACTIVE_CLUSTERS_LOCK:
+        clusters = list(_ACTIVE_CLUSTERS)
+    for cluster in clusters:
+        with contextlib.suppress(Exception):
+            cluster.stop()
+    prev = _PREV_SIGTERM_HANDLER
+    if callable(prev):
+        prev(signum, frame)
+    elif prev == signal.SIG_IGN:
+        return
+    else:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+
+def _ensure_sigterm_cleanup_registered() -> None:
+    global _SIGTERM_INSTALLED, _PREV_SIGTERM_HANDLER
+    if _SIGTERM_INSTALLED or threading.current_thread() is not threading.main_thread():
+        return
+    with _ACTIVE_CLUSTERS_LOCK:
+        if _SIGTERM_INSTALLED:
+            return
+        _PREV_SIGTERM_HANDLER = signal.getsignal(signal.SIGTERM)
+        signal.signal(signal.SIGTERM, _handle_sigterm)
+        _SIGTERM_INSTALLED = True
+
+
+@contextlib.contextmanager
+def _stripped_pg_env() -> Iterator[None]:
+    """Thread-safely clear PG* and *DATABASE_URL* vars during libpq/migration calls."""
+    with _PG_ENV_LOCK:
+        saved_env: dict[str, str] = {}
+        try:
+            for key in list(os.environ):
+                if key.startswith("PG") or "DATABASE_URL" in key:
+                    val = os.environ.pop(key, None)
+                    if val is not None:
+                        saved_env[key] = val
+            yield
+        finally:
+            os.environ.update(saved_env)
 
 
 def default_migrations_dir() -> Path:
@@ -116,11 +169,15 @@ def find_postgres_binaries(explicit_bin_dir: Path | None = None) -> Path:
 
 
 def _sanitized_pg_env() -> dict[str, str]:
-    """Return a copy of os.environ with all PG* and *DATABASE_URL* variables removed."""
+    """Return a minimal allowlisted environment for PostgreSQL child processes.
+
+    Excludes all ambient secrets (R2/AWS/CFBD credentials, tokens, passwords) as
+    well as ``PG*`` and ``*DATABASE_URL*`` variables.
+    """
     return {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith("PG") and "DATABASE_URL" not in k
+        if k in _ALLOWED_PG_CHILD_ENV_KEYS or k.startswith("LC_")
     }
 
 
@@ -142,15 +199,21 @@ def _assert_private_0700_dir(path: Path, *, label: str) -> None:
 
 def _create_short_socket_dir() -> Path:
     for base in ("/tmp", tempfile.gettempdir()):
-        candidate = Path(tempfile.mkdtemp(prefix="cks-pg-", dir=base))
+        try:
+            candidate = Path(tempfile.mkdtemp(prefix="cks-pg-", dir=base))
+        except OSError:
+            continue
         os.chmod(candidate, 0o700)
-        if len(str(candidate)) <= _MAX_SOCKET_DIR_LEN:
+        candidate_str = str(candidate)
+        if len(candidate_str) <= _MAX_SOCKET_DIR_LEN and not any(
+            ch.isspace() or ch in "'\"" for ch in candidate_str
+        ):
             _assert_private_0700_dir(candidate, label="disposable socket_dir")
             return candidate
         with contextlib.suppress(OSError):
             candidate.rmdir()
     raise ArchiveRestoreClusterError(
-        "no temporary directory path is short enough for a PostgreSQL Unix socket"
+        "no temporary directory path is short and safe enough for a PostgreSQL Unix socket"
     )
 
 
@@ -176,13 +239,84 @@ class CatalogAuditSummary:
         }
 
 
-def _atexit_stop_cluster(
-    cluster_ref: weakref.ReferenceType[DisposablePgCluster],
-) -> None:
-    cluster = cluster_ref()
-    if cluster is not None:
-        with contextlib.suppress(Exception):
-            cluster.stop()
+def _read_postmaster_pid_for_dir(data_dir: Path | None) -> int | None:
+    """Read postmaster PID only when line 2 of postmaster.pid matches ``data_dir``."""
+    if data_dir is None:
+        return None
+    pid_file = data_dir / "postmaster.pid"
+    try:
+        lines = pid_file.read_text(encoding="utf-8").splitlines()
+        if len(lines) < 2:
+            return None
+        pid = int(lines[0].strip())
+        recorded_dir = Path(lines[1].strip()).resolve()
+        if recorded_dir != data_dir.resolve():
+            return None
+        return pid
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _kill_postmaster_pid(pid: int | None) -> None:
+    if pid is None or pid <= 1:
+        return
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.kill(pid, signal.SIGKILL)
+    for _ in range(20):
+        try:
+            os.kill(pid, 0)
+        except (ProcessLookupError, PermissionError):
+            return
+        time.sleep(0.05)
+
+
+def _teardown_cluster(
+    bin_dir: Path,
+    data_dir: Path | None,
+    cluster_root: Path | None,
+    socket_dir: Path | None,
+    fallback_pid: int | None,
+) -> bool:
+    """Stop PostgreSQL (with SIGKILL fallback) and delete all disposable directories."""
+    pid_file = (data_dir / "postmaster.pid") if data_dir is not None else None
+    pid_file_exists = pid_file is not None and pid_file.exists()
+    verified_pid = _read_postmaster_pid_for_dir(data_dir)
+    target_pid = verified_pid if pid_file_exists else fallback_pid
+    try:
+        if pid_file_exists and data_dir is not None:
+            try:
+                result = subprocess.run(
+                    [
+                        str(bin_dir / "pg_ctl"),
+                        "-D",
+                        str(data_dir),
+                        "-m",
+                        "immediate",
+                        "-w",
+                        "-t",
+                        "30",
+                        "stop",
+                    ],
+                    capture_output=True,
+                    env=_sanitized_pg_env(),
+                    timeout=35,
+                    check=False,
+                )
+                if result.returncode != 0:
+                    _kill_postmaster_pid(target_pid)
+            except subprocess.TimeoutExpired:
+                _kill_postmaster_pid(target_pid)
+        elif target_pid is not None:
+            _kill_postmaster_pid(target_pid)
+    finally:
+        if cluster_root is not None and cluster_root.exists():
+            shutil.rmtree(cluster_root, ignore_errors=True)
+        if socket_dir is not None and socket_dir.exists():
+            shutil.rmtree(socket_dir, ignore_errors=True)
+
+    root_gone = cluster_root is None or not cluster_root.exists()
+    sock_gone = socket_dir is None or not socket_dir.exists()
+    return root_gone and sock_gone
 
 
 class DisposablePgCluster:
@@ -211,7 +345,7 @@ class DisposablePgCluster:
         self._started = False
         self._stopped = False
         self._catalog_audit: CatalogAuditSummary | None = None
-        self._atexit_handler = None
+        self._finalizer: weakref.finalize | None = None
 
     @property
     def cluster_id(self) -> str:
@@ -320,18 +454,13 @@ class DisposablePgCluster:
         conninfo = self._make_conninfo(dbname, user=user, read_only=read_only)
         # Temporarily clear PG* service/option variables so libpq cannot consult PGSERVICE
         # or ambient PGOPTIONS when opening the local Unix-socket connection.
-        saved_env: dict[str, str] = {}
-        for key in list(os.environ):
-            if key.startswith("PG") or "DATABASE_URL" in key:
-                saved_env[key] = os.environ.pop(key)
         try:
-            conn = psycopg.connect(conninfo, autocommit=autocommit)
+            with _stripped_pg_env():
+                conn = psycopg.connect(conninfo, autocommit=autocommit)
         except Exception as err:
             raise ArchiveRestoreClusterError(
                 f"failed to connect to disposable PostgreSQL ({dbname} as {user}): {err}"
             ) from err
-        finally:
-            os.environ.update(saved_env)
         if read_only:
             conn.read_only = True
         return conn
@@ -446,10 +575,18 @@ class DisposablePgCluster:
             self._log_file = self._cluster_root / "postgres.log"
             self._socket_dir = _create_short_socket_dir()
 
-            self._atexit_handler = lambda ref=weakref.ref(self): _atexit_stop_cluster(
-                ref
+            _ensure_sigterm_cleanup_registered()
+            with _ACTIVE_CLUSTERS_LOCK:
+                _ACTIVE_CLUSTERS.add(self)
+            self._finalizer = weakref.finalize(
+                self,
+                _teardown_cluster,
+                self._bin_dir,
+                self._data_dir,
+                self._cluster_root,
+                self._socket_dir,
+                None,
             )
-            atexit.register(self._atexit_handler)
 
             self._run_tool(
                 "initdb",
@@ -485,6 +622,17 @@ class DisposablePgCluster:
             )
             self._started = True
             self._postmaster_pid = self._read_postmaster_pid()
+            if self._finalizer is not None:
+                self._finalizer.detach()
+            self._finalizer = weakref.finalize(
+                self,
+                _teardown_cluster,
+                self._bin_dir,
+                self._data_dir,
+                self._cluster_root,
+                self._socket_dir,
+                self._postmaster_pid,
+            )
 
             with self._connect_raw(
                 "postgres", user=DISPOSABLE_SUPERUSER, autocommit=True
@@ -546,19 +694,14 @@ class DisposablePgCluster:
                 f"migrations directory not found: {self._migrations_dir}"
             )
         conninfo = self._make_conninfo(dbname, user=DISPOSABLE_OWNER_ROLE)
-        saved_env: dict[str, str] = {}
-        for key in list(os.environ):
-            if key.startswith("PG") or "DATABASE_URL" in key:
-                saved_env[key] = os.environ.pop(key)
         try:
-            applied = apply_migrations(conninfo, self._migrations_dir)
+            with _stripped_pg_env():
+                applied = apply_migrations(conninfo, self._migrations_dir)
             return tuple(applied)
         except (MigrationError, psycopg.Error, OSError, ValueError) as err:
             raise ArchiveRestoreSchemaError(
                 f"failed to apply canonical migrations to disposable DB {dbname!r}: {err}"
             ) from err
-        finally:
-            os.environ.update(saved_env)
 
     def verify_migrated_catalog(
         self,
@@ -732,70 +875,30 @@ class DisposablePgCluster:
         return conn
 
     def _read_postmaster_pid(self) -> int | None:
-        if self._data_dir is None:
-            return None
-        pid_file = self._data_dir / "postmaster.pid"
-        try:
-            return int(pid_file.read_text(encoding="utf-8").splitlines()[0].strip())
-        except (OSError, ValueError, IndexError):
-            return None
-
-    def _kill_postmaster(self, pid: int | None) -> None:
-        if pid is None or pid <= 1:
-            return
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.kill(pid, signal.SIGKILL)
-        for _ in range(20):
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                return
-            except PermissionError:
-                return
-            time.sleep(0.05)
+        return _read_postmaster_pid_for_dir(self._data_dir)
 
     def stop(self) -> bool:
         """Stop PostgreSQL forcefully if needed and delete all cluster & socket directories."""
         if self._stopped:
-            return True
-        self._stopped = True
-        if self._atexit_handler is not None:
-            with contextlib.suppress(Exception):
-                atexit.unregister(self._atexit_handler)
-            self._atexit_handler = None
-
-        pid = self._read_postmaster_pid() or self._postmaster_pid
-        try:
-            if (
-                self._data_dir is not None
-                and (self._data_dir / "postmaster.pid").exists()
-            ):
-                result = subprocess.run(
-                    [
-                        str(self._bin_dir / "pg_ctl"),
-                        "-D",
-                        str(self._data_dir),
-                        "-m",
-                        "immediate",
-                        "-w",
-                        "-t",
-                        "30",
-                        "stop",
-                    ],
-                    capture_output=True,
-                    env=_sanitized_pg_env(),
-                    check=False,
-                )
-                if result.returncode != 0:
-                    self._kill_postmaster(pid)
-            elif pid is not None:
-                self._kill_postmaster(pid)
-        finally:
             if self._cluster_root is not None and self._cluster_root.exists():
                 shutil.rmtree(self._cluster_root, ignore_errors=True)
             if self._socket_dir is not None and self._socket_dir.exists():
                 shutil.rmtree(self._socket_dir, ignore_errors=True)
+            root_gone = self._cluster_root is None or not self._cluster_root.exists()
+            sock_gone = self._socket_dir is None or not self._socket_dir.exists()
+            return root_gone and sock_gone
 
-        root_gone = self._cluster_root is None or not self._cluster_root.exists()
-        sock_gone = self._socket_dir is None or not self._socket_dir.exists()
-        return root_gone and sock_gone
+        self._stopped = True
+        with _ACTIVE_CLUSTERS_LOCK:
+            _ACTIVE_CLUSTERS.discard(self)
+        if self._finalizer is not None:
+            self._finalizer.detach()
+            self._finalizer = None
+
+        return _teardown_cluster(
+            self._bin_dir,
+            self._data_dir,
+            self._cluster_root,
+            self._socket_dir,
+            self._postmaster_pid,
+        )

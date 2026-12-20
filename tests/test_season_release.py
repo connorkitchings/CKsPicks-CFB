@@ -961,14 +961,24 @@ def test_operational_default_staging_strictly_refuses_all_non_staging_sets(
     assert not db.rows and not db.projections
 
 
-@pytest.mark.parametrize("declared_set", [None, "resume_v2"])
-def test_operational_and_resume_v2_staging_refuse_missing_0029_columns(
-    tmp_path, declared_set
+@pytest.mark.parametrize(
+    ("fixture_set", "declared_set"),
+    [
+        ("resume_v2", None),
+        ("resume_v2", "resume_v2"),
+        ("charts_v3", "charts_v3"),
+    ],
+)
+def test_operational_and_post_0029_staging_refuse_missing_0029_columns(
+    tmp_path, fixture_set, declared_set
 ):
     db = Database()
     schema_for(db, staged_payload("head-schema"))
     sealed = _sealed_from_prepared_fixture(
-        tmp_path, label="missing-0029", projection_set="resume_v2", pre_0029=True
+        tmp_path,
+        label=f"missing-0029-{fixture_set}",
+        projection_set=fixture_set,
+        pre_0029=True,
     )
     kwargs = {"projection_set": declared_set} if declared_set is not None else {}
     with pytest.raises(

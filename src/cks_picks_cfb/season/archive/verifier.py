@@ -1127,7 +1127,12 @@ def resolve_run_bundle(
         max_bytes=store.limits.max_manifest_bytes,
         label="scientific-identity.json",
     )
-    ScientificIdentityClaim.from_dict(claim_doc)
+    claim = ScientificIdentityClaim.from_dict(claim_doc)
+    if claim.season != season or claim.run_id != run_id:
+        raise ArchiveIntegrityError(
+            f"scientific-identity.json scope ({claim.season}/{claim.run_id}) "
+            f"does not match lookup ({season}/{run_id})"
+        )
 
     if bundle_id is not None:
         if bundle_id not in registered_ids:
@@ -1181,7 +1186,22 @@ def resolve_run_bundle(
             f"run {season}/{run_id} has {len(registered_ids)} registered URI-variant bundles "
             f"{registered_ids}; supply explicit bundle_id or TrustedArchiveAnchor"
         )
-    return registered_ids[0]
+    sole_bundle_id = registered_ids[0]
+    sole_reg_doc = strict_json_object_loads(
+        store.read_bundle_registration_bytes(season, run_id, sole_bundle_id),
+        max_bytes=store.limits.max_manifest_bytes,
+        label="bundle-registration.json",
+    )
+    sole_reg = BundleRegistrationRecord.from_dict(sole_reg_doc)
+    if (
+        sole_reg.season != season
+        or sole_reg.run_id != run_id
+        or sole_reg.bundle_id != sole_bundle_id
+    ):
+        raise ArchiveIntegrityError(
+            f"bundle registration for {season}/{run_id}/{sole_bundle_id} has mismatched scope"
+        )
+    return sole_bundle_id
 
 
 def resolve_release_binding(
@@ -1230,9 +1250,14 @@ def resolve_release_binding(
         label="scientific-identity.json",
     )
     claim = ScientificIdentityClaim.from_dict(claim_doc)
-    if claim.season != binding.season or claim.run_id != binding.run_id:
+    if (
+        claim.season != binding.season
+        or claim.run_id != binding.run_id
+        or claim.projection_payload_sha256 != binding.projection_payload_sha256
+        or claim.projection_checks_sha256 != binding.projection_checks_sha256
+    ):
         raise ArchiveIntegrityError(
-            "release binding disagrees with scientific-identity.json run scope"
+            "release binding disagrees with scientific-identity.json"
         )
 
     reg_doc = strict_json_object_loads(
@@ -1252,6 +1277,7 @@ def resolve_release_binding(
         or reg.verification_sha256 != binding.verification_sha256
         or reg.projection_payload_sha256 != binding.projection_payload_sha256
         or reg.projection_checks_sha256 != binding.projection_checks_sha256
+        or reg.scientific_content_sha256 != claim.scientific_content_sha256
     ):
         raise ArchiveIntegrityError(
             f"release binding {environment}/{release_id} disagrees with bundle registration record"
@@ -1296,6 +1322,30 @@ def resolve_release_binding(
                     "expected_readback_sha256",
                     binding.projection_checks_sha256,
                     anchor.expected_readback_sha256,
+                )
+            )
+        if anchor.scientific_content_sha256 is not None:
+            anchor_checks.append(
+                (
+                    "scientific_content_sha256",
+                    claim.scientific_content_sha256,
+                    anchor.scientific_content_sha256,
+                )
+            )
+        if anchor.model_manifest_sha256 is not None:
+            anchor_checks.append(
+                (
+                    "model_manifest_sha256",
+                    claim.identity.get("model_manifest_sha256"),
+                    anchor.model_manifest_sha256,
+                )
+            )
+        if anchor.revision_manifest_sha256 is not None:
+            anchor_checks.append(
+                (
+                    "revision_manifest_sha256",
+                    claim.identity.get("revision_manifest_sha256"),
+                    anchor.revision_manifest_sha256,
                 )
             )
         for field_name, actual, expected in anchor_checks:
@@ -1383,7 +1433,14 @@ def extract_archive_bundle(
             anchor=anchor,
             require_registered=require_registered,
         )
-        manifest, _, _ = _load_and_parse_archive_manifest(store, bundle_id)
+        manifest, _, extract_manifest_sha256 = _load_and_parse_archive_manifest(
+            store, bundle_id
+        )
+        if extract_manifest_sha256 != report.archive_manifest_sha256:
+            raise ArchiveIntegrityError(
+                f"TOCTOU archive-manifest.json change detected during extract of {bundle_id}: "
+                f"verified={report.archive_manifest_sha256}, extracted={extract_manifest_sha256}"
+            )
 
         known_dirs: set[tuple[str, ...]] = set()
         for key, rec in sorted(manifest.artifacts.items()):
