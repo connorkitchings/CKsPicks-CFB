@@ -252,6 +252,262 @@ def _validate_against_existing_scientific_claim(
     )
 
 
+def inspect_local_prepared_candidate(
+    prepared_dir: Path,
+    *,
+    pinned_root: Path | None = None,
+    inventory_contract_version: str = INVENTORY_CONTRACT_VERSION,
+    limits: ArchiveResourceLimits | None = None,
+) -> tuple[CandidateIdentitySummary, dict[str, RawArtifactDescriptor]]:
+    """Validate a local prepared directory and return its CandidateIdentitySummary and raw descriptors.
+
+    Uses the exact same race-resistant dir_fd/O_NOFOLLOW checks, Parquet footer validation,
+    and inherited ``season_verification_v2`` validation as ``create_prepared_archive()``,
+    without writing to any archive store.
+    """
+    spec = get_inventory_spec(inventory_contract_version)
+    eff_limits = limits or ArchiveResourceLimits()
+    prep_path = Path(prepared_dir)
+
+    try:
+        prep_fd = open_nofollow_dir(prep_path)
+    except FileNotFoundError as err:
+        raise ArchiveInventoryError(
+            f"prepared directory does not exist: {prep_path}"
+        ) from err
+
+    pinned_dir_fd: int | None = None
+    try:
+        reg_files, subdirs = inspect_directory_entries(prep_fd)
+        expected_files = spec.expected_prepared_dir_filenames
+        missing_files = sorted(expected_files - reg_files)
+        extra_files = sorted(reg_files - expected_files)
+        if missing_files or extra_files:
+            raise ArchiveInventoryError(
+                f"prepared directory file inventory mismatch: "
+                f"missing={missing_files}, unexpected={extra_files}"
+            )
+
+        json_raw: dict[str, bytes] = {}
+        for item in (*spec.control_items, *spec.output_ref_items):
+            if item.format == ArtifactFormat.JSON:
+                budget = (
+                    eff_limits.max_projection_json_bytes
+                    if item.key == "serving_projections"
+                    else eff_limits.max_control_json_bytes
+                )
+                json_raw[item.key] = read_regular_file_bytes_nofollow(
+                    prep_fd,
+                    item.filename,
+                    max_bytes=budget,
+                    chunk_size=eff_limits.chunk_size_bytes,
+                )
+
+        run_manifest_preview = strict_json_object_loads(
+            json_raw["run_manifest"],
+            max_bytes=eff_limits.max_control_json_bytes,
+            label="run-manifest.json",
+        )
+        revision_preview = strict_json_object_loads(
+            json_raw["revision_manifest"],
+            max_bytes=eff_limits.max_control_json_bytes,
+            label="revision-manifest.json",
+        )
+
+        has_pinned_exc = (
+            spec.supports_pinned_score_exceptions
+            and isinstance(revision_preview, Mapping)
+            and "score_reconciliation_exceptions" in revision_preview
+        )
+
+        pinned_rel_path: str | None = None
+        pinned_bytes: bytes | None = None
+        pinned_rows: int | None = None
+
+        if has_pinned_exc:
+            exc_ref = revision_preview["score_reconciliation_exceptions"]
+            if not isinstance(exc_ref, Mapping) or not isinstance(
+                exc_ref.get("uri"), str
+            ):
+                raise ArchiveValidationError(
+                    "malformed score_reconciliation_exceptions ref in revision-manifest.json"
+                )
+            exc_segments = validate_relative_posix_path(exc_ref["uri"])
+            pinned_rel_path = "/".join(exc_segments)
+
+            if pinned_root is not None:
+                if subdirs:
+                    raise ArchiveInventoryError(
+                        f"unexpected subdirectories in prepared directory: {sorted(subdirs)}"
+                    )
+                try:
+                    pinned_dir_fd = open_nofollow_dir(Path(pinned_root))
+                except FileNotFoundError as err:
+                    raise ArchiveInventoryError(
+                        f"pinned_root does not exist: {pinned_root}"
+                    ) from err
+            else:
+                if subdirs - {"pinned"}:
+                    raise ArchiveInventoryError(
+                        f"unexpected subdirectories in prepared directory: {sorted(subdirs - {'pinned'})}"
+                    )
+                if "pinned" not in subdirs:
+                    raise ArchiveInventoryError(
+                        "revision declares score_reconciliation_exceptions but neither "
+                        "pinned_root nor prepared_dir/pinned was provided"
+                    )
+                pinned_dir_fd = traverse_dir_fd(prep_fd, ("pinned",), create=False)
+                _assert_no_unexpected_files_in_pinned_tree(pinned_dir_fd, exc_segments)
+
+            try:
+                pinned_bytes = read_regular_file_bytes_nofollow(
+                    pinned_dir_fd,
+                    pinned_rel_path,
+                    max_bytes=eff_limits.max_control_json_bytes,
+                    chunk_size=eff_limits.chunk_size_bytes,
+                )
+            except FileNotFoundError as err:
+                raise ArchiveInventoryError(
+                    f"missing pinned score_reconciliation_exceptions at {pinned_rel_path!r}"
+                ) from err
+            pinned_rows = validate_score_exceptions_bytes(
+                pinned_bytes, limits=eff_limits
+            )
+        else:
+            if subdirs:
+                raise ArchiveInventoryError(
+                    f"unexpected subdirectories in prepared directory: {sorted(subdirs)}"
+                )
+
+        run_id_preview = str(run_manifest_preview.get("release_id", ""))
+        output_refs_preview = run_manifest_preview.get("output_refs")
+        if not isinstance(output_refs_preview, Mapping):
+            raise ArchiveValidationError("run-manifest.json missing output_refs object")
+
+        raw_descriptors: dict[str, RawArtifactDescriptor] = {}
+        running_raw_bytes = 0
+
+        for item in spec.control_items:
+            raw = json_raw[item.key]
+            running_raw_bytes += len(raw)
+            if running_raw_bytes > eff_limits.max_total_bundle_raw_bytes:
+                raise ArchiveResourceLimitError("aggregate raw bundle budget exceeded")
+            logical_key = (
+                "run_manifest_logical_uri"
+                if item.key == "run_manifest"
+                else "verification_logical_uri"
+            )
+            logical_uri = str(
+                run_manifest_preview.get(
+                    logical_key, f"season-run:{run_id_preview}/{item.filename}"
+                )
+            )
+            raw_descriptors[item.key] = RawArtifactDescriptor(
+                key=item.key,
+                role=item.role.value,
+                format=item.format.value,
+                logical_uri=logical_uri,
+                relative_restore_path=item.filename,
+                raw_sha256=sha256_hex(raw),
+                raw_size_bytes=len(raw),
+                rows=None,
+            )
+
+        for item in spec.output_ref_items:
+            ref_entry = output_refs_preview.get(item.key)
+            if not isinstance(ref_entry, Mapping):
+                raise ArchiveInventoryError(
+                    f"run-manifest.json missing output_refs[{item.key!r}]"
+                )
+            declared_rows = ref_entry.get("rows")
+            expected_rows_int = (
+                declared_rows
+                if isinstance(declared_rows, int)
+                and not isinstance(declared_rows, bool)
+                else None
+            )
+            logical_uri = str(
+                ref_entry.get(
+                    "logical_uri", f"season-run:{run_id_preview}/{item.filename}"
+                )
+            )
+
+            if item.format == ArtifactFormat.PARQUET:
+                raw_sha, raw_len, num_rows = _hash_and_inspect_parquet_source(
+                    prep_fd,
+                    item.filename,
+                    expected_rows=expected_rows_int,
+                    limits=eff_limits,
+                )
+            else:
+                raw = json_raw[item.key]
+                raw_sha = sha256_hex(raw)
+                raw_len = len(raw)
+                if item.key == "serving_projections":
+                    proj_preview = strict_json_object_loads(
+                        raw,
+                        max_bytes=eff_limits.max_projection_json_bytes,
+                        label="serving-projections.json",
+                    )
+                    if any(not isinstance(v, list) for v in proj_preview.values()):
+                        raise ArchiveValidationError(
+                            "serving-projections.json table values must be lists"
+                        )
+                    num_rows = sum(len(v) for v in proj_preview.values())
+                else:
+                    num_rows = 1
+
+            running_raw_bytes += raw_len
+            if running_raw_bytes > eff_limits.max_total_bundle_raw_bytes:
+                raise ArchiveResourceLimitError("aggregate raw bundle budget exceeded")
+
+            raw_descriptors[item.key] = RawArtifactDescriptor(
+                key=item.key,
+                role=item.role.value,
+                format=item.format.value,
+                logical_uri=logical_uri,
+                relative_restore_path=item.filename,
+                raw_sha256=raw_sha,
+                raw_size_bytes=raw_len,
+                rows=num_rows,
+            )
+
+        if has_pinned_exc:
+            assert pinned_bytes is not None and pinned_rel_path is not None
+            running_raw_bytes += len(pinned_bytes)
+            if running_raw_bytes > eff_limits.max_total_bundle_raw_bytes:
+                raise ArchiveResourceLimitError("aggregate raw bundle budget exceeded")
+            raw_descriptors["score_reconciliation_exceptions"] = RawArtifactDescriptor(
+                key="score_reconciliation_exceptions",
+                role=ArtifactRole.PINNED_EXCEPTION_FILE.value,
+                format=ArtifactFormat.JSON.value,
+                logical_uri=f"season-pinned:{pinned_rel_path}",
+                relative_restore_path=f"pinned/{pinned_rel_path}",
+                raw_sha256=sha256_hex(pinned_bytes),
+                raw_size_bytes=len(pinned_bytes),
+                rows=pinned_rows,
+            )
+
+        summary = validate_candidate_documents(
+            run_manifest_raw=json_raw["run_manifest"],
+            verification_raw=json_raw["verification_report"],
+            model_raw=json_raw["model_manifest"],
+            revision_raw=json_raw["revision_manifest"],
+            correction_raw=json_raw["correction_report"],
+            projections_raw=json_raw["serving_projections"],
+            raw_descriptors=raw_descriptors,
+            spec=spec,
+            limits=eff_limits,
+        )
+        return summary, raw_descriptors
+    finally:
+        if pinned_dir_fd is not None:
+            with contextlib.suppress(OSError):
+                os.close(pinned_dir_fd)
+        with contextlib.suppress(OSError):
+            os.close(prep_fd)
+
+
 def create_prepared_archive(
     prepared_dir: Path,
     store: ArchiveStoreWriter,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from cks_picks_cfb.season.archive.builder import (
     bind_release_to_bundle,
     create_prepared_archive,
+    inspect_local_prepared_candidate,
 )
 from cks_picks_cfb.season.archive.codecs import (
     DEFAULT_GZIP_COMPRESSLEVEL,
@@ -102,6 +103,15 @@ from cks_picks_cfb.season.archive.r2_store import (
     create_hermetic_r2_client,
     validate_reader_writer_pair,
 )
+from cks_picks_cfb.season.archive.rehearsal import (
+    DEFAULT_MULTIPART_SYNTHETIC_BYTES,
+    REHEARSAL_RECEIPT_SCHEMA_VERSION,
+    IndependentVerificationResult,
+    RehearsalReport,
+    build_local_candidate_anchor,
+    run_r2_archive_rehearsal,
+    verify_archive_independently,
+)
 from cks_picks_cfb.season.archive.store import (
     ArchiveStoreReader,
     ArchiveStoreWriter,
@@ -153,12 +163,14 @@ __all__ = [
     "CodecMetadata",
     "DEFAULT_GZIP_COMPRESSLEVEL",
     "DEFAULT_MULTIPART_PART_SIZE_BYTES",
+    "DEFAULT_MULTIPART_SYNTHETIC_BYTES",
     "DifferenceClass",
     "GZIP_ENCODING",
     "INVENTORY_CONTRACT_VERSION",
     "INVENTORY_SPEC_V1",
     "IncompleteBundleRegistrationError",
     "IncompleteRunPublicationError",
+    "IndependentVerificationResult",
     "LAKE_BUCKET_DENYLIST",
     "LocalArchiveStore",
     "MAX_MULTIPART_PART_SIZE_BYTES",
@@ -173,8 +185,10 @@ __all__ = [
     "R2TransportMetrics",
     "R2_READER_ENV_PREFIX",
     "R2_WRITER_ENV_PREFIX",
+    "REHEARSAL_RECEIPT_SCHEMA_VERSION",
     "RELEASE_BINDING_SCHEMA_VERSION",
     "ReadOnlyArchiveStore",
+    "RehearsalReport",
     "ReleaseBindingRecord",
     "ReleaseBundleConflictError",
     "RunUriVariantError",
@@ -191,6 +205,7 @@ __all__ = [
     "audit_archive_orphans",
     "bind_release_to_bundle",
     "build_gzip_codec_metadata",
+    "build_local_candidate_anchor",
     "canonical_json_bytes",
     "classify_run_difference",
     "compute_archive_manifest_sha256",
@@ -206,10 +221,13 @@ __all__ = [
     "extract_archive_bundle",
     "get_inventory_spec",
     "inspect_archive_bundle",
+    "inspect_local_prepared_candidate",
     "resolve_run_bundle",
+    "run_r2_archive_rehearsal",
     "sha256_hex",
     "strict_json_loads",
     "strict_json_object_loads",
     "validate_reader_writer_pair",
     "verify_archive_bundle",
+    "verify_archive_independently",
 ]
