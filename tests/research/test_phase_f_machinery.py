@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from cks_picks_cfb.ratings_lab import ledger
+from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
 from scripts.research import phase_f_rehearsal as rehearsal
@@ -34,10 +35,11 @@ def lab(tmp_path):
 def world(lab, sources):
     prefix = fits.freeze(sources, lab)["prefix"]
     frozen = fits.load_frozen(lab, prefix)
-    spec = machinery.PhaseFSpec(verified_weeks=WEEKS, early_week_max=None)
+    control_fits = controls.load_controls(lab, rehearsal.freeze_synthetic_controls(lab))
+    spec = rehearsal.synthetic_spec()
     rows = rehearsal.synthetic_team_rows(WEEKS)
     team, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
-    declaration = machinery.build_declaration(spec, frozen, team, games)
+    declaration = machinery.build_declaration(spec, frozen, control_fits, team, games)
     env = rehearsal.make_environment(lab, prefix, rehearsal.synthetic_outcomes(rows))
     return env, spec, declaration, team, games, frozen
 
@@ -131,12 +133,16 @@ def test_forecast_rejects_outcome_columns_and_unverified_weeks(world):
     other = machinery.PhaseFSpec(verified_weeks=WEEKS[:-1], early_week_max=None)
     with pytest.raises(machinery.PhaseFError):
         machinery.forecast(other, frozen, rows)
+    nan_rows = rows.copy()
+    nan_rows.loc[0, "p_a"] = np.nan
+    with pytest.raises(machinery.PhaseFError):
+        machinery.forecast(rehearsal.synthetic_spec(), frozen, nan_rows)
 
 
 def test_verified_weeks_are_an_input_not_a_constant(world):
     _, _, _, _, _, frozen = world
     subset = (8, 9, 10)
-    spec = machinery.PhaseFSpec(verified_weeks=subset, early_week_max=None)
+    spec = rehearsal.synthetic_spec(subset)
     rows = rehearsal.synthetic_team_rows(subset).drop(columns="truth")
     _, games = machinery.forecast(spec, frozen, rows)
     assert set(games.week) == set(subset)
@@ -149,6 +155,7 @@ def test_synthetic_rehearsal_passes_end_to_end(world):
         "confirmed_stack",
         "confirmed_blend",
         "partial_confirmation",
+        "v5_retained_stack_descriptive",
         "unsuccessful",
     }
     # the planted truth equals the blend, so the blend must beat the noisy V5
@@ -157,6 +164,9 @@ def test_synthetic_rehearsal_passes_end_to_end(world):
         "total": True,
     }
     assert machinery.verify_receipt(world[0], world[2])["outcome"] == result["outcome"]
+    adoption = result["result"]["adoption"]
+    assert adoption["control"] == "blend_pa_v5" and adoption["controls"] == "blend"
+    assert adoption["stack"] == adoption["b"] == "reported_not_adoptable"
 
 
 def test_repeat_evaluation_is_refused(world):
@@ -203,6 +213,11 @@ def test_declaration_drift_is_refused(world):
         machinery.score(
             env, declaration, other, team, games, text=machinery.AUTHORIZATION_TEXT
         )
+    swapped = {**declaration, "control_fits_manifest_sha256": "0" * 64}
+    with pytest.raises(machinery.DeclarationError):
+        machinery.score(
+            env, swapped, spec, team, games, text=machinery.AUTHORIZATION_TEXT
+        )
 
 
 def test_the_real_environment_has_no_reachable_outcome_loader(world):
@@ -212,6 +227,7 @@ def test_the_real_environment_has_no_reachable_outcome_loader(world):
         protocol_reader=lambda _c: rehearsal.PROTOCOL_BYTES,
         protocol_id=lambda: rehearsal.PROTOCOL_ID,
         frozen_prefix=world[0].frozen_prefix,
+        controls_prefix=world[0].controls_prefix,
     )
     with pytest.raises(PermissionError):
         default.outcome_loader(world[1])
@@ -242,13 +258,15 @@ def test_no_phase_f_module_references_a_2026_outcome_source():
 
 def test_early_week_gate_is_a_spec_input(world):
     env, _, _, _, _, frozen = world
-    spec = machinery.PhaseFSpec(verified_weeks=WEEKS, early_week_max=None)
+    spec = rehearsal.synthetic_spec()
     rows = rehearsal.synthetic_team_rows(WEEKS)
     _, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
     outcomes = rehearsal.synthetic_outcomes(rows)
     none = machinery.evaluate(spec, games, outcomes)
     assert none["gates"]["blend_margin"]["early_weeks_not_worse"] is None
-    early = machinery.PhaseFSpec(verified_weeks=WEEKS, early_week_max=9)
+    early = machinery.PhaseFSpec(
+        verified_weeks=WEEKS, early_week_max=9, games_per_week=spec.games_per_week
+    )
     assert machinery.evaluate(early, games, outcomes)["gates"]["blend_margin"][
         "early_weeks_not_worse"
     ] in (True, False)
@@ -261,15 +279,71 @@ def test_classification_table():
     c = machinery.classify
     assert c({"stack": allpass, "blend": allpass}, True)["label"] == "confirmed_stack"
     assert c({"stack": allpass, "blend": allpass}, False)["label"] == "confirmed_blend"
+    # literal amendment 19: stack passes both targets, does not beat the blend, blend fails
     assert (
-        c({"stack": allpass, "blend": nopass}, False)["label"] == "partial_confirmation"
+        c({"stack": allpass, "blend": nopass}, False)["label"]
+        == "v5_retained_stack_descriptive"
+    )
+    assert (
+        c({"stack": allpass, "blend": one}, False)["candidate_passes"]["blend"] == one
     )
     assert c({"stack": one, "blend": nopass}, False)["label"] == "partial_confirmation"
     assert c({"stack": nopass, "blend": nopass}, False)["label"] == "unsuccessful"
 
 
+def test_the_amendment_23_population_is_445_games():
+    spec = machinery.population_spec()
+    assert sum(spec.games_per_week) == 445
+    assert spec.games_per_week == (59, 56, 56, 62, 67, 66, 69, 9, 1)
+    assert spec.to_dict()["games_per_week"] == list(spec.games_per_week)
+
+
+def test_a_week_with_the_wrong_game_count_is_refused(world):
+    _, spec, _, _, _, frozen = world
+    rows = rehearsal.synthetic_team_rows(WEEKS).drop(columns="truth")
+    short = rows[rows.game_id != rows.game_id.iloc[0]]
+    with pytest.raises(machinery.PhaseFError):
+        machinery.forecast(spec, frozen, short)
+
+
+def test_control_substituted_for_the_blend_clears_or_not_by_the_same_gate():
+    # a clearing control blocks adoption of a confirmed blend; a failing control does not
+    confirmed = {"label": "confirmed_blend"}
+    blocked = machinery.adoption_decision(confirmed, {"margin": False, "total": True})
+    assert blocked["amendment_16_blocks_adoption"] and not blocked["blend_adoptable"]
+    open_ = machinery.adoption_decision(confirmed, {"margin": False, "total": False})
+    assert not open_["amendment_16_blocks_adoption"] and open_["blend_adoptable"]
+    stack = machinery.adoption_decision(
+        {"label": "confirmed_stack"}, {"margin": False, "total": False}
+    )
+    assert not stack["blend_adoptable"] and stack["stack"] == "reported_not_adoptable"
+
+
+def test_the_control_is_scored_on_its_own_forecast_and_in_the_substituted_family(world):
+    env, spec, declaration, team, games, _ = world
+    result = machinery.evaluate(spec, games, env.outcome_loader(spec))
+    for t in machinery.POINT_TARGETS:
+        assert result["gates"][f"blend_pa_v5_{t}"]["pooled_mae"]["blend_pa_v5"] > 0
+        assert (
+            result["hypotheses"][f"blend_pa_v5_{t}"]["p_holm"]
+            >= result["hypotheses"][f"blend_pa_v5_{t}"]["p"]
+        )
+    assert result["adoption"]["control_clears_by_target"] == {
+        t: result["gates"][f"blend_pa_v5_{t}"]["passes"]
+        for t in machinery.POINT_TARGETS
+    }
+
+
+def test_control_points_apply_the_frozen_fit_to_aligned_placebo_rows(world):
+    _, _, _, _, _, frozen = world
+    rows = rehearsal.synthetic_team_rows(WEEKS).drop(columns=["truth", "p_a"])
+    with pytest.raises(machinery.PhaseFError):
+        machinery.with_control_points(rows, rows.iloc[::-1], {"p_a": {}})
+
+
 def test_rehearsal_driver_reports_refusals(tmp_path):
     result = rehearsal.rehearse(tmp_path)
+    assert result["declaration_verified"] and result["adoption"]["stack"]
     assert result["synthetic_only"] and result["ledger_looks_in_temporary_lab"] == 14
     assert set(result["refusals"]) == {"repeat_scoring", "wrong_authorization"}
     json.dumps(result)

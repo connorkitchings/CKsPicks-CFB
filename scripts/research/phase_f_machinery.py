@@ -31,6 +31,7 @@ from cks_picks_cfb.ratings_lab import e2_layer, ledger, scoring
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import ResearchStorage, sha256
 from scripts.research import e2_feasibility as e2
+from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 
 AUTHORIZATION_TEXT = "Authorized: score Phase F."
@@ -40,6 +41,15 @@ EXPECTED_LOOK = 14
 PHASE_F_ROOT = "ratings-lab/v1/phase-f"
 POINT_TARGETS = ("margin", "total")
 CANDIDATES = ("stack", "blend")
+#: Amendment 23: the only registered control, `blend_pa_v5` (0.5 * p_a + 0.5 * V5),
+#: controls the blend. The stack and B have no eligible control: their results are
+#: reported descriptively and are not adoptable.
+CONTROL = "blend_pa_v5"
+CONTROLLED_CANDIDATE = "blend"
+NO_CONTROL_LABEL = "reported_not_adoptable"
+#: Amendment 23 corrected population (Weeks 7 to 15, FBS-vs-FBS): 445 games.
+POPULATION_WEEKS_2026 = (7, 8, 9, 10, 11, 12, 13, 14, 15)
+POPULATION_GAMES_PER_WEEK_2026 = (59, 56, 56, 62, 67, 66, 69, 9, 1)
 TEAM_COLUMNS = (
     "season",
     "week",
@@ -48,6 +58,7 @@ TEAM_COLUMNS = (
     "population",
     "v5",
     "f3a",
+    "p_a",
     "g",
     "v5_sigma",
     *e2_layer.INPUTS,
@@ -82,12 +93,15 @@ class PhaseFSpec:
 
     `verified_weeks` is the amendment 22 population (weeks that passed verification).
     `early_week_max`: pooled weeks 0..N must not be worse than V5 on margin and total;
-    None means the amendment 22 form with no early-week condition. Both are required
-    arguments: nothing about the population or the gates is hard-coded here.
+    None means the amendment 22 form with no early-week condition. `games_per_week`
+    (amendment 23: 445 games), when given, pairs with `verified_weeks` in ascending
+    week order and every forecast week must hold exactly that many games. Both weeks
+    and gates are required arguments: nothing about the claim is hard-coded here.
     """
 
     verified_weeks: tuple[int, ...]
     early_week_max: int | None
+    games_per_week: tuple[int, ...] | None = None
     season: int = 2026
     worse_tolerance: float = 0.10
     alpha: float = 0.05
@@ -103,11 +117,27 @@ class PhaseFSpec:
             w <= self.early_week_max for w in self.verified_weeks
         ):
             raise PhaseFError("an early-week gate needs a verified week inside it")
+        if self.games_per_week is not None and len(self.games_per_week) != len(
+            self.verified_weeks
+        ):
+            raise PhaseFError("games_per_week must pair with verified_weeks")
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["verified_weeks"] = sorted(int(w) for w in self.verified_weeks)
+        if self.games_per_week is not None:
+            d["games_per_week"] = [int(n) for n in self.games_per_week]
         return d
+
+
+def population_spec(**overrides) -> PhaseFSpec:
+    """The amendment 23 claim: Weeks 7 to 15, 445 FBS-vs-FBS games, no early-week gate."""
+    return PhaseFSpec(
+        verified_weeks=POPULATION_WEEKS_2026,
+        early_week_max=None,
+        games_per_week=POPULATION_GAMES_PER_WEEK_2026,
+        **overrides,
+    )
 
 
 # ------------------------------------------------------------------ forecasts
@@ -126,6 +156,19 @@ def _validate_team_rows(spec: PhaseFSpec, rows: pd.DataFrame) -> pd.DataFrame:
     counts = rows.groupby(["season", "game_id"]).is_home.agg(["size", "sum"])
     if not ((counts["size"] == 2) & (counts["sum"] == 1)).all():
         raise PhaseFError("every game needs exactly one home and one away row")
+    if spec.games_per_week is not None:
+        per_week = rows.groupby("week").game_id.nunique()
+        expected = dict(
+            zip(sorted(spec.verified_weeks), spec.games_per_week, strict=True)
+        )
+        if {int(w): int(n) for w, n in per_week.items()} != expected:
+            raise PhaseFError(
+                f"games per week {per_week.to_dict()} differ from the declared {expected}"
+            )
+    if not np.isfinite(
+        rows[["v5", "f3a", "p_a", "g", "v5_sigma"]].to_numpy(float)
+    ).all():
+        raise PhaseFError("team rows hold a non-finite forecast input")
     return rows.sort_values(["week", "game_id", "is_home"], ignore_index=True)
 
 
@@ -137,10 +180,11 @@ def forecast(
     stack_fit = fits.fit_from_record(frozen["stack"]["fit"])
     scale = fits.scale_model_from_record(frozen["b_scale"])
     blend = fits.apply_blend(rows.f3a, rows.v5)
+    control = controls.blend_pa_v5(rows.p_a.to_numpy(float), rows.v5.to_numpy(float))
     inputs = rows[list(e2_layer.INPUTS)].to_numpy(float)
     stack = e2_layer.predict(stack_fit, blend, inputs)
     team = rows[["season", "week", "game_id", "is_home", "population"]].assign(
-        v5=rows.v5.to_numpy(float), blend=blend, stack=stack
+        v5=rows.v5.to_numpy(float), blend=blend, stack=stack, blend_pa_v5=control
     )
     home = rows.loc[rows.is_home].reset_index(drop=True)
     away = rows.loc[~rows.is_home].reset_index(drop=True)
@@ -149,7 +193,7 @@ def forecast(
     t_home = team.loc[team.is_home].reset_index(drop=True)
     t_away = team.loc[~team.is_home].reset_index(drop=True)
     games = home[["season", "week", "game_id", "population", "g", "v5_sigma"]].copy()
-    for name in ("v5", "blend", "stack"):
+    for name in ("v5", "blend", "stack", CONTROL):
         games[f"{name}_margin"] = t_home[name] - t_away[name]
         games[f"{name}_total"] = t_home[name] + t_away[name]
     games["sigma_b"] = scale.sigma(
@@ -162,6 +206,29 @@ def forecast(
         games.v5_margin.to_numpy(float), games.v5_sigma.to_numpy(float)
     )
     return team, games
+
+
+def with_control_points(
+    rows: pd.DataFrame, placebo_rows: pd.DataFrame, control_fits: Mapping
+) -> pd.DataFrame:
+    """Add `p_a`: the frozen control fit applied to the placebo-shuffled term rows.
+
+    `rows` already carries `f3a` (`phase_f_inputs.to_forecast_rows`); `placebo_rows` is
+    the same games with the placebo term columns. Keys must align row for row.
+    """
+    keys = [
+        c
+        for c in ("season", "week", "game_id", "is_home", "team")
+        if c in rows.columns and c in placebo_rows.columns
+    ]
+    key_rows, key_placebo = rows[keys].reset_index(drop=True), placebo_rows[keys]
+    if not key_rows.equals(key_placebo.reset_index(drop=True)):
+        raise PhaseFError("placebo rows do not align with the input rows")
+    out = rows.copy()
+    out["p_a"] = np.asarray(
+        fits.apply_f3a(placebo_rows.reset_index(drop=True), control_fits["p_a"]), float
+    )
+    return out
 
 
 def forecast_sha256(team: pd.DataFrame, games: pd.DataFrame) -> str:
@@ -208,6 +275,15 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
         raise PhaseFError("a forecast game has no outcome")
     if len(outcomes) != len(games):
         raise PhaseFError("outcomes hold games that were not forecast")
+    if spec.games_per_week is not None:
+        per_week = games.groupby("week").game_id.nunique()
+        expected = dict(
+            zip(sorted(spec.verified_weeks), spec.games_per_week, strict=True)
+        )
+        if {int(w): int(n) for w, n in per_week.items()} != expected:
+            raise PhaseFError(
+                "forecast games per week differ from the declared population"
+            )
     fcs = int((frame.population != "fbs_fbs").sum())
     frame = frame.loc[frame.population.eq("fbs_fbs")].reset_index(drop=True)
     if frame.empty:
@@ -218,7 +294,7 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
     }
     err = {
         (m, t): np.abs(frame[f"{m}_{t}"].to_numpy(float) - actual[t])
-        for m in ("v5", *CANDIDATES)
+        for m in ("v5", *CANDIDATES, CONTROL)
         for t in POINT_TARGETS
     }
     blocks = (frame.season * 100 + frame.week).to_numpy()
@@ -229,7 +305,7 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
         else None
     )
     raw, gates = {}, {}
-    for cand in CANDIDATES:
+    for cand in (*CANDIDATES, CONTROL):
         for t in POINT_TARGETS:
             diff = err["v5", t] - err[cand, t]
             raw[f"{cand}_{t}"] = _gain(diff, blocks, index)
@@ -243,7 +319,16 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
                     cand: float(err[cand, t].mean()),
                 },
             }
-    hypotheses = _holm_pass(raw, spec.alpha)
+    # the candidate Holm family: stack and blend, each on margin and total
+    candidate_keys = [f"{c}_{t}" for c in CANDIDATES for t in POINT_TARGETS]
+    hypotheses = _holm_pass({k: raw[k] for k in candidate_keys}, spec.alpha)
+    # amendment 23: the control is substituted for the blend in the same family
+    control_family = [
+        *(f"stack_{t}" for t in POINT_TARGETS),
+        *(f"{CONTROL}_{t}" for t in POINT_TARGETS),
+    ]
+    control_holm = _holm_pass({k: raw[k] for k in control_family}, spec.alpha)
+    hypotheses.update({k: control_holm[k] for k in control_family if CONTROL in k})
     for key, g in gates.items():
         g["identities"] = True  # margin = h - a and total = h + a hold by construction
         g["hypothesis"] = hypotheses[key]["passes"]
@@ -262,6 +347,10 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
         },
         team_gain["ci95"][0] > 0,
     )
+    adoption = adoption_decision(
+        outcome,
+        {t: gates[f"{CONTROL}_{t}"]["passes"] for t in POINT_TARGETS},
+    )
     return {
         "population": {
             "fbs_vs_fbs_games": int(len(frame)),
@@ -275,6 +364,25 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
             spec, frame, actual["margin"], blocks, index, outcome
         ),
         "outcome": outcome,
+        "adoption": adoption,
+    }
+
+
+def adoption_decision(outcome: Mapping, control_clears: Mapping[str, bool]) -> dict:
+    """Amendment 23: the blend is adoptable only if it is confirmed and its control
+    `blend_pa_v5` clears on no target; the stack and B have no eligible control, so
+    their results are reported and are never adoptable."""
+    cleared = bool(any(control_clears.values()))
+    return {
+        "amendment_16_blocks_adoption": cleared,
+        "control": CONTROL,
+        "controls": CONTROLLED_CANDIDATE,
+        "control_clears_by_target": {t: bool(v) for t, v in control_clears.items()},
+        "blend_adoptable": bool(outcome["label"] == "confirmed_blend" and not cleared),
+        "stack": NO_CONTROL_LABEL,
+        "b": NO_CONTROL_LABEL,
+        "note": "confirmation is not production adoption; a future control needs a "
+        "new prospective amendment and an unseen population",
     }
 
 
@@ -307,6 +415,10 @@ def classify(passes: Mapping[str, Mapping[str, bool]], stack_beats_blend: bool) 
         label = "confirmed_stack"
     elif full["blend"]:
         label = "confirmed_blend"
+    elif full["stack"]:
+        # literal amendment 19: the stack passes both targets without beating the blend
+        # and the blend fails: V5 is retained and the stack result is descriptive
+        label = "v5_retained_stack_descriptive"
     elif any(any_pass.values()):
         label = "partial_confirmation"
     else:
@@ -373,12 +485,13 @@ class PhaseFEnvironment:
     protocol_reader: Callable[[str], bytes]
     protocol_id: Callable[[], str]
     frozen_prefix: str
+    controls_prefix: str
     outcome_loader: Callable[[PhaseFSpec], pd.DataFrame] = field(
         default=_refusing_outcome_loader
     )
 
     @classmethod
-    def real(cls, frozen_prefix: str) -> PhaseFEnvironment:
+    def real(cls, frozen_prefix: str, controls_prefix: str) -> PhaseFEnvironment:
         import yaml
 
         from scripts.research import simple_benchmarks as benchmarks
@@ -391,13 +504,22 @@ class PhaseFEnvironment:
                 (ledger.REPO_ROOT / ledger.PROTOCOL_PATH).read_bytes()
             )["protocol_id"],
             frozen_prefix=frozen_prefix,
+            controls_prefix=controls_prefix,
         )
 
 
 # ------------------------------------------------------------------ declaration
 def build_declaration(
-    spec: PhaseFSpec, frozen: Mapping, team: pd.DataFrame, games: pd.DataFrame
+    spec: PhaseFSpec,
+    frozen: Mapping,
+    control_fits: Mapping,
+    team: pd.DataFrame,
+    games: pd.DataFrame,
 ) -> dict:
+    if len(games) != (sum(spec.games_per_week) if spec.games_per_week else len(games)):
+        raise DeclarationError(
+            "forecast game count differs from the declared population"
+        )
     return {
         "family": FAMILY,
         "arm": ARM,
@@ -405,6 +527,10 @@ def build_declaration(
         "spec": spec.to_dict(),
         "frozen_fits_manifest_sha256": frozen["manifest_sha256"],
         "frozen_fit_files": frozen["manifest"]["files"],
+        "control": CONTROL,
+        "control_fits_manifest_sha256": control_fits["manifest_sha256"],
+        "control_fit_files": control_fits["manifest"]["files"],
+        "families_without_control": {"stack": NO_CONTROL_LABEL, "b": NO_CONTROL_LABEL},
         "forecast_sha256": forecast_sha256(team, games),
         "forecast_games": int(len(games)),
         "authorization_text_required": AUTHORIZATION_TEXT,
@@ -415,6 +541,7 @@ def check_declaration(
     declaration: Mapping,
     spec: PhaseFSpec,
     frozen: Mapping,
+    control_fits: Mapping,
     team: pd.DataFrame,
     games: pd.DataFrame,
 ) -> None:
@@ -422,6 +549,10 @@ def check_declaration(
         raise DeclarationError("spec differs from the declaration")
     if declaration["frozen_fits_manifest_sha256"] != frozen["manifest_sha256"]:
         raise DeclarationError("frozen-fit manifest differs from the declaration")
+    if declaration["control_fits_manifest_sha256"] != control_fits["manifest_sha256"]:
+        raise DeclarationError("control-fit manifest differs from the declaration")
+    if declaration["control"] != CONTROL:
+        raise DeclarationError("the declared control is not the registered control")
     if declaration["forecast_sha256"] != forecast_sha256(team, games):
         raise DeclarationError("forecasts differ from the declared hash")
 
@@ -456,7 +587,8 @@ def score(
     if text != AUTHORIZATION_TEXT:
         raise AuthorizationError(f'score needs the exact text "{AUTHORIZATION_TEXT}"')
     frozen = fits.load_frozen(env.storage, env.frozen_prefix)
-    check_declaration(declaration, spec, frozen, team, games)
+    control_fits = controls.load_controls(env.storage, env.controls_prefix)
+    check_declaration(declaration, spec, frozen, control_fits, team, games)
     rid = run_id(declaration)
     started, done = (f"{PHASE_F_ROOT}/{rid}/{n}.json" for n in ("started", "scoring"))
     if _exists(env.storage, started) or _exists(env.storage, done):
