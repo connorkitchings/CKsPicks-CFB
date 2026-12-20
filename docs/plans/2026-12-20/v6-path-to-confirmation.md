@@ -93,6 +93,13 @@ Order: R1 and 5a in parallel → A22 (after R1) → V2 (after A22). Workers are 
 - Build the forecast machinery with a receipt that refuses a repeat evaluation.
 - Rehearse on synthetic outcomes. No real 2026 forecast, residual or label.
 
+**5a results (2026-12-20, branch `connor/v6-task5a-machinery`, code commit `a1f91bb9`):**
+- Frozen fits written once to `~/cfb_ratings_lab_v6/output/ratings-lab/v1/frozen-fits/phase-f-a1f91bb95156/` (manifest SHA-256 `68867e9c379cd601be29e371979864bf79b7b646bb0b19ccd50e796c1e6a216e`): stack `09be6260…`, F3-A `680b6783…`, blend `4184c309…`, B `308e39fd…`. A second full recomputation (`verify`) reproduced every hash.
+- Each procedure first reproduced its registered fold with zero gap: the stack through 2024 equals look 13's 2025 `add` predictions, fold size 8,870 and sigma2; B through 2024 equals Phase E's 2025 scale; F3-A's 2022 fold is bit-identical to look 8 and its 2025 forecasts equal Phase D; the blend rule equals Phase D's blend.
+- Machinery: `scripts/research/phase_f_machinery.py` (`PhaseFSpec` carries the verified weeks and the early-week gate as inputs; `forecast`, `build_declaration`, `score`, `verify_receipt`). `score` needs the exact text "Authorized: score Phase F.", writes a create-once started marker before the ledger look (look 14) and before the outcome loader, and refuses any repeat. The real environment's outcome loader refuses; none exists.
+- Rehearsal on synthetic 2026-labelled data in a temporary lab passed (`scripts/research/phase_f_rehearsal.py`); the canonical ledger still holds 13 looks.
+- Gaps for 5b and amendment 22: the pass rule for a hypothesis (Holm-adjusted bootstrap p at most 0.05 with a positive lower bound), the not-worse-by-0.10 tolerance read as a pooled MAE difference, and the label when the stack passes but does not beat the blend while the blend fails (reported as partial confirmation) are the machinery's reading of amendment 19 and need confirming in the declaration. The 2026 pregame inputs (five E2 profiles, F3-A term rows with R0, V5 team points and sigma, games completed) are 5b's to build.
+
 ### Placeholders (not authorized)
 - **Task 5b:** outcome-blind real 2026 forecasts, hashed, then the declaration commit. Needs amendment 22 registered and the control question settled.
 - **Task 6:** one-time score, only on the exact text "Authorized: score Phase F."
