@@ -19,13 +19,13 @@
 ## Work Completed
 
 - `scripts/research/historical_scorecard.py` (declare, run, report), tests, declaration, results document.
-- Commits: `f6e54267` code and tests, `06a10df1` declaration; results commit follows.
+- Commits: `f6e54267` code and tests, `06a10df1` declaration, `b8a20e45` results document; a follow-up renames the test file.
 
 ## Files Modified
 
-- `scripts/research/historical_scorecard.py`, `tests/research/test_historical_scorecard.py`, `conf/research/offseason_2027/historical_scorecard.json`, `docs/plans/2026-12-20/v6-historical-scorecard.md`, this log.
+- `scripts/research/historical_scorecard.py`, `tests/research/test_historical_scorecard_readout.py`, `conf/research/offseason_2027/historical_scorecard.json`, `docs/plans/2026-12-20/v6-historical-scorecard.md`, this log.
 
 ## Validation
 
-- [x] `uv run pytest tests/research/test_historical_scorecard.py` (13 passed, including the four negative cases and a real-lab anchor test)
-- [ ] `make check`, `git diff --check`, `uv run mkdocs build --strict` (see final report)
+- [x] `uv run pytest tests/research/test_historical_scorecard_readout.py` (13 passed, including the four negative cases and a real-lab anchor test)
+- [x] `make check` (all tests pass; the new test file is named `test_historical_scorecard_readout.py` because `tests/test_historical_scorecard.py` already exists and the repository has no package `__init__` files, so equal basenames collide), `git diff --check`, `uv run mkdocs build --strict` (builds; only pre-existing INFO notices)
