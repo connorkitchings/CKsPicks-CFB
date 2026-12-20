@@ -32,6 +32,7 @@ from cks_picks_cfb.season.archive.contracts import (
     ArchiveVerificationReport,
     ArtifactFormat,
     BundleRegistrationRecord,
+    ReleaseBindingRecord,
     ScientificIdentityClaim,
     TrustedArchiveAnchor,
     TrustStatus,
@@ -66,6 +67,7 @@ from cks_picks_cfb.season.archive.identity import (
     compute_bundle_identity,
     compute_control_allowlist_digests,
     compute_projection_checks_sha256,
+    compute_release_id,
     compute_scientific_content_sha256,
     derive_run_id,
     is_hex40,
@@ -1180,6 +1182,130 @@ def resolve_run_bundle(
             f"{registered_ids}; supply explicit bundle_id or TrustedArchiveAnchor"
         )
     return registered_ids[0]
+
+
+def resolve_release_binding(
+    store: ArchiveStoreReader,
+    environment: str,
+    release_id: str,
+    *,
+    anchor: TrustedArchiveAnchor | None = None,
+) -> ReleaseBindingRecord:
+    """Resolve and cross-validate a release binding against run registration and optional anchor."""
+    if anchor is not None:
+        anchor.validate_well_formed()
+
+    raw_binding = store.read_release_binding_bytes(environment, release_id)
+    binding_doc = strict_json_object_loads(
+        raw_binding,
+        max_bytes=store.limits.max_manifest_bytes,
+        label=f"releases/{environment}/{release_id}/binding.json",
+    )
+    binding = ReleaseBindingRecord.from_dict(binding_doc)
+
+    if binding.environment != environment or binding.release_id != release_id:
+        raise ArchiveIntegrityError(
+            f"release binding ({binding.environment}/{binding.release_id}) does not match "
+            f"requested ({environment}/{release_id})"
+        )
+    expected_rel_id = compute_release_id(environment, binding.run_id)
+    if binding.release_id != expected_rel_id:
+        raise ArchiveIntegrityError(
+            f"release binding release_id {binding.release_id!r} != {expected_rel_id!r}"
+        )
+
+    has_claim = store.has_scientific_identity(binding.season, binding.run_id)
+    has_reg = store.has_bundle_registration(
+        binding.season, binding.run_id, binding.bundle_id
+    )
+    if not has_claim or not has_reg:
+        raise IncompleteBundleRegistrationError(
+            f"release binding {environment}/{release_id} references uncommitted bundle "
+            f"{binding.bundle_id} (has_claim={has_claim}, has_registration={has_reg})"
+        )
+
+    claim_doc = strict_json_object_loads(
+        store.read_scientific_identity_bytes(binding.season, binding.run_id),
+        max_bytes=store.limits.max_manifest_bytes,
+        label="scientific-identity.json",
+    )
+    claim = ScientificIdentityClaim.from_dict(claim_doc)
+    if claim.season != binding.season or claim.run_id != binding.run_id:
+        raise ArchiveIntegrityError(
+            "release binding disagrees with scientific-identity.json run scope"
+        )
+
+    reg_doc = strict_json_object_loads(
+        store.read_bundle_registration_bytes(
+            binding.season, binding.run_id, binding.bundle_id
+        ),
+        max_bytes=store.limits.max_manifest_bytes,
+        label="bundle-registration.json",
+    )
+    reg = BundleRegistrationRecord.from_dict(reg_doc)
+    if (
+        reg.season != binding.season
+        or reg.run_id != binding.run_id
+        or reg.bundle_id != binding.bundle_id
+        or reg.archive_manifest_sha256 != binding.archive_manifest_sha256
+        or reg.run_manifest_sha256 != binding.run_manifest_sha256
+        or reg.verification_sha256 != binding.verification_sha256
+        or reg.projection_payload_sha256 != binding.projection_payload_sha256
+        or reg.projection_checks_sha256 != binding.projection_checks_sha256
+    ):
+        raise ArchiveIntegrityError(
+            f"release binding {environment}/{release_id} disagrees with bundle registration record"
+        )
+
+    if anchor is not None:
+        anchor_checks: list[tuple[str, Any, Any]] = [
+            ("season", binding.season, anchor.season),
+            ("run_id", binding.run_id, anchor.run_id),
+            (
+                "run_manifest_sha256",
+                binding.run_manifest_sha256,
+                anchor.run_manifest_sha256,
+            ),
+            (
+                "verification_sha256",
+                binding.verification_sha256,
+                anchor.verification_sha256,
+            ),
+        ]
+        if anchor.bundle_id is not None:
+            anchor_checks.append(("bundle_id", binding.bundle_id, anchor.bundle_id))
+        if anchor.archive_manifest_sha256 is not None:
+            anchor_checks.append(
+                (
+                    "archive_manifest_sha256",
+                    binding.archive_manifest_sha256,
+                    anchor.archive_manifest_sha256,
+                )
+            )
+        if anchor.projection_payload_sha256 is not None:
+            anchor_checks.append(
+                (
+                    "projection_payload_sha256",
+                    binding.projection_payload_sha256,
+                    anchor.projection_payload_sha256,
+                )
+            )
+        if anchor.expected_readback_sha256 is not None:
+            anchor_checks.append(
+                (
+                    "expected_readback_sha256",
+                    binding.projection_checks_sha256,
+                    anchor.expected_readback_sha256,
+                )
+            )
+        for field_name, actual, expected in anchor_checks:
+            if actual != expected:
+                raise UntrustedArchiveError(
+                    f"release binding {environment}/{release_id} failed TrustedArchiveAnchor "
+                    f"check on {field_name}: binding has {actual!r}, anchor expects {expected!r}"
+                )
+
+    return binding
 
 
 def _rollback_extracted_files(

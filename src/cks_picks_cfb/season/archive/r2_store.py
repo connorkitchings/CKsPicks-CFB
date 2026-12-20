@@ -98,9 +98,9 @@ LAKE_ENV_PREFIXES: tuple[str, ...] = ("CFB_R2", "CFB_R2_PREVIEW", "CFB_R2_SOURCE
 
 _ACCOUNT_ID_RE = re.compile(r"[0-9a-f]{32}")
 _BUCKET_NAME_RE = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
-_REHEARSAL_PREFIX_RE = re.compile(r"rehearsal/n1b/[a-z0-9][a-z0-9._-]{2,63}")
+_REHEARSAL_PREFIX_RE = re.compile(r"rehearsal/n1[bc]/[a-z0-9][a-z0-9._-]{2,63}")
 _LOCKED_REHEARSAL_PREFIX_RE = re.compile(
-    r"rehearsal-locked/n1b/[a-z0-9][a-z0-9._-]{2,63}"
+    r"rehearsal-locked/n1[bc]/[a-z0-9][a-z0-9._-]{2,63}"
 )
 
 _AUTH_ERROR_CODES: frozenset[str] = frozenset(

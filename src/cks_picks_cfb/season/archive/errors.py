@@ -171,3 +171,27 @@ class ArchiveAmbiguousWriteError(ArchiveTransportError):
             error_code=error_code,
             ambiguous_write=True,
         )
+
+
+class ArchiveRestoreError(SeasonArchiveError):
+    """Base error for disposable PostgreSQL restoration and equivalence verification (N1c)."""
+
+
+class ArchiveRestoreClusterError(ArchiveRestoreError):
+    """Disposable PostgreSQL cluster lifecycle, isolation, or provenance guard failed."""
+
+
+class PgBinaryNotFoundError(ArchiveRestoreClusterError):
+    """Required local PostgreSQL server binaries (initdb, pg_ctl, postgres) were not found."""
+
+
+class ArchiveRestoreSchemaError(ArchiveRestoreError):
+    """Disposable PostgreSQL schema migration, trigger, or role-privilege check failed."""
+
+
+class ArchiveRestoreStageError(ArchiveRestoreError):
+    """Staging, policy authorization, activation, or rollback failed in disposable Postgres."""
+
+
+class ArchiveRestoreEquivalenceError(ArchiveRestoreError):
+    """Restored PostgreSQL serving state failed readback or equivalence verification."""
