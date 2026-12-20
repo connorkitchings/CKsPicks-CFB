@@ -33,3 +33,7 @@ The plan is authorized for local implementation. Production publication remains 
 ## Implementation evidence
 
 Local implementation and real-data rehearsal completed on 2026-12-20. Four quarterfinal forecasts and eight market targets were verified against the official eight-game bracket and reproduced exactly from the pinned V5 inputs. All 560 executed browser tests passed (10 skipped). The full Python suite had one unrelated V6 rehearsal test failure on the original worktree; the concurrently corrected assertion passed after integration with all CFP tests. Strict docs, lint, typecheck, web unit tests, production build and dispatcher tests passed. Remote Preview and Production publication remain pending.
+
+### Amendment: Round 1 retrospective backfill (2026-12-20)
+
+Owner approved backfilling the four completed first-round CFP games using strictly pre-kickoff Week 15 final V5 states (frozen 2026-12-13) and CFBD historical lines (`consensus_then_median_v1`), explicitly flagged `retrospective: true`, badged on the Games CFP cards, and included in the separate CFP record. Quarterfinal prospective forecasts and Odds API lines remain frozen and unchanged. Owner also approved pushing `dev` and opening the `dev` to `main` release PR after validation.

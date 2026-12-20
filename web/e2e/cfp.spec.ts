@@ -10,6 +10,7 @@ test("CFP defaults to the upcoming round, displays unlined forecasts, and links 
   await expect(page.getByText("Ohio State -8.0")).toBeVisible();
   await expect(page.getByTestId("cfp-record-spread")).toHaveText("1–0–0");
   await page.getByRole("link", { name: "First round" }).click();
+  await expect(page.getByText("Retrospective", { exact: true })).toBeVisible();
   await expect(page.getByText("No pregame forecast").first()).toBeVisible();
   await expect(page.getByTestId("matchup-link")).toHaveCount(0);
   await page.getByRole("link", { name: "National championship" }).click();
@@ -26,5 +27,6 @@ test("CFP market mode hides model output, and the phone layout fits 320px", asyn
   await expect(page.getByRole("heading", { name: "College Football Playoff" })).toBeVisible();
   await expect(page.getByTestId("cfp-record-spread")).toHaveCount(0);
   await expect(page.getByText("Oregon -8.0")).toHaveCount(0);
+  await expect(page.getByText("Retrospective", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

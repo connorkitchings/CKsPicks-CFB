@@ -94,10 +94,15 @@ def forecast_games(
     as_of: str,
     model_sha: str,
     revision_sha: str,
+    retrospective: bool = False,
 ) -> dict[int, dict]:
     """Extend only the forecast target population; ratings and offsets freeze at Week 15."""
     cutoff = utc(as_of)
-    pending = [g for g in games if utc(g["startDate"]) > cutoff]
+    pending = (
+        list(games)
+        if retrospective
+        else [g for g in games if utc(g["startDate"]) > cutoff]
+    )
     if not pending:
         return {}
     schedule = inputs.schedule[inputs.schedule.week.le(15)].copy()
@@ -161,8 +166,9 @@ def forecast_games(
         development_seasons=DEVELOPMENT_SEASONS + (2026,),
         equivalent_games=4,
     ).offsets
+    frame_as_of = str(rating_cutoff) if retrospective else as_of
     frame, refs = build_live_application_frame(
-        target, completed, state, offsets, as_of=as_of
+        target, completed, state, offsets, as_of=frame_as_of
     )
     predictions = apply_exported_bridge(
         inputs.bridge,
@@ -172,8 +178,11 @@ def forecast_games(
         source_ref=f"revision:{revision_sha}",
         state_refs=refs,
     ).predictions
-    return {
-        int(game_id): {
+    kickoffs = {g["gameId"]: utc(g["startDate"]) for g in pending}
+    result = {}
+    for game_id, group in predictions.groupby("game_id"):
+        gid = int(game_id)
+        entry = {
             "predictedSpread": float(
                 group.loc[group.target.eq("margin"), "mean"].iloc[0]
             ),
@@ -182,12 +191,17 @@ def forecast_games(
             ),
             "forecastAt": as_of,
         }
-        for game_id, group in predictions.groupby("game_id")
-    }
+        if retrospective and kickoffs[gid] <= cutoff:
+            entry["retrospective"] = True
+        result[gid] = entry
+    return result
 
 
 def match_quotes(
-    games: list[dict], records: list[dict]
+    games: list[dict],
+    records: list[dict],
+    *,
+    allow_retrospective: bool = False,
 ) -> dict[int, list[MarketQuote]]:
     """Skip unrelated board events, and never use observations at or after kickoff."""
     if not records:
@@ -232,7 +246,8 @@ def match_quotes(
     for record in records:
         game_id = matched.get(record["source_event_id"])
         captured = utc(record["captured_at"])
-        if game_id is None or captured >= kickoffs[game_id]:
+        is_retro = bool(record.get("retrospective")) and allow_retrospective
+        if game_id is None or (captured >= kickoffs[game_id] and not is_retro):
             continue
         points = {
             target: None if record.get(target) is None else float(record[target])
@@ -275,6 +290,7 @@ def project_games(
     *,
     as_of: str,
     previous: dict | None = None,
+    allow_retrospective: bool = False,
 ) -> dict:
     cutoff = utc(as_of)
     prior = {g["gameId"]: g for g in (previous or {}).get("games", [])}
@@ -303,8 +319,14 @@ def project_games(
             raise ValueError(f"missing prospective CFP forecast for {game_id}")
         for key in ("predictedSpread", "predictedTotal", "forecastAt"):
             game[key] = prediction.get(key)
+        is_retro = bool(prediction.get("retrospective")) or bool(
+            old.get("retrospective")
+        )
+        if is_retro:
+            game["retrospective"] = True
         if game["forecastAt"] and (
-            utc(game["forecastAt"]) >= kickoff or utc(game["forecastAt"]) > cutoff
+            (utc(game["forecastAt"]) >= kickoff and not is_retro)
+            or utc(game["forecastAt"]) > cutoff
         ):
             raise ValueError("CFP forecast was not available before kickoff")
         for target, line_key in (
@@ -317,7 +339,7 @@ def project_games(
             eligible = [
                 q
                 for q in quotes.get(game_id, [])
-                if utc(q.captured_at) < kickoff
+                if (utc(q.captured_at) < kickoff or (allow_retrospective and is_retro))
                 and utc(q.captured_at) <= cutoff
                 and getattr(q, target) is not None
             ]
@@ -345,6 +367,7 @@ def validate_projection(projection: dict) -> None:
     for game in projection["games"]:
         kickoff = utc(game["startDate"])
         game_id = game["gameId"]
+        is_retro = game.get("retrospective") is True
         if (
             game_id in ids
             or game["round"] not in ROUND_CAPACITY
@@ -364,7 +387,7 @@ def validate_projection(projection: dict) -> None:
                 number is not None
                 and (
                     not math.isfinite(number)
-                    or utc(time) >= kickoff
+                    or (utc(time) >= kickoff and not is_retro)
                     or utc(time) > cutoff
                 )
             ):

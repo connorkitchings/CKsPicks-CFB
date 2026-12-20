@@ -134,3 +134,33 @@ def test_cfbd_sdk_aliases_are_normalized_for_bracket_matching():
     assert "season_type" in normalized[0]
     assert normalized[0]["season_type"] == "postseason"
     assert bracket_schedule(bracket(), normalized)[0]["gameId"] == 100
+
+
+def test_retrospective_round_backfill_is_explicitly_flagged_and_graded():
+    games = bracket_schedule(bracket(), [provider_game()])
+    final = [{**games[0], "homePoints": 28, "awayPoints": 21}]
+    retro_forecast = {
+        100: {
+            "predictedSpread": 7.0,
+            "predictedTotal": 50.0,
+            "forecastAt": AFTER,
+            "retrospective": True,
+        }
+    }
+    retro_quote = {**quote(capture=AFTER), "retrospective": True}
+    # Without allow_retrospective, post-kickoff quote is still rejected.
+    assert match_quotes(games, [retro_quote]) == {}
+    quotes = match_quotes(games, [retro_quote], allow_retrospective=True)
+    out = project_games(
+        final,
+        retro_forecast,
+        quotes,
+        as_of=AFTER,
+        allow_retrospective=True,
+    )
+    game = out["games"][0]
+    assert game["retrospective"] is True
+    assert game["homeTeamSpreadLine"] == -3.5
+    assert game["spreadResult"] == "win"
+    assert game["totalResult"] == "win"
+    validate_projection(out)

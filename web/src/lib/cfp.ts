@@ -29,6 +29,7 @@ export type CfpGame = {
   totalCapturedAt: string | null;
   spreadResult: Grade;
   totalResult: Grade;
+  retrospective?: boolean;
 };
 export type CfpProjection = { season: number; updatedAt: string; games: CfpGame[] };
 

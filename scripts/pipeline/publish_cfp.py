@@ -66,7 +66,13 @@ def normalize_cfbd_games(provider_rows) -> list[dict]:
     )
 
 
-def capture(storage, bracket_path: Path, *, no_odds: bool) -> dict:
+def capture(
+    storage,
+    bracket_path: Path,
+    *,
+    no_odds: bool,
+    cfbd_retrospective_lines: bool = False,
+) -> dict:
     bracket = json.loads(bracket_path.read_bytes())
     with cfbd.ApiClient(
         cfbd.Configuration(access_token=os.environ["CFBD_API_KEY"])
@@ -74,16 +80,49 @@ def capture(storage, bracket_path: Path, *, no_odds: bool) -> dict:
         provider_rows = cfbd.GamesApi(client).get_games(
             year=2026, season_type="postseason", _request_timeout=60
         )
-    rows = normalize_cfbd_games(provider_rows)
-    schedule = bracket_schedule(bracket, rows)
-    schedule_ids = {game["gameId"] for game in schedule}
-    schedule_at = now()
-    odds_rows = []
-    if not no_odds:
-        response = TheOddsAPIAdapter().fetch_live(
-            MARKET_QUOTES_ENTITY, {"regions": "us"}
-        )
-        odds_rows = list(response.records)
+        rows = normalize_cfbd_games(provider_rows)
+        schedule = bracket_schedule(bracket, rows)
+        schedule_ids = {game["gameId"] for game in schedule}
+        schedule_at = now()
+        odds_rows = []
+        if cfbd_retrospective_lines:
+            betting_rows = cfbd.BettingApi(client).get_lines(
+                year=2026, season_type="postseason", _request_timeout=60
+            )
+            by_id = {game["gameId"]: game for game in schedule}
+            for betting_row in betting_rows:
+                if betting_row.id not in schedule_ids:
+                    continue
+                game = by_id[betting_row.id]
+                if utc(game["startDate"]) > utc(schedule_at):
+                    continue
+                for line in betting_row.lines or []:
+                    if line.spread is None and line.over_under is None:
+                        continue
+                    odds_rows.append(
+                        {
+                            "source_event_id": f"cfbd-retro-{betting_row.id}",
+                            "home_team": game["homeTeam"],
+                            "away_team": game["awayTeam"],
+                            "kickoff_utc": game["startDate"],
+                            "captured_at": schedule_at,
+                            "provider": line.provider,
+                            "spread": (
+                                None if line.spread is None else float(line.spread)
+                            ),
+                            "total": (
+                                None
+                                if line.over_under is None
+                                else float(line.over_under)
+                            ),
+                            "retrospective": True,
+                        }
+                    )
+        elif not no_odds:
+            response = TheOddsAPIAdapter().fetch_live(
+                MARKET_QUOTES_ENTITY, {"regions": "us"}
+            )
+            odds_rows = list(response.records)
     payload = {
         "season": 2026,
         "capturedAt": now(),
@@ -92,10 +131,19 @@ def capture(storage, bracket_path: Path, *, no_odds: bool) -> dict:
         "cfbdGames": [row for row in rows if row["id"] in schedule_ids],
         "oddsBoard": odds_rows,
     }
+    if cfbd_retrospective_lines:
+        payload["retrospectiveLines"] = True
     return immutable(storage, "captures", payload)
 
 
-def prepare(storage, capture_ref: dict, output: Path, previous: Path | None) -> dict:
+def prepare(
+    storage,
+    capture_ref: dict,
+    output: Path,
+    previous: Path | None,
+    *,
+    retrospective: bool = False,
+) -> dict:
     capture_payload = json.loads(read_ref(storage, capture_ref))
     schedule = bracket_schedule(
         capture_payload["bracket"], capture_payload["cfbdGames"]
@@ -143,13 +191,20 @@ def prepare(storage, capture_ref: dict, output: Path, previous: Path | None) -> 
         as_of=as_of,
         model_sha=sha(model_raw),
         revision_sha=sha(revision_raw),
+        retrospective=retrospective,
     )
+    allow_retro = retrospective or bool(capture_payload.get("retrospectiveLines"))
     projection = project_games(
         schedule,
         forecasts,
-        match_quotes(schedule, capture_payload["oddsBoard"]),
+        match_quotes(
+            schedule,
+            capture_payload["oddsBoard"],
+            allow_retrospective=allow_retro,
+        ),
         as_of=as_of,
         previous=old,
+        allow_retrospective=allow_retro,
     )
     projection["provenance"] = {
         "capture": capture_ref,
@@ -159,7 +214,7 @@ def prepare(storage, capture_ref: dict, output: Path, previous: Path | None) -> 
         "marketPolicy": "consensus_then_median_v1",
     }
     # A lengthy preparation must not turn a scheduled forecast into a post-kickoff freeze.
-    if any(
+    if not retrospective and any(
         g["gameId"] in forecasts and utc(g["startDate"]) <= utc(now())
         for g in projection["games"]
     ):
@@ -186,6 +241,11 @@ def main() -> None:
             action="store_true",
             help="Skip the paid live odds board request",
         )
+        cmd.add_argument(
+            "--retrospective-cfbd-lines",
+            action="store_true",
+            help="Backfill completed games from CFBD lines and pre-kickoff Week 15 state",
+        )
         if name == "refresh":
             cmd.add_argument("--output", type=Path, required=True)
             cmd.add_argument("--previous", type=Path)
@@ -194,6 +254,11 @@ def main() -> None:
     cmd.add_argument("--capture-sha256", required=True)
     cmd.add_argument("--output", type=Path, required=True)
     cmd.add_argument("--previous", type=Path)
+    cmd.add_argument(
+        "--retrospective",
+        action="store_true",
+        help="Allow retrospective forecasts from pre-kickoff Week 15 state",
+    )
     cmd = subs.add_parser("validate")
     cmd.add_argument("--projection", type=Path, required=True)
     args = parser.parse_args()
@@ -206,14 +271,32 @@ def main() -> None:
         raise ValueError("CFP publication requires the immutable R2 storage backend")
     storage = get_storage()
     if args.command in {"capture", "refresh"}:
-        ref = capture(storage, args.bracket, no_odds=args.no_odds)
+        ref = capture(
+            storage,
+            args.bracket,
+            no_odds=args.no_odds,
+            cfbd_retrospective_lines=args.retrospective_cfbd_lines,
+        )
         print(json.dumps({"capture": ref}), flush=True)
     else:
         ref = {"uri": args.capture_uri, "sha256": args.capture_sha256}
     if args.command in {"prepare", "refresh"}:
+        retro = (
+            args.retrospective
+            if args.command == "prepare"
+            else args.retrospective_cfbd_lines
+        )
         print(
             json.dumps(
-                {"projection": prepare(storage, ref, args.output, args.previous)}
+                {
+                    "projection": prepare(
+                        storage,
+                        ref,
+                        args.output,
+                        args.previous,
+                        retrospective=retro,
+                    )
+                }
             )
         )
 
