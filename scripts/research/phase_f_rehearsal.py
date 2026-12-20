@@ -28,6 +28,7 @@ from cks_picks_cfb.ratings_lab.artifacts import (
     ReadOnlySource,
     ResearchStorage,
 )
+from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
 
@@ -133,6 +134,7 @@ def synthetic_team_rows(weeks=SYNTHETIC_WEEKS, seed: int = SEED) -> pd.DataFrame
                         "population": population,
                         "v5": truth + noise[i],
                         "f3a": truth - noise[i],
+                        "p_a": truth - 0.5 * noise[i],
                         "g": g,
                         "v5_sigma": 17.9,
                         "truth": truth,
@@ -140,6 +142,14 @@ def synthetic_team_rows(weeks=SYNTHETIC_WEEKS, seed: int = SEED) -> pd.DataFrame
                     }
                 )
     return pd.DataFrame(rows)
+
+
+def synthetic_spec(weeks=SYNTHETIC_WEEKS) -> machinery.PhaseFSpec:
+    return machinery.PhaseFSpec(
+        verified_weeks=weeks,
+        early_week_max=None,
+        games_per_week=(GAMES_PER_WEEK,) * len(weeks),
+    )
 
 
 def synthetic_outcomes(rows: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
@@ -183,6 +193,30 @@ def seed_ledger(storage: ResearchStorage, looks: int = 13) -> None:
         )
 
 
+CONTROLS_PREFIX = "ratings-lab/v1/frozen-fits/phase-f-controls-rehearsal"
+
+
+def freeze_synthetic_controls(storage: ResearchStorage) -> str:
+    """A synthetic control-fit directory (`p_a` and the blend control record only)."""
+    _, p_a = controls.fit_p_a(synthetic_f3a_rows())
+    files = {
+        "p_a.json": controls.canonical_bytes(p_a),
+        "blend_pa_v5.json": controls.canonical_bytes(
+            controls.blend_pa_v5_record(machinery.sha256(controls.canonical_bytes(p_a)))
+        ),
+    }
+    manifest = {
+        "schema": controls.SCHEMA,
+        "files": {n: machinery.sha256(b) for n, b in files.items()},
+    }
+    for name, data in {
+        **files,
+        "manifest.json": controls.canonical_bytes(manifest),
+    }.items():
+        storage.write(key=f"{CONTROLS_PREFIX}/{name}", data=data)
+    return CONTROLS_PREFIX
+
+
 def make_environment(
     storage: ResearchStorage, prefix: str, outcomes
 ) -> machinery.PhaseFEnvironment:
@@ -192,6 +226,7 @@ def make_environment(
         protocol_reader=lambda _c: PROTOCOL_BYTES,
         protocol_id=lambda: PROTOCOL_ID,
         frozen_prefix=prefix,
+        controls_prefix=CONTROLS_PREFIX,
         outcome_loader=lambda _spec: outcomes,
     )
 
@@ -202,10 +237,12 @@ def rehearse(work_dir: Path) -> dict:
     seed_ledger(storage)
     prefix = fits.freeze(synthetic_fit_sources(), storage)["prefix"]
     frozen = fits.load_frozen(storage, prefix)
-    spec = machinery.PhaseFSpec(verified_weeks=SYNTHETIC_WEEKS, early_week_max=None)
+    control_fits = controls.load_controls(storage, freeze_synthetic_controls(storage))
+    spec = synthetic_spec()
     rows = synthetic_team_rows(spec.verified_weeks)
     team, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
-    declaration = machinery.build_declaration(spec, frozen, team, games)
+    declaration = machinery.build_declaration(spec, frozen, control_fits, team, games)
+    machinery.check_declaration(declaration, spec, frozen, control_fits, team, games)
     outcomes = synthetic_outcomes(rows)
     env = make_environment(storage, prefix, outcomes)
     receipt = machinery.score(
@@ -228,6 +265,8 @@ def rehearse(work_dir: Path) -> dict:
     return {
         "frozen_manifest_sha256": frozen["manifest_sha256"],
         "forecast_sha256": declaration["forecast_sha256"],
+        "declaration_verified": True,
+        "adoption": receipt["result"]["adoption"],
         "outcome": receipt["result"]["outcome"]["label"],
         "receipt": verified,
         "refusals": refusals,
