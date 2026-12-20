@@ -58,7 +58,7 @@ Chosen only after section A shows where the error is; the likely areas are:
 
 ## D. Postseason
 
-Full postseason support, if wanted: the provider files bowls and the College Football Playoff under a separate season type with restarting week numbers and staged matchups, so it needs multi-stage cutoffs, week mapping and week selectors on the site. Decide first whether the official record should include postseason games at all.
+Full postseason support, beyond the separate [2026 CFP coverage](../plans/2026-12-20/cfp-coverage.md), if wanted: the provider files bowls and the College Football Playoff under a separate season type with restarting week numbers and staged matchups, so it needs multi-stage cutoffs, week mapping and week selectors on the site. Decide first whether the official record should include postseason games at all.
 
 A hypothetical-matchup tool (any two teams, as on Punt and Rally; [review](../decisions/2026-12-07-puntandrally-site-review.md)) belongs here: it must reproduce the V5 forecast exactly, and a neutral-site option depends on the venue input in section B.
 
