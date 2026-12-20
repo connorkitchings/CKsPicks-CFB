@@ -115,7 +115,8 @@ def test_identical_candidate_gives_identical_control():
     v5 = structure.v5_total.to_numpy()
     donors = cc.build_donors(structure)
     np.testing.assert_allclose(
-        cc.control_forecast(v5, v5, donors.donor), np.tile(v5, (20, 1))
+        cc.control_forecast(v5, v5, donors.donor),
+        np.tile(v5, (cc.CONTROL_VARIANTS, 1)),
     )
 
 
@@ -147,8 +148,18 @@ def test_small_cells_merge_and_are_reported():
     assert sizes.min() >= 4
 
 
-def test_loss_spread_is_range():
-    assert cc.loss_spread([1.0, 1.5, 1.2]) == pytest.approx(0.5)
+def test_default_variant_count_is_one_hundred():
+    assert cc.build_donors(toy_structure()).donor.shape[0] == 100
+
+
+def test_mean_loss_se_shrinks_with_variant_count_unlike_a_range():
+    rng = np.random.default_rng(0)
+    few, many = rng.normal(0, 0.1, 20), rng.normal(0, 0.1, 2000)
+    assert cc.mean_loss_se([1.0, 1.5, 1.2]) == pytest.approx(
+        np.std([1.0, 1.5, 1.2], ddof=1) / np.sqrt(3)
+    )
+    assert cc.mean_loss_se(many) < cc.mean_loss_se(few) / 3
+    assert np.ptp(many) > np.ptp(few)  # the range grows with the count
 
 
 # ------------------------------------------------------------- validation logic
@@ -188,7 +199,88 @@ def test_simulation_smoke_is_deterministic_and_outcome_free():
     b = cv.simulate(frame, {"margin": 290.0, "total": 275.0}, **kwargs)
     assert a == b
     assert set(a["cells"]) == {f"blend/{s}" for s in cv.SCENARIOS}
+    assert "blend/S6" in a["cells"]
     assert all(c["replicates"] == 3 for c in a["cells"].values())
+
+
+def test_s2_s3_are_sized_by_the_fixed_formula_and_s6_is_the_candidate():
+    game = cv.Game(toy_forecasts(toy_structure(seed=3)), "blend")
+    size = game.size_formula()
+    rng = np.random.default_rng(0)
+    for scenario in ("S2", "S3"):
+        truth, cand = cv.scenario_increments(game, scenario, rng)
+        np.testing.assert_allclose(truth, cand)
+        for t, got in cv.to_targets(truth).items():
+            rms = np.sqrt(np.mean(got**2))
+            assert rms == pytest.approx(cv.SIZE_MULTIPLE * size[t]["increment_rms"])
+    shift = cv.to_targets(cv.scenario_increments(game, "S2", rng)[0])
+    assert np.unique(np.round(shift["margin"], 9)).size == 1  # a constant shift
+    truth, cand = cv.scenario_increments(game, "S6", rng)
+    np.testing.assert_allclose(truth, game.delta)
+    np.testing.assert_allclose(cand, game.delta)
+
+
+def test_clears_needs_both_targets_and_ignores_early_weeks():
+    frame = toy_forecasts(toy_structure(seed=3, weeks=12))
+    game = cv.Game(frame, "blend")
+    index = cv.block_index_matrix(game.week, 200, cv.DEFAULT_SEED)
+    good = np.full(len(game.week), 1.0)
+    early = game.week <= 4
+    bad_early = np.where(early, -0.05, 1.0)  # early weeks worse: no longer matters
+    assert cv.clears({"margin": good, "total": good}, game, index)
+    assert cv.clears({"margin": bad_early, "total": bad_early}, game, index)
+    assert not cv.clears({"margin": good, "total": -good}, game, index)
+
+
+def test_analytic_power_matches_the_folded_normal_and_rises_with_size():
+    d = np.array([0.0, 2.0, 6.0])
+    mean, var = cv._folded_gain_moments(d, 17.0)
+    grid = np.random.default_rng(0).normal(0, 17.0, 400_000)
+    for i, di in enumerate(d):
+        gain = np.abs(grid + di) - np.abs(grid)
+        assert mean[i] == pytest.approx(gain.mean(), abs=0.05)
+        assert var[i] == pytest.approx(gain.var(), rel=0.03)
+    game = cv.Game(toy_forecasts(toy_structure(seed=3)), "blend")
+    power = cv.analytic_power(game, {"margin": 287.0, "total": 275.0})
+    assert 0.0 < power["S2"]["joint_power"] <= 1.0
+    assert power["S2"]["expected_support_of_500"] == pytest.approx(
+        500 * power["S2"]["joint_power"]
+    )
+
+
+def test_loader_restricts_to_the_amendment_22_weeks(tmp_path, monkeypatch):
+    rows = []
+    for week in (6, 7, 15, 16):
+        for gid in (1, 2):
+            for home in (True, False):
+                rows.append(
+                    dict(
+                        season=2025,
+                        week=week,
+                        game_id=week * 10 + gid,
+                        is_home=home,
+                        blend=1.0,
+                        add=1.0,
+                        v5=1.0,
+                    )
+                )
+    import io
+
+    buf = io.BytesIO()
+    pd.DataFrame(rows).to_parquet(buf)
+    var = b'{"seasons": {"2025": {"margin_outcome_variance": 1, "total_outcome_variance": 2}}}'
+
+    class Store:
+        def read(self, key):
+            return buf.getvalue() if key == cv.PREDICTIONS_KEY else var
+
+    monkeypatch.setattr(
+        cv,
+        "sha256",
+        lambda b: cv.PREDICTIONS_SHA256 if b is not var else cv.VARIANCE_SHA256,
+    )
+    frame, _ = cv.load_inputs(Store())
+    assert sorted(frame.week.unique()) == [7, 15]
 
 
 def test_run_refuses_dirty_tree(monkeypatch, tmp_path):

@@ -33,12 +33,12 @@ import numpy as np
 import pandas as pd
 
 from cks_picks_cfb.ratings_lab.e2_placebo import (
-    N_VARIANTS,
     RETRY_CAP,
     _derange_stratum,
     stratum_seed,
 )
 
+CONTROL_VARIANTS = 100  # amendment 21 revised (was 20 in the v1 validation)
 MIN_STRATUM_GAMES = 60
 MAX_WEEK_SPAN = 3
 MIN_CELL_GAMES = 4
@@ -191,7 +191,7 @@ def _cells(
 def build_donors(
     structure: pd.DataFrame,
     *,
-    variants: int = N_VARIANTS,
+    variants: int = CONTROL_VARIANTS,
     min_stratum_games: int = MIN_STRATUM_GAMES,
     min_cell_games: int = MIN_CELL_GAMES,
 ) -> ControlDonors:
@@ -249,7 +249,12 @@ def control_forecast(v5, k, donor: np.ndarray) -> np.ndarray:
     return v5 + (k - v5)[donor]
 
 
-def loss_spread(variant_losses) -> float:
-    """Cross-variant range (max - min) of the per-variant mean loss."""
+def mean_loss_se(variant_losses) -> float:
+    """Monte Carlo standard error of the mean control loss over variants.
+
+    ``SD(per-variant mean loss, ddof=1) / sqrt(variants)``: the quantity the decision
+    uses is the variant mean, and this is the error that finitely many variants add
+    to it. Unlike a max-min range it shrinks with the variant count.
+    """
     means = np.asarray(variant_losses, dtype=float)
-    return float(means.max() - means.min())
+    return float(means.std(ddof=1) / np.sqrt(means.size))

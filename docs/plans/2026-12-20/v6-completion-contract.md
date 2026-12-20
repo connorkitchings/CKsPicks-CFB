@@ -209,3 +209,29 @@ Reported without criterion (candidate clears / control clears / gain over contro
 
 - **Task 2:** published in [the historical scorecard](v6-historical-scorecard.md). All reproduction anchors passed; the V5 team-score anchor is gated on the registered Phase D value (9.58545), the contract's quoted 9.586 being a double rounding (owner decision 2026-12-20). The contract text was not edited.
 - **Task 4:** inventory complete and reproducible (two runs, identical hashes). Confirmation is blocked: Weeks 0–6 have no pre-cutoff manifest (every football input unverified), Week 7 has `observations`, `scoring_events`, `venues`, the exceptions file and the manifest capture stamped after the cutoff, and Week 14 has the exceptions file committed 61 seconds after the cutoff. Weeks 8–13 and 15 verify. Remediation options and the D7 decision remain with the owner; details in the Task 4 entry of the [holdout readiness plan](../2026-11-12/05-holdout-replay-readiness.md).
+
+## Results: control validation v2
+
+**Verdict: FAIL. Amendment 21 (revised) is not operative.** Literal amendment 16 continues to govern Phase F, and the decision returns to the owner before any declaration. This run did not decide that question. The Task 3 FAIL record above is unchanged.
+
+One run, locked by the [pre-registration](v6-control-validation-v2-preregistration.md) (commit `a62dcf01b071`, full hash `a62dcf01b0715e93f552f062f3e8cd3aa1ccea82`, clean tree; the code is in the preceding commit `347db7b0`). 465 games (2025 weeks 7 to 15), 100 variants, 500 replicates per candidate and scenario, 45 cells in 5 strata, merged-cell share 0. Receipt: `ratings-lab/v1/runs/claim-control-validation-v2-a62dcf01b071/receipt.json` (SHA-256 `5e515c8b275ce6129f3cf4c4c67821fd7a3753179cf6bbe7cd57ba9e59c5cd0d`). No outcome file was opened, the ledger held 13 looks before and after, and the run was not repeated.
+
+| Criterion | Blend | Stack |
+|---|---|---|
+| V1 confirmed under S0 and S1 at most 5% | 0/500 and 0/500: holds | 0/500 and 0/500: holds |
+| V2 S2: control clears given candidate clears, at least 80% | 492/492: holds | 498/498: holds |
+| V2 S3: same | 344/484 = 0.711 (upper-side bound 0.676): **violated** | 440/500 = 0.880 (lower bound 0.854): holds |
+| V3 S4 strong: control clears at most 10% | 0/500: holds | 0/500: holds |
+| V3 S4 strong: candidate beats control, at least 80% | 277/500 = 0.554 (lower 0.517): **violated** | 408/500 = 0.816 (lower 0.786): undetermined |
+| V4 worst mean Monte Carlo SE of the mean control loss, at most 0.02 | 0.0182 (S3 total): holds | 0.0245 (S3 total): **violated** |
+| V4 merged-cell share at most 5% | 0.0: holds | 0.0: holds |
+
+The FAIL has three sources: the blend's S3 V2 rate, the blend's V3 candidate-beats-control rate, and the stack's V4 SE. Support was ample this time (S2 and S3 denominators 484 to 500, against the minimum of 100; expected from the analytic table 490 to 499), so no criterion was unsupported. Observations, not acted on:
+
+- **V4.** The SE is 0.009 to 0.016 in every scenario except S3, where the enlarged increment (stack total) raises it to 0.0245. The pre-registered expectation of about 0.015 assumed a real-scale increment (disclosed in section 2.3 of the pre-registration); the S3 sizing multiplies the increment by up to 31, so the control's variant-to-variant spread grows with it. V4 is the worst case over scenarios as pre-registered.
+- **V2 S3, blend.** The matched-cell control retains the slope signal only partly (0.711): within-cell V5 variation is a smaller share of the real slope term than in the stack.
+- **V3 beating the control** was foreseen in the pre-registration (blend 0.804 at 762 games in Task 3, 0.554 at 465 games now). Power in a 465-game population is the limiting factor, not the control definition.
+
+Reported, not criteria (candidate clears / control clears / candidate beats control, out of 500): S4 strong blend 65 / 0 / 277, stack 119 / 0 / 408; S4 weak blend 1 / 0 / 57, stack 0 / 0 / 112; S5 blend 1 / 0 / 51, stack 1 / 0 / 102. **S6 (candidate correct, level shift included):** blend 83 / 0 / 281, stack 151 / 0 / 384. A correct candidate with its real increment clears on both targets in 17% (blend) and 30% (stack) of replicates on this population size, which is the power a 465-game season gives at the real increment scale; the control never clears. The matching size formula and analytic power are recorded in the receipt (`size_formula`, `analytic_power`).
+
+No threshold, specification or sample size was changed after the run. Any further validation needs a new owner authorization. Decision for the owner: how Phase F proceeds without an operative claim-matched control (amendment 16 governs), or whether to authorize a different control design or accept a candidate-vs-V5 claim without one.

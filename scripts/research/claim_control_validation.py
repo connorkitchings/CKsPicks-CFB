@@ -9,19 +9,22 @@ registered 2025 margin and total variances. One run with the fixed settings belo
 there is no retuning and no rerun. The run refuses a dirty tree and refuses to
 overwrite an existing receipt. The ledger is read-only (file count recorded).
 
-Declared definitions (fixed before the run, see the contract Results section):
+Declared definitions (v2, locked by the pre-registration commit; see
+docs/plans/2026-12-20/v6-control-validation-v2-preregistration.md):
+* Population: the 2025 pregame games of weeks 7-15 (the amendment 22 weeks), 100
+  control variants, 500 replicates per candidate and scenario.
 * Candidates: blend and stack (``add``). Every criterion is evaluated per candidate
   and must hold for both. Block bootstrap: week blocks, 2000 resamples, 95% two-sided
   (lower bound = 2.5th percentile), the registered ``scoring.block_bootstrap``.
 * A forecast "clears" on a replicate when, on margin AND total, the lower block bound
-  of the V5-minus-forecast MAE gain is above 0 and the weeks 0-4 mean gain is not
-  below 0. The control's loss is the mean of its 20 per-variant losses.
-* Scenario truths use the real increment Delta = K - V5 per role, decomposed as
-  Delta = mean_r + b_r (V5 - mean V5) + e: S2 truth = role means; S3 truth = the
-  slope term; S4 truth = s * (Delta - role mean); S5 truth = half (role mean + slope
-  term) + half e. S1 candidate increment = independent N(0, var(Delta_role)).
-* V4 spread = max - min over the 20 variants of mean control MAE, averaged over
-  replicates, worst over scenario, target and candidate.
+  of the V5-minus-forecast MAE gain is above 0 (amendment 22: no weeks 0-4 condition).
+  The control's loss is the mean of its per-variant losses.
+* Scenario truths use the real increment Delta = K - V5 per role. S2 and S3 are sized
+  by a fixed formula (``SIZE_MULTIPLE`` times the RMS of the real increment per target,
+  see ``Game.size_formula``); S4, S5 unchanged; S6 truth = the candidate forecast.
+* V4 = Monte Carlo SE of the mean control loss over variants
+  (``claim_control.mean_loss_se``), averaged over replicates, worst over scenario,
+  target and candidate.
 """
 
 from __future__ import annotations
@@ -47,6 +50,7 @@ from cks_picks_cfb.ratings_lab.scoring import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNS = "ratings-lab/v1/runs"
+STAGE = "claim-control-validation-v2"
 PREDICTIONS_KEY = f"{RUNS}/e2-look13-scoring-ecf6be53c35c/predictions.parquet"
 PREDICTIONS_SHA256 = "91ddb950b0957ccf2aa15e1bca30192188bb837c049e56c4f67d9c7dfb1d60ad"
 VARIANCE_KEY = f"{RUNS}/phase-d-parent-70b2483344b4/variance_estimator.json"
@@ -56,26 +60,30 @@ LEDGER_LOOKS = 13
 SEASON = 2025
 REPLICATES = 500
 BOOT_REPLICATES = 2000
-EARLY_WEEK = 4
+FIRST_WEEK, LAST_WEEK = 7, 15  # amendment 22 verified weeks
+SIZE_MULTIPLE = 3.0
 MIN_DENOMINATOR = 100
 Z_ONE_SIDED_95 = 1.6448536269514722
 CANDIDATES = {"blend": "blend", "stack": "add"}
-SCENARIOS = ("S0", "S1", "S2", "S3", "S4_weak", "S4_strong", "S5")
+SCENARIOS = ("S0", "S1", "S2", "S3", "S4_weak", "S4_strong", "S5", "S6")
 S4_STRENGTH = {"S4_weak": 0.5, "S4_strong": 1.0}
 TARGETS = ("margin", "total")
-SPREAD_LIMIT = 0.02
+SE_LIMIT = 0.02
 MERGED_SHARE_LIMIT = 0.05
 SOURCE_FILES = (
+    "docs/plans/2026-12-20/v6-control-validation-v2-preregistration.md",
     "src/cks_picks_cfb/ratings_lab/claim_control.py",
     "scripts/research/claim_control_validation.py",
 )
 SETTINGS = {
     "season": SEASON,
+    "weeks": [FIRST_WEEK, LAST_WEEK],
+    "size_multiple": SIZE_MULTIPLE,
     "replicates": REPLICATES,
     "bootstrap_replicates": BOOT_REPLICATES,
     "bootstrap_seed": DEFAULT_SEED,
     "seed_base": 20260928,
-    "variants": cc.N_VARIANTS,
+    "variants": cc.CONTROL_VARIANTS,
     "min_stratum_games": cc.MIN_STRATUM_GAMES,
     "min_cell_games": cc.MIN_CELL_GAMES,
     "wilson_z_one_sided_95": Z_ONE_SIDED_95,
@@ -143,6 +151,25 @@ class Game:
         self.specific = self.delta - self.role_mean - self.shrink
         self.sd = self.delta.std(axis=1, keepdims=True)
 
+    def size_formula(self) -> dict:
+        """Fixed S2/S3 sizing: per target, a displacement of SIZE_MULTIPLE x the RMS of
+        the real increment. S2 shifts by that amount in the direction of the real
+        role-mean shift; S3 rescales the real generic slope term so its RMS equals
+        that amount (direction and shape stay the real ones)."""
+        scale = _rms(self.delta)
+        slope = _rms(self.shrink)
+        real_shift = to_targets(self.role_mean)
+        return {
+            t: {
+                "increment_rms": scale[t],
+                "displacement": SIZE_MULTIPLE * scale[t],
+                "shift_sign": float(np.sign(real_shift[t][0])),
+                "slope_rms": slope[t],
+                "slope_factor": SIZE_MULTIPLE * scale[t] / slope[t],
+            }
+            for t in TARGETS
+        }
+
 
 def scenario_increments(
     game: Game, scenario: str, rng: np.random.Generator
@@ -154,14 +181,25 @@ def scenario_increments(
     if scenario == "S1":
         return zero, rng.normal(0.0, 1.0, game.delta.shape) * game.sd
     if scenario == "S2":
-        shift = np.broadcast_to(game.role_mean, game.delta.shape)
+        size = game.size_formula()
+        shift = from_targets(
+            {t: size[t]["shift_sign"] * size[t]["displacement"] for t in TARGETS},
+            game.week.size,
+        )
         return shift, shift
     if scenario == "S3":
-        return game.shrink, game.shrink
+        size = game.size_formula()
+        tgt = to_targets(game.shrink)
+        inc = from_targets(
+            {t: size[t]["slope_factor"] * tgt[t] for t in TARGETS}, game.week.size
+        )
+        return inc, inc
     if scenario in S4_STRENGTH:
         return S4_STRENGTH[scenario] * (game.delta - game.role_mean), game.delta
     if scenario == "S5":
         return 0.5 * (game.role_mean + game.shrink) + 0.5 * game.specific, game.delta
+    if scenario == "S6":  # candidate correct, including its level shift
+        return game.delta, game.delta
     raise ValueError(f"unknown scenario {scenario}")
 
 
@@ -169,16 +207,77 @@ def to_targets(points: np.ndarray) -> dict[str, np.ndarray]:
     return {"margin": points[0] - points[1], "total": points[0] + points[1]}
 
 
+def from_targets(values: dict, n: int) -> np.ndarray:
+    """(2, games) role points from margin and total (scalars or per-game arrays)."""
+    margin = np.broadcast_to(np.asarray(values["margin"], dtype=float), n)
+    total = np.broadcast_to(np.asarray(values["total"], dtype=float), n)
+    return np.stack([(total + margin) / 2, (total - margin) / 2])
+
+
+def _rms(points: np.ndarray) -> dict[str, float]:
+    return {t: float(np.sqrt(np.mean(v**2))) for t, v in to_targets(points).items()}
+
+
+def _folded_gain_moments(d: np.ndarray, sigma: float) -> tuple[np.ndarray, np.ndarray]:
+    """Mean and variance of |e + d| - |e| for e ~ N(0, sigma^2), per displacement d."""
+    from scipy.stats import norm
+
+    d = np.abs(np.asarray(d, dtype=float))
+    a = d / sigma
+    mean = d * (1 - 2 * norm.cdf(-a)) + 2 * sigma * (norm.pdf(a) - norm.pdf(0.0))
+    # Second moment by quadrature on a fine grid (the |.| kinks defeat low-order rules).
+    grid = np.linspace(-8 * sigma, 8 * sigma, 16001)
+    w = norm.pdf(grid, scale=sigma)
+    w = w / w.sum()
+    g = np.abs(grid[None, :] + d[:, None]) - np.abs(grid)[None, :]
+    second = (g**2 * w[None, :]).sum(axis=1)
+    return mean, second - mean**2
+
+
+def analytic_power(game: "Game", variances: dict[str, float]) -> dict:
+    """Pure normal-approximation power for S2 and S3 (no draws, no outcomes).
+
+    Per game the V5-minus-candidate MAE gain has the exact folded-normal mean and
+    variance given the scenario's truth displacement d_g and outcome SD sigma; the
+    lower 95% bound clears when mean/SE > 1.96 with SE = sqrt(sum var)/n. Target
+    clears are independent (independent synthetic noise), so joint power is the
+    product. Week-block clustering and a nine-block bootstrap are not modelled.
+    """
+    size = game.size_formula()
+    out = {}
+    for scenario in ("S2", "S3"):
+        truth, _ = scenario_increments(game, scenario, np.random.default_rng(0))
+        disp = to_targets(truth)
+        per_target = {}
+        for t in TARGETS:
+            mean, var = _folded_gain_moments(disp[t], math.sqrt(variances[t]))
+            n = mean.size
+            z = float(mean.mean() / (math.sqrt(var.sum()) / n))
+            per_target[t] = {
+                "rms_displacement": float(np.sqrt(np.mean(disp[t] ** 2))),
+                "z": z,
+                "power": float(_norm_cdf(z - 1.959964)),
+            }
+        joint = float(np.prod([per_target[t]["power"] for t in TARGETS]))
+        out[scenario] = {
+            **per_target,
+            "joint_power": joint,
+            "expected_support_of_500": 500 * joint,
+        }
+    out["size_formula"] = size
+    return out
+
+
+def _norm_cdf(x: float) -> float:
+    return 0.5 * math.erfc(-x / math.sqrt(2))
+
+
 def _lower(diff: np.ndarray, weeks: np.ndarray, index) -> float:
     return block_bootstrap(diff, weeks, index)["ci95"][0]
 
 
 def clears(gains: dict[str, np.ndarray], game: Game, index) -> bool:
-    early = game.week <= EARLY_WEEK
-    return all(
-        _lower(gains[t], game.week, index) > 0 and gains[t][early].mean() >= 0
-        for t in TARGETS
-    )
+    return all(_lower(gains[t], game.week, index) > 0 for t in TARGETS)
 
 
 def replicate(
@@ -215,7 +314,7 @@ def replicate(
         "gain_over_control_positive": all(
             _lower(over[t], game.week, index) > 0 for t in TARGETS
         ),
-        "spread": {t: cc.loss_spread(variant_mae[t]) for t in TARGETS},
+        "se": {t: cc.mean_loss_se(variant_mae[t]) for t in TARGETS},
     }
 
 
@@ -224,7 +323,7 @@ def replicate_rng(candidate: str, scenario: str, rep: int) -> np.random.Generato
         str(p)
         for p in (
             SETTINGS["seed_base"],
-            "claim_control_validation",
+            "claim_control_validation_v2",
             candidate,
             scenario,
             rep,
@@ -283,8 +382,8 @@ def simulate(
                 "gain_over_control_positive": int(
                     sum(r["gain_over_control_positive"] for r in runs)
                 ),
-                "mean_spread": {
-                    t: float(np.mean([r["spread"][t] for r in runs])) for t in TARGETS
+                "mean_control_se": {
+                    t: float(np.mean([r["se"][t] for r in runs])) for t in TARGETS
                 },
             }
     return {"donors": donors.report(), "cells": cells}
@@ -336,17 +435,17 @@ def criteria(result: dict, candidates=CANDIDATES) -> list[dict]:
             )
         )
     worst = max(
-        c["mean_spread"][t]
+        c["mean_control_se"][t]
         for key, c in cells.items()
         if key.split("/")[0] in candidates
         for t in TARGETS
     )
     out.append(
         {
-            "criterion": "V4 control spread (worst mean range of per-variant MAE)",
+            "criterion": "V4 Monte Carlo SE of the mean control loss (worst mean SE)",
             "value": worst,
-            "limit": SPREAD_LIMIT,
-            "status": "holds" if worst <= SPREAD_LIMIT else "violated",
+            "limit": SE_LIMIT,
+            "status": "holds" if worst <= SE_LIMIT else "violated",
         }
     )
     share = result["donors"]["merged_cell_share"]
@@ -379,7 +478,7 @@ def rates_table(result: dict) -> dict:
                 "gain_over_control_positive",
             )
         }
-        table[key]["mean_spread"] = c["mean_spread"]
+        table[key]["mean_control_se"] = c["mean_control_se"]
     return table
 
 
@@ -395,7 +494,7 @@ def load_inputs(store: LocalLabStore) -> tuple[pd.DataFrame, dict[str, float]]:
         io.BytesIO(pred_bytes),
         columns=["season", "week", "game_id", "is_home", "blend", "add", "v5"],
     )
-    rows = rows.loc[rows.season.eq(SEASON)]
+    rows = rows.loc[rows.season.eq(SEASON) & rows.week.between(FIRST_WEEK, LAST_WEEK)]
     home, away = rows[rows.is_home.astype(bool)], rows[~rows.is_home.astype(bool)]
     frame = home.merge(
         away,
@@ -426,7 +525,7 @@ def run(lab_root: Path) -> dict:
     if _git("status", "--porcelain"):
         raise RuntimeError("refusing to run from a dirty tree")
     commit = _git("rev-parse", "HEAD")
-    key = f"{RUNS}/claim-control-validation-{commit[:12]}/receipt.json"
+    key = f"{RUNS}/{STAGE}-{commit[:12]}/receipt.json"
     store = LocalLabStore(lab_root)
     if (lab_root / key).exists():
         raise RuntimeError(f"receipt exists, refusing to overwrite: {key}")
@@ -438,7 +537,7 @@ def run(lab_root: Path) -> dict:
     judgements = criteria(result)
     after = ledger_looks(lab_root)
     receipt = {
-        "stage": "claim-control-validation",
+        "stage": STAGE,
         "code_commit": commit,
         "source_sha256": {
             p: sha256((REPO_ROOT / p).read_bytes()) for p in SOURCE_FILES
@@ -468,7 +567,15 @@ def run(lab_root: Path) -> dict:
         "settings": SETTINGS,
         "scenarios": list(SCENARIOS),
         "candidates": CANDIDATES,
-        "seed_rule": "first 8 bytes of SHA-256 of 20260928|claim_control_validation|candidate|scenario|replicate; derangement seeds via e2_placebo.stratum_seed",
+        "seed_rule": "first 8 bytes of SHA-256 of 20260928|claim_control_validation_v2|candidate|scenario|replicate; derangement seeds via e2_placebo.stratum_seed",
+        "size_formula": {
+            name: Game(frame, column).size_formula()
+            for name, column in CANDIDATES.items()
+        },
+        "analytic_power": {
+            name: analytic_power(Game(frame, column), variances)
+            for name, column in CANDIDATES.items()
+        },
         "construction": result["donors"],
         "rates": rates_table(result),
         "criteria": judgements,

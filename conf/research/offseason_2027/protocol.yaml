@@ -123,5 +123,5 @@ forward_test_2027_role:
   reporting: separate_from_2026
   pooling_with_2026: false
 phase_f_governing_rule:
-  negative_control_governing: amendment_16   # amendment 21 inoperative; control validation v2 pending
-  control_validation_v2: {runs: 1, criteria: own_preregistration_commit}
+  negative_control_governing: amendment_16   # amendment 21 inoperative; control validation v2 FAIL 2026-12-20, decision returns to the owner
+  control_validation_v2: {runs: 1, criteria: own_preregistration_commit, verdict: FAIL, receipt: claim-control-validation-v2-a62dcf01b071, amendment_21_operative: false}

@@ -86,6 +86,8 @@ Order: R1 and 5a in parallel → A22 (after R1) → V2 (after A22). Workers are 
   - S6 is added and reported: the candidate is correct, including its level shift.
   - The simulation uses the 2025 structure of the verified weeks and the amendment 22 gates.
 - Unchanged: V1, V3, the Wilson rule, one-run discipline.
+- **Pre-registration:** [v6-control-validation-v2-preregistration.md](v6-control-validation-v2-preregistration.md) (locks every number and formula before the run).
+- **Control v2 result (2026-12-20, branch `connor/v6-control-v2`):** **FAIL**, run once from pre-registration commit `a62dcf01b071`; amendment 21 stays inoperative, amendment 16 governs, and the decision returns to the owner before any declaration. Failing criteria: V2 S3 for the blend (0.711), V3 candidate-beats-control for the blend (0.554) and V4 for the stack (0.0245, S3 total). Receipt `ratings-lab/v1/runs/claim-control-validation-v2-a62dcf01b071/receipt.json`, SHA-256 `5e515c8b275ce6129f3cf4c4c67821fd7a3753179cf6bbe7cd57ba9e59c5cd0d`. Detail: [Results: control validation v2](v6-completion-contract.md#results-control-validation-v2).
 - Amendment 21 (revised) becomes operative only on PASS. FAIL or INCONCLUSIVE leaves amendment 16 in force.
 
 ### Task 5a: frozen fits and machinery (parallel)
