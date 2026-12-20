@@ -1,0 +1,2201 @@
+{
+  "eligible_backfill_run_ids": [
+    "season-2026-0b05a41b44b750330074c196",
+    "season-2026-125158328e025fb89c96ce0d",
+    "season-2026-2cdf8916d915e21b3f25fa71",
+    "season-2026-58b22e1d6b2ffc4d752b105f",
+    "season-2026-7a59b8a92d0f7a85ca0a377b",
+    "season-2026-85c47f754f2351405181a679",
+    "season-2026-a45c8f0d77eb46e0b5a7604c",
+    "season-2026-ac3d6668440e1f3494ba92da",
+    "season-2026-b1e0ac13c88baf86b97ab213",
+    "season-2026-d0272a48d3a0252fd4196db3"
+  ],
+  "generated_at_utc": "2026-12-20T23:54:10.474391+00:00",
+  "local_prepared_candidates": [
+    {
+      "active_week": 15,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-dc5af482d21b00c98b07c92c7cec5ee5",
+      "bundle_sha256": "dc5af482d21b00c98b07c92c7cec5ee56f7921f88ac3af8a607568a54dcc50c3",
+      "code_sha": "00abec1f2350946bcaeb819594ab246f4ff94d5e",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:epa-candidate/season-2026-0b05a41b44b750330074c196",
+      "measured_gzip_bytes": 11888496,
+      "pinned_exception_source": "working_tree",
+      "projection_checks_sha256": "ce4ff5d2068e21328bbb068245ce40f1cf775f91dbe00836642d40b65903c316",
+      "projection_payload_sha256": "7026dc949e7bc31dddab377aeba2a8666702f4787d47d030c96d34945b0fef97",
+      "projection_set": "resume_v2",
+      "raw_size_bytes": 99793329,
+      "revision_manifest_sha256": "11b93509a6edee3c3af322eacad4573c0cac6827e5a1fa1f47d01edb41141da9",
+      "run_id": "season-2026-0b05a41b44b750330074c196",
+      "run_manifest_sha256": "5962f7cc718bdd01e385ee557ec6f25491b1dabdd59749748c98f0a2bffb0778",
+      "scientific_content_sha256": "033d8843974a8062b2f779deeeb26e2aef657e1a28b26b7024325a50faeef0bf",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "57b5cd0fca312efaae6936cfbcb0ce4a470c54d026bc2823a69c8a4348abb4fc"
+    },
+    {
+      "active_week": 15,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-e0333469ec316215afa9f3d1791fc9ef",
+      "bundle_sha256": "e0333469ec316215afa9f3d1791fc9ef3005dd7bce20571585394f865aab04ef",
+      "code_sha": "fac3a691ac96779a421f9c4bc7f10c841d90f2e3",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:epa-candidate/season-2026-85c47f754f2351405181a679",
+      "measured_gzip_bytes": 11886158,
+      "pinned_exception_source": "working_tree",
+      "projection_checks_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+      "projection_payload_sha256": "9127d0057ff0117271ed9f44d22e06aaf610333aabb25fd6460ca211a863bb9b",
+      "projection_set": "resume_v2",
+      "raw_size_bytes": 99793343,
+      "revision_manifest_sha256": "8bc9128b3f2c41e1a01c5a57e9d3b674ebd46aecd9c99e9222123d126645e473",
+      "run_id": "season-2026-85c47f754f2351405181a679",
+      "run_manifest_sha256": "609d8872322fb9ed5cd249729cf3c33dafd474f85da62cd86237a3b8e1b3decf",
+      "scientific_content_sha256": "d4b7e0a096f24cafc0856309dc85732f3d831929a4177cb0dcff0b0edacb8f22",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "4942ba425247570e7919c117779a23d6c4ebe938ccb5a435a377d95e57bc58aa"
+    },
+    {
+      "active_week": 15,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-8a3022f12558f0feabdcb46acd825b42",
+      "bundle_sha256": "8a3022f12558f0feabdcb46acd825b42ec162d438b1cf95c54a95333ed57febd",
+      "code_sha": "d9224196815830da305983d6f62794fe0a8690d7",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:epa-candidate/season-2026-8692720892f1aed5f7248573",
+      "measured_gzip_bytes": 11888630,
+      "pinned_exception_source": "working_tree",
+      "projection_checks_sha256": "7b6a75a4135c08c66d25cabb67435ccacd591e1755a07398fb9059b8a69d93af",
+      "projection_payload_sha256": "1a636bca109ba9a579991886fbfb742a768c1687ce5ae28193900b25e9dd09c7",
+      "projection_set": "resume_v2",
+      "raw_size_bytes": 99793127,
+      "revision_manifest_sha256": "11b93509a6edee3c3af322eacad4573c0cac6827e5a1fa1f47d01edb41141da9",
+      "run_id": "season-2026-8692720892f1aed5f7248573",
+      "run_manifest_sha256": "2b4c1f07b0a124dc1abc762c66188535ad86c49501d32adc4ac99dee47b376fe",
+      "scientific_content_sha256": "5b55d9f9f78f29b98f13da9369c48cf668c7e3a464a83fd1f90b38610231bf39",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "aaff33adb7832cf0beb9a3443af611789f6b3814afc2e6ffaad9f1e323b260e4"
+    },
+    {
+      "active_week": 8,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-6ef2d263737035c91e80eb9f40c900e3",
+      "bundle_sha256": "6ef2d263737035c91e80eb9f40c900e36ca69c2b14d6c11bd85219a492db5772",
+      "code_sha": "e94cf35aeace8e37e5a9475d05e2ad2ecab95cb2",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-125158328e025fb89c96ce0d",
+      "measured_gzip_bytes": 4347667,
+      "pinned_exception_source": "git:e94cf35aeace",
+      "projection_checks_sha256": "43349ac3cb1e477be4541e23bcdb1179dd11b4c9aa00bb5ad999df67df8bc348",
+      "projection_payload_sha256": "eae0069973b97dc523d9af728ee090c0654e0f49b8492973c10f39c4082c799d",
+      "projection_set": "resume_v1",
+      "raw_size_bytes": 49153669,
+      "revision_manifest_sha256": "471f0b5dedacfd63c8c4e970d70e413d3e1552b3c9d7e978aadc0ea482f9e61c",
+      "run_id": "season-2026-125158328e025fb89c96ce0d",
+      "run_manifest_sha256": "0021c5468ac9fdfdd620ceccfae593523b80d4520c7da1ecfae7dac2bc998e51",
+      "scientific_content_sha256": "be6a3b4eae6bb15d0861b2f1851dcc1bfb1c1544b7a926404582959f51f3625d",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "3c057c67ad377914264a160d0cc1be3159675b8fc552a391562eace5ec79f806"
+    },
+    {
+      "active_week": 8,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-3eb5ba3cd1a4a6987ed08de745358880",
+      "bundle_sha256": "3eb5ba3cd1a4a6987ed08de745358880129deda8035fd38eab7e8f81dc194a66",
+      "code_sha": "5060aa60aad7820d485e28190a47fe64fbbf6321",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-2cdf8916d915e21b3f25fa71",
+      "measured_gzip_bytes": 4348281,
+      "pinned_exception_source": "git:5060aa60aad7",
+      "projection_checks_sha256": "6b52cdf0a1c464c9873968fc58088eb431afcc82e65f3c47b1ed8eacdbe10429",
+      "projection_payload_sha256": "b04544766245f8c40b48323ca9bab2f9a5a44a73c920df77127c47d428838e20",
+      "projection_set": "resume_v1",
+      "raw_size_bytes": 49151360,
+      "revision_manifest_sha256": "cb566dd3d926f8afa89566679f5d1b0aa42405def5d062b429f10bf3f2498263",
+      "run_id": "season-2026-2cdf8916d915e21b3f25fa71",
+      "run_manifest_sha256": "be388db7b16db3d8ea4a6dae11f77204e53bbc74bcb372796f42fe30e3c92088",
+      "scientific_content_sha256": "7db7ca5c977c37499d2a1868393ad6960fcf25961b034e3216a969e4c20d5e78",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "c022429c1cf769cca986cffc6b0914760b6e6c626796f13553abec8cbe1a0b1e"
+    },
+    {
+      "active_week": 7,
+      "artifact_count": 18,
+      "bundle_id": "bundle-2026-a1e7ceddbea718565fb674183e0325bc",
+      "bundle_sha256": "a1e7ceddbea718565fb674183e0325bca7962efc0ce794194b0174d5cee4fab9",
+      "code_sha": "5a7196d4d3928f7fa4d123991d4afbaefbd7fd0b",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-58b22e1d6b2ffc4d752b105f",
+      "measured_gzip_bytes": 3274738,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "8a29de3193071b99353b63aa83f4c5933aca88f7449ed79daa9953f1e205e8c9",
+      "projection_payload_sha256": "9b75e795d06aedd071ae505751a81a22839c0794b5abfbfb1937c1aa82780a99",
+      "projection_set": "core_v1",
+      "raw_size_bytes": 39743961,
+      "revision_manifest_sha256": "8ea85b2b7d4413a3d78406411518b5684955dbedd7253e808554a9fac442423d",
+      "run_id": "season-2026-58b22e1d6b2ffc4d752b105f",
+      "run_manifest_sha256": "77460b9d374446fa28cd828b2d2fe8535243e7cf9f0fa34a0f598f6be4746401",
+      "scientific_content_sha256": "11b5594e9afaaf67266b4f0cf64c9b97abbbf034de9613a7b2075f038b099d23",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "62905a16e312ecdfb9783486963e883e2e503514761b2b24f144ab965dc045b7"
+    },
+    {
+      "active_week": 9,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-c768a8208aa45ff7d38e257dd14055ec",
+      "bundle_sha256": "c768a8208aa45ff7d38e257dd14055ecec49d6ab0bd870ed7cb28bc820ae4ebf",
+      "code_sha": "8156533366cfe99aae8ff5c2e3bb91fff4083188",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-7a59b8a92d0f7a85ca0a377b",
+      "measured_gzip_bytes": 5126710,
+      "pinned_exception_source": "git:8156533366cf",
+      "projection_checks_sha256": "de7659e0b6d0f8f211b968281ea2461b7afa158a7a2a0b76efd419739bb5db42",
+      "projection_payload_sha256": "ebd6531221636113227ae9198805bc27eabb6bd6e039c7ee21e40eb9d64d5bf2",
+      "projection_set": "resume_v1",
+      "raw_size_bytes": 56447886,
+      "revision_manifest_sha256": "b3793f681a36dda83dcf9187163028e9e7bf7980d32dba118f25d5f47207bb5b",
+      "run_id": "season-2026-7a59b8a92d0f7a85ca0a377b",
+      "run_manifest_sha256": "7e926bb2c2632c42f38ac389f972dba53ce37b4d829f26c51c7a7436fcf0bcec",
+      "scientific_content_sha256": "e1e1a0dd8388a028a908a2f6038a9f2edef956a72f9c570cecafdcb896964cbc",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "a608cc7c1a5d84f50c42a512f7758a12c0f9eda82ee6ba531fe7f2729d560565"
+    },
+    {
+      "active_week": 7,
+      "artifact_count": 18,
+      "bundle_id": "bundle-2026-851fdc60fa24a1ff2ac0ba543af2fdfb",
+      "bundle_sha256": "851fdc60fa24a1ff2ac0ba543af2fdfb322b165a9043a6e2a1b0292763f15f57",
+      "code_sha": "257c4ad37ff3ee3fb8c0e7e0276d0bd9196d73f6",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-a45c8f0d77eb46e0b5a7604c",
+      "measured_gzip_bytes": 2949982,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "58b8616535d2b01ec4df9932d1f659e4e43d2ed621af8d65c34e05f8581b8e00",
+      "projection_payload_sha256": "335a63aacbc73d55ce89827efeb00aa908bfb824ccf2021aa1f7d34ffbd9b1ef",
+      "projection_set": "core_v1",
+      "raw_size_bytes": 38448407,
+      "revision_manifest_sha256": "85dab426fca1679c572d7fcd273fbbf2a33b37c104eace18597b4f5adb339929",
+      "run_id": "season-2026-a45c8f0d77eb46e0b5a7604c",
+      "run_manifest_sha256": "ff0cd0fca7416df9c7434e8645b813ec2ee48a5c5f52f289de54305c2e2704e4",
+      "scientific_content_sha256": "37446ecc8fd12080d36a1779729404303f9c9ccdb514e846f9cf6aae8e2c67db",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "1c8fff5b26f049c8c082ddca314e42ffa5e6a8e8f5ce348caafa939f4cd84e15"
+    },
+    {
+      "active_week": 8,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-1e66fdd1eab306824d786f66a3bdd7a4",
+      "bundle_sha256": "1e66fdd1eab306824d786f66a3bdd7a4399ede80ae40971f16d3c2823d8ccd71",
+      "code_sha": "7f49dfd353aa0f3f56af131246cc16e8d3d1f8bd",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-ac3d6668440e1f3494ba92da",
+      "measured_gzip_bytes": 4348388,
+      "pinned_exception_source": "git:7f49dfd353aa",
+      "projection_checks_sha256": "f67efd9cb5fc22bdc9e29cf2d30b77fe48e3a7862551f553f73e71ea46568742",
+      "projection_payload_sha256": "262f314c018bc4826758ae8286369bf781507f9177daa56f8f4caee039ab89b2",
+      "projection_set": "resume_v1",
+      "raw_size_bytes": 49151361,
+      "revision_manifest_sha256": "cb566dd3d926f8afa89566679f5d1b0aa42405def5d062b429f10bf3f2498263",
+      "run_id": "season-2026-ac3d6668440e1f3494ba92da",
+      "run_manifest_sha256": "e4dd2ad3ea358134fde662d86a80ffc97b370e46387d99d91544293aa9a4aaaf",
+      "scientific_content_sha256": "4fb14fd095ed348ddc36fb631c0e034fb0b165984932eaa95552d8622126cbaf",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "8bd3daffc538583b880b62857fa022c37b706db2f91627e722004a8bf73559a6"
+    },
+    {
+      "active_week": 8,
+      "artifact_count": 19,
+      "bundle_id": "bundle-2026-1192a3ee0f6be2d2083bd08d711a8b48",
+      "bundle_sha256": "1192a3ee0f6be2d2083bd08d711a8b484fc3a3fe186aeda1f1ee4bf3d0dcb2a3",
+      "code_sha": "26d27a053b97ff2324b96f99619bf3cd8a8b4a22",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-b1e0ac13c88baf86b97ab213",
+      "measured_gzip_bytes": 4128798,
+      "pinned_exception_source": "git:26d27a053b97",
+      "projection_checks_sha256": "2ea2b95b78f5a6ac5a6018f9d6e8b9756d86d76fc59631fd1736df85b04f1e10",
+      "projection_payload_sha256": "f5da1ef72bfc9eb913b817902593720b3db66a822507eb98706929eafcfd12b6",
+      "projection_set": "charts_v1",
+      "raw_size_bytes": 47785222,
+      "revision_manifest_sha256": "92678e1e98afa2b88d9f7992b3cf5d0b3869c7529b7adeb0b59d10577a74e1be",
+      "run_id": "season-2026-b1e0ac13c88baf86b97ab213",
+      "run_manifest_sha256": "624c5a08adfc77ed39226e71dd818dea10f99bda4db39768122cc6b298038719",
+      "scientific_content_sha256": "b03975601024a07cb23e6055020ab2212952fb93c9fa5c4bf9c1ee64d9366111",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "36564885a980e57bcd5598d189a26337f9d55be29e5aaee1507dd6856af1b0fd"
+    },
+    {
+      "active_week": 7,
+      "artifact_count": 18,
+      "bundle_id": "bundle-2026-b90d191b8dfbcde394c4f617ec7ecced",
+      "bundle_sha256": "b90d191b8dfbcde394c4f617ec7ecced535f3200344f2ff79038b4838ca4d097",
+      "code_sha": "42a158b8aacbf004daaecfe3e733c880dc1d89f1",
+      "failure_reason": null,
+      "failure_type": null,
+      "locator": "repo_artifacts:preview/season-2026-d0272a48d3a0252fd4196db3",
+      "measured_gzip_bytes": 3274749,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "e667c99c230ea9c1b467f82dc1d859993482a73444ede68b2b7fecfe77b8adb0",
+      "projection_payload_sha256": "2534771035f2db58da5e43d5e899c0bfa1a089e0548adb1b7f65ed1bd83fab8c",
+      "projection_set": "core_v1",
+      "raw_size_bytes": 39743960,
+      "revision_manifest_sha256": "8ea85b2b7d4413a3d78406411518b5684955dbedd7253e808554a9fac442423d",
+      "run_id": "season-2026-d0272a48d3a0252fd4196db3",
+      "run_manifest_sha256": "927d037439677e4246307b0d5f4feb1cd9033dea63db8cf3e0901e69aeb4c972",
+      "scientific_content_sha256": "fee80b67c5dac4f8337978538338bc00017f7f11504fb588b4d881d844b422fa",
+      "season": 2026,
+      "valid": true,
+      "verification_sha256": "f0c46de1fd2e4484105d4a15fee02e7859658fdd5615869b1e8e0e3fdfa41429"
+    }
+  ],
+  "local_prepared_candidates_count": 11,
+  "neon_branches": {
+    "preview": {
+      "environment": "preview",
+      "history": [
+        {
+          "action": "activate",
+          "activation_id": 24,
+          "created_at": "2026-12-13T04:41:27.259212+00:00",
+          "decision_ref": "stage-3-preview-activation",
+          "environment": "preview",
+          "prior_release_id": "preview-season-2026-49d16064f84b0cc09959518c",
+          "readback_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+          "release_id": "preview-season-2026-82cd9df485bdbb2333cfff20",
+          "season": 2026
+        },
+        {
+          "action": "activate",
+          "activation_id": 25,
+          "created_at": "2026-12-13T07:20:37.180897+00:00",
+          "decision_ref": "stage-3-preview-activation",
+          "environment": "preview",
+          "prior_release_id": "preview-season-2026-82cd9df485bdbb2333cfff20",
+          "readback_sha256": "ce4ff5d2068e21328bbb068245ce40f1cf775f91dbe00836642d40b65903c316",
+          "release_id": "preview-season-2026-0b05a41b44b750330074c196",
+          "season": 2026
+        },
+        {
+          "action": "activate",
+          "activation_id": 26,
+          "created_at": "2026-12-13T23:35:13.491887+00:00",
+          "decision_ref": "stage-3-preview-activation",
+          "environment": "preview",
+          "prior_release_id": "preview-season-2026-0b05a41b44b750330074c196",
+          "readback_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+          "release_id": "preview-season-2026-85c47f754f2351405181a679",
+          "season": 2026
+        }
+      ],
+      "history_count": 3,
+      "live_readback_verified": true,
+      "pg_database_size_bytes": 454705152,
+      "pg_database_size_mb": 433.64,
+      "policies": [
+        {
+          "decision_ref": "stage-3-preview-activation",
+          "enabled": true,
+          "environment": "preview",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "season": 2026,
+          "workflow_version": "season_workflow_v1"
+        }
+      ],
+      "releases": [
+        {
+          "activated_at": "2026-12-06T23:30:38.870297+00:00",
+          "active_week": 15,
+          "code_sha": "0f15b2410f4de55521bf7614123bbdd430e30dad",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-06T23:30:38.870297+00:00",
+          "environment": "preview",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "31dbf39c2cf45502ecab1f3cb0f0beb913b8b836c701a2adcccf740bb811063f",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "31dbf39c2cf45502ecab1f3cb0f0beb913b8b836c701a2adcccf740bb811063f",
+          "projection_set": "resume_v1",
+          "projection_table_counts": {
+            "game_results": 774,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1545,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_adjusted_epa": 3586,
+            "team_game_measurements": 24768,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 7483,
+            "team_possession_stats": 22836,
+            "team_rating_components": 8556,
+            "team_resume": 2208,
+            "team_season_roster": 138,
+            "team_season_stats": 49478,
+            "v5_rating_snapshots": 4278
+          },
+          "release_id": "preview-season-2026-49d16064f84b0cc09959518c",
+          "revision_manifest_sha256": "389185caf286d272e29bd7ad412f089ba4f605e4a64d356c40d91d09310c75ac",
+          "run_id": "season-2026-49d16064f84b0cc09959518c",
+          "run_manifest_sha256": "66bcc5e782bd9d643e7ef70b8a2993e76ca55d3531be14882559c3b05ee42d3a",
+          "run_manifest_uri": "season-run:season-2026-49d16064f84b0cc09959518c/run-manifest.json",
+          "season": 2026,
+          "status": "superseded",
+          "verification_sha256": "b64f63904b737ad2ca414e161c8d254f7939351a7163f1ee5f761516344a909f",
+          "verification_uri": "season-run:season-2026-49d16064f84b0cc09959518c/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        {
+          "activated_at": "2026-12-13T04:41:27.259212+00:00",
+          "active_week": 15,
+          "code_sha": "35b18a36640350d92cd0d2654038c1a385573f95",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-13T04:41:27.259212+00:00",
+          "environment": "preview",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+          "projection_set": "resume_v1",
+          "projection_table_counts": {
+            "game_results": 775,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1547,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_adjusted_epa": 3586,
+            "team_game_measurements": 24800,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 8035,
+            "team_possession_stats": 24492,
+            "team_rating_components": 8832,
+            "team_resume": 2346,
+            "team_season_roster": 138,
+            "team_season_stats": 49478,
+            "v5_rating_snapshots": 4416
+          },
+          "release_id": "preview-season-2026-82cd9df485bdbb2333cfff20",
+          "revision_manifest_sha256": "f70b9d418f28248b18d5395ec6445839330a10bb823ce3ab2a9c28241b42ecd9",
+          "run_id": "season-2026-82cd9df485bdbb2333cfff20",
+          "run_manifest_sha256": "411973c64321c3db74300aa69b490fc9a88dceb520f635e1c4d55af31c49ccf6",
+          "run_manifest_uri": "season-run:season-2026-82cd9df485bdbb2333cfff20/run-manifest.json",
+          "season": 2026,
+          "status": "superseded",
+          "verification_sha256": "ac20b9ef9c71b97fea966799652d31f81123c5d1a3c08e742bd8be3ae8b3cd21",
+          "verification_uri": "season-run:season-2026-82cd9df485bdbb2333cfff20/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        {
+          "activated_at": "2026-12-13T07:20:37.180897+00:00",
+          "active_week": 15,
+          "code_sha": "00abec1f2350946bcaeb819594ab246f4ff94d5e",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-13T05:42:29.859491+00:00",
+          "environment": "preview",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "ce4ff5d2068e21328bbb068245ce40f1cf775f91dbe00836642d40b65903c316",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "ce4ff5d2068e21328bbb068245ce40f1cf775f91dbe00836642d40b65903c316",
+          "projection_set": "resume_v2",
+          "projection_table_counts": {
+            "game_results": 775,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1547,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_epa_snapshots": 19030,
+            "team_game_epa": 1548,
+            "team_game_measurements": 18600,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 4052,
+            "team_possession_stats": 16328,
+            "team_rating_components": 8832,
+            "team_resume": 2346,
+            "team_season_roster": 138,
+            "team_season_stats": 34254,
+            "v5_rating_snapshots": 4416
+          },
+          "release_id": "preview-season-2026-0b05a41b44b750330074c196",
+          "revision_manifest_sha256": "11b93509a6edee3c3af322eacad4573c0cac6827e5a1fa1f47d01edb41141da9",
+          "run_id": "season-2026-0b05a41b44b750330074c196",
+          "run_manifest_sha256": "5962f7cc718bdd01e385ee557ec6f25491b1dabdd59749748c98f0a2bffb0778",
+          "run_manifest_uri": "season-run:season-2026-0b05a41b44b750330074c196/run-manifest.json",
+          "season": 2026,
+          "status": "superseded",
+          "verification_sha256": "57b5cd0fca312efaae6936cfbcb0ce4a470c54d026bc2823a69c8a4348abb4fc",
+          "verification_uri": "season-run:season-2026-0b05a41b44b750330074c196/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        {
+          "activated_at": "2026-12-13T23:35:13.491887+00:00",
+          "active_week": 15,
+          "code_sha": "fac3a691ac96779a421f9c4bc7f10c841d90f2e3",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-13T20:48:58.099679+00:00",
+          "environment": "preview",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+          "projection_set": "resume_v2",
+          "projection_table_counts": {
+            "game_results": 775,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1547,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_epa_snapshots": 19030,
+            "team_game_epa": 1548,
+            "team_game_measurements": 18600,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 4052,
+            "team_possession_stats": 16328,
+            "team_rating_components": 8832,
+            "team_resume": 2346,
+            "team_season_roster": 138,
+            "team_season_stats": 34254,
+            "v5_rating_snapshots": 4416
+          },
+          "release_id": "preview-season-2026-85c47f754f2351405181a679",
+          "revision_manifest_sha256": "8bc9128b3f2c41e1a01c5a57e9d3b674ebd46aecd9c99e9222123d126645e473",
+          "run_id": "season-2026-85c47f754f2351405181a679",
+          "run_manifest_sha256": "609d8872322fb9ed5cd249729cf3c33dafd474f85da62cd86237a3b8e1b3decf",
+          "run_manifest_uri": "season-run:season-2026-85c47f754f2351405181a679/run-manifest.json",
+          "season": 2026,
+          "status": "active",
+          "verification_sha256": "4942ba425247570e7919c117779a23d6c4ebe938ccb5a435a377d95e57bc58aa",
+          "verification_uri": "season-run:season-2026-85c47f754f2351405181a679/verification.json",
+          "workflow_version": "season_workflow_v1"
+        }
+      ],
+      "releases_count": 4,
+      "season": 2026,
+      "season_release_tables_bytes": {
+        "season_release_game_results": 729088,
+        "season_release_game_venues": 802816,
+        "season_release_games": 1318912,
+        "season_release_history": 32768,
+        "season_release_market_quotes": 8110080,
+        "season_release_market_snapshot_quotes": 12664832,
+        "season_release_market_snapshots": 3694592,
+        "season_release_matchup_data_publications": 32768,
+        "season_release_policies": 32768,
+        "season_release_prediction_grades": 2760704,
+        "season_release_prediction_market_selections": 2760704,
+        "season_release_predictions": 1703936,
+        "season_release_site_week_selections": 40960,
+        "season_release_system_stats": 32768,
+        "season_release_team_adjusted_epa": 2244608,
+        "season_release_team_epa_snapshots": 12353536,
+        "season_release_team_game_epa": 1286144,
+        "season_release_team_game_measurements": 54812672,
+        "season_release_team_game_stats": 1925120,
+        "season_release_team_game_yardage": 1630208,
+        "season_release_team_possession_adjusted": 11141120,
+        "season_release_team_possession_stats": 52723712,
+        "season_release_team_rating_components": 52412416,
+        "season_release_team_resume": 4505600,
+        "season_release_team_season_roster": 163840,
+        "season_release_team_season_stats": 118005760,
+        "season_release_v5_rating_snapshots": 8790016,
+        "season_releases": 98304
+      }
+    },
+    "production": {
+      "environment": "production",
+      "history": [
+        {
+          "action": "activate",
+          "activation_id": 16,
+          "created_at": "2026-12-07T14:47:54.150988+00:00",
+          "decision_ref": "stage-4-production-cutover",
+          "environment": "production",
+          "prior_release_id": "production-season-2026-98cfabfdcd828de9679efb38",
+          "readback_sha256": "31dbf39c2cf45502ecab1f3cb0f0beb913b8b836c701a2adcccf740bb811063f",
+          "release_id": "production-season-2026-49d16064f84b0cc09959518c",
+          "season": 2026
+        },
+        {
+          "action": "activate",
+          "activation_id": 17,
+          "created_at": "2026-12-13T04:42:26.892045+00:00",
+          "decision_ref": "stage-4-production-cutover",
+          "environment": "production",
+          "prior_release_id": "production-season-2026-49d16064f84b0cc09959518c",
+          "readback_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+          "release_id": "production-season-2026-82cd9df485bdbb2333cfff20",
+          "season": 2026
+        },
+        {
+          "action": "activate",
+          "activation_id": 18,
+          "created_at": "2026-12-14T00:33:35.221369+00:00",
+          "decision_ref": "stage-4-production-cutover",
+          "environment": "production",
+          "prior_release_id": "production-season-2026-82cd9df485bdbb2333cfff20",
+          "readback_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+          "release_id": "production-season-2026-85c47f754f2351405181a679",
+          "season": 2026
+        }
+      ],
+      "history_count": 3,
+      "live_readback_verified": true,
+      "pg_database_size_bytes": 445440000,
+      "pg_database_size_mb": 424.8,
+      "policies": [
+        {
+          "decision_ref": "stage-4-production-cutover",
+          "enabled": true,
+          "environment": "production",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "season": 2026,
+          "workflow_version": "season_workflow_v1"
+        }
+      ],
+      "releases": [
+        {
+          "activated_at": "2026-11-29T20:15:50.737966+00:00",
+          "active_week": 14,
+          "code_sha": "6412d5cb156a834963d007cf0325ba618460d4d4",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-11-29T20:15:50.737966+00:00",
+          "environment": "production",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "07cfc7c7fbea11ecb8e054261c44319ca3ac5e3db46199d3e04edc4c46aefd4b",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "07cfc7c7fbea11ecb8e054261c44319ca3ac5e3db46199d3e04edc4c46aefd4b",
+          "projection_set": "resume_v1",
+          "projection_table_counts": {
+            "game_results": 764,
+            "game_venues": 774,
+            "games": 774,
+            "market_quotes": 4222,
+            "market_snapshot_quotes": 8426,
+            "market_snapshots": 1545,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1527,
+            "prediction_market_selections": 1545,
+            "predictions": 773,
+            "site_week_selections": 15,
+            "system_stats": 1,
+            "team_adjusted_epa": 3310,
+            "team_game_measurements": 24448,
+            "team_game_stats": 1528,
+            "team_game_yardage": 1528,
+            "team_possession_adjusted": 6931,
+            "team_possession_stats": 21180,
+            "team_rating_components": 8004,
+            "team_resume": 2070,
+            "team_season_roster": 138,
+            "team_season_stats": 45890,
+            "v5_rating_snapshots": 4002
+          },
+          "release_id": "production-season-2026-98cfabfdcd828de9679efb38",
+          "revision_manifest_sha256": "c51cf84f29393c7872b96b817333b2f1e5773290036939e8b1a7d29fbb1df56d",
+          "run_id": "season-2026-98cfabfdcd828de9679efb38",
+          "run_manifest_sha256": "52c5f9f8c8120f396f94ceeacd129a957b4a20a3db3c1cce57c423d1cc02eb2f",
+          "run_manifest_uri": "season-run:season-2026-98cfabfdcd828de9679efb38/run-manifest.json",
+          "season": 2026,
+          "status": "superseded",
+          "verification_sha256": "ed443a99988b96c8c566606947ff95db0f57f5d709fbf2ef496c4f652960da00",
+          "verification_uri": "season-run:season-2026-98cfabfdcd828de9679efb38/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        {
+          "activated_at": "2026-12-07T14:47:54.150988+00:00",
+          "active_week": 15,
+          "code_sha": "0f15b2410f4de55521bf7614123bbdd430e30dad",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-07T14:47:54.150988+00:00",
+          "environment": "production",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "31dbf39c2cf45502ecab1f3cb0f0beb913b8b836c701a2adcccf740bb811063f",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "31dbf39c2cf45502ecab1f3cb0f0beb913b8b836c701a2adcccf740bb811063f",
+          "projection_set": "resume_v1",
+          "projection_table_counts": {
+            "game_results": 774,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1545,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_adjusted_epa": 3586,
+            "team_game_measurements": 24768,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 7483,
+            "team_possession_stats": 22836,
+            "team_rating_components": 8556,
+            "team_resume": 2208,
+            "team_season_roster": 138,
+            "team_season_stats": 49478,
+            "v5_rating_snapshots": 4278
+          },
+          "release_id": "production-season-2026-49d16064f84b0cc09959518c",
+          "revision_manifest_sha256": "389185caf286d272e29bd7ad412f089ba4f605e4a64d356c40d91d09310c75ac",
+          "run_id": "season-2026-49d16064f84b0cc09959518c",
+          "run_manifest_sha256": "66bcc5e782bd9d643e7ef70b8a2993e76ca55d3531be14882559c3b05ee42d3a",
+          "run_manifest_uri": "season-run:season-2026-49d16064f84b0cc09959518c/run-manifest.json",
+          "season": 2026,
+          "status": "superseded",
+          "verification_sha256": "b64f63904b737ad2ca414e161c8d254f7939351a7163f1ee5f761516344a909f",
+          "verification_uri": "season-run:season-2026-49d16064f84b0cc09959518c/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        {
+          "activated_at": "2026-12-13T04:42:26.892045+00:00",
+          "active_week": 15,
+          "code_sha": "35b18a36640350d92cd0d2654038c1a385573f95",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-13T04:42:26.892045+00:00",
+          "environment": "production",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+          "projection_set": "resume_v1",
+          "projection_table_counts": {
+            "game_results": 775,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1547,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_adjusted_epa": 3586,
+            "team_game_measurements": 24800,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 8035,
+            "team_possession_stats": 24492,
+            "team_rating_components": 8832,
+            "team_resume": 2346,
+            "team_season_roster": 138,
+            "team_season_stats": 49478,
+            "v5_rating_snapshots": 4416
+          },
+          "release_id": "production-season-2026-82cd9df485bdbb2333cfff20",
+          "revision_manifest_sha256": "f70b9d418f28248b18d5395ec6445839330a10bb823ce3ab2a9c28241b42ecd9",
+          "run_id": "season-2026-82cd9df485bdbb2333cfff20",
+          "run_manifest_sha256": "411973c64321c3db74300aa69b490fc9a88dceb520f635e1c4d55af31c49ccf6",
+          "run_manifest_uri": "season-run:season-2026-82cd9df485bdbb2333cfff20/run-manifest.json",
+          "season": 2026,
+          "status": "superseded",
+          "verification_sha256": "ac20b9ef9c71b97fea966799652d31f81123c5d1a3c08e742bd8be3ae8b3cd21",
+          "verification_uri": "season-run:season-2026-82cd9df485bdbb2333cfff20/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        {
+          "activated_at": "2026-12-14T00:33:35.221369+00:00",
+          "active_week": 15,
+          "code_sha": "fac3a691ac96779a421f9c4bc7f10c841d90f2e3",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-12-14T00:33:35.221369+00:00",
+          "environment": "production",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "live_readback_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+          "live_readback_verified": true,
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "projection_checks_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+          "projection_set": "resume_v2",
+          "projection_table_counts": {
+            "game_results": 775,
+            "game_venues": 775,
+            "games": 775,
+            "market_quotes": 4233,
+            "market_snapshot_quotes": 8448,
+            "market_snapshots": 1547,
+            "matchup_data_publications": 1,
+            "prediction_grades": 1547,
+            "prediction_market_selections": 1547,
+            "predictions": 775,
+            "site_week_selections": 16,
+            "system_stats": 1,
+            "team_epa_snapshots": 19030,
+            "team_game_epa": 1548,
+            "team_game_measurements": 18600,
+            "team_game_stats": 1548,
+            "team_game_yardage": 1548,
+            "team_possession_adjusted": 4052,
+            "team_possession_stats": 16328,
+            "team_rating_components": 8832,
+            "team_resume": 2346,
+            "team_season_roster": 138,
+            "team_season_stats": 34254,
+            "v5_rating_snapshots": 4416
+          },
+          "release_id": "production-season-2026-85c47f754f2351405181a679",
+          "revision_manifest_sha256": "8bc9128b3f2c41e1a01c5a57e9d3b674ebd46aecd9c99e9222123d126645e473",
+          "run_id": "season-2026-85c47f754f2351405181a679",
+          "run_manifest_sha256": "609d8872322fb9ed5cd249729cf3c33dafd474f85da62cd86237a3b8e1b3decf",
+          "run_manifest_uri": "season-run:season-2026-85c47f754f2351405181a679/run-manifest.json",
+          "season": 2026,
+          "status": "active",
+          "verification_sha256": "4942ba425247570e7919c117779a23d6c4ebe938ccb5a435a377d95e57bc58aa",
+          "verification_uri": "season-run:season-2026-85c47f754f2351405181a679/verification.json",
+          "workflow_version": "season_workflow_v1"
+        }
+      ],
+      "releases_count": 4,
+      "season": 2026,
+      "season_release_tables_bytes": {
+        "season_release_game_results": 802816,
+        "season_release_game_venues": 851968,
+        "season_release_games": 1368064,
+        "season_release_history": 32768,
+        "season_release_market_quotes": 9404416,
+        "season_release_market_snapshot_quotes": 14311424,
+        "season_release_market_snapshots": 4005888,
+        "season_release_matchup_data_publications": 32768,
+        "season_release_policies": 32768,
+        "season_release_prediction_grades": 2973696,
+        "season_release_prediction_market_selections": 2981888,
+        "season_release_predictions": 1835008,
+        "season_release_site_week_selections": 40960,
+        "season_release_system_stats": 32768,
+        "season_release_team_adjusted_epa": 3260416,
+        "season_release_team_epa_snapshots": 6217728,
+        "season_release_team_game_epa": 679936,
+        "season_release_team_game_measurements": 60284928,
+        "season_release_team_game_stats": 2097152,
+        "season_release_team_game_yardage": 1753088,
+        "season_release_team_possession_adjusted": 12902400,
+        "season_release_team_possession_stats": 58138624,
+        "season_release_team_rating_components": 52248576,
+        "season_release_team_resume": 4841472,
+        "season_release_team_season_roster": 180224,
+        "season_release_team_season_stats": 129703936,
+        "season_release_v5_rating_snapshots": 9224192,
+        "season_releases": 98304
+      }
+    }
+  },
+  "neon_prune_blocked_release_ids": [
+    "preview-season-2026-49d16064f84b0cc09959518c",
+    "preview-season-2026-82cd9df485bdbb2333cfff20",
+    "production-season-2026-49d16064f84b0cc09959518c",
+    "production-season-2026-82cd9df485bdbb2333cfff20",
+    "production-season-2026-98cfabfdcd828de9679efb38"
+  ],
+  "prune_exports": {
+    "csv_export": {
+      "environments": {
+        "preview": {
+          "files": [
+            {
+              "data_rows": 1459,
+              "filename": "season_release_game_results.csv",
+              "sha256": "bc53ef4c4e50a784480ba291f57eb21dafa674c0304bfb02ec14fc3bbaf697ca",
+              "size_bytes": 195375
+            },
+            {
+              "data_rows": 1542,
+              "filename": "season_release_game_venues.csv",
+              "sha256": "160b88e7b14cf4ce00ece98d0b7d65affee84d652f3f0cb203062889f208544a",
+              "size_bytes": 231147
+            },
+            {
+              "data_rows": 1542,
+              "filename": "season_release_games.csv",
+              "sha256": "4c59aeaf0bd7b1060bc5802a6e418f4c07703659fa7c53093df03d39266c8bbc",
+              "size_bytes": 624871
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_release_history.csv",
+              "sha256": "84b13a3f69c26696e75910f718872082d3b4b5301066b96ee6ac6e482397d4dc",
+              "size_bytes": 582
+            },
+            {
+              "data_rows": 8399,
+              "filename": "season_release_market_quotes.csv",
+              "sha256": "deeb3ffbeabac7e5bfaa28a0931cc794528cfc595dbd47c2db476419d419e181",
+              "size_bytes": 1872757
+            },
+            {
+              "data_rows": 16762,
+              "filename": "season_release_market_snapshot_quotes.csv",
+              "sha256": "1e452adb29aba18c20290c5a0375070321ce683c341f1f0fee1618c79a47203a",
+              "size_bytes": 2505970
+            },
+            {
+              "data_rows": 3072,
+              "filename": "season_release_market_snapshots.csv",
+              "sha256": "b847b8ab9810c29be1793e62631307810c860a683e3007880e542a2c657bc46d",
+              "size_bytes": 1357411
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_release_matchup_data_publications.csv",
+              "sha256": "97ba512b927dfade3c786167fba2560785588d84c84265bcf86f21b24448b28f",
+              "size_bytes": 2337
+            },
+            {
+              "data_rows": 2916,
+              "filename": "season_release_prediction_grades.csv",
+              "sha256": "01fb1d1545e59034ca7e455582ae1a31959c09667f1f891dbc09d00e92aed989",
+              "size_bytes": 851496
+            },
+            {
+              "data_rows": 3072,
+              "filename": "season_release_prediction_market_selections.csv",
+              "sha256": "02611e8d7bb8c540cf05ad5309be9b2f6f5394a205500488ed25d9b0511c15c9",
+              "size_bytes": 863312
+            },
+            {
+              "data_rows": 1537,
+              "filename": "season_release_predictions.csv",
+              "sha256": "c6ca4706882e88b0b604ed9fccd94916f00a3314cfecc69ef1169a5b36efcccc",
+              "size_bytes": 673315
+            },
+            {
+              "data_rows": 29,
+              "filename": "season_release_site_week_selections.csv",
+              "sha256": "d58b69af444bd3c86dbc726a31c7225779742d3fddd2d157ac6140f1653dfeec",
+              "size_bytes": 4533
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_release_system_stats.csv",
+              "sha256": "4560eb303db80e5b4055f72af694fb869bd3b6e892730e8e5b4d064e605d2738",
+              "size_bytes": 399
+            },
+            {
+              "data_rows": 6344,
+              "filename": "season_release_team_adjusted_epa.csv",
+              "sha256": "ec0e9ad12b6a2bf8c74078f54361805f34de28909199d7040151a5af9f2af9bd",
+              "size_bytes": 1486379
+            },
+            {
+              "data_rows": 0,
+              "filename": "season_release_team_epa_snapshots.csv",
+              "sha256": "d9276a5e657e5aaf0c446d1e63b87d1b52c1095c98a4dbd6da3be90130a0aeb0",
+              "size_bytes": 311
+            },
+            {
+              "data_rows": 0,
+              "filename": "season_release_team_game_epa.csv",
+              "sha256": "f595b0b9d4a0eada7ffe4400b7c4683d0aebb024c929fb816a8b8467ab3646aa",
+              "size_bytes": 598
+            },
+            {
+              "data_rows": 46688,
+              "filename": "season_release_team_game_measurements.csv",
+              "sha256": "233ee38f43886c0337237f0e1ec377650a6c59822f84de3be4713c19d4a28928",
+              "size_bytes": 21262193
+            },
+            {
+              "data_rows": 2918,
+              "filename": "season_release_team_game_stats.csv",
+              "sha256": "7d78a8aab86b8da6a2b3cf1e0b0b5ed0ab2546f2089f3837e96fde18b2fb78ae",
+              "size_bytes": 472945
+            },
+            {
+              "data_rows": 2918,
+              "filename": "season_release_team_game_yardage.csv",
+              "sha256": "35446baf99302d34fd8406717a0727a007486b13bceaa2c0b76953be22de9788",
+              "size_bytes": 276065
+            },
+            {
+              "data_rows": 13310,
+              "filename": "season_release_team_possession_adjusted.csv",
+              "sha256": "45570d2e14520d51c312d79b97913f25a1cfb20f5fe78c0174344dcd29359ef7",
+              "size_bytes": 4850548
+            },
+            {
+              "data_rows": 40704,
+              "filename": "season_release_team_possession_stats.csv",
+              "sha256": "44111d7bb97a9c57799e27cef07fffdf4d351867b2cd98b90d1805700b0d32f4",
+              "size_bytes": 20762803
+            },
+            {
+              "data_rows": 15456,
+              "filename": "season_release_team_rating_components.csv",
+              "sha256": "d92420a218facbed51fb450f9491c557f5807b77146bf95fbda16ff57beadc39",
+              "size_bytes": 29748764
+            },
+            {
+              "data_rows": 4002,
+              "filename": "season_release_team_resume.csv",
+              "sha256": "42624244155cdf63f0b378a33a4576918c3870d10a39b127bc056a0902c3cd86",
+              "size_bytes": 1353090
+            },
+            {
+              "data_rows": 276,
+              "filename": "season_release_team_season_roster.csv",
+              "sha256": "6945503fbdb9d6d8b6835089cf05c3e4e7350029d6394200471bf98b572d54d7",
+              "size_bytes": 19396
+            },
+            {
+              "data_rows": 88192,
+              "filename": "season_release_team_season_stats.csv",
+              "sha256": "812e7a6fb27c07f37e6484adffd2d26a3c9efdbb924f6218546ad05e793c5e13",
+              "size_bytes": 49684811
+            },
+            {
+              "data_rows": 7728,
+              "filename": "season_release_v5_rating_snapshots.csv",
+              "sha256": "578c8e1b5247f3b7dd1fa9d22bc1a24264589ddc42ae568bd678fee89d9a7fd6",
+              "size_bytes": 3177042
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_releases.csv",
+              "sha256": "5fd2691bb8cdae539c3bc26f1c43ba79578b43d7a4b862f1e84ff35d33cf3422",
+              "size_bytes": 7351
+            }
+          ],
+          "files_count": 27,
+          "release_ids": [
+            "preview-season-2026-8b2ab3d126ef52601889f5c6",
+            "preview-season-2026-98cfabfdcd828de9679efb38"
+          ],
+          "total_bytes": 142285801
+        },
+        "production": {
+          "files": [
+            {
+              "data_rows": 1390,
+              "filename": "season_release_game_results.csv",
+              "sha256": "785dc9f435235e24877c73959ffb92ca2220237546edc304181735e2f17318a7",
+              "size_bytes": 190311
+            },
+            {
+              "data_rows": 1536,
+              "filename": "season_release_game_venues.csv",
+              "sha256": "47442fc36f25f40ba3ee7e9e49f64424fbebe89253d16553469657bed6472cbd",
+              "size_bytes": 234865
+            },
+            {
+              "data_rows": 1536,
+              "filename": "season_release_games.csv",
+              "sha256": "272e4303d1d73d8185a7786d36be3742f28c75a52ae72685f18764ca24a126f2",
+              "size_bytes": 626203
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_release_history.csv",
+              "sha256": "ab5bdedc1d7485620df6388335818635f92922675db24f24ef4efea014f838f0",
+              "size_bytes": 600
+            },
+            {
+              "data_rows": 7766,
+              "filename": "season_release_market_quotes.csv",
+              "sha256": "d4deee85d2271cd7e14b43f04a304c4fa80f94391b5ea78fab3ce72682094aea",
+              "size_bytes": 1748073
+            },
+            {
+              "data_rows": 15497,
+              "filename": "season_release_market_snapshot_quotes.csv",
+              "sha256": "0da5744956699d4cc70f2c91d1362d6e07fc2d201c26fad5f744a9d1e686a7d6",
+              "size_bytes": 2363344
+            },
+            {
+              "data_rows": 3044,
+              "filename": "season_release_market_snapshots.csv",
+              "sha256": "14af21fe75dfd6b0eb55eff91a926947a73297ae50d6884a6aae147afa337f96",
+              "size_bytes": 1311957
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_release_matchup_data_publications.csv",
+              "sha256": "0fad3472739c1a699ac85269676c3f6fe63f3eacd7bb7c4a8576a1cc5f1f77c2",
+              "size_bytes": 2343
+            },
+            {
+              "data_rows": 2778,
+              "filename": "season_release_prediction_grades.csv",
+              "sha256": "a1466cde269005a76758771050472508b135ec778a2c5ae155f68c199f992280",
+              "size_bytes": 819449
+            },
+            {
+              "data_rows": 3044,
+              "filename": "season_release_prediction_market_selections.csv",
+              "sha256": "dffca9e630973eecb7979f1a9f0a32a9e3419aef9df6091659b7446bc1274378",
+              "size_bytes": 864627
+            },
+            {
+              "data_rows": 1528,
+              "filename": "season_release_predictions.csv",
+              "sha256": "81eaf25577e37af3f0a65c5b163a43216784c1f335b6aeb254ca6bc1ed3aa58b",
+              "size_bytes": 673414
+            },
+            {
+              "data_rows": 28,
+              "filename": "season_release_site_week_selections.csv",
+              "sha256": "d1314cfcb3d51997b889b621b1d90d6ca0b2790be0beca4e1de1f30bf349b08a",
+              "size_bytes": 4461
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_release_system_stats.csv",
+              "sha256": "d70a732623bcfbc804c2353bdebfdf1173f51208685e514dc79b714c1840e119",
+              "size_bytes": 404
+            },
+            {
+              "data_rows": 6068,
+              "filename": "season_release_team_adjusted_epa.csv",
+              "sha256": "dc3daae8a85da058705e60de1a52a924b1398023595438cff846fabdd2e52af8",
+              "size_bytes": 1439123
+            },
+            {
+              "data_rows": 44480,
+              "filename": "season_release_team_game_measurements.csv",
+              "sha256": "fe10226c68e9293701ae50aa9ac29b8dac96beda70fd2cab27f788c7d5f16099",
+              "size_bytes": 20388661
+            },
+            {
+              "data_rows": 2780,
+              "filename": "season_release_team_game_stats.csv",
+              "sha256": "b3406c447833a016c06c1a3e4c224008f01fadc602d6466900ab6ae3bba8e3e8",
+              "size_bytes": 458856
+            },
+            {
+              "data_rows": 2780,
+              "filename": "season_release_team_game_yardage.csv",
+              "sha256": "56e92bc16dbb007cb807620b5b3743a6dbdd049273896f064fc5a5eac522aa76",
+              "size_bytes": 271355
+            },
+            {
+              "data_rows": 12758,
+              "filename": "season_release_team_possession_adjusted.csv",
+              "sha256": "604d51fe5c0adef7c9f5ec650996cb362a9c1daf1be764270e496122f4708c26",
+              "size_bytes": 4685787
+            },
+            {
+              "data_rows": 39048,
+              "filename": "season_release_team_possession_stats.csv",
+              "sha256": "7e7463c90aa39034c45f590ecc62349596889fa2c3e32de4fe945cdc34879a62",
+              "size_bytes": 19948626
+            },
+            {
+              "data_rows": 14904,
+              "filename": "season_release_team_rating_components.csv",
+              "sha256": "4712ebf50c440e1a5fb8e41d92318e3da9987295bb6bbe0d1bb978979ab58464",
+              "size_bytes": 27758572
+            },
+            {
+              "data_rows": 3864,
+              "filename": "season_release_team_resume.csv",
+              "sha256": "3f0ae54241968bb3c35e0bf86f80743947d64a03b1d8ccf98fbe9feb81f72972",
+              "size_bytes": 1317462
+            },
+            {
+              "data_rows": 276,
+              "filename": "season_release_team_season_roster.csv",
+              "sha256": "87b2d4c6c7b909ee47845ef9c626fc6bed4de456c41fd6788757ec090bd11eb1",
+              "size_bytes": 20224
+            },
+            {
+              "data_rows": 84604,
+              "filename": "season_release_team_season_stats.csv",
+              "sha256": "c3202f4a8596d8c2a2193a2913b4f56e83467dad3fc797df84cb15cc2194cac7",
+              "size_bytes": 47907322
+            },
+            {
+              "data_rows": 7452,
+              "filename": "season_release_v5_rating_snapshots.csv",
+              "sha256": "acb606408f6af4950a40013b758f82363327b9b5cd07e387d0a623c77c726258",
+              "size_bytes": 3085078
+            },
+            {
+              "data_rows": 2,
+              "filename": "season_releases.csv",
+              "sha256": "b0c24f8e25556bcb8e91c4b48e3425e64bcfa35de6d91f4189179be851e57c56",
+              "size_bytes": 7363
+            }
+          ],
+          "files_count": 25,
+          "release_ids": [
+            "production-season-2026-8b2ab3d126ef52601889f5c6",
+            "production-season-2026-c660d8c85fe38e80917b6c74"
+          ],
+          "total_bytes": 136128480
+        }
+      },
+      "path": "artifacts/season/2026/prune-2026-12-13",
+      "present": true
+    },
+    "exported_history_count": 38,
+    "exported_releases_count": 34,
+    "json_sources": [
+      {
+        "path": "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "present": true,
+        "releases_count": 13,
+        "sha256": "17813c16e9e5dbe463b41bf1cb1499d72d4dd41d3f2d256eef2f21dd3c3216a5",
+        "size_bytes": 72045
+      },
+      {
+        "path": "session_logs/2026-12-07/01-neon-release-prune-export.json",
+        "present": true,
+        "releases_count": 17,
+        "sha256": "3d2fe325c3ac39164614922be2a7ebbc94181f269fc01765f960ac892f613a3e",
+        "size_bytes": 113267
+      }
+    ]
+  },
+  "r2_archive": {
+    "bucket": "cks-picks-cfb-archive",
+    "bucket_top_prefixes": [
+      "rehearsal/"
+    ],
+    "canonical_prefix_empty": true,
+    "inspected": true,
+    "lake_probes": [],
+    "mode": "canonical",
+    "orphan_report": null,
+    "prefix": "archives/season-releases/v1",
+    "reader_metrics": {
+      "ambiguous_writes_probed": 0,
+      "ambiguous_writes_resolved_conflict": 0,
+      "ambiguous_writes_resolved_identical": 0,
+      "ambiguous_writes_unresolved": 0,
+      "compressed_bytes_total": 0,
+      "conflicts_409_conditional_count": 0,
+      "conflicts_409_lock_count": 0,
+      "conflicts_412_count": 0,
+      "multipart_aborts_attempted": 0,
+      "multipart_aborts_succeeded": 0,
+      "multipart_aborts_unresolved": 0,
+      "multipart_uploads_completed": 0,
+      "multipart_uploads_started": 0,
+      "objects_reused_existing": {
+        "blobs": 0,
+        "metadata": 0
+      },
+      "objects_uploaded_new": {
+        "blobs": 0,
+        "metadata": 0
+      },
+      "raw_bytes_total": 0,
+      "requests_by_operation": {
+        "ListObjectsV2": 1
+      },
+      "retries_by_operation": {},
+      "unresolved_abort_diagnostics": []
+    },
+    "reader_type": "R2ArchiveStoreReader"
+  },
+  "runs": [
+    {
+      "active_week": 12,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "5fb66530f760c379fb135715de437e1c62e68e98",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "f213c19e046877c56b53a55357ff37af1f2d53db80b7e424079b484e4de684f0",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-06917363a8ab1b8b79bcb525",
+        "production": "production-season-2026-06917363a8ab1b8b79bcb525"
+      },
+      "run_id": "season-2026-06917363a8ab1b8b79bcb525",
+      "run_manifest_sha256": "c4787bbc1f3901fda6cb8b4fd9110fb3930d8ed30f8dfc08cc248d9478c81dfb",
+      "season": 2026,
+      "verification_sha256": "436381756d75983931080f8bb1a145ca140f775b88a0285e530c00d4f51375e1"
+    },
+    {
+      "active_week": 12,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "8145ebe83b1ff2384de5e22e6953d0dc22986292",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "ec507318ac3fbd3f12999a4425dea1a5a89754d95901d9efe07d2616d754d5ec",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-0a435fd6f2499457f26d7deb",
+        "production": "production-season-2026-0a435fd6f2499457f26d7deb"
+      },
+      "run_id": "season-2026-0a435fd6f2499457f26d7deb",
+      "run_manifest_sha256": "78c96dcef6e6d8a4b6ec54d6e8e2f1692b9c04e4f316bce929a6dfdf902cc810",
+      "season": 2026,
+      "verification_sha256": "a45643ec17bce0c7cc04ecade6c3cc4457d5abc7664eaf2fc053a976becb573a"
+    },
+    {
+      "active_week": 15,
+      "bundle_id": "bundle-2026-dc5af482d21b00c98b07c92c7cec5ee5",
+      "classification": "COMPLETE_PREPARED_NEON_RETAINED",
+      "code_sha": "00abec1f2350946bcaeb819594ab246f4ff94d5e",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [
+        "preview"
+      ],
+      "live_neon_statuses": {
+        "preview": "superseded"
+      },
+      "local_prepared_locator": "repo_artifacts:epa-candidate/season-2026-0b05a41b44b750330074c196",
+      "measured_gzip_bytes": 11888496,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "working_tree",
+      "projection_checks_sha256": "ce4ff5d2068e21328bbb068245ce40f1cf775f91dbe00836642d40b65903c316",
+      "projection_payload_sha256": "7026dc949e7bc31dddab377aeba2a8666702f4787d47d030c96d34945b0fef97",
+      "projection_set": "resume_v2",
+      "prune_export_sources": [],
+      "raw_size_bytes": 99793329,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-0b05a41b44b750330074c196"
+      },
+      "run_id": "season-2026-0b05a41b44b750330074c196",
+      "run_manifest_sha256": "5962f7cc718bdd01e385ee557ec6f25491b1dabdd59749748c98f0a2bffb0778",
+      "season": 2026,
+      "verification_sha256": "57b5cd0fca312efaae6936cfbcb0ce4a470c54d026bc2823a69c8a4348abb4fc"
+    },
+    {
+      "active_week": 8,
+      "bundle_id": "bundle-2026-6ef2d263737035c91e80eb9f40c900e3",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "e94cf35aeace8e37e5a9475d05e2ad2ecab95cb2",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-125158328e025fb89c96ce0d",
+      "measured_gzip_bytes": 4347667,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "git:e94cf35aeace",
+      "projection_checks_sha256": "43349ac3cb1e477be4541e23bcdb1179dd11b4c9aa00bb5ad999df67df8bc348",
+      "projection_payload_sha256": "eae0069973b97dc523d9af728ee090c0654e0f49b8492973c10f39c4082c799d",
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": 49153669,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-125158328e025fb89c96ce0d",
+        "production": "production-season-2026-125158328e025fb89c96ce0d"
+      },
+      "run_id": "season-2026-125158328e025fb89c96ce0d",
+      "run_manifest_sha256": "0021c5468ac9fdfdd620ceccfae593523b80d4520c7da1ecfae7dac2bc998e51",
+      "season": 2026,
+      "verification_sha256": "3c057c67ad377914264a160d0cc1be3159675b8fc552a391562eace5ec79f806"
+    },
+    {
+      "active_week": 8,
+      "bundle_id": "bundle-2026-3eb5ba3cd1a4a6987ed08de745358880",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "5060aa60aad7820d485e28190a47fe64fbbf6321",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-2cdf8916d915e21b3f25fa71",
+      "measured_gzip_bytes": 4348281,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "git:5060aa60aad7",
+      "projection_checks_sha256": "6b52cdf0a1c464c9873968fc58088eb431afcc82e65f3c47b1ed8eacdbe10429",
+      "projection_payload_sha256": "b04544766245f8c40b48323ca9bab2f9a5a44a73c920df77127c47d428838e20",
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": 49151360,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-2cdf8916d915e21b3f25fa71",
+        "production": "production-season-2026-2cdf8916d915e21b3f25fa71"
+      },
+      "run_id": "season-2026-2cdf8916d915e21b3f25fa71",
+      "run_manifest_sha256": "be388db7b16db3d8ea4a6dae11f77204e53bbc74bcb372796f42fe30e3c92088",
+      "season": 2026,
+      "verification_sha256": "c022429c1cf769cca986cffc6b0914760b6e6c626796f13553abec8cbe1a0b1e"
+    },
+    {
+      "active_week": 10,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "50a78c6f2af620093a75cb6ee208996c88331941",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "f56ba99dbdb7de2aff4305b0e3088c8029b642bcf85a91afe6b86e5c366b9cd2",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-3921681d03fcfcb0ebfe96b6",
+        "production": "production-season-2026-3921681d03fcfcb0ebfe96b6"
+      },
+      "run_id": "season-2026-3921681d03fcfcb0ebfe96b6",
+      "run_manifest_sha256": "52bb96a9d0d38fedb45b70a19e4eefeede2655a09ff1c94a8bb18a09997f8bd4",
+      "season": 2026,
+      "verification_sha256": "7d84c5d99ab9b4bf5a1b46032a71fe4224331bcdcaea829c71f7a5d742669a03"
+    },
+    {
+      "active_week": 15,
+      "bundle_id": null,
+      "classification": "NEON_ONLY_MISSING_PREPARED",
+      "code_sha": "0f15b2410f4de55521bf7614123bbdd430e30dad",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [
+        "preview",
+        "production"
+      ],
+      "live_neon_statuses": {
+        "preview": "superseded",
+        "production": "superseded"
+      },
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "no complete 18/19-file local prepared directory (original run-manifest.json, verification.json, correction-report.json, and 12 Parquet frames unavailable)"
+      ],
+      "neon_prune_blocked": true,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "31dbf39c2cf45502ecab1f3cb0f0beb913b8b836c701a2adcccf740bb811063f",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-49d16064f84b0cc09959518c",
+        "production": "production-season-2026-49d16064f84b0cc09959518c"
+      },
+      "run_id": "season-2026-49d16064f84b0cc09959518c",
+      "run_manifest_sha256": "66bcc5e782bd9d643e7ef70b8a2993e76ca55d3531be14882559c3b05ee42d3a",
+      "season": 2026,
+      "verification_sha256": "b64f63904b737ad2ca414e161c8d254f7939351a7163f1ee5f761516344a909f"
+    },
+    {
+      "active_week": 7,
+      "bundle_id": "bundle-2026-a1e7ceddbea718565fb674183e0325bc",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "5a7196d4d3928f7fa4d123991d4afbaefbd7fd0b",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-58b22e1d6b2ffc4d752b105f",
+      "measured_gzip_bytes": 3274738,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "8a29de3193071b99353b63aa83f4c5933aca88f7449ed79daa9953f1e205e8c9",
+      "projection_payload_sha256": "9b75e795d06aedd071ae505751a81a22839c0794b5abfbfb1937c1aa82780a99",
+      "projection_set": "core_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": 39743961,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-58b22e1d6b2ffc4d752b105f"
+      },
+      "run_id": "season-2026-58b22e1d6b2ffc4d752b105f",
+      "run_manifest_sha256": "77460b9d374446fa28cd828b2d2fe8535243e7cf9f0fa34a0f598f6be4746401",
+      "season": 2026,
+      "verification_sha256": "62905a16e312ecdfb9783486963e883e2e503514761b2b24f144ab965dc045b7"
+    },
+    {
+      "active_week": 11,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "e613add3d55ce416eb4ca16bbe34958000a48dbe",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "a4f1b3fa2b7398bd7cf7c63eb27e4fa69c89a1421a97ef69ad4a4ea53d01feda",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-5d50a63ef62a6751f30d7599",
+        "production": "production-season-2026-5d50a63ef62a6751f30d7599"
+      },
+      "run_id": "season-2026-5d50a63ef62a6751f30d7599",
+      "run_manifest_sha256": "05fc054d4d908c6d1ef020ced7dc9d04ec41ffa1b79f17e9347bfbd970ca3a80",
+      "season": 2026,
+      "verification_sha256": "f36a431eff081020387943fb45a0054ae77f517dd1ab2e625f60e4b2dd2c1033"
+    },
+    {
+      "active_week": 9,
+      "bundle_id": "bundle-2026-c768a8208aa45ff7d38e257dd14055ec",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "8156533366cfe99aae8ff5c2e3bb91fff4083188",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-7a59b8a92d0f7a85ca0a377b",
+      "measured_gzip_bytes": 5126710,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "git:8156533366cf",
+      "projection_checks_sha256": "de7659e0b6d0f8f211b968281ea2461b7afa158a7a2a0b76efd419739bb5db42",
+      "projection_payload_sha256": "ebd6531221636113227ae9198805bc27eabb6bd6e039c7ee21e40eb9d64d5bf2",
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": 56447886,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-7a59b8a92d0f7a85ca0a377b"
+      },
+      "run_id": "season-2026-7a59b8a92d0f7a85ca0a377b",
+      "run_manifest_sha256": "7e926bb2c2632c42f38ac389f972dba53ce37b4d829f26c51c7a7436fcf0bcec",
+      "season": 2026,
+      "verification_sha256": "a608cc7c1a5d84f50c42a512f7758a12c0f9eda82ee6ba531fe7f2729d560565"
+    },
+    {
+      "active_week": 15,
+      "bundle_id": null,
+      "classification": "NEON_ONLY_MISSING_PREPARED",
+      "code_sha": "35b18a36640350d92cd0d2654038c1a385573f95",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [
+        "preview",
+        "production"
+      ],
+      "live_neon_statuses": {
+        "preview": "superseded",
+        "production": "superseded"
+      },
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "no complete 18/19-file local prepared directory (original run-manifest.json, verification.json, correction-report.json, and 12 Parquet frames unavailable)"
+      ],
+      "neon_prune_blocked": true,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "c76ba4737d11ad274727c483d4fc06b1cf40510e9ecdfefe75a3344b5260bbca",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-82cd9df485bdbb2333cfff20",
+        "production": "production-season-2026-82cd9df485bdbb2333cfff20"
+      },
+      "run_id": "season-2026-82cd9df485bdbb2333cfff20",
+      "run_manifest_sha256": "411973c64321c3db74300aa69b490fc9a88dceb520f635e1c4d55af31c49ccf6",
+      "season": 2026,
+      "verification_sha256": "ac20b9ef9c71b97fea966799652d31f81123c5d1a3c08e742bd8be3ae8b3cd21"
+    },
+    {
+      "active_week": 15,
+      "bundle_id": "bundle-2026-e0333469ec316215afa9f3d1791fc9ef",
+      "classification": "COMPLETE_PREPARED_NEON_RETAINED",
+      "code_sha": "fac3a691ac96779a421f9c4bc7f10c841d90f2e3",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [
+        "preview",
+        "production"
+      ],
+      "live_neon_statuses": {
+        "preview": "active",
+        "production": "active"
+      },
+      "local_prepared_locator": "repo_artifacts:epa-candidate/season-2026-85c47f754f2351405181a679",
+      "measured_gzip_bytes": 11886158,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "working_tree",
+      "projection_checks_sha256": "256538df673c42e9f6d5b7103cd8abc4dc87a7e8f835c9a1fff5cfed79fb5d14",
+      "projection_payload_sha256": "9127d0057ff0117271ed9f44d22e06aaf610333aabb25fd6460ca211a863bb9b",
+      "projection_set": "resume_v2",
+      "prune_export_sources": [],
+      "raw_size_bytes": 99793343,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-85c47f754f2351405181a679",
+        "production": "production-season-2026-85c47f754f2351405181a679"
+      },
+      "run_id": "season-2026-85c47f754f2351405181a679",
+      "run_manifest_sha256": "609d8872322fb9ed5cd249729cf3c33dafd474f85da62cd86237a3b8e1b3decf",
+      "season": 2026,
+      "verification_sha256": "4942ba425247570e7919c117779a23d6c4ebe938ccb5a435a377d95e57bc58aa"
+    },
+    {
+      "active_week": 15,
+      "bundle_id": "bundle-2026-8a3022f12558f0feabdcb46acd825b42",
+      "classification": "COMPLETE_PREPARED_UNRELEASED_LOCAL",
+      "code_sha": "d9224196815830da305983d6f62794fe0a8690d7",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:epa-candidate/season-2026-8692720892f1aed5f7248573",
+      "measured_gzip_bytes": 11888630,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "working_tree",
+      "projection_checks_sha256": "7b6a75a4135c08c66d25cabb67435ccacd591e1755a07398fb9059b8a69d93af",
+      "projection_payload_sha256": "1a636bca109ba9a579991886fbfb742a768c1687ce5ae28193900b25e9dd09c7",
+      "projection_set": "resume_v2",
+      "prune_export_sources": [],
+      "raw_size_bytes": 99793127,
+      "release_ids_by_environment": {},
+      "run_id": "season-2026-8692720892f1aed5f7248573",
+      "run_manifest_sha256": "2b4c1f07b0a124dc1abc762c66188535ad86c49501d32adc4ac99dee47b376fe",
+      "season": 2026,
+      "verification_sha256": "aaff33adb7832cf0beb9a3443af611789f6b3814afc2e6ffaad9f1e323b260e4"
+    },
+    {
+      "active_week": 13,
+      "bundle_id": null,
+      "classification": "PRUNED_WITH_CSV_ROW_EXPORT",
+      "code_sha": "5b59172487c3dec78cccc37ed46bdb05f94cc2c4",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "serving-table CSV export only (original prepared Parquets, control manifests, and raw serving-projections.json unavailable)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "bbdeb21675461a98dbbb38aa007356ba48df23c4dffca1ae6ac8afe4f943a7b1",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "artifacts/season/2026/prune-2026-12-13/preview/season_releases.csv",
+        "artifacts/season/2026/prune-2026-12-13/production/season_releases.csv"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-8b2ab3d126ef52601889f5c6",
+        "production": "production-season-2026-8b2ab3d126ef52601889f5c6"
+      },
+      "run_id": "season-2026-8b2ab3d126ef52601889f5c6",
+      "run_manifest_sha256": "2d46d36cb39cad0387cb3b52743cb635d28bffeedf7e3ede90488e9450f021cb",
+      "season": 2026,
+      "verification_sha256": "213259168b1bb32fc32f5f013d7ecc96fbfde7aea1468240c6411c340a882446"
+    },
+    {
+      "active_week": 9,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "84e749ef0ac81e68c3864d7253f41190c4e01a7e",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "587a1113eec0f80ca3afce65fa17eac3c674c45f45ccfed6150b0a46d4a7b1c4",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-923f3c7bb97d007642b4d14c",
+        "production": "production-season-2026-923f3c7bb97d007642b4d14c"
+      },
+      "run_id": "season-2026-923f3c7bb97d007642b4d14c",
+      "run_manifest_sha256": "5dcfb5cc25f36f5312c122e72d2442968ab67675b4eef98a7b9cc4c731e604d6",
+      "season": 2026,
+      "verification_sha256": "cca4b01936154d880f155adb9e446bf927a6c108bdaa26f6b937e2ceeab2a1e2"
+    },
+    {
+      "active_week": 14,
+      "bundle_id": null,
+      "classification": "NEON_ONLY_MISSING_PREPARED",
+      "code_sha": "6412d5cb156a834963d007cf0325ba618460d4d4",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [
+        "production"
+      ],
+      "live_neon_statuses": {
+        "production": "superseded"
+      },
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "no complete 18/19-file local prepared directory (original run-manifest.json, verification.json, correction-report.json, and 12 Parquet frames unavailable)"
+      ],
+      "neon_prune_blocked": true,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "07cfc7c7fbea11ecb8e054261c44319ca3ac5e3db46199d3e04edc4c46aefd4b",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "artifacts/season/2026/prune-2026-12-13/preview/season_releases.csv"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-98cfabfdcd828de9679efb38",
+        "production": "production-season-2026-98cfabfdcd828de9679efb38"
+      },
+      "run_id": "season-2026-98cfabfdcd828de9679efb38",
+      "run_manifest_sha256": "52c5f9f8c8120f396f94ceeacd129a957b4a20a3db3c1cce57c423d1cc02eb2f",
+      "season": 2026,
+      "verification_sha256": "ed443a99988b96c8c566606947ff95db0f57f5d709fbf2ef496c4f652960da00"
+    },
+    {
+      "active_week": 7,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "749ee12cb91bff3fa323353cbaaad65860ce4b4c",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "77dfcc05eaff3e54beeb7593ae62d025084968b8f2722d287d0eddaa934bfcc7",
+      "projection_payload_sha256": null,
+      "projection_set": "charts_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-99c518e3bb66e7cc2adcc169"
+      },
+      "run_id": "season-2026-99c518e3bb66e7cc2adcc169",
+      "run_manifest_sha256": "c405110feb8011a597b2e64b4269075c1c89369efd5cb7da9aeab1106fb690d9",
+      "season": 2026,
+      "verification_sha256": "9b5b9ca5e80605db423a7f80ea10404d0a6a9c3555708ef02bff9ac7a7d899b7"
+    },
+    {
+      "active_week": 7,
+      "bundle_id": "bundle-2026-851fdc60fa24a1ff2ac0ba543af2fdfb",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "257c4ad37ff3ee3fb8c0e7e0276d0bd9196d73f6",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-a45c8f0d77eb46e0b5a7604c",
+      "measured_gzip_bytes": 2949982,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "58b8616535d2b01ec4df9932d1f659e4e43d2ed621af8d65c34e05f8581b8e00",
+      "projection_payload_sha256": "335a63aacbc73d55ce89827efeb00aa908bfb824ccf2021aa1f7d34ffbd9b1ef",
+      "projection_set": "core_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": 38448407,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-a45c8f0d77eb46e0b5a7604c"
+      },
+      "run_id": "season-2026-a45c8f0d77eb46e0b5a7604c",
+      "run_manifest_sha256": "ff0cd0fca7416df9c7434e8645b813ec2ee48a5c5f52f289de54305c2e2704e4",
+      "season": 2026,
+      "verification_sha256": "1c8fff5b26f049c8c082ddca314e42ffa5e6a8e8f5ce348caafa939f4cd84e15"
+    },
+    {
+      "active_week": 8,
+      "bundle_id": "bundle-2026-1e66fdd1eab306824d786f66a3bdd7a4",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "7f49dfd353aa0f3f56af131246cc16e8d3d1f8bd",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-ac3d6668440e1f3494ba92da",
+      "measured_gzip_bytes": 4348388,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "git:7f49dfd353aa",
+      "projection_checks_sha256": "f67efd9cb5fc22bdc9e29cf2d30b77fe48e3a7862551f553f73e71ea46568742",
+      "projection_payload_sha256": "262f314c018bc4826758ae8286369bf781507f9177daa56f8f4caee039ab89b2",
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": 49151361,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-ac3d6668440e1f3494ba92da"
+      },
+      "run_id": "season-2026-ac3d6668440e1f3494ba92da",
+      "run_manifest_sha256": "e4dd2ad3ea358134fde662d86a80ffc97b370e46387d99d91544293aa9a4aaaf",
+      "season": 2026,
+      "verification_sha256": "8bd3daffc538583b880b62857fa022c37b706db2f91627e722004a8bf73559a6"
+    },
+    {
+      "active_week": 11,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "d6ec7c248751a1d2fa4a8e07ee3574c48f0a6946",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "3d0f2c12e3c0deb2a75f3fc999d70ea43cef5d1849b7d3e4bac9060abb1b52f4",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-aca7b33dcff32ff589616c88"
+      },
+      "run_id": "season-2026-aca7b33dcff32ff589616c88",
+      "run_manifest_sha256": "1d5fef431433462c20f96176e5d148df12ad610405308208f476d81f788db43e",
+      "season": 2026,
+      "verification_sha256": "8f4105455c6449cf72877f848a95a62a1cf51b339ecdc1f195f3ea74c5cc0b99"
+    },
+    {
+      "active_week": 8,
+      "bundle_id": "bundle-2026-1192a3ee0f6be2d2083bd08d711a8b48",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "26d27a053b97ff2324b96f99619bf3cd8a8b4a22",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-b1e0ac13c88baf86b97ab213",
+      "measured_gzip_bytes": 4128798,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": "git:26d27a053b97",
+      "projection_checks_sha256": "2ea2b95b78f5a6ac5a6018f9d6e8b9756d86d76fc59631fd1736df85b04f1e10",
+      "projection_payload_sha256": "f5da1ef72bfc9eb913b817902593720b3db66a822507eb98706929eafcfd12b6",
+      "projection_set": "charts_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": 47785222,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-b1e0ac13c88baf86b97ab213"
+      },
+      "run_id": "season-2026-b1e0ac13c88baf86b97ab213",
+      "run_manifest_sha256": "624c5a08adfc77ed39226e71dd818dea10f99bda4db39768122cc6b298038719",
+      "season": 2026,
+      "verification_sha256": "36564885a980e57bcd5598d189a26337f9d55be29e5aaee1507dd6856af1b0fd"
+    },
+    {
+      "active_week": 8,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "9146392360427c9bf8dd7d3ce2415bab2e4e792f",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "d8d02ae36baf6eef4b2e770cb5fc71bb43b92a2036aad096808efe90d1e1527f",
+      "projection_payload_sha256": null,
+      "projection_set": "charts_v2",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-b7bc98eb26fa667f6c0941d6",
+        "production": "production-season-2026-b7bc98eb26fa667f6c0941d6"
+      },
+      "run_id": "season-2026-b7bc98eb26fa667f6c0941d6",
+      "run_manifest_sha256": "5ea65ffbe0da3747d6e0796194e188ee776b7237b485f05aa9dee6dcfe09b707",
+      "season": 2026,
+      "verification_sha256": "c186a81f5ab6328b992f7bbf40db625c2698c32bd0a3f5963013bfea6eed76d8"
+    },
+    {
+      "active_week": 9,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "b8399b5691c8f7981c5e7c98d180c10571d6ee5d",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "54a08a82ba7c152ed2c5eaf2a31d70fd8578bd949e3bdebeedfac3f7a0eca46d",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-ba909ab93515e133f5c85ecb",
+        "production": "production-season-2026-ba909ab93515e133f5c85ecb"
+      },
+      "run_id": "season-2026-ba909ab93515e133f5c85ecb",
+      "run_manifest_sha256": "4dccc812f523fd1990ef80f9ae004c4be275529fe7a03195f7fa8d4a33e485ec",
+      "season": 2026,
+      "verification_sha256": "cf2fa605f613c8ad9822acc0021f448bce95ccc15b864d7c6bcde17cbdf974d4"
+    },
+    {
+      "active_week": 13,
+      "bundle_id": null,
+      "classification": "PRUNED_WITH_CSV_ROW_EXPORT",
+      "code_sha": "e14cd8248873171ac6799cc69d1f018ec9681920",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "serving-table CSV export only (original prepared Parquets, control manifests, and raw serving-projections.json unavailable)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "fdbb00c66b048683167b867720787bed85291483e898234be9b923429872fa3f",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "artifacts/season/2026/prune-2026-12-13/production/season_releases.csv",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-c660d8c85fe38e80917b6c74",
+        "production": "production-season-2026-c660d8c85fe38e80917b6c74"
+      },
+      "run_id": "season-2026-c660d8c85fe38e80917b6c74",
+      "run_manifest_sha256": "c72f600a6cb42af7488b4b7c421ca742ecf18e5219a0fd9216cb31c25431f223",
+      "season": 2026,
+      "verification_sha256": "d67b65f2c0e08c888b386c5de63ce0af7a28d05c4acdc6bcec337b8c3e945ea9"
+    },
+    {
+      "active_week": 7,
+      "bundle_id": "bundle-2026-b90d191b8dfbcde394c4f617ec7ecced",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "code_sha": "42a158b8aacbf004daaecfe3e733c880dc1d89f1",
+      "eligible_for_canonical_backfill": true,
+      "environments_observed": [
+        "preview",
+        "production"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": "repo_artifacts:preview/season-2026-d0272a48d3a0252fd4196db3",
+      "measured_gzip_bytes": 3274749,
+      "missing_evidence": [],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "e667c99c230ea9c1b467f82dc1d859993482a73444ede68b2b7fecfe77b8adb0",
+      "projection_payload_sha256": "2534771035f2db58da5e43d5e899c0bfa1a089e0548adb1b7f65ed1bd83fab8c",
+      "projection_set": "core_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json",
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": 39743960,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-d0272a48d3a0252fd4196db3",
+        "production": "production-season-2026-d0272a48d3a0252fd4196db3"
+      },
+      "run_id": "season-2026-d0272a48d3a0252fd4196db3",
+      "run_manifest_sha256": "927d037439677e4246307b0d5f4feb1cd9033dea63db8cf3e0901e69aeb4c972",
+      "season": 2026,
+      "verification_sha256": "f0c46de1fd2e4484105d4a15fee02e7859658fdd5615869b1e8e0e3fdfa41429"
+    },
+    {
+      "active_week": 11,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "418708690d1bbb78d78c8a97eca0d813b7009d91",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "1dfbe4c6984170fae91b2df596382c2409853bd32a0df93d2afa7220f5fe6be4",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-12-07/01-neon-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-d842113f4ec9b4d719f84016"
+      },
+      "run_id": "season-2026-d842113f4ec9b4d719f84016",
+      "run_manifest_sha256": "f1f7f3d56bed0ae591504152427946397afa5e28cd6b00706a9c66fe615c9c39",
+      "season": 2026,
+      "verification_sha256": "8f1e884d8cb291d07fc1e92e2024c0307fbacc85e7114205f61f5915dc8aa38e"
+    },
+    {
+      "active_week": 9,
+      "bundle_id": null,
+      "classification": "PRUNED_METADATA_ONLY_IRRECOVERABLE",
+      "code_sha": "9ab805ff3c477be95c790b8f9826d05883c861c3",
+      "eligible_for_canonical_backfill": false,
+      "environments_observed": [
+        "preview"
+      ],
+      "live_neon_environments": [],
+      "live_neon_statuses": {},
+      "local_prepared_locator": null,
+      "measured_gzip_bytes": null,
+      "missing_evidence": [
+        "metadata-only prune export (all 18/19 prepared artifacts and serving rows pruned)"
+      ],
+      "neon_prune_blocked": false,
+      "pinned_exception_source": null,
+      "projection_checks_sha256": "442c92f80a26b9115f9260adbe001c1ea3a0e60362e8f80dda4a68d7d26a121d",
+      "projection_payload_sha256": null,
+      "projection_set": "resume_v1",
+      "prune_export_sources": [
+        "session_logs/2026-11-15/04-preview-release-prune-export.json"
+      ],
+      "raw_size_bytes": null,
+      "release_ids_by_environment": {
+        "preview": "preview-season-2026-dfa7cc9949d0ad08ced0b05b"
+      },
+      "run_id": "season-2026-dfa7cc9949d0ad08ced0b05b",
+      "run_manifest_sha256": "5721fa5a2b1a81284d0b045cc339181b39e36c3fabcc2db047bc3b293ca801b6",
+      "season": 2026,
+      "verification_sha256": "2921af917ad5031f953df315d47a0e439c6b98a9edaddaadbf49a1ebe04f4ccf"
+    }
+  ],
+  "runs_count": 27,
+  "schema_version": "season_2026_inventory_v1",
+  "season": 2026,
+  "storage_estimate": {
+    "eligible_bundles_count": 10,
+    "eligible_measured_gzip_bytes": 55573967,
+    "eligible_reused_artifact_slots": 69,
+    "eligible_total_artifact_slots": 187,
+    "eligible_total_raw_bytes": 569212498,
+    "eligible_unique_artifacts_count": 118,
+    "eligible_unique_raw_bytes": 557989837,
+    "estimated_stored_r2_bytes": 54479160,
+    "estimated_stored_r2_mb": 51.96,
+    "projected_2027_season_releases": 38,
+    "projected_2027_season_stored_gb_range": [
+      0.35,
+      0.75
+    ],
+    "raw_dedup_factor": 0.9803
+  },
+  "summary_by_class": {
+    "COMPLETE_PREPARED_NEON_RETAINED": 2,
+    "COMPLETE_PREPARED_PREVIOUSLY_PRUNED": 8,
+    "COMPLETE_PREPARED_UNRELEASED_LOCAL": 1,
+    "NEON_ONLY_MISSING_PREPARED": 3,
+    "PARTIAL_OR_INVALID_LOCAL_PREPARED": 0,
+    "PRUNED_METADATA_ONLY_IRRECOVERABLE": 11,
+    "PRUNED_WITH_CSV_ROW_EXPORT": 2
+  }
+}

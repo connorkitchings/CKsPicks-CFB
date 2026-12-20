@@ -1,6 +1,6 @@
 # N1d: Historical 2026 Release Inventory and Canonical Archive Backfill
 
-- **Status:** Approved — Phase 1 (Tasks 1–3: offline tooling + read-only 2026 inventory) authorized; Phase 2 (Bucket Lock rehearsal & permanent retention) and Phase 3 (canonical backfill writes) separately gated
+- **Status:** In Progress — Phase 1 (Tasks 1–3: offline tooling + read-only live 2026 inventory) complete and validated; Phase 2 (Bucket Lock rehearsal & permanent retention) and Phase 3 (canonical backfill writes) separately gated
 - **Created:** 2026-12-20
 - **Planner:** Sol
 - **Approval source:** Owner approved D1–D4 as recommended in chat on 2026-12-20 (strict 3-phase independently authorized rollout, zero artifact fabrication, git-verified historical `score_reconciliation_exceptions.json` resolution, prefix-scoped permanent Indefinite Bucket Lock, and restricted read-only Neon inventory via existing pipeline Keychain wrappers).
@@ -194,6 +194,11 @@ Required offline validation commands for Phase 1A in `.worktrees/n1a-local-relea
 ## Handoff/amendments
 
 - **Approval state:** Approved by owner on 2026-12-20 (D1–D4 approved as recommended; Phase 1 authorized; Phases 2 and 3 separately gated).
+- **Phase 1 completion (2026-12-20, branch `infra/n1d-historical-backfill` off plan commit `5fe56ad8`):**
+  - Implemented and offline-validated Tasks 1–2 (`inventory.py`, `backfill.py`, `scripts/ops/inventory_2026_releases.py`, `scripts/ops/backfill_r2_archive.py`, `tests/test_season_archive_inventory.py`, `tests/test_season_archive_backfill.py`): `136 passed` in pure unit suites, `26 passed, 0 skipped` in disposable-PostgreSQL suites, plus Ruff, contracts, quality registry, strict MkDocs, CLI help, and `git diff --check`.
+  - Executed Task 3 read-only live 2026 inventory (`exit code 0`, `2m37s`, zero writes to Neon/R2/local disk, `4/4` Preview + `4/4` Production live Neon readback verified, `archives/season-releases/v1` confirmed empty): classified all `27` unique 2026 runs (`2` `COMPLETE_PREPARED_NEON_RETAINED`, `8` `COMPLETE_PREPARED_PREVIOUSLY_PRUNED`, `1` `COMPLETE_PREPARED_UNRELEASED_LOCAL`, `3` `NEON_ONLY_MISSING_PREPARED` covering `5` `NEON_PRUNE_BLOCKED` live rows, `2` `PRUNED_WITH_CSV_ROW_EXPORT`, `11` `PRUNED_METADATA_ONLY_IRRECOVERABLE`, `0` `PARTIAL_OR_INVALID_LOCAL_PREPARED`). Measured total for all `10` eligible bundles: `542.84 MB` raw $\rightarrow$ `53.00 MB` gzip (`51.96 MB` est. deduped R2 stored). Note: `CFB_MODEL_DATA_ROOT` was not mounted during the scan.
+  - Pinned, secret-scanned inventory report: `session_logs/2026-12-20/n1d-02-inventory-report.json` (`sha256=d5ff01cbb983a397d12d41b015cd65d2ba36b8893e2aed5135d2fb40507aa00c`); full narrative log: `session_logs/2026-12-20/n1d-02-historical-2026-inventory.md`.
+  - **Gate:** Stopped after Phase 1 pending owner review and separate authorization for Phase 2 (Bucket Lock rehearsal & permanent retention) and Phase 3 (canonical R2 backfill writes).
 - **Isolation rule:** Work exclusively inside `/Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.worktrees/n1a-local-release-archive` on `infra/n1d-historical-backfill`. Preserve `infra/n1a-local-release-archive` (`9acaa719`), `infra/n1b-r2-release-archive` (`e8766b88`), `infra/n1c-disposable-pg-restore` (`1187ee68`), root `dev`, and Claude's V6 research untouched. Commit locally; never merge or push.
 - **Amendment rule:** Mechanical implementation adjustments preserving interfaces, invariants, and phase gates must be recorded here; any material conflict or apparent need to modify an out-of-scope file requires an immediate stop and escalation back to Sol.
 
