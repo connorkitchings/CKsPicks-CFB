@@ -1,10 +1,10 @@
 # N1c: Isolated Disposable PostgreSQL Restoration and Serving-State Equivalence
 
-- **Status:** Approved (Phase 1 offline Tasks 1–4 authorized for fresh Terra implementation; Task 5 live synthetic R2-to-disposable-PostgreSQL rehearsal separately gated)
+- **Status:** In Progress — Phase 1 offline Tasks 1–4 complete and validated; Task 5 live synthetic R2-to-disposable-PostgreSQL rehearsal separately gated
 - **Created:** 2026-12-20
 - **Planner:** Sol
 - **Approval source:** Owner approved D1–D3 as recommended and both D4 Task 5 rehearsal scenarios (with live Task 5 execution separately gated), strict operational release validation with regression tests, and contract persistence in chat on 2026-12-20.
-- **Implementation log:** Pending (`session_logs/2026-12-20/n1c-02-implement-disposable-pg-restore.md` for offline Phase 1; `session_logs/2026-12-20/n1c-03-live-restore-rehearsal.md` for separately gated Task 5; planning log at `session_logs/2026-12-20/n1c-01-plan-disposable-pg-restore.md`)
+- **Implementation log:** `session_logs/2026-12-20/n1c-02-implement-disposable-pg-restore.md` (offline Phase 1; Task 5 live log pending at `session_logs/2026-12-20/n1c-03-live-restore-rehearsal.md`; planning log at `session_logs/2026-12-20/n1c-01-plan-disposable-pg-restore.md`)
 - **Commit policy:** Separate plan commit on stacked branch `infra/n1c-disposable-pg-restore` (created off `e8766b88` inside `.worktrees/n1a-local-release-archive`, preserving `infra/n1a-local-release-archive` at `9acaa719` and `infra/n1b-r2-release-archive` at `e8766b88`) before implementation; commit offline implementation locally on `infra/n1c-disposable-pg-restore` as tasks complete. Do not merge into `dev` while concurrent V6 research is active; do not push.
 
 ## Goal and acceptance
@@ -249,6 +249,12 @@ Mandatory test scenarios verified by `tests/test_season_release.py` and `tests/t
 ## Handoff/amendments
 
 - **Approval state:** Approved by owner on 2026-12-20 (D1–D3 approved as recommended; both D4 Task 5 scenarios approved with live Task 5 separately gated; strict operational release validation + regression tests required).
+- **Phase 1 completion (2026-12-20, branch `infra/n1c-disposable-pg-restore` off plan commit `c9e4a624`):**
+  - Implemented Tasks 1–4 strictly offline + local air-gapped socket-only disposable PostgreSQL (`317 passed` across `test_season_archive_local.py`, `test_season_archive_r2.py`, `test_season_verification.py`, `test_season_projection_common.py`, and `test_season_release.py`; `160 passed, 18 skipped` across `test_season_archive_restore_pg.py` (`22/22` passed, `0` skipped) and `test_season_release_postgres.py` (`138` passed, `18` `web/node_modules`-gated skips); Ruff check & format, `contracts/validation.py`, `quality --verify-registry`, `mkdocs build --strict`, `rehearse_r2_pg_restore.py --help`, and `git diff --check` all passed cleanly).
+  - **Mechanical implementation notes (zero material amendments):**
+    - Added optional `post_stage_hook` parameter to `restore_archive_bundle_to_disposable_pg()` so offline fault-injection tests deterministically exercise post-stage single-cell DB corruption detection (`season_release_games` and `public.prediction_runs`) and mid-restore crash teardown without modifying database production code.
+    - Verified `tables_complete` in `verification.py` already catches mixed `0029` column presence before `stage_release()`'s column-set guard, so Task 1 regression tests verify both mixed-row rejection (`tables_complete`) and uniform single-column `off_success_ot_n` omission rejection (`projection columns differ: team_game_stats`).
+  - **Gate:** Stopped before Task 5 live synthetic R2-to-disposable-PostgreSQL rehearsal pending separate explicit owner authorization.
 - **Isolation rule:** Execute Phase 1 (Tasks 1–4, strictly offline + local disposable socket-only PostgreSQL) in a fresh Terra implementation session exclusively inside `/Users/connorkitchings/Desktop/Repositories/ckspicks-cfb/.worktrees/n1a-local-release-archive` on stacked branch `infra/n1c-disposable-pg-restore`. Do not touch the root worktree (`dev`), Claude's V6 research worktrees, `infra/n1a-local-release-archive`, `infra/n1b-r2-release-archive`, shared indexes/status/Makefile/pyproject.toml/CI/contracts, live Cloudflare R2, Neon, or real 2026 datasets. Stop before Task 5 live R2 execution. Commit locally on `infra/n1c-disposable-pg-restore`; do not merge or push.
 - **Amendment rule:** Mechanical implementation adjustments that preserve every interface, invariant, operational safety gate, scope boundary, and acceptance criterion above must be recorded under this heading. Any material conflict or apparent need to modify an out-of-scope repository file requires an immediate stop and escalation back to planning.
 
