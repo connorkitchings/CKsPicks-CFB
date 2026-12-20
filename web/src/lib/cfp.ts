@@ -215,16 +215,64 @@ export function verifyWeek15Ratings(
   return result;
 }
 
+export type TeamBracketPath = {
+  slotIds: string[];
+  edgeKeys: string[];
+  completedSlotIds: string[];
+  futureSlotIds: string[];
+  completedEdgeKeys: string[];
+  futureEdgeKeys: string[];
+  eliminated: boolean;
+  eliminatedRound: CfpRound | null;
+};
+
 /**
- * Trace a team's full championship path from its entry slot (R1 or QF bye)
- * to the National Championship slot.
+ * Strip all forecast-derived fields server-side before passing a CFP projection
+ * to client components in market-only mode.
+ */
+export function sanitizeCfpProjection(
+  projection: CfpProjection,
+  mode: "predictions" | "market",
+): CfpProjection {
+  if (mode === "predictions") return projection;
+  return {
+    ...projection,
+    games: projection.games.map((game) => {
+      const sanitized: CfpGame = {
+        ...game,
+        predictedSpread: null,
+        predictedTotal: null,
+        forecastAt: null,
+        spreadResult: null,
+        totalResult: null,
+      };
+      delete sanitized.retrospective;
+      return sanitized;
+    }),
+  };
+}
+
+/**
+ * Trace a team's bracket path from its entry slot (R1 or QF bye).
+ * Stops at elimination when the team loses a completed game, and separates
+ * completed advancement from potential future slots/edges.
  */
 export function teamBracketPath(
   bracket: CfpBracketTopology | null | undefined,
   games: readonly CfpGame[],
   team: string | null,
-): { slotIds: string[]; edgeKeys: string[] } {
-  if (!bracket || !team) return { slotIds: [], edgeKeys: [] };
+): TeamBracketPath {
+  const empty: TeamBracketPath = {
+    slotIds: [],
+    edgeKeys: [],
+    completedSlotIds: [],
+    futureSlotIds: [],
+    completedEdgeKeys: [],
+    futureEdgeKeys: [],
+    eliminated: false,
+    eliminatedRound: null,
+  };
+  if (!bracket || !team) return empty;
   const byId = new Map(bracket.slots.map((s) => [s.id, s]));
   const gameById = new Map(games.map((g) => [g.gameId, g]));
   // Find the earliest round slot containing this team.
@@ -235,22 +283,55 @@ export function teamBracketPath(
       const g = slot.gameId !== null ? gameById.get(slot.gameId) : undefined;
       return g ? g.homeTeam === team || g.awayTeam === team : false;
     });
-  if (!entry) return { slotIds: [], edgeKeys: [] };
-  const slotIds: string[] = [];
-  const edgeKeys: string[] = [];
+  if (!entry) return empty;
+  const completedSlotIds: string[] = [];
+  const futureSlotIds: string[] = [];
+  const completedEdgeKeys: string[] = [];
+  const futureEdgeKeys: string[] = [];
+  let eliminated = false;
+  let eliminatedRound: CfpRound | null = null;
   let cursor: CfpBracketSlot | undefined = entry;
   const seen = new Set<string>();
   while (cursor && !seen.has(cursor.id)) {
     seen.add(cursor.id);
-    slotIds.push(cursor.id);
-    if (cursor.feedsInto) {
-      edgeKeys.push(`${cursor.id}->${cursor.feedsInto}`);
-      cursor = byId.get(cursor.feedsInto);
+    const g = cursor.gameId !== null ? gameById.get(cursor.gameId) : undefined;
+    const isFinal = g !== undefined && g.homePoints !== null && g.awayPoints !== null;
+    if (isFinal) {
+      completedSlotIds.push(cursor.id);
+      const teamWon =
+        (g.homeTeam === team && g.homePoints! > g.awayPoints!) ||
+        (g.awayTeam === team && g.awayPoints! > g.homePoints!);
+      if (!teamWon) {
+        eliminated = true;
+        eliminatedRound = cursor.round;
+        break;
+      }
+      if (cursor.feedsInto) {
+        completedEdgeKeys.push(`${cursor.id}->${cursor.feedsInto}`);
+        cursor = byId.get(cursor.feedsInto);
+      } else {
+        break;
+      }
     } else {
-      break;
+      futureSlotIds.push(cursor.id);
+      if (cursor.feedsInto) {
+        futureEdgeKeys.push(`${cursor.id}->${cursor.feedsInto}`);
+        cursor = byId.get(cursor.feedsInto);
+      } else {
+        break;
+      }
     }
   }
-  return { slotIds, edgeKeys };
+  return {
+    slotIds: [...completedSlotIds, ...futureSlotIds],
+    edgeKeys: [...completedEdgeKeys, ...futureEdgeKeys],
+    completedSlotIds,
+    futureSlotIds,
+    completedEdgeKeys,
+    futureEdgeKeys,
+    eliminated,
+    eliminatedRound,
+  };
 }
 
 /** Previous-round completed game for a team, if any. */

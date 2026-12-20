@@ -11,6 +11,7 @@ import {
   CFP_ROUND_LABELS,
   cfpRound,
   cfpView,
+  sanitizeCfpProjection,
   showCfp,
   verifyWeek15Ratings,
   type CfpProjection,
@@ -184,9 +185,10 @@ export default async function Home({
         ratings = verifyWeek15Ratings(rawRatings);
       }
     }
+    const safeProjection = sanitizeCfpProjection(playoff, publicationMode);
     return (
       <CfpSlate
-        projection={playoff}
+        projection={safeProjection}
         round={activeRound}
         view={activeView}
         mode={publicationMode}

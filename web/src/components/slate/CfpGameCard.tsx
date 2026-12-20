@@ -17,50 +17,63 @@ import {
 import { marketSpreadView, modelSpreadView, spreadLabel } from "@/lib/betting-format";
 import { etWeekdayDateKickoff } from "@/lib/time-et";
 import { leanFor } from "@/lib/slate";
+import { teamAbbr } from "@/lib/team-logos";
+import { PhoneSwap } from "@/components/ui/PhoneSwap";
 import type { Game } from "@/lib/queries";
 
 function BetBandCell({ game, kind }: { game: Game; kind: "spread" | "total" }) {
   const spread = kind === "spread";
-  const market = spread
-    ? spreadLabel(marketSpreadView(game.homeTeam, game.awayTeam, game.homeTeamSpreadLine))
-    : game.totalLine?.toFixed(1) ?? "—";
-  const model = game.publicationMode === "predictions"
+  const marketView = spread ? marketSpreadView(game.homeTeam, game.awayTeam, game.homeTeamSpreadLine) : null;
+  const modelView = spread && game.publicationMode === "predictions"
+    ? modelSpreadView(game.homeTeam, game.awayTeam, game.predictedSpread)
+    : null;
+  const marketFull = spread ? spreadLabel(marketView) : game.totalLine?.toFixed(1) ?? "—";
+  const marketShort = spread ? spreadLabel(marketView, teamAbbr) : marketFull;
+  const modelFull = game.publicationMode === "predictions"
     ? spread
-      ? spreadLabel(modelSpreadView(game.homeTeam, game.awayTeam, game.predictedSpread))
+      ? spreadLabel(modelView)
       : game.predictedTotal?.toFixed(1) ?? "—"
     : null;
+  const modelShort = spread && modelFull !== null ? spreadLabel(modelView, teamAbbr) : modelFull;
   const lean = leanFor(game, kind);
+  const leanShortPick = lean && lean.team ? lean.pick.replace(lean.team, teamAbbr(lean.team)) : lean?.pick ?? null;
   const grade = spread ? game.spreadResult : game.totalResult;
   const edge = game.publicationMode === "predictions" ? (spread ? game.edgeSpread : game.edgeTotal) : null;
   const isZeroEdgeTie = lean !== null && edge === 0;
 
   return (
-    <div className="min-w-0 space-y-1 px-3.5 py-2.5 text-sm">
+    <div className="min-w-0 space-y-1 px-3 py-2.5 text-sm sm:px-3.5">
       <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium uppercase tracking-wide text-ink-muted">
         <span>{kind}</span>
         {grade && <ResultBadge grade={grade} />}
       </div>
-      {model !== null && (
-        <p className="flex items-baseline justify-between gap-2 text-ink-muted">
-          <span>Model</span>
-          <span className="truncate font-semibold tabular-nums text-ink">{model}</span>
+      {modelFull !== null && modelShort !== null && (
+        <p className="flex items-baseline justify-between gap-1.5 text-ink-muted">
+          <span className="shrink-0 text-xs sm:text-sm">Model</span>
+          <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
+            <PhoneSwap full={modelFull} phone={modelShort} />
+          </span>
         </p>
       )}
-      <p className="flex items-baseline justify-between gap-2 text-ink-muted">
-        <span>Market</span>
-        <span className="truncate font-semibold tabular-nums text-ink">{market}</span>
+      <p className="flex items-baseline justify-between gap-1.5 text-ink-muted">
+        <span className="shrink-0 text-xs sm:text-sm">Market</span>
+        <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
+          <PhoneSwap full={marketFull} phone={marketShort} />
+        </span>
       </p>
-      {lean && (
+      {lean && leanShortPick && (
         <p className="pt-0.5 text-xs font-semibold text-accent-ink">
-          {lean.pick}{" "}
-          <span className="font-normal text-ink-muted">
+          <span className="whitespace-nowrap">
+            <PhoneSwap full={lean.pick} phone={leanShortPick} />
+          </span>{" "}
+          <span className="whitespace-nowrap font-normal text-ink-muted">
             {isZeroEdgeTie ? "· 0.0 pts (tie-break)" : `· ${lean.edge.toFixed(1)} pts`}
           </span>
         </p>
       )}
-      {!lean && model !== null && (
+      {!lean && modelFull !== null && (
         <p className="pt-0.5 text-xs text-ink-muted">
-          {model === "—" ? "No pregame forecast" : market === "—" ? "No market line" : "No lean"}
+          {modelFull === "—" ? "No pregame forecast" : marketFull === "—" ? "No market line" : "No lean"}
         </p>
       )}
     </div>

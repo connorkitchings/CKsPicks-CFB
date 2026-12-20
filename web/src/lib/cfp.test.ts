@@ -12,6 +12,7 @@ import {
   predictedWinner,
   previousCfpResult,
   projectedScores,
+  sanitizeCfpProjection,
   showCfp,
   teamBracketPath,
   verifyWeek15Ratings,
@@ -105,12 +106,49 @@ test("verifyWeek15Ratings strictly accepts only Week 15 snapshots and fails clos
   ]), null);
 });
 
-test("teamBracketPath traces from entry slot through championship and previousCfpResult finds R1 win", () => {
-  const path = teamBracketPath(cfpFixture.bracket, cfpFixture.games, "Oregon");
-  assert.deepEqual(path.slotIds, ["r1-1", "qf-1", "sf-1", "ncg"]);
-  assert.deepEqual(path.edgeKeys, ["r1-1->qf-1", "qf-1->sf-1", "sf-1->ncg"]);
+test("teamBracketPath stops at elimination and distinguishes completed vs potential paths", () => {
+  // Oregon won R1 (28-17 over Alabama) -> R1 completed, R1->QF completed edge, QF/SF/NCG potential future
+  const oregonPath = teamBracketPath(cfpFixture.bracket, cfpFixture.games, "Oregon");
+  assert.equal(oregonPath.eliminated, false);
+  assert.deepEqual(oregonPath.completedSlotIds, ["r1-1"]);
+  assert.deepEqual(oregonPath.completedEdgeKeys, ["r1-1->qf-1"]);
+  assert.deepEqual(oregonPath.futureSlotIds, ["qf-1", "sf-1", "ncg"]);
+  assert.deepEqual(oregonPath.futureEdgeKeys, ["qf-1->sf-1", "sf-1->ncg"]);
+  assert.deepEqual(oregonPath.slotIds, ["r1-1", "qf-1", "sf-1", "ncg"]);
+
+  // Alabama lost R1 -> stops at R1, zero downstream edges or slots
+  const alabamaPath = teamBracketPath(cfpFixture.bracket, cfpFixture.games, "Alabama");
+  assert.equal(alabamaPath.eliminated, true);
+  assert.equal(alabamaPath.eliminatedRound, 1);
+  assert.deepEqual(alabamaPath.completedSlotIds, ["r1-1"]);
+  assert.deepEqual(alabamaPath.futureSlotIds, []);
+  assert.deepEqual(alabamaPath.completedEdgeKeys, []);
+  assert.deepEqual(alabamaPath.futureEdgeKeys, []);
+
+  // Ohio State (bye) -> all slots/edges are potential future
   const byePath = teamBracketPath(cfpFixture.bracket, cfpFixture.games, "Ohio State");
-  assert.deepEqual(byePath.slotIds, ["qf-1", "sf-1", "ncg"]);
+  assert.equal(byePath.eliminated, false);
+  assert.deepEqual(byePath.completedSlotIds, []);
+  assert.deepEqual(byePath.futureSlotIds, ["qf-1", "sf-1", "ncg"]);
+  assert.deepEqual(byePath.futureEdgeKeys, ["qf-1->sf-1", "sf-1->ncg"]);
+
   const prev = previousCfpResult(cfpFixture.games, "Oregon", 2);
   assert.equal(prev?.gameId, 1001);
+});
+
+test("sanitizeCfpProjection strips all forecast-derived fields in market mode", () => {
+  const sanitized = sanitizeCfpProjection(cfpFixture, "market");
+  for (const g of sanitized.games) {
+    assert.equal(g.predictedSpread, null);
+    assert.equal(g.predictedTotal, null);
+    assert.equal(g.forecastAt, null);
+    assert.equal(g.spreadResult, null);
+    assert.equal(g.totalResult, null);
+    assert.equal("retrospective" in g, false);
+  }
+  // Market lines and scores remain intact
+  assert.equal(sanitized.games[0].homeTeamSpreadLine, -4);
+  assert.equal(sanitized.games[0].homePoints, 28);
+  // Predictions mode preserves forecasts
+  assert.equal(sanitizeCfpProjection(cfpFixture, "predictions"), cfpFixture);
 });

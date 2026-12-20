@@ -116,7 +116,8 @@ function BracketTeamRow({
             {score}
           </span>
         ) : showModel && roundedProj !== null ? (
-          <span className="text-[11px] font-semibold text-ink-muted" title={`Projected ${projected!.toFixed(1)}`}>
+          <span className="text-[11px] font-semibold text-ink-muted" title={`Projected score (${projected!.toFixed(1)})`}>
+            <span className="mr-0.5 text-[10px] font-normal text-ink-faint">Proj</span>
             {roundedProj}
           </span>
         ) : null}
@@ -132,7 +133,7 @@ function BracketSlotCard({
   feeders,
   mode,
   selectedTeam,
-  isHighlighted,
+  pathState,
   isDimmed,
   onSelectTeam,
   onInspectGame,
@@ -144,7 +145,7 @@ function BracketSlotCard({
   feeders: CfpBracketSlot[];
   mode: "predictions" | "market";
   selectedTeam: string | null;
-  isHighlighted: boolean;
+  pathState: "completed" | "future" | null;
   isDimmed: boolean;
   onSelectTeam: (team: string) => void;
   onInspectGame: (gameId: number) => void;
@@ -163,16 +164,17 @@ function BracketSlotCard({
   return (
     <div
       data-slot-id={slot.id}
-      data-highlighted={isHighlighted ? "true" : undefined}
+      data-highlighted={pathState !== null ? "true" : undefined}
+      data-path-state={pathState ?? undefined}
       className={clsx(
         "relative flex flex-col overflow-hidden rounded-xl border bg-surface-card transition-all motion-reduce:transition-none",
-        isChampionship
-          ? isHighlighted
-            ? "border-accent ring-2 ring-accent/30 shadow-sm"
-            : "border-accent-line shadow-xs"
-          : isHighlighted
-            ? "border-accent ring-2 ring-accent/25 shadow-xs"
-            : "border-line hover:border-line-strong",
+        pathState === "completed"
+          ? "border-accent ring-2 ring-accent/30 shadow-xs"
+          : pathState === "future"
+            ? "border-accent/80 border-dashed ring-1 ring-accent/20"
+            : isChampionship
+              ? "border-accent-line shadow-xs"
+              : "border-line hover:border-line-strong",
         isDimmed && "opacity-45",
       )}
     >
@@ -251,8 +253,12 @@ function BracketSlotCard({
         {final ? (
           <span className="shrink-0 font-semibold text-ink">Final</span>
         ) : hasDisagreement ? (
-          <span className="shrink-0 font-semibold text-accent-ink" title="Model and market disagree on outright winner">
-            Split fav
+          <span
+            className="shrink-0 font-semibold text-accent-ink"
+            title="Model and market pick different outright winners"
+            aria-label="Model and market pick different outright winners"
+          >
+            Model ≠ Market
           </span>
         ) : slot.venue ? (
           <span className="truncate">{slot.venue}</span>
@@ -265,10 +271,12 @@ function BracketSlotCard({
 /** Deterministic SVG connector between two columns of slots. */
 function ConnectorColumn({
   edges,
-  highlightedEdges,
+  completedEdges,
+  futureEdges,
 }: {
   edges: { key: string; y1: number; y2: number }[];
-  highlightedEdges: Set<string>;
+  completedEdges: Set<string>;
+  futureEdges: Set<string>;
 }) {
   return (
     <svg
@@ -278,18 +286,20 @@ function ConnectorColumn({
       aria-hidden="true"
     >
       {edges.map((edge) => {
-        const active = highlightedEdges.has(edge.key);
+        const isCompleted = completedEdges.has(edge.key);
+        const isFuture = !isCompleted && futureEdges.has(edge.key);
         return (
           <path
             key={edge.key}
             d={`M 0 ${edge.y1} H 18 V ${edge.y2} H 36`}
             fill="none"
             vectorEffect="non-scaling-stroke"
+            strokeDasharray={isFuture ? "5 4" : undefined}
             className={clsx(
               "transition-colors motion-reduce:transition-none",
-              active ? "stroke-accent" : "stroke-line-strong",
+              isCompleted || isFuture ? "stroke-accent" : "stroke-line-strong",
             )}
-            strokeWidth={active ? 2.5 : 1.5}
+            strokeWidth={isCompleted ? 2.5 : isFuture ? 2 : 1.5}
           />
         );
       })}
@@ -322,8 +332,12 @@ export function CfpBracket({
     () => teamBracketPath(bracket, projection.games, selectedTeam),
     [bracket, projection.games, selectedTeam],
   );
-  const highlightedSlots = useMemo(() => new Set(path.slotIds), [path.slotIds]);
-  const highlightedEdges = useMemo(() => new Set(path.edgeKeys), [path.edgeKeys]);
+  const completedSlots = useMemo(() => new Set(path.completedSlotIds), [path.completedSlotIds]);
+  const futureSlots = useMemo(() => new Set(path.futureSlotIds), [path.futureSlotIds]);
+  const completedEdges = useMemo(() => new Set(path.completedEdgeKeys), [path.completedEdgeKeys]);
+  const futureEdges = useMemo(() => new Set(path.futureEdgeKeys), [path.futureEdgeKeys]);
+  const slotPathState = (slotId: string): "completed" | "future" | null =>
+    completedSlots.has(slotId) ? "completed" : futureSlots.has(slotId) ? "future" : null;
 
   // Escape clears selected team path.
   useEffect(() => {
@@ -341,7 +355,7 @@ export function CfpBracket({
     if (!el) return;
     const slide = el.querySelector<HTMLElement>(`[data-mobile-round="${initialRound}"]`);
     if (slide) {
-      el.scrollTo({ left: slide.offsetLeft - 12, behavior: "instant" });
+      el.scrollTo({ left: slide.offsetLeft, behavior: "instant" });
     }
   }, [initialRound]);
 
@@ -364,7 +378,7 @@ export function CfpBracket({
     const slide = el.querySelector<HTMLElement>(`[data-mobile-round="${target}"]`);
     if (!slide) return;
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: slide.offsetLeft - 12, behavior: prefersReduced ? "instant" : "smooth" });
+    el.scrollTo({ left: slide.offsetLeft, behavior: prefersReduced ? "instant" : "smooth" });
   };
 
   const slotsByRound = (round: CfpRound) => bracket.slots.filter((s) => s.round === round);
@@ -412,9 +426,18 @@ export function CfpBracket({
         {selectedTeam && (
           <div
             data-testid="cfp-path-pill"
-            className="inline-flex items-center gap-2 rounded-full border border-accent-line bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-ink"
+            className="inline-flex flex-wrap items-center gap-2 rounded-full border border-accent-line bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-ink"
           >
-            <span>Path: {selectedTeam}</span>
+            <span>
+              Path: {selectedTeam}
+              {path.eliminated && path.eliminatedRound
+                ? ` · Eliminated in ${CFP_ROUND_SHORT[path.eliminatedRound]}`
+                : path.completedSlotIds.length > 0 && path.futureSlotIds.length > 0
+                  ? " · Solid = advanced, dashed = potential"
+                  : path.futureSlotIds.length > 0
+                    ? " · Dashed = potential path"
+                    : ""}
+            </span>
             <button
               type="button"
               onClick={() => setSelectedTeam(null)}
@@ -451,8 +474,8 @@ export function CfpBracket({
                 feeders={feedersFor(slot.id)}
                 mode={mode}
                 selectedTeam={selectedTeam}
-                isHighlighted={highlightedSlots.has(slot.id)}
-                isDimmed={selectedTeam !== null && !highlightedSlots.has(slot.id)}
+                pathState={slotPathState(slot.id)}
+                isDimmed={selectedTeam !== null && slotPathState(slot.id) === null}
                 onSelectTeam={toggleTeam}
                 onInspectGame={onInspectGame}
               />
@@ -461,7 +484,7 @@ export function CfpBracket({
 
           {/* R1 -> QF connectors */}
           <div className="col-start-2">
-            <ConnectorColumn edges={r1ToQfEdges} highlightedEdges={highlightedEdges} />
+            <ConnectorColumn edges={r1ToQfEdges} completedEdges={completedEdges} futureEdges={futureEdges} />
           </div>
 
           {/* QF column */}
@@ -475,8 +498,8 @@ export function CfpBracket({
                 feeders={feedersFor(slot.id)}
                 mode={mode}
                 selectedTeam={selectedTeam}
-                isHighlighted={highlightedSlots.has(slot.id)}
-                isDimmed={selectedTeam !== null && !highlightedSlots.has(slot.id)}
+                pathState={slotPathState(slot.id)}
+                isDimmed={selectedTeam !== null && slotPathState(slot.id) === null}
                 onSelectTeam={toggleTeam}
                 onInspectGame={onInspectGame}
               />
@@ -485,7 +508,7 @@ export function CfpBracket({
 
           {/* QF -> SF connectors */}
           <div className="col-start-4">
-            <ConnectorColumn edges={qfToSfEdges} highlightedEdges={highlightedEdges} />
+            <ConnectorColumn edges={qfToSfEdges} completedEdges={completedEdges} futureEdges={futureEdges} />
           </div>
 
           {/* SF column */}
@@ -499,8 +522,8 @@ export function CfpBracket({
                 feeders={feedersFor(slot.id)}
                 mode={mode}
                 selectedTeam={selectedTeam}
-                isHighlighted={highlightedSlots.has(slot.id)}
-                isDimmed={selectedTeam !== null && !highlightedSlots.has(slot.id)}
+                pathState={slotPathState(slot.id)}
+                isDimmed={selectedTeam !== null && slotPathState(slot.id) === null}
                 onSelectTeam={toggleTeam}
                 onInspectGame={onInspectGame}
               />
@@ -509,7 +532,7 @@ export function CfpBracket({
 
           {/* SF -> NCG connectors */}
           <div className="col-start-6">
-            <ConnectorColumn edges={sfToNcgEdges} highlightedEdges={highlightedEdges} />
+            <ConnectorColumn edges={sfToNcgEdges} completedEdges={completedEdges} futureEdges={futureEdges} />
           </div>
 
           {/* Championship destination */}
@@ -523,8 +546,8 @@ export function CfpBracket({
                 feeders={feedersFor(slot.id)}
                 mode={mode}
                 selectedTeam={selectedTeam}
-                isHighlighted={highlightedSlots.has(slot.id)}
-                isDimmed={selectedTeam !== null && !highlightedSlots.has(slot.id)}
+                pathState={slotPathState(slot.id)}
+                isDimmed={selectedTeam !== null && slotPathState(slot.id) === null}
                 onSelectTeam={toggleTeam}
                 onInspectGame={onInspectGame}
                 isChampionship
@@ -558,7 +581,7 @@ export function CfpBracket({
 
         <div
           ref={carouselRef}
-          className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"
+          className="flex snap-x snap-mandatory overflow-x-auto pb-2"
           onScroll={(e) => {
             const container = e.currentTarget;
             const center = container.scrollLeft + container.clientWidth / 2;
@@ -577,13 +600,30 @@ export function CfpBracket({
               <div
                 key={r}
                 data-mobile-round={r}
-                className="w-[88%] shrink-0 snap-center space-y-2.5 sm:w-[75%]"
+                className="w-full shrink-0 snap-start space-y-2.5 px-0.5"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-ink">{CFP_ROUND_LABELS[r]}</h3>
-                  <span className="text-xs text-ink-muted">
-                    {r < 4 ? "Swipe for next round →" : "Championship"}
-                  </span>
+                  <div className="flex items-center gap-2 text-xs">
+                    {r > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => scrollToMobileRound((r - 1) as CfpRound)}
+                        className="font-medium text-accent-ink hover:underline"
+                      >
+                        ← {CFP_ROUND_SHORT[(r - 1) as CfpRound]}
+                      </button>
+                    )}
+                    {r < 4 && (
+                      <button
+                        type="button"
+                        onClick={() => scrollToMobileRound((r + 1) as CfpRound)}
+                        className="font-medium text-accent-ink hover:underline"
+                      >
+                        {CFP_ROUND_SHORT[(r + 1) as CfpRound]} →
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="space-y-3">
                   {roundSlots.map((slot) => {
@@ -606,8 +646,8 @@ export function CfpBracket({
                           feeders={feedersFor(slot.id)}
                           mode={mode}
                           selectedTeam={selectedTeam}
-                          isHighlighted={highlightedSlots.has(slot.id)}
-                          isDimmed={selectedTeam !== null && !highlightedSlots.has(slot.id)}
+                          pathState={slotPathState(slot.id)}
+                          isDimmed={selectedTeam !== null && slotPathState(slot.id) === null}
                           onSelectTeam={toggleTeam}
                           onInspectGame={onInspectGame}
                           isChampionship={r === 4}

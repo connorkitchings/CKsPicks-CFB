@@ -47,11 +47,22 @@ test("CFP interactive bracket works on desktop with path highlighting and matchu
   const bracket = page.getByTestId("cfp-bracket");
   await expect(bracket).toBeVisible();
 
-  // Select Oregon to trace championship path (scope to visible desktop bracket)
+  // Select Oregon (R1 winner) -> completed R1 + potential future NCG
   const desktop = bracket.locator(".hidden.lg\\:block");
   await desktop.locator('[data-slot-id="r1-1"] button[aria-pressed]').filter({ hasText: "Oregon" }).click();
   await expect(page.getByTestId("cfp-path-pill")).toContainText("Path: Oregon");
-  await expect(desktop.locator('[data-slot-id="ncg"]')).toHaveAttribute("data-highlighted", "true");
+  await expect(desktop.locator('[data-slot-id="r1-1"]')).toHaveAttribute("data-path-state", "completed");
+  await expect(desktop.locator('[data-slot-id="ncg"]')).toHaveAttribute("data-path-state", "future");
+
+  // Select Alabama (eliminated in R1) -> stops at R1, does NOT highlight NCG
+  await desktop.locator('[data-slot-id="r1-1"] button[aria-pressed]').filter({ hasText: "Alabama" }).click();
+  await expect(page.getByTestId("cfp-path-pill")).toContainText("Eliminated in R1");
+  await expect(desktop.locator('[data-slot-id="r1-1"]')).toHaveAttribute("data-path-state", "completed");
+  await expect(desktop.locator('[data-slot-id="ncg"]')).not.toHaveAttribute("data-highlighted", "true");
+
+  // Bracket explicitly distinguishes projected scores and winner disagreement label
+  await expect(desktop.locator('[data-slot-id="qf-2"]')).toContainText("Proj");
+  await expect(desktop.locator('[data-slot-id="qf-2"]')).toContainText("Model ≠ Market");
 
   // Escape clears the path
   await page.keyboard.press("Escape");
@@ -71,6 +82,15 @@ test("CFP mobile bracket carousel and market mode hide model data with zero over
   await expect(page.getByTestId("cfp-record-spread")).toHaveCount(0);
   await expect(page.getByText("Oregon -8.0")).toHaveCount(0);
   await expect(page.getByText("Retrospective", { exact: true })).toHaveCount(0);
+  // Server-side market sanitization: serialized RSC payload must contain zero forecast values
+  const html = await page.content();
+  expect(html).not.toMatch(/\\"predictedSpread\\":(?!null)/);
+  expect(html).not.toMatch(/\\"predictedTotal\\":(?!null)/);
+  expect(html).not.toMatch(/\\"forecastAt\\":(?!null)/);
+  expect(html).not.toMatch(/\\"spreadResult\\":(?!null)/);
+  expect(html).not.toMatch(/\\"totalResult\\":(?!null)/);
+  expect(html).not.toContain("retrospective");
+  expect(html).toContain('\\"ratings\\":null');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   // Switch to mobile bracket in market mode
