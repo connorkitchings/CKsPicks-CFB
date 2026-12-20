@@ -1,0 +1,495 @@
+{
+  "date": "2026-12-20",
+  "population": {
+    "fbs_vs_fbs_games": 446,
+    "scope": "Weeks 7-15 that pass verification; Weeks 0-6 are not recovered",
+    "verified_weeks": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "results": [
+    {
+      "code": {
+        "commit": "57113245b40a9b74559180aa32a8b7d28791a35a",
+        "files": [
+          "src/cks_picks_cfb/__init__.py",
+          "src/cks_picks_cfb/data/__init__.py",
+          "src/cks_picks_cfb/data/base.py",
+          "src/cks_picks_cfb/data/betting_lines.py",
+          "src/cks_picks_cfb/data/coaches.py",
+          "src/cks_picks_cfb/data/data_first_phase2.py",
+          "src/cks_picks_cfb/data/data_first_phase2c.py",
+          "src/cks_picks_cfb/data/data_first_phase2d.py",
+          "src/cks_picks_cfb/data/data_first_possession_v1.py",
+          "src/cks_picks_cfb/data/data_first_possession_v2.py",
+          "src/cks_picks_cfb/data/data_first_repair_v2.py",
+          "src/cks_picks_cfb/data/external_ratings.py",
+          "src/cks_picks_cfb/data/game_stats.py",
+          "src/cks_picks_cfb/data/games.py",
+          "src/cks_picks_cfb/data/lake.py",
+          "src/cks_picks_cfb/data/play_filters.py",
+          "src/cks_picks_cfb/data/play_identity.py",
+          "src/cks_picks_cfb/data/play_order.py",
+          "src/cks_picks_cfb/data/plays.py",
+          "src/cks_picks_cfb/data/rankings.py",
+          "src/cks_picks_cfb/data/recruiting.py",
+          "src/cks_picks_cfb/data/returning_production.py",
+          "src/cks_picks_cfb/data/rosters.py",
+          "src/cks_picks_cfb/data/sources.py",
+          "src/cks_picks_cfb/data/storage/__init__.py",
+          "src/cks_picks_cfb/data/storage/base.py",
+          "src/cks_picks_cfb/data/storage/factory.py",
+          "src/cks_picks_cfb/data/storage/local.py",
+          "src/cks_picks_cfb/data/storage/r2.py",
+          "src/cks_picks_cfb/data/teams.py",
+          "src/cks_picks_cfb/data/venues.py",
+          "src/cks_picks_cfb/data/week_policy.py",
+          "src/cks_picks_cfb/preseason_features.py",
+          "src/cks_picks_cfb/ratings/__init__.py",
+          "src/cks_picks_cfb/ratings/contracts.py",
+          "src/cks_picks_cfb/ratings/possession_measurements.py",
+          "src/cks_picks_cfb/rebuild/__init__.py",
+          "src/cks_picks_cfb/rebuild/errors.py",
+          "src/cks_picks_cfb/rebuild/inputs.py",
+          "src/cks_picks_cfb/rebuild/orchestrator.py",
+          "src/cks_picks_cfb/rebuild/plan.py",
+          "src/cks_picks_cfb/rebuild/recon_common.py",
+          "src/cks_picks_cfb/rebuild/targets.py",
+          "src/cks_picks_cfb/utils/__init__.py",
+          "src/cks_picks_cfb/utils/base.py",
+          "src/cks_picks_cfb/utils/data_validation.py",
+          "contracts/teams.py"
+        ],
+        "pre_cutoff_commit": "26ab0b08e570d82750b467ab1caf94fff3eba917"
+      },
+      "derived_from": [
+        "byplay",
+        "finals",
+        "reconciliation"
+      ],
+      "git_inputs": [
+        {
+          "commit": "91072e4222bac7d55dcd7b145de939c01eb78dae",
+          "path": "conf/rebuild/source_lock_2026_w6_v1.json",
+          "sha256": "ce1b379786f4665b89db5a201c9314d7f1728a7ef9db67b457307585262fd653"
+        }
+      ],
+      "input": "observations",
+      "method": "reproduction",
+      "reproduced_sha256": "fb8e1ae221bde9d098e5c55c44446f1ad1860248b8b172a4e343d65074e45897",
+      "result": {
+        "derived_from": [
+          "byplay",
+          "finals",
+          "reconciliation"
+        ],
+        "reproduced_sha256": "fb8e1ae221bde9d098e5c55c44446f1ad1860248b8b172a4e343d65074e45897",
+        "status": "verified_by_evidence"
+      },
+      "week": 7,
+      "writer": "pyarrow 20.0.0"
+    },
+    {
+      "code": {
+        "commit": "57113245b40a9b74559180aa32a8b7d28791a35a",
+        "files": [
+          "src/cks_picks_cfb/__init__.py",
+          "src/cks_picks_cfb/data/__init__.py",
+          "src/cks_picks_cfb/data/base.py",
+          "src/cks_picks_cfb/data/betting_lines.py",
+          "src/cks_picks_cfb/data/coaches.py",
+          "src/cks_picks_cfb/data/data_first_phase2.py",
+          "src/cks_picks_cfb/data/data_first_phase2c.py",
+          "src/cks_picks_cfb/data/data_first_phase2d.py",
+          "src/cks_picks_cfb/data/data_first_possession_v1.py",
+          "src/cks_picks_cfb/data/data_first_possession_v2.py",
+          "src/cks_picks_cfb/data/data_first_repair_v2.py",
+          "src/cks_picks_cfb/data/external_ratings.py",
+          "src/cks_picks_cfb/data/game_stats.py",
+          "src/cks_picks_cfb/data/games.py",
+          "src/cks_picks_cfb/data/lake.py",
+          "src/cks_picks_cfb/data/play_filters.py",
+          "src/cks_picks_cfb/data/play_identity.py",
+          "src/cks_picks_cfb/data/play_order.py",
+          "src/cks_picks_cfb/data/plays.py",
+          "src/cks_picks_cfb/data/rankings.py",
+          "src/cks_picks_cfb/data/recruiting.py",
+          "src/cks_picks_cfb/data/returning_production.py",
+          "src/cks_picks_cfb/data/rosters.py",
+          "src/cks_picks_cfb/data/sources.py",
+          "src/cks_picks_cfb/data/storage/__init__.py",
+          "src/cks_picks_cfb/data/storage/base.py",
+          "src/cks_picks_cfb/data/storage/factory.py",
+          "src/cks_picks_cfb/data/storage/local.py",
+          "src/cks_picks_cfb/data/storage/r2.py",
+          "src/cks_picks_cfb/data/teams.py",
+          "src/cks_picks_cfb/data/venues.py",
+          "src/cks_picks_cfb/data/week_policy.py",
+          "src/cks_picks_cfb/preseason_features.py",
+          "src/cks_picks_cfb/ratings/__init__.py",
+          "src/cks_picks_cfb/ratings/contracts.py",
+          "src/cks_picks_cfb/ratings/possession_measurements.py",
+          "src/cks_picks_cfb/rebuild/__init__.py",
+          "src/cks_picks_cfb/rebuild/errors.py",
+          "src/cks_picks_cfb/rebuild/inputs.py",
+          "src/cks_picks_cfb/rebuild/orchestrator.py",
+          "src/cks_picks_cfb/rebuild/plan.py",
+          "src/cks_picks_cfb/rebuild/recon_common.py",
+          "src/cks_picks_cfb/rebuild/targets.py",
+          "src/cks_picks_cfb/utils/__init__.py",
+          "src/cks_picks_cfb/utils/base.py",
+          "src/cks_picks_cfb/utils/data_validation.py",
+          "contracts/teams.py"
+        ],
+        "pre_cutoff_commit": "26ab0b08e570d82750b467ab1caf94fff3eba917"
+      },
+      "derived_from": [
+        "byplay",
+        "finals",
+        "reconciliation"
+      ],
+      "git_inputs": [
+        {
+          "commit": "91072e4222bac7d55dcd7b145de939c01eb78dae",
+          "path": "conf/rebuild/source_lock_2026_w6_v1.json",
+          "sha256": "ce1b379786f4665b89db5a201c9314d7f1728a7ef9db67b457307585262fd653"
+        }
+      ],
+      "input": "scoring_events",
+      "method": "reproduction",
+      "reproduced_sha256": "02069967769664c6dfa042535b61d30116926ffcadb0be64d478d559843eabdd",
+      "result": {
+        "derived_from": [
+          "byplay",
+          "finals",
+          "reconciliation"
+        ],
+        "reproduced_sha256": "02069967769664c6dfa042535b61d30116926ffcadb0be64d478d559843eabdd",
+        "status": "verified_by_evidence"
+      },
+      "week": 7,
+      "writer": "pyarrow 20.0.0"
+    },
+    {
+      "earlier": {
+        "sha256": "bee1f3c7b731cb24265bd7fa86233e8232f83dfd6235dfbbfe1d51dfeaf7c856",
+        "uri": "lake/silver/dataset=venues/version=b569d242e8c4c53b416bfe14/data.parquet"
+      },
+      "input": "venues",
+      "method": "earlier_version",
+      "renamed_columns": {
+        "construction_year": "constructionYear",
+        "country_code": "countryCode"
+      },
+      "result": {
+        "compared_columns": [
+          "capacity",
+          "city",
+          "countryCode",
+          "dome",
+          "elevation",
+          "grass",
+          "latitude",
+          "longitude",
+          "name",
+          "state",
+          "timezone",
+          "zip"
+        ],
+        "earlier_stamp": "2026-08-11T12:54:06+00:00",
+        "status": "verified_by_evidence",
+        "unread_columns_not_compared": [
+          "constructionYear"
+        ],
+        "venues_in_scope": 59
+      },
+      "unread_column_patterns": [
+        "[cC]onstruction_?[yY]ear"
+      ],
+      "unread_columns": [
+        "constructionYear"
+      ],
+      "week": 7
+    },
+    {
+      "input": "score_reconciliation_exceptions",
+      "method": "ruling",
+      "result": {
+        "readers": {
+          "scripts/analysis/audit_v5_ratings.py": "audit_report",
+          "scripts/ops/weekly_automation.py": "writer",
+          "scripts/pipeline/build_market_revision.py": "pin_copy",
+          "scripts/pipeline/build_season_revision.py": "pin_copy",
+          "scripts/pipeline/refresh_score_exceptions.py": "writer",
+          "scripts/research/export_2026_holdout.py": "timing_inventory",
+          "scripts/research/run_score_attribution_investigation.py": "research_report",
+          "scripts/research/verify_2026_manifest_pins.py": "pin_integrity",
+          "src/cks_picks_cfb/season/inputs.py": "verification_gate",
+          "src/cks_picks_cfb/season/manifest.py": "pin_integrity",
+          "src/cks_picks_cfb/season/verification.py": "verification_gate"
+        },
+        "ruling": "Owner ruling 2026-12-20 (v6-path-to-confirmation.md, decision 2): an input proven by code inspection to feed only verification gates carries no forecast information, so its commit time is not a timing gate. The ruling was made after the gap was seen and is disclosed as such. It relaxes no timing requirement on a forecast input.",
+        "status": "verified_by_evidence"
+      },
+      "ruling_id": "verification_only_input",
+      "week": 7
+    },
+    {
+      "input": "score_reconciliation_exceptions",
+      "method": "ruling",
+      "result": {
+        "readers": {
+          "scripts/analysis/audit_v5_ratings.py": "audit_report",
+          "scripts/ops/weekly_automation.py": "writer",
+          "scripts/pipeline/build_market_revision.py": "pin_copy",
+          "scripts/pipeline/build_season_revision.py": "pin_copy",
+          "scripts/pipeline/refresh_score_exceptions.py": "writer",
+          "scripts/research/export_2026_holdout.py": "timing_inventory",
+          "scripts/research/run_score_attribution_investigation.py": "research_report",
+          "scripts/research/verify_2026_manifest_pins.py": "pin_integrity",
+          "src/cks_picks_cfb/season/inputs.py": "verification_gate",
+          "src/cks_picks_cfb/season/manifest.py": "pin_integrity",
+          "src/cks_picks_cfb/season/verification.py": "verification_gate"
+        },
+        "ruling": "Owner ruling 2026-12-20 (v6-path-to-confirmation.md, decision 2): an input proven by code inspection to feed only verification gates carries no forecast information, so its commit time is not a timing gate. The ruling was made after the gap was seen and is disclosed as such. It relaxes no timing requirement on a forecast input.",
+        "status": "verified_by_evidence"
+      },
+      "ruling_id": "verification_only_input",
+      "week": 14
+    },
+    {
+      "input": "revision_manifest",
+      "method": "ruling",
+      "result": {
+        "allowed_cutoff_window": {
+          "before": "2026-10-13T23:00:00+00:00",
+          "from": "2026-10-11T08:30:00+00:00"
+        },
+        "declared_cutoff": "2026-10-13T18:00:00Z",
+        "ruling": "A revision manifest is a record of hash pins and declared cutoffs. It carries no football content: every pinned input is timed on its own, as the 2026-11-24 Week 7 resolution requires (football-input timing verified independently). Its capture stamp is provenance. Disclosed as an interpretation made after the gap was seen.",
+        "status": "verified_by_evidence"
+      },
+      "ruling_id": "pin_record_not_forecast_input",
+      "week": 7
+    }
+  ],
+  "schema_version": "holdout_week_evidence_v1",
+  "weeks": [
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 8,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 0
+    },
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 43,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 1
+    },
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 49,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 2
+    },
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 57,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 3
+    },
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 58,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 4
+    },
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 56,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 5
+    },
+    {
+      "determination": "not recovered (out of scope)",
+      "fbs_vs_fbs_games": 58,
+      "unproven_inputs": [
+        "byplay",
+        "drives",
+        "model:bridge",
+        "model:historical_events",
+        "model:historical_population",
+        "model:priors",
+        "model:terminal",
+        "observations",
+        "reconciliation",
+        "revision_manifest",
+        "schedule",
+        "score_reconciliation_exceptions",
+        "scoring_events",
+        "venue_games",
+        "venues"
+      ],
+      "week": 6
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 59,
+      "unproven_inputs": [],
+      "week": 7
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 56,
+      "unproven_inputs": [],
+      "week": 8
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 56,
+      "unproven_inputs": [],
+      "week": 9
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 62,
+      "unproven_inputs": [],
+      "week": 10
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 67,
+      "unproven_inputs": [],
+      "week": 11
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 66,
+      "unproven_inputs": [],
+      "week": 12
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 69,
+      "unproven_inputs": [],
+      "week": 13
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 10,
+      "unproven_inputs": [],
+      "week": 14
+    },
+    {
+      "determination": "verified",
+      "fbs_vs_fbs_games": 1,
+      "unproven_inputs": [],
+      "week": 15
+    }
+  ]
+}

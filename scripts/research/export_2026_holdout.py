@@ -17,6 +17,11 @@ Outputs (canonical, so two runs over the same pins produce identical bytes):
 ``SHA256SUMS``
     Hashes of the three files above.
 
+With ``--recovery`` the inventory also validates a dated recovery file (Week 7 and
+Week 14 evidence, ``docs/plans/2026-12-20/v6-path-to-confirmation.md``, R1) and writes
+``evidence_<date>.json``: per input a checked proof or a rejection, and per week a
+determination of verified or excluded. Without ``--recovery`` the outputs are unchanged.
+
 Verdict states (``docs/plans/2026-12-20/v6-completion-contract.md``, Task 4): the
 inventory is "complete" once the table is filled; "confirmation-eligible" needs
 every football input of every week to carry proof it existed at the week's cutoff,
@@ -527,6 +532,335 @@ def verdict(timing: list[dict], coverage: list[dict]) -> dict:
     }
 
 
+# ------------------------------------------------------------------------- recovery
+
+#: Repository files that read the pinned score exceptions file (or the loaded
+#: ``SeasonInputs.score_exceptions``), by what they do with it. A reader not listed here
+#: invalidates the verification-only ruling until it is classified.
+EXCEPTIONS_READERS = {
+    "scripts/analysis/audit_v5_ratings.py": "audit_report",
+    "scripts/ops/weekly_automation.py": "writer",
+    "scripts/pipeline/build_market_revision.py": "pin_copy",
+    "scripts/pipeline/build_season_revision.py": "pin_copy",
+    "scripts/pipeline/refresh_score_exceptions.py": "writer",
+    "scripts/research/export_2026_holdout.py": "timing_inventory",
+    "scripts/research/run_score_attribution_investigation.py": "research_report",
+    "scripts/research/verify_2026_manifest_pins.py": "pin_integrity",
+    "src/cks_picks_cfb/season/inputs.py": "verification_gate",
+    "src/cks_picks_cfb/season/manifest.py": "pin_integrity",
+    "src/cks_picks_cfb/season/verification.py": "verification_gate",
+}
+#: Only these may feed a forecast. No reader of the exceptions file is one.
+FORECAST_CLASSES = frozenset({"forecast_input"})
+EXCEPTIONS_TOKENS = (r"score_reconciliation_exceptions", r"\.score_exceptions\b")
+#: Files that only ingest a venue attribute and never feed it to a forecast or display.
+VENUE_INGEST_ONLY = ("src/cks_picks_cfb/data/venues.py",)
+RULINGS = {
+    "verification_only_input": (
+        "Owner ruling 2026-12-20 (v6-path-to-confirmation.md, decision 2): an input "
+        "proven by code inspection to feed only verification gates carries no forecast "
+        "information, so its commit time is not a timing gate. The ruling was made after "
+        "the gap was seen and is disclosed as such. It relaxes no timing requirement on "
+        "a forecast input."
+    ),
+    "pin_record_not_forecast_input": (
+        "A revision manifest is a record of hash pins and declared cutoffs. It carries no "
+        "football content: every pinned input is timed on its own, as the 2026-11-24 "
+        "Week 7 resolution requires (football-input timing verified independently). "
+        "Its capture stamp is provenance. Disclosed as an interpretation made after the "
+        "gap was seen."
+    ),
+}
+RECOVERY_ORDER = {"reproduction": 0, "earlier_version": 0, "ruling": 1}
+#: Cutoffs must trail the previous week's last kickoff by this long (season/prepare.py).
+CUTOFF_MARGIN = pd.Timedelta(hours=6)
+GATE_STATES = ("verified", "verified_by_evidence")
+
+
+class RepositoryGit:
+    """Read-only repository history lookups (the injectable boundary for tests)."""
+
+    def commit_time(self, commit: str) -> str:
+        return utc(
+            subprocess.run(
+                ["git", "show", "-s", "--format=%cI", commit],
+                cwd=REPOSITORY,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+        ).isoformat()
+
+    def blob_id(self, commit: str, path: str) -> str | None:
+        done = subprocess.run(
+            ["git", "rev-parse", f"{commit}:{path}"],
+            cwd=REPOSITORY,
+            capture_output=True,
+            text=True,
+        )
+        return done.stdout.strip() if done.returncode == 0 else None
+
+    def blob_bytes(self, commit: str, path: str) -> bytes | None:
+        done = subprocess.run(
+            ["git", "show", f"{commit}:{path}"], cwd=REPOSITORY, capture_output=True
+        )
+        return done.stdout if done.returncode == 0 else None
+
+
+def scan_repository(patterns, root: Path = REPOSITORY) -> list[str]:
+    """Python files under ``src`` and ``scripts`` that match any pattern (tests excluded)."""
+    found = []
+    regexes = [re.compile(p) for p in patterns]
+    for base in ("src", "scripts"):
+        for path in sorted((root / base).rglob("*.py")):
+            text = path.read_text(errors="replace")
+            if any(r.search(text) for r in regexes):
+                found.append(str(path.relative_to(root)))
+    return found
+
+
+def _reject(reason: str) -> dict:
+    return {"status": "rejected", "reason": reason}
+
+
+def _accept(**detail) -> dict:
+    return {"status": "verified_by_evidence", **detail}
+
+
+def check_reproduction(entry, ctx) -> dict:
+    """The input's bytes were reproduced from inputs and code that existed by the cutoff."""
+    pinned = ctx["revision"]["inputs"][entry["input"]]
+    if entry["reproduced_sha256"] != pinned["sha256"]:
+        return _reject("reproduced hash differs from the pinned hash")
+    limit = utc(ctx["cutoff"])
+    for name in entry["derived_from"]:
+        ref = ctx["revision"]["inputs"].get(name)
+        if ref is None:
+            return _reject(f"derivation input {name} is not pinned by the manifest")
+        stamp = ctx["pins"].stamp(ctx["manifest"], name, ref)
+        if stamp is None or utc(stamp) > limit:
+            return _reject(f"derivation input {name} is not stamped by the cutoff")
+    git, code = ctx["git"], entry["code"]
+    if utc(git.commit_time(code["pre_cutoff_commit"])) > limit:
+        return _reject("the pre-cutoff code commit is after the cutoff")
+    for path in code["files"]:
+        pinned_blob = git.blob_id(code["commit"], path)
+        if pinned_blob is None or pinned_blob != git.blob_id(
+            code["pre_cutoff_commit"], path
+        ):
+            return _reject(f"code file differs before the cutoff: {path}")
+    for item in entry["git_inputs"]:
+        raw = git.blob_bytes(item["commit"], item["path"])
+        if raw is None or sha(raw) != item["sha256"]:
+            return _reject(f"repository input does not match its hash: {item['path']}")
+        if utc(git.commit_time(item["commit"])) > limit:
+            return _reject(
+                f"repository input committed after the cutoff: {item['path']}"
+            )
+    return _accept(
+        derived_from=sorted(entry["derived_from"]),
+        reproduced_sha256=entry["reproduced_sha256"],
+    )
+
+
+def _values(column: pd.Series) -> list:
+    return [None if pd.isna(v) else v for v in column]
+
+
+def check_earlier_version(entry, ctx) -> dict:
+    """An earlier venues version, stamped by the cutoff, holds identical rows for the week."""
+    revision, manifest, pins = ctx["revision"], ctx["manifest"], ctx["pins"]
+    earlier = entry["earlier"]
+    stamp = pins.stamp(manifest, "venues:earlier", earlier)
+    if stamp is None or utc(stamp) > utc(ctx["cutoff"]):
+        return _reject("the earlier version is not stamped by the cutoff")
+    games = pins.columns(
+        manifest,
+        "venue_games",
+        revision["inputs"]["venue_games"],
+        ("game_id", "week", "season_type", "venue_id"),
+    )
+    week = games[games.season_type.eq("regular") & games.week.eq(ctx["week"])]
+    ids = sorted(set(week.venue_id.dropna().astype(int)))
+    later = pins.verified(manifest, "venues", revision["inputs"]["venues"])
+    older = pins.verified(manifest, "venues:earlier", earlier)
+    current = pd.read_parquet(io.BytesIO(later)).set_index("venue_id")
+    previous = (
+        pd.read_parquet(io.BytesIO(older))
+        .rename(columns=entry["renamed_columns"])
+        .set_index("venue_id")
+    )
+    missing = sorted(set(ids) - set(previous.index))
+    if not ids or missing:
+        return _reject(
+            f"{len(missing)} venues of the week are absent from the earlier version"
+        )
+    skipped = set(entry["unread_columns"])
+    readers = set(scan_repository(entry["unread_column_patterns"], ctx["root"]))
+    if readers - set(VENUE_INGEST_ONLY):
+        return _reject(f"an unread column is read outside ingestion: {sorted(readers)}")
+    shared = [
+        c
+        for c in current.columns
+        if c in previous.columns and not c.startswith("__") and c not in skipped
+    ]
+    differing = [
+        c
+        for c in shared
+        if _values(current.loc[ids, c]) != _values(previous.loc[ids, c])
+    ]
+    if differing:
+        return _reject(f"rows differ in {differing}")
+    return _accept(
+        compared_columns=sorted(shared),
+        earlier_stamp=stamp,
+        unread_columns_not_compared=sorted(skipped),
+        venues_in_scope=len(ids),
+    )
+
+
+def check_ruling(entry, ctx) -> dict:
+    ruling = entry["ruling_id"]
+    if ruling not in RULINGS:
+        return _reject(f"unknown ruling {ruling}")
+    if ruling == "verification_only_input":
+        found = scan_repository(EXCEPTIONS_TOKENS, ctx["root"])
+        unclassified = sorted(set(found) - set(EXCEPTIONS_READERS))
+        if unclassified:
+            return _reject(
+                f"unclassified readers of the exceptions file: {unclassified}"
+            )
+        forecast = sorted(p for p in found if EXCEPTIONS_READERS[p] in FORECAST_CLASSES)
+        if forecast:
+            return _reject(f"a reader feeds a forecast: {forecast}")
+        return _accept(
+            ruling=RULINGS[ruling],
+            readers={p: EXCEPTIONS_READERS[p] for p in found},
+        )
+    others = [r for r in ctx["rows"] if r["input"] != "revision_manifest"]
+    open_inputs = sorted(r["input"] for r in others if r["state"] not in GATE_STATES)
+    if open_inputs:
+        return _reject(f"other inputs of the week are unproven: {open_inputs}")
+    # The information set must not depend on the cutoff the manifest declares: the
+    # games already played are the same for every cutoff the prepare gate allows.
+    games = ctx["pins"].columns(
+        ctx["manifest"],
+        "schedule",
+        ctx["revision"]["inputs"]["schedule"],
+        SCHEDULE_COLUMNS,
+    )
+    games = games[games.season_type.eq("regular")]
+    kickoff = pd.to_datetime(games.kickoff_utc, utc=True, format="mixed")
+    earlier_end = kickoff[games.week.lt(ctx["week"])].max() + CUTOFF_MARGIN
+    first = kickoff[games.week.eq(ctx["week"])].min()
+    if not earlier_end <= utc(ctx["cutoff"]) < first:
+        return _reject(
+            "the declared cutoff is outside the window that fixes the played games"
+        )
+    return _accept(
+        allowed_cutoff_window={
+            "from": earlier_end.isoformat(),
+            "before": first.isoformat(),
+        },
+        declared_cutoff=ctx["cutoff"],
+        ruling=RULINGS[ruling],
+    )
+
+
+CHECKS = {
+    "reproduction": check_reproduction,
+    "earlier_version": check_earlier_version,
+    "ruling": check_ruling,
+}
+
+
+def apply_recovery(timing, recovery, revisions, week_sources_, pins, git, root):
+    """Resolve unverified timing rows with checked evidence; never edits a stamp.
+
+    Returns (rows, results): each row gains ``state`` of ``verified_by_evidence`` only
+    when its entry passes; rejected entries leave the row ``unverified`` with the reason.
+    """
+    rows = [dict(r) for r in timing]
+    results = []
+    entries = sorted(
+        recovery["entries"],
+        key=lambda e: (
+            RECOVERY_ORDER[e["method"]]
+            + (e.get("ruling_id") == "pin_record_not_forecast_input"),
+            e["week"],
+            e["input"],
+        ),
+    )
+    for entry in entries:
+        week_rows = [r for r in rows if r["week"] == entry["week"]]
+        row = next((r for r in week_rows if r["input"] == entry["input"]), None)
+        if row is None or row["state"] == "verified":
+            results.append({**entry, "result": _reject("no unverified row to resolve")})
+            continue
+        manifest = week_sources_[entry["week"]]["manifest"]
+        ctx = {
+            "cutoff": row["cutoff"],
+            "git": git,
+            "manifest": manifest,
+            "pins": pins,
+            "revision": revisions[manifest],
+            "root": root,
+            "rows": week_rows,
+            "week": entry["week"],
+        }
+        try:
+            result = CHECKS[entry["method"]](entry, ctx)
+        except (KeyError, ValueError, PinError) as error:
+            result = _reject(f"{type(error).__name__}: {error}")
+        if result["status"] == "verified_by_evidence":
+            row["state"] = "verified_by_evidence"
+        results.append({**entry, "result": result})
+    return rows, results
+
+
+def determine_weeks(rows, coverage, results, date) -> dict:
+    """Weeks 7-15 are each verified or excluded; Weeks 0-6 are not recovered here."""
+    weeks, population = [], 0
+    for item in coverage:
+        week = item["week"]
+        open_inputs = sorted(
+            {
+                r["input"]
+                for r in rows
+                if r["week"] == week and r["state"] not in GATE_STATES
+            }
+        )
+        total = item["quotes"]["fbs_vs_fbs"]["total"]
+        if week < 7:
+            determination = "not recovered (out of scope)"
+        elif open_inputs:
+            determination = "excluded"
+        else:
+            determination = "verified"
+            population += total
+        weeks.append(
+            {
+                "determination": determination,
+                "fbs_vs_fbs_games": total,
+                "unproven_inputs": open_inputs,
+                "week": week,
+            }
+        )
+    return {
+        "date": date,
+        "population": {
+            "fbs_vs_fbs_games": population,
+            "scope": "Weeks 7-15 that pass verification; Weeks 0-6 are not recovered",
+            "verified_weeks": [
+                w["week"] for w in weeks if w["determination"] == "verified"
+            ],
+        },
+        "weeks": weeks,
+        "schema_version": "holdout_week_evidence_v1",
+        "results": results,
+    }
+
+
 # ---------------------------------------------------------------------------- build
 
 
@@ -536,8 +870,15 @@ def build_inventory(
     reader,
     git_times: dict[str, str],
     near_kickoff: list[dict] = (),
+    recovery: dict | None = None,
+    git=None,
+    root: Path = REPOSITORY,
 ) -> tuple[dict, dict]:
-    """Return (export manifest, inventory). Raises ``PinError`` on any unresolved pin."""
+    """Return (export manifest, inventory). Raises ``PinError`` on any unresolved pin.
+
+    ``recovery`` (a dated evidence file) adds checked evidence for unverified inputs and a
+    per-week determination; the unverified rows and the verdict are never rewritten.
+    """
     export = build_export(manifests, model_raw, near_kickoff)
     included = [s["manifest"] for s in export["manifests"]]
     revisions = {n: json.loads(manifests[n]) for n in included}
@@ -656,6 +997,13 @@ def build_inventory(
         "timing": timing,
         "verdict": verdict(timing, coverage),
     }
+    if recovery is not None:
+        rows, results = apply_recovery(
+            timing, recovery, revisions, sources, pins, git or RepositoryGit(), root
+        )
+        inventory["recovery"] = determine_weeks(
+            rows, coverage, results, recovery["date"]
+        )
     return export, inventory
 
 
@@ -704,6 +1052,23 @@ def render_markdown(inventory: dict) -> str:
         lines.append("None.")
     for week, inputs in v["affected"].items():
         lines.append(f"- Week {week}: {', '.join(inputs)}")
+    if "recovery" in inventory:
+        lines += ["", "## Week determinations after recovery evidence", ""]
+        lines += [
+            "| Week | Determination | FBS-vs-FBS games | Unproven inputs |",
+            "|---|---|---|---|",
+        ]
+        lines += [
+            f"| {w['week']} | {w['determination']} | {w['fbs_vs_fbs_games']} | "
+            f"{', '.join(w['unproven_inputs']) or 'none'} |"
+            for w in inventory["recovery"]["weeks"]
+        ]
+        pop = inventory["recovery"]["population"]
+        lines += [
+            "",
+            f"Population: {pop['fbs_vs_fbs_games']} FBS-vs-FBS games, weeks "
+            f"{pop['verified_weeks']}.",
+        ]
     lines += ["", "## Remediation options (the owner decides)", ""]
     lines += [f"- {o}" for o in v["remediation_options"]] or ["None needed."]
     lines += [
@@ -720,13 +1085,36 @@ def render_markdown(inventory: dict) -> str:
 
 def write_outputs(output_dir: Path, export: dict, inventory: dict) -> dict[str, str]:
     output_dir.mkdir(parents=True, exist_ok=True)
-    files = {
+    files = {}
+    markdown = render_markdown(inventory)
+    if "recovery" in inventory:
+        evidence = (
+            json.dumps(
+                inventory["recovery"], sort_keys=True, indent=2, allow_nan=False
+            ).encode()
+            + b"\n"
+        )
+        name = f"evidence_{inventory['recovery']['date']}.json"
+        files[name] = evidence
+        inventory = {
+            **inventory,
+            "recovery": {
+                "determinations": [
+                    (w["week"], w["determination"])
+                    for w in inventory["recovery"]["weeks"]
+                ],
+                "evidence_file": name,
+                "evidence_sha256": sha(evidence),
+                "population": inventory["recovery"]["population"],
+            },
+        }
+    files |= {
         "export_manifest.json": canonical(export) + b"\n",
         "inventory.json": json.dumps(
             inventory, sort_keys=True, indent=2, allow_nan=False
         ).encode()
         + b"\n",
-        "inventory.md": render_markdown(inventory).encode(),
+        "inventory.md": markdown.encode(),
     }
     for name, raw in files.items():
         (output_dir / name).write_bytes(raw)
@@ -738,7 +1126,9 @@ def write_outputs(output_dir: Path, export: dict, inventory: dict) -> dict[str, 
 
 
 def compare_runs(first: Path, second: Path) -> dict:
-    names = ("export_manifest.json", "inventory.json", "inventory.md")
+    names = ["export_manifest.json", "inventory.json", "inventory.md"] + sorted(
+        p.name for p in first.glob("evidence_*.json")
+    )
     a = {n: sha((first / n).read_bytes()) for n in names}
     b = {n: sha((second / n).read_bytes()) for n in names}
     return {"first": a, "identical": a == b, "second": b}
@@ -753,6 +1143,11 @@ def main(argv: list[str] | None = None) -> int:
         "--compare-with",
         type=Path,
         help="a previous output dir; writes reproducibility.json comparing hashes",
+    )
+    parser.add_argument(
+        "--recovery",
+        type=Path,
+        help="dated recovery evidence JSON; adds checked evidence and week determinations",
     )
     parser.add_argument(
         "--near-kickoff-captures",
@@ -781,6 +1176,7 @@ def main(argv: list[str] | None = None) -> int:
             get_storage(environment=args.environment),
             git_blob_times(),
             near,
+            json.loads(args.recovery.read_bytes()) if args.recovery else None,
         )
     except PinError as error:
         args.output_dir.mkdir(parents=True, exist_ok=True)

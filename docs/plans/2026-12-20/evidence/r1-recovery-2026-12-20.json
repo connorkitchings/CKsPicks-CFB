@@ -1,0 +1,191 @@
+{
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "code": {
+        "commit": "57113245b40a9b74559180aa32a8b7d28791a35a",
+        "files": [
+          "src/cks_picks_cfb/__init__.py",
+          "src/cks_picks_cfb/data/__init__.py",
+          "src/cks_picks_cfb/data/base.py",
+          "src/cks_picks_cfb/data/betting_lines.py",
+          "src/cks_picks_cfb/data/coaches.py",
+          "src/cks_picks_cfb/data/data_first_phase2.py",
+          "src/cks_picks_cfb/data/data_first_phase2c.py",
+          "src/cks_picks_cfb/data/data_first_phase2d.py",
+          "src/cks_picks_cfb/data/data_first_possession_v1.py",
+          "src/cks_picks_cfb/data/data_first_possession_v2.py",
+          "src/cks_picks_cfb/data/data_first_repair_v2.py",
+          "src/cks_picks_cfb/data/external_ratings.py",
+          "src/cks_picks_cfb/data/game_stats.py",
+          "src/cks_picks_cfb/data/games.py",
+          "src/cks_picks_cfb/data/lake.py",
+          "src/cks_picks_cfb/data/play_filters.py",
+          "src/cks_picks_cfb/data/play_identity.py",
+          "src/cks_picks_cfb/data/play_order.py",
+          "src/cks_picks_cfb/data/plays.py",
+          "src/cks_picks_cfb/data/rankings.py",
+          "src/cks_picks_cfb/data/recruiting.py",
+          "src/cks_picks_cfb/data/returning_production.py",
+          "src/cks_picks_cfb/data/rosters.py",
+          "src/cks_picks_cfb/data/sources.py",
+          "src/cks_picks_cfb/data/storage/__init__.py",
+          "src/cks_picks_cfb/data/storage/base.py",
+          "src/cks_picks_cfb/data/storage/factory.py",
+          "src/cks_picks_cfb/data/storage/local.py",
+          "src/cks_picks_cfb/data/storage/r2.py",
+          "src/cks_picks_cfb/data/teams.py",
+          "src/cks_picks_cfb/data/venues.py",
+          "src/cks_picks_cfb/data/week_policy.py",
+          "src/cks_picks_cfb/preseason_features.py",
+          "src/cks_picks_cfb/ratings/__init__.py",
+          "src/cks_picks_cfb/ratings/contracts.py",
+          "src/cks_picks_cfb/ratings/possession_measurements.py",
+          "src/cks_picks_cfb/rebuild/__init__.py",
+          "src/cks_picks_cfb/rebuild/errors.py",
+          "src/cks_picks_cfb/rebuild/inputs.py",
+          "src/cks_picks_cfb/rebuild/orchestrator.py",
+          "src/cks_picks_cfb/rebuild/plan.py",
+          "src/cks_picks_cfb/rebuild/recon_common.py",
+          "src/cks_picks_cfb/rebuild/targets.py",
+          "src/cks_picks_cfb/utils/__init__.py",
+          "src/cks_picks_cfb/utils/base.py",
+          "src/cks_picks_cfb/utils/data_validation.py",
+          "contracts/teams.py"
+        ],
+        "pre_cutoff_commit": "26ab0b08e570d82750b467ab1caf94fff3eba917"
+      },
+      "derived_from": [
+        "byplay",
+        "finals",
+        "reconciliation"
+      ],
+      "git_inputs": [
+        {
+          "commit": "91072e4222bac7d55dcd7b145de939c01eb78dae",
+          "path": "conf/rebuild/source_lock_2026_w6_v1.json",
+          "sha256": "ce1b379786f4665b89db5a201c9314d7f1728a7ef9db67b457307585262fd653"
+        }
+      ],
+      "input": "observations",
+      "method": "reproduction",
+      "reproduced_sha256": "fb8e1ae221bde9d098e5c55c44446f1ad1860248b8b172a4e343d65074e45897",
+      "week": 7,
+      "writer": "pyarrow 20.0.0"
+    },
+    {
+      "code": {
+        "commit": "57113245b40a9b74559180aa32a8b7d28791a35a",
+        "files": [
+          "src/cks_picks_cfb/__init__.py",
+          "src/cks_picks_cfb/data/__init__.py",
+          "src/cks_picks_cfb/data/base.py",
+          "src/cks_picks_cfb/data/betting_lines.py",
+          "src/cks_picks_cfb/data/coaches.py",
+          "src/cks_picks_cfb/data/data_first_phase2.py",
+          "src/cks_picks_cfb/data/data_first_phase2c.py",
+          "src/cks_picks_cfb/data/data_first_phase2d.py",
+          "src/cks_picks_cfb/data/data_first_possession_v1.py",
+          "src/cks_picks_cfb/data/data_first_possession_v2.py",
+          "src/cks_picks_cfb/data/data_first_repair_v2.py",
+          "src/cks_picks_cfb/data/external_ratings.py",
+          "src/cks_picks_cfb/data/game_stats.py",
+          "src/cks_picks_cfb/data/games.py",
+          "src/cks_picks_cfb/data/lake.py",
+          "src/cks_picks_cfb/data/play_filters.py",
+          "src/cks_picks_cfb/data/play_identity.py",
+          "src/cks_picks_cfb/data/play_order.py",
+          "src/cks_picks_cfb/data/plays.py",
+          "src/cks_picks_cfb/data/rankings.py",
+          "src/cks_picks_cfb/data/recruiting.py",
+          "src/cks_picks_cfb/data/returning_production.py",
+          "src/cks_picks_cfb/data/rosters.py",
+          "src/cks_picks_cfb/data/sources.py",
+          "src/cks_picks_cfb/data/storage/__init__.py",
+          "src/cks_picks_cfb/data/storage/base.py",
+          "src/cks_picks_cfb/data/storage/factory.py",
+          "src/cks_picks_cfb/data/storage/local.py",
+          "src/cks_picks_cfb/data/storage/r2.py",
+          "src/cks_picks_cfb/data/teams.py",
+          "src/cks_picks_cfb/data/venues.py",
+          "src/cks_picks_cfb/data/week_policy.py",
+          "src/cks_picks_cfb/preseason_features.py",
+          "src/cks_picks_cfb/ratings/__init__.py",
+          "src/cks_picks_cfb/ratings/contracts.py",
+          "src/cks_picks_cfb/ratings/possession_measurements.py",
+          "src/cks_picks_cfb/rebuild/__init__.py",
+          "src/cks_picks_cfb/rebuild/errors.py",
+          "src/cks_picks_cfb/rebuild/inputs.py",
+          "src/cks_picks_cfb/rebuild/orchestrator.py",
+          "src/cks_picks_cfb/rebuild/plan.py",
+          "src/cks_picks_cfb/rebuild/recon_common.py",
+          "src/cks_picks_cfb/rebuild/targets.py",
+          "src/cks_picks_cfb/utils/__init__.py",
+          "src/cks_picks_cfb/utils/base.py",
+          "src/cks_picks_cfb/utils/data_validation.py",
+          "contracts/teams.py"
+        ],
+        "pre_cutoff_commit": "26ab0b08e570d82750b467ab1caf94fff3eba917"
+      },
+      "derived_from": [
+        "byplay",
+        "finals",
+        "reconciliation"
+      ],
+      "git_inputs": [
+        {
+          "commit": "91072e4222bac7d55dcd7b145de939c01eb78dae",
+          "path": "conf/rebuild/source_lock_2026_w6_v1.json",
+          "sha256": "ce1b379786f4665b89db5a201c9314d7f1728a7ef9db67b457307585262fd653"
+        }
+      ],
+      "input": "scoring_events",
+      "method": "reproduction",
+      "reproduced_sha256": "02069967769664c6dfa042535b61d30116926ffcadb0be64d478d559843eabdd",
+      "week": 7,
+      "writer": "pyarrow 20.0.0"
+    },
+    {
+      "earlier": {
+        "sha256": "bee1f3c7b731cb24265bd7fa86233e8232f83dfd6235dfbbfe1d51dfeaf7c856",
+        "uri": "lake/silver/dataset=venues/version=b569d242e8c4c53b416bfe14/data.parquet"
+      },
+      "input": "venues",
+      "method": "earlier_version",
+      "renamed_columns": {
+        "construction_year": "constructionYear",
+        "country_code": "countryCode"
+      },
+      "unread_column_patterns": [
+        "[cC]onstruction_?[yY]ear"
+      ],
+      "unread_columns": [
+        "constructionYear"
+      ],
+      "week": 7
+    },
+    {
+      "input": "score_reconciliation_exceptions",
+      "method": "ruling",
+      "ruling_id": "verification_only_input",
+      "week": 7
+    },
+    {
+      "input": "score_reconciliation_exceptions",
+      "method": "ruling",
+      "ruling_id": "verification_only_input",
+      "week": 14
+    },
+    {
+      "input": "revision_manifest",
+      "method": "ruling",
+      "ruling_id": "pin_record_not_forecast_input",
+      "week": 7
+    }
+  ],
+  "frame_digests": {
+    "observations": "6188f39eec3759db8b1ddc75c97d05f09cfddb935f866292eaf4e8f414db6e85",
+    "scoring_events": "ccf2ef5f89e11495d4dce54884802bab827be072523977422aa4ac4b932d0384"
+  },
+  "schema_version": "holdout_recovery_v1"
+}
