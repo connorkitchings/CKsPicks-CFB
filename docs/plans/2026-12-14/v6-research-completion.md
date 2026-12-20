@@ -1,6 +1,6 @@
 # V6 research completion plan — Structural experiments through 2026 confirmation
 
-- **Status:** Approved through Amendment 1. [Amendment 2](#amendment-2) is a draft; its research direction was approved 2026-12-19.
+- **Status:** Approved through Amendment 1; phases A–E are complete and look 13 (E2) was scored 2026-12-20. [Amendment 2](#amendment-2) executed as the E2 program (additive-only improvement; interaction closed). Phase F is governed by protocol amendments 19 to 21 and the [V6 completion contract](../2026-12-20/v6-completion-contract.md); the declaration, one-time scoring and promotion are not authorized.
 - **Created:** 2026-12-14
 - **Planner:** Sol
 - **Baseline:** Local `dev` at `4934d334`.

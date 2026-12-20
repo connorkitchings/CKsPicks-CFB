@@ -71,3 +71,25 @@ probabilistic_adoption:
   margin_total_mae_non_regression: true
 probabilistic_holdout_finalists: {family: separate, max_total: 2, multiplicity: holm, excluded_arms: [f5_r]}
 fcs_win_prob_display_requires: [fcs_sigma, fcs_mean_term]
+# Amendments 19 to 21 (2026-12-20): Phase F freeze, descriptive readouts, claim-matched control.
+# Authority: docs/plans/2026-11-12/02-offseason-research-protocol.md and
+# docs/plans/2026-12-20/v6-completion-contract.md. No numeric threshold changes.
+phase_f:
+  comparator: operational_v5
+  point_finalists: [stack_blend_plus_e2_additive, blend_f3a_v5]
+  probability_finalists: [b_on_blend]
+  claim_population: fbs_vs_fbs_regular_season_weeks_0_15
+  hypotheses: [margin_mae_vs_v5, total_mae_vs_v5]
+  multiplicity: holm
+  full_promotion_requires: [margin, total]
+  single_target_pass: partial_confirmation
+  reduced_population: requires_prospective_amendment
+descriptive_readout:
+  is_scoring_run: false
+  requires: [predeclared_table, hash_verified_inputs, reproduces_registered_statistics, receipt, register_entry, disclosure, byte_identical_repeat]
+claim_matched_control:
+  id: deranged_increment_v1
+  variants: 20
+  seed_base: 20260928
+  operative_on: synthetic_validation_receipt_pass
+  inconclusive_activates: false
