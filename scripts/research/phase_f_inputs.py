@@ -529,7 +529,8 @@ def load_week_sources(
         i["uri"]: i["sha256"] for i in entry["inputs"] if i["uri"].startswith("conf/")
     }
     guarded = PinReader(reader, pins_of(entry, export["model"]), repo_pins)
-    inputs = load_inputs(guarded, model, revision, week - 1)
+    with _repository_pins(revision, guarded):
+        inputs = load_inputs(guarded, model, revision, week - 1)
     assert_pregame_finals(inputs.finals, inputs.schedule, week)
     out = compute(
         inputs,
@@ -557,6 +558,30 @@ def load_week_sources(
         e2_inputs=caches["e2"](root, schedule, inputs.byplay, week),
     )
     return sources, {"manifest": name, "pins_read": sorted(set(guarded.read))}
+
+
+@contextmanager
+def _repository_pins(revision: Mapping, guarded: PinReader) -> Iterator[None]:
+    """`season.inputs.score_exceptions` reads its pin from the working tree; point it at a
+    temporary tree holding the revision's own committed version of that file."""
+    import tempfile
+
+    from cks_picks_cfb.season import inputs as season_inputs
+
+    ref = revision.get("score_reconciliation_exceptions")
+    if ref is None:
+        yield
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / ref["uri"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(guarded.git_blob(ref["uri"], ref["sha256"]))
+        saved = season_inputs.REPOSITORY
+        season_inputs.REPOSITORY = Path(tmp)
+        try:
+            yield
+        finally:
+            season_inputs.REPOSITORY = saved
 
 
 def _schedule_2026(raw: pd.DataFrame) -> pd.DataFrame:
