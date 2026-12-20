@@ -122,3 +122,17 @@ The owner decided that the look 13 execution contract waits for these results. F
 - Synthetic outcomes replace every 2018 to 2025 target; the signal is linear in the oracle-standardized inputs and the noise follows the calibrated D1 to D3 and Gaussian or Laplace families. Real residuals may differ.
 - Pooled level rows average over additive level and dependence setting within the declared set; per-scenario tables are in `scenario_summary.json` of the summary stage.
 - Interval-width and `Θ` figures in section 5 and 7 use pooled medians or means; scenario-level ranges are in the stage.
+
+## Correction (2026-12-20): which procedure answers which question
+
+Owner interpretation: the observed fitted adjustments 0.157 and 1.21 came from the fixed-fold procedure F, so comparisons against them use F; prospective look 13 power, gate behavior and dispositions use the expanding-window procedure E. Section 3 above quotes E for those comparisons; the F values are below. No number in this document is edited.
+
+| Injected interaction RMS (`eq`) | P(fitted ≤ 0.15675), F | P(2022 fold ≤ 0.16453), F and E |
+|---|---|---|
+| 0 | 45.7% | 47.4% |
+| 0.15 | 32.7% | 33.7% |
+| 0.25 | 19.2% | 19.5% |
+| 0.4 | 4.9% | 4.9% |
+| 0.8 and 1.5 | 0 of 2,800 | 0 of 2,800 |
+
+For the sparse and mixed-sign patterns at 0.4 the F figures are 3.2% (I1), 4.0% (I2), 5.2% (I3) and 6.2% (mix). For the additive layer under F, P(fitted `add − blend` ≥ 1.2081) is 0 of 13,500 at injected 0, 0.20% at 0.8 and 33.9% at 1.2. Prospective power for look 13 (sections 4 to 8) stays on E.
