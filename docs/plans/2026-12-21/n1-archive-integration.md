@@ -1,6 +1,6 @@
 # Step 1.1 integration contract: N1a to N1d archive tooling into local `dev` (2026-12-21)
 
-> **Status (2026-12-21):** Approved. Approval source: owner chat 2026-12-21. Becomes Implemented when the merge lands on local `dev` (see "Result").
+> **Status (2026-12-21):** Implemented. Merge commit `5f76457f` is on local `dev` (not pushed). Approval source: owner chat 2026-12-21, including Amendment A1. See "Result".
 
 Step 1.1 of the [project roadmap](../../planning/project-roadmap.md) merges the N1a to N1d season release archive tooling into `dev`, with its tests green. It is the prerequisite for Step 1.2, the N1d Phase 3 live backfill. Today the tooling exists only on local branch `infra/n1d-historical-backfill` (`5d7d29d3`, never pushed). This contract integrates the existing work unchanged. It does not redesign anything and does not push.
 
@@ -90,4 +90,4 @@ Step 1.2 (the historical backfill), any R2, Neon or database access, Production 
 
 ## Result
 
-Pending.
+Merged into local `dev` as `5f76457f`, plus Amendment A1 (`0c1fd257`) and the docs commit. All acceptance gates passed locally on PostgreSQL 14: `make check` exit 0; 146 passed in the local archive and release suites; 156, 24 and 2 executed with 0 skipped in the three PostgreSQL suites; the post-merge skip count is 21, equal to the baseline. PostgreSQL 16 validation by CI is pending an owner-authorized push. Details: [session log 09](../../../session_logs/2026-12-21/09-n1-archive-integration.md).
