@@ -164,4 +164,4 @@ Implemented on 2026-12-20 in `.worktrees/cfp-bracket-experience` (`cfp/bracket-e
 
 ## Owner amendment (2026-12-21)
 
-The Games view displays one combined CFP record with spread and total results across all graded playoff games, including first-round backfills. Remove the methodology banner and the mobile methodology disclosure from Games and Bracket. Keep the first-round provenance in the projection, card labels and matchup details. The CFP record remains separate from the regular-season record.
+The Games view displays one combined CFP record with spread and total results across all graded playoff games, including first-round backfills. The record is inline with the round heading on desktop and wraps underneath it on mobile. Remove the methodology banner and the mobile methodology disclosure from Games and Bracket. Keep the first-round provenance in the projection, card labels and matchup details. The CFP record remains separate from the regular-season record.
