@@ -80,8 +80,9 @@ jobs:
         run: uv sync --frozen
 
       - name: Parallel Python tests
-        # Shared-database resets and threaded rating publication are ignored
-        # here and run in their own jobs; worksteal balances the heavy files.
+        # Shared-database resets, private PostgreSQL suites, and threaded rating
+        # publication are ignored here and run in their own jobs; worksteal
+        # balances the heavy files.
         run: >-
           PYTHONPATH=src:. uv run pytest tests/ -q -W error
           -n 4 --dist worksteal
@@ -89,6 +90,8 @@ jobs:
           --ignore=tests/test_migration_integration.py
           --ignore=tests/test_publish_matchup_data.py
           --ignore=tests/test_season_release_postgres.py
+          --ignore=tests/test_season_archive_restore_pg.py
+          --ignore=tests/test_season_archive_backfill.py
           --cov=cks_picks_cfb --cov-report= --cov-fail-under=0
           --junitxml=junit-general.xml
           --durations=15 -o faulthandler_timeout=300
@@ -227,24 +230,62 @@ jobs:
 
       - name: Require discoverable PostgreSQL 16 server binaries
         run: |
-          uv run python - <<'PY'
+          PYTHONPATH=src:. uv run python - <<'PY'
           from pathlib import Path
+          from cks_picks_cfb.season.archive import find_postgres_binaries
           from tests.pg_harness import find_pg_bin
-          assert find_pg_bin() == Path("/usr/lib/postgresql/16/bin"), "Private PostgreSQL suite must not skip for missing binaries"
+
+          expected = Path("/usr/lib/postgresql/16/bin")
+          assert find_pg_bin() == expected, (
+              "Private PostgreSQL suite must not skip for missing binaries"
+          )
+          assert find_postgres_binaries() == expected, (
+              "Archive PostgreSQL suites must not skip for missing binaries"
+          )
           PY
 
       - name: PostgreSQL integration tests
         # The first two files reset shared schemas and must run serially.
-        # Season-release tests keep their separate, socket-only private cluster.
+        # Season-release and archive-restore suites keep their separate,
+        # socket-only private clusters.
         run: >-
           PYTHONPATH=src:. uv run pytest
           tests/test_migration_integration.py
           tests/test_publish_matchup_data.py
           tests/test_season_release_postgres.py
+          tests/test_season_archive_restore_pg.py
+          tests/test_season_archive_backfill.py
           -q -W error
           --cov=cks_picks_cfb --cov-report= --cov-fail-under=0
           --junitxml=junit-database.xml
           --durations=15 -o faulthandler_timeout=300
+
+      - name: Require executed archive and release PostgreSQL suites (zero skips)
+        run: |
+          uv run python - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          tree = ET.parse("junit-database.xml")
+          cases = list(tree.iter("testcase"))
+          required_modules = (
+              "tests.test_season_release_postgres",
+              "tests.test_season_archive_restore_pg",
+              "tests.test_season_archive_backfill",
+          )
+          for module in required_modules:
+              matched = [
+                  tc
+                  for tc in cases
+                  if (tc.attrib.get("classname") or "").startswith(module)
+              ]
+              skipped = [tc for tc in matched if tc.find("skipped") is not None]
+              executed = [tc for tc in matched if tc.find("skipped") is None]
+              assert executed, f"No tests executed for {module} in junit-database.xml"
+              assert not skipped, (
+                  f"Unexpected skipped tests in {module}: "
+                  f"{[tc.attrib.get('name') for tc in skipped]}"
+              )
+          PY
 
       - name: Upload database coverage
         if: always()

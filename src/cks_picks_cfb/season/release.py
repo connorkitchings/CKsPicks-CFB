@@ -221,7 +221,10 @@ def validate_candidate(
         "row_counts"
     ) != {base: len(rows) for base, rows in tables.items()}:
         raise SeasonReleaseError("verified projection checks differ from payload")
-    _bind_yardage_evidence(checks, digests, manifest, revision_raw)
+    if _sha(revision_raw) != manifest["revision_manifest_sha256"]:
+        raise SeasonReleaseError("revision manifest bytes differ from the run identity")
+    if "chart_yardage_recomputed" in prepare_names:
+        _bind_yardage_evidence(checks, digests, manifest, revision_raw)
 
 
 def _bind_yardage_evidence(
@@ -306,6 +309,35 @@ POST_STAGING_NULLABLE_COLUMNS = {
     "team_game_stats": ("off_success_ot_n", "off_success_ot_sum"),
 }
 
+#: Projection sets that existed prior to each post-staging nullable column addition.
+#: Only sets listed here may omit those columns during historical staging or readback;
+#: newer sets (e.g. ``charts_v3`` and ``resume_v2`` introduced after migration 0029)
+#: must always carry the full post-migration column set.
+_POST_STAGING_NULLABLE_PRE_SETS: dict[str, frozenset[str]] = {
+    "team_game_stats": frozenset({"charts_v1", "charts_v2", "resume_v1"}),
+}
+
+_CHART_TABLES: tuple[str, ...] = (
+    "team_season_roster",
+    "team_game_stats",
+    "team_game_yardage",
+    "team_adjusted_epa",
+    "team_game_epa",
+    "team_epa_snapshots",
+)
+
+
+def _legacy_nullable_columns(
+    base: str, projection_set: str | None, columns: Collection[str]
+) -> tuple[str, ...]:
+    """Return post-staging nullable columns eligible for omission in ``projection_set``."""
+    if projection_set is None:
+        return ()
+    eligible_sets = _POST_STAGING_NULLABLE_PRE_SETS.get(base)
+    if eligible_sets is None or projection_set not in eligible_sets:
+        return ()
+    return tuple(c for c in POST_STAGING_NULLABLE_COLUMNS.get(base, ()) if c in columns)
+
 
 def _columns(cur, base: str) -> tuple[dict[str, str], tuple[str, ...]]:
     """(payload columns -> data type, server-filled columns), in schema order."""
@@ -345,9 +377,7 @@ def _readback(cur, release_id: str, checks: Mapping, environment: str) -> dict:
         )
         rows = [dict(zip(columns, row, strict=True)) for row in cur.fetchall()]
         actual[base] = projection_check(rows)
-        registered = [
-            c for c in POST_STAGING_NULLABLE_COLUMNS.get(base, ()) if c in columns
-        ]
+        registered = list(_legacy_nullable_columns(base, recorded, columns))
         if (
             actual[base] != checks.get(base)
             and registered
@@ -553,15 +583,24 @@ def _check_chart_scope(projections: Mapping, active_week: int) -> None:
     """The chart tables of a candidate: the roster always, game statistics and
     yardage once a week has completed, adjusted EPA from Week 3.
 
-    The adjusted requirement follows the candidate's set: ``team_adjusted_epa``
-    rows for PPA sets, adjusted ``team_epa_snapshots`` rows for cfbfastR sets. A
-    cfbfastR candidate must also carry no PPA values.
+    Sets without chart tables (``core_v1``) skip chart checks. The adjusted
+    requirement follows the candidate's set: ``team_adjusted_epa`` rows for PPA
+    sets, adjusted ``team_epa_snapshots`` rows for cfbfastR sets. A cfbfastR
+    candidate must also carry no PPA values.
     """
+    if "team_season_roster" not in projections:
+        if any(table in projections for table in _CHART_TABLES):
+            raise SeasonReleaseError("incomplete chart projection tables")
+        return
     if not projections["team_season_roster"]:
         raise SeasonReleaseError("the FBS team roster is required")
     if active_week > 0 and not projections["team_game_stats"]:
         raise SeasonReleaseError("team game statistics are required")
-    if active_week > 0 and not projections["team_game_yardage"]:
+    if (
+        "team_game_yardage" in projections
+        and active_week > 0
+        and not projections["team_game_yardage"]
+    ):
         raise SeasonReleaseError("team game yardage is required")
     if "team_epa_snapshots" not in projections:
         if active_week >= 3 and not projections["team_adjusted_epa"]:
@@ -727,7 +766,19 @@ def stage_release(
             raise SeasonReleaseError("active release changed since review")
         schemas = {base: _columns(cur, base) for base in order}
         for base, rows in projections.items():
-            if any(set(row) != set(schemas[base][0]) for row in rows):
+            schema_cols = set(schemas[base][0])
+            legacy_nullable = set(
+                _legacy_nullable_columns(base, projection_set, schema_cols)
+            )
+            allowed_sets = (
+                (schema_cols, schema_cols - legacy_nullable)
+                if legacy_nullable
+                else (schema_cols,)
+            )
+            row_key_sets = {frozenset(row) for row in rows}
+            if len(row_key_sets) > 1 or any(
+                keys not in allowed_sets for keys in row_key_sets
+            ):
                 raise SeasonReleaseError(f"projection columns differ: {base}")
         _register_runs(cur, registry, season)
         cur.execute(
@@ -766,7 +817,11 @@ def stage_release(
                         (
                             *(filled[k] for k in server),
                             *(
-                                Jsonb(row[k]) if columns[k] == "jsonb" else row[k]
+                                None
+                                if k not in row
+                                else (
+                                    Jsonb(row[k]) if columns[k] == "jsonb" else row[k]
+                                )
                                 for k in columns
                             ),
                         )
@@ -927,6 +982,51 @@ def _activate(
             "prior_release_id": previous,
             "action": action,
             "readback_sha256": digest,
+        }
+
+
+def verify_release_readback(
+    conn,
+    *,
+    release_id: str,
+    environment: str,
+    expected_projection_checks: Mapping[str, Any] | None = None,
+    require_read_only: bool = True,
+) -> dict[str, Any]:
+    """Read back an entire staged/active/retained release via canonical ``_readback()``."""
+    if environment not in {"preview", "production"}:
+        raise SeasonReleaseError("explicit environment is required")
+    with conn.cursor() as cur:
+        if require_read_only and not _server_read_only(cur):
+            raise SeasonReleaseError(
+                "release readback verification requires a server-enforced read-only session"
+            )
+        row = _release(cur, release_id, for_update=False)
+        if row["environment"] != environment:
+            raise SeasonReleaseError("release belongs to another environment")
+        checks = row["projection_checks"]
+        try:
+            projection_set = recognized_projection_set(checks)
+        except ValueError as error:
+            raise SeasonReleaseError(
+                "all serving projection checks are required"
+            ) from error
+        if expected_projection_checks is not None and checks != dict(
+            expected_projection_checks
+        ):
+            raise SeasonReleaseError("recorded projection_checks differ from expected")
+        verified = _readback(cur, release_id, checks, environment)
+        readback_sha256 = _sha(
+            json.dumps(verified, sort_keys=True, separators=(",", ":")).encode()
+        )
+        return {
+            **row,
+            "projection_set": projection_set,
+            "projection_checks": verified,
+            "readback_sha256": readback_sha256,
+            "table_row_counts": {
+                table: entry["rows"] for table, entry in verified.items()
+            },
         }
 
 
