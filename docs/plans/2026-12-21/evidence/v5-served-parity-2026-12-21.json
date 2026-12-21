@@ -1,0 +1,347 @@
+{
+  "allowed_columns": [
+    "game_id",
+    "is_home",
+    "mean",
+    "predicted_spread",
+    "predicted_spread_std_dev",
+    "predicted_total",
+    "predicted_total_std_dev",
+    "season",
+    "target",
+    "team",
+    "v5",
+    "v5_sigma",
+    "variance",
+    "week"
+  ],
+  "gate": {
+    "exit_code": 1,
+    "needs_owner_or_codex_acceptance": [
+      10,
+      11,
+      12,
+      13,
+      15
+    ],
+    "unresolved_or_failed": [
+      14
+    ],
+    "verdict": "FAIL",
+    "weeks": {
+      "10": {
+        "reason": "tier B matches; needs owner or Codex acceptance",
+        "status": "B"
+      },
+      "11": {
+        "reason": "tier B matches; needs owner or Codex acceptance",
+        "status": "B"
+      },
+      "12": {
+        "reason": "tier B matches; needs owner or Codex acceptance",
+        "status": "B"
+      },
+      "13": {
+        "reason": "tier B matches; needs owner or Codex acceptance",
+        "status": "B"
+      },
+      "14": {
+        "reason": "tier B differs beyond tolerance or lacks games",
+        "status": "FAILED"
+      },
+      "15": {
+        "reason": "tier B matches; needs owner or Codex acceptance",
+        "status": "B"
+      },
+      "7": {
+        "reason": "tier A candidate matches",
+        "status": "A"
+      },
+      "8": {
+        "reason": "tier A candidate matches",
+        "status": "A"
+      },
+      "9": {
+        "reason": "tier A candidate matches",
+        "status": "A"
+      }
+    }
+  },
+  "inputs": {
+    "files": {
+      "inputs_week07.parquet": "4cc0c291ff6a5a850225748cb6578008be00ea394f7b56b1b1138967783d4c17",
+      "inputs_week08.parquet": "79cef6e24a67daf58a1dd263f8324fc39a627861a1c28d77584ba39806dbfcb2",
+      "inputs_week09.parquet": "eeaddbe4ca3e001b4bed1e7987b54310e69d2cb34131614adb2ffe2e8ef13194",
+      "inputs_week10.parquet": "17c4097c72ac29299187fb25b873e002995843d8c3dc7af5ede8516b6be4fad9",
+      "inputs_week11.parquet": "b8b129c61d5eee4927e8c6bf50996df9f1f19204d2b25391220dfab082609cfd",
+      "inputs_week12.parquet": "7b56ced6fdc7cea4c47006027c25afd0fa5ada37b8964274a50c97a954814ad0",
+      "inputs_week13.parquet": "784b8b03455d3b7494468c4a77554fec3907bd5c695e33efc8d42f5b546eeb53",
+      "inputs_week14.parquet": "9428c7da7dfdb7648637aec5459901a3ec1f3647b6cad1ff1bfd700a3d9f4d3a",
+      "inputs_week15.parquet": "353da1e574ad5bb570980a5bab223333867a7d3ff160e3d9c6323dcd00b79822"
+    },
+    "manifest_sha256": "edda1b11ec658686e6850511fb85fcb28e58023a77f253f85c1ad8117a3965af"
+  },
+  "per_week": {
+    "10": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": null,
+      "tier_b": {
+        "games_compared": 62,
+        "games_reconstructed": 62,
+        "max_gap": {
+          "margin": 5.329070518200751e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "11": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": null,
+      "tier_b": {
+        "games_compared": 67,
+        "games_reconstructed": 67,
+        "max_gap": {
+          "margin": 5.329070518200751e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "12": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": null,
+      "tier_b": {
+        "games_compared": 66,
+        "games_reconstructed": 66,
+        "max_gap": {
+          "margin": 5.329070518200751e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "13": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": null,
+      "tier_b": {
+        "games_compared": 69,
+        "games_reconstructed": 69,
+        "max_gap": {
+          "margin": 7.105427357601002e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "14": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": null,
+      "tier_b": {
+        "games_compared": 9,
+        "games_reconstructed": 9,
+        "max_gap": {
+          "margin": 11.933039886302224,
+          "sigma": 0.0,
+          "total": 0.44209070506857273
+        },
+        "missing_in_served": [],
+        "passed": false,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 1,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "15": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": null,
+      "tier_b": {
+        "games_compared": 1,
+        "games_reconstructed": 1,
+        "max_gap": {
+          "margin": 1.7763568394002505e-15,
+          "sigma": 0.0,
+          "total": 0.0
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "7": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": {
+        "candidate": "season-2026-d0272a48d3a0252fd4196db3",
+        "games_compared": 59,
+        "games_reconstructed": 59,
+        "max_gap": {
+          "margin": 3.552713678800501e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "served_only_games": 0,
+        "source": "artifacts/season/2026/preview/season-2026-d0272a48d3a0252fd4196db3/predictions.parquet",
+        "source_sha256": "4647f963330b4851e159e5278975b3cc38c68817270c14a3280eacdf6ada762c",
+        "tolerance": 1e-09
+      },
+      "tier_b": {
+        "games_compared": 59,
+        "games_reconstructed": 59,
+        "max_gap": {
+          "margin": 7.105427357601002e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "8": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": {
+        "candidate": "season-2026-125158328e025fb89c96ce0d",
+        "caveat": "Week 8 was served first by b1e0ac13, ac3d6668 and 2cdf8916; session_logs/2026-10-20/02-week8-line-refresh.md records predictions identical within 1e-9 between 2cdf8916 and this candidate.",
+        "games_compared": 56,
+        "games_reconstructed": 56,
+        "max_gap": {
+          "margin": 3.552713678800501e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "served_only_games": 0,
+        "source": "artifacts/season/2026/preview/season-2026-125158328e025fb89c96ce0d/predictions.parquet",
+        "source_sha256": "de0aa5f416ea063254ac9323445f9b6f13324050f176276b6fe6cad17c203d58",
+        "tolerance": 1e-09
+      },
+      "tier_b": {
+        "games_compared": 56,
+        "games_reconstructed": 56,
+        "max_gap": {
+          "margin": 7.105427357601002e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    },
+    "9": {
+      "chain": [
+        "docs/decisions/decision_log.md 2026-10-26: automatic release gated on scripts/pipeline/check_release_parity.py (predictions compared on (game_id, target) against the active release before each activation)",
+        "docs/plans/2026-12-09/cfbfastr-epa-adoption.md Parity proof: predictions unchanged within 1e-9 from the final-close release 82cd9df4 to the EPA releases 0b05a41b and 85c47f75",
+        "docs/status.md: Production and Preview 85c47f75 hold predictions, ratings and grades unchanged from the final close; the final close does not re-forecast Week 15"
+      ],
+      "tier_a": {
+        "candidate": "season-2026-7a59b8a92d0f7a85ca0a377b",
+        "caveat": "Production served the later market-only refresh season-2026-ba909ab93515e133f5c85ecb, which is not retained locally; docs/status.md (Week 9 market refresh) records its predictions identical to this Preview candidate (maximum difference 0).",
+        "games_compared": 56,
+        "games_reconstructed": 56,
+        "max_gap": {
+          "margin": 3.552713678800501e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "served_only_games": 0,
+        "source": "artifacts/season/2026/preview/season-2026-7a59b8a92d0f7a85ca0a377b/predictions.parquet",
+        "source_sha256": "1823a5eb2c1dcaeacef5dcf9a0f8b3411c3d0016007884023432fe11a27ea366",
+        "tolerance": 1e-09
+      },
+      "tier_b": {
+        "games_compared": 56,
+        "games_reconstructed": 56,
+        "max_gap": {
+          "margin": 3.552713678800501e-15,
+          "sigma": 0.0,
+          "total": 7.105427357601002e-15
+        },
+        "missing_in_served": [],
+        "passed": true,
+        "release_id": "preview-season-2026-85c47f754f2351405181a679",
+        "served_only_games": 0,
+        "source": "season_release_games (read-only SELECT, Preview active release)",
+        "tolerance": 1e-09
+      }
+    }
+  },
+  "preview_database": {
+    "access": "scripts/ops/with_preview_env.sh, read-only SELECT of prediction columns",
+    "available": true,
+    "release_id": "preview-season-2026-85c47f754f2351405181a679"
+  },
+  "schema": "phase_f_v5_served_parity_v1",
+  "tolerance": 1e-09
+}
