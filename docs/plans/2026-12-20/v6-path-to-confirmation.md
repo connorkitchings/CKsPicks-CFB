@@ -104,6 +104,13 @@ Order: R1 and 5a in parallel → A22 (after R1) → V2 (after A22). Workers are 
 
 ### Placeholders (not authorized)
 - **Task 5b:** outcome-blind real 2026 forecasts, hashed, then the declaration commit. Needs amendment 22 registered and the control question settled.
+
+### Results: Task 5b (2026-12-20; declaration not built, nothing scored)
+
+- Controls: only `blend_pa_v5` is eligible (strict point-in-time, 2025 anchor at zero gap). `add_plc` (74 Week 14 row assignments take a Week 15 donor identity) and `B_perm` (182 of 446 games, 40.8%, take a later week's input) are blocked; frozen fits retained as development evidence. Stack and B are "reported, not adoptable". Details: [controls note](v6-task5b-controls.md), amendment 23.
+- Population corrected prospectively to 445 games (game 401874049 absent from the Week 14 pre-cutoff schedule); amendment 22's 446 stands as history.
+- Forecasts for the stack, blend, B and `blend_pa_v5` are byte-reproducible; hashes and the declaration command are in the [forecasts note](v6-task5b-forecasts.md). R0 for 2026 is verified only against synthetic fixtures; neutral-site handling matches the registered convention.
+- Open for the owner: the Holm family for the control, approval to build the declaration, and the "reported, not adoptable" labels.
 - **Task 6:** one-time score, only on the exact text "Authorized: score Phase F."
 - **Task 7:** promotion contract (full, target-specific or none) and pre-registration of the 2027 forward test.
 

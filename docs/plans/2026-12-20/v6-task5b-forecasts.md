@@ -28,3 +28,19 @@ uv run python -m scripts.research.phase_f_forecasts declare --lab-root ~/cfb_rat
   --controls-prefix ratings-lab/v1/frozen-fits/phase-f-controls-1a7636a9a9ef \
   --output ~/cfb_ratings_lab_v6/output/phase-f-task5b-forecasts-2026-12-20/declaration.json
 ```
+
+## Revalidation after the holdout-test fix (supersedes the hashes above)
+
+Three holdout eligibility tests failed on the integrated tree because `scripts/research/phase_f_inputs.py` was an unclassified reader of the score-exceptions pin. The pin reaches only `score_reconciliation_problems`, which returns problem strings and can stop a run but never change a value; the builder only copies the pinned file into a temporary directory. It is now classified `pin_copy`, and a docstring that matched the consumer scan was reworded (no behavior change). That edit changed the module hash in the input manifest, so inputs and forecasts were rebuilt.
+
+- Inputs rebuilt twice (`rebuild-a`, `rebuild-b`): all 18 parquet data hashes identical to `run1`; manifest SHA-256 now `edda1b11ec658686e6850511fb85fcb28e58023a77f253f85c1ad8117a3965af` (only the module hash differs from `696d3845...`).
+- Forecasts rerun twice (`rerun-a`, `rerun-b`) from the rebuilt inputs: `game_forecasts.parquet` (`5f9fc3f6...`) and `team_forecasts.parquet` (`a14b4e58...`) identical to `run1`; forecast manifest SHA-256 now `090f2df2d2f731178d67b8e434a42654da07b8b6bd666a6fa2687e4bb299f684`. Use `rerun-a` for the declaration.
+
+```
+uv run python -m scripts.research.phase_f_forecasts declare --lab-root ~/cfb_ratings_lab_v6 \
+  --forecast-dir ~/cfb_ratings_lab_v6/output/phase-f-task5b-forecasts-2026-12-20/rerun-a \
+  --forecast-manifest-sha256 090f2df2d2f731178d67b8e434a42654da07b8b6bd666a6fa2687e4bb299f684 \
+  --frozen-prefix ratings-lab/v1/frozen-fits/phase-f-a1f91bb95156 \
+  --controls-prefix ratings-lab/v1/frozen-fits/phase-f-controls-1a7636a9a9ef \
+  --output ~/cfb_ratings_lab_v6/output/phase-f-task5b-forecasts-2026-12-20/declaration.json
+```
