@@ -1,0 +1,1950 @@
+{
+  "all_ok": true,
+  "bindings_resolved": 14,
+  "bundles": [
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-0b05a41b44b750330074c196",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-dc5af482d21b00c98b07c92c7cec5ee5",
+      "rehashed_here": 19,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "36909abea517c49a3a2b7be88da22cf133356ee809d2cf081ceb52c0c95a5e44",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "b140d66871e2a25927b0cdc64401d8f12be94fcb25dd94c617acdfb7188496a2",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4d00f2d24f22351d06030d7cef2b7425f1661ec37526d2a79731e10c86526b8c",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "199b439400333111a56adbd3c59ae1e0c3e701d52208299233ad3a1467fea582",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4099a5f7647c27b5d813a8d25eb01f7f8b9f617aa8a0b2249f69fce3b28d39ff",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "67200beb02d480f584dc1c97d08bf0b8680030e2e12c00b2e05b13b61c75346a",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "5bc105cf4c0e29ef433dcaf0f0e55549f295f717bcf97fd10668d452141a32fb",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "01a0a025e42fb76c81c20f8c6083244b6edfa4d1c3c8c4d93d94abd04ca20ad8",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "f9d22feabd9deecb251123fc011050cab817932ab0ea9c12c3790f3ee7699650",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8d848ba405aaa8e2ff2a4dab1019dd0e2399bdd930d93e1545f26b644efaf2f9",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0433ae34772d8b14db9a7ecee79ff1022e84143f23a092da99584238e4aa01d8",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "d1eaa0a551e5bf9f3f71680b6e35f03337721db229c1cadaa2aca015f7e1a339",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "086f00940de470ce75964234f1a824c0e8bf017c2c75f65e1f6175b18d00f6d9",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4b28dde1b2cda195ba3ab9619951f9f6b156109c8d2a5869c54b4377ccd530b2",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "841c7c02d06191c2a52fdf012d8ef3718bfa4d8abbeae320038acb6bd187c637",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c49c6fd37f4a19475f20f566e735122c9430a1d7d30633ccb7cbbf6ffec9bf72",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "d2f3052f67a1656f3f12a6f7e580a5cf33f069716d284cd9c5dd5b79c6e30645",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "f6a9a4f74c1141df164a4219ffb59d3f4743df6a7a394dcb660b0f3bf5e0f505",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-0b05a41b44b750330074c196",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-125158328e025fb89c96ce0d",
+          "resolves": true
+        },
+        "production": {
+          "release_id": "production-season-2026-125158328e025fb89c96ce0d",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-6ef2d263737035c91e80eb9f40c900e3",
+      "rehashed_here": 18,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "f1c3b5ad2b3f72ab830fb4ab99d3cde6521dfe251d0a140458a0df74b0b046db",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0c53e347e0d54459207c6d06343e54f60b9364fcb7f53d0671d09526576335cb",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "1ed5fb52594e1bce3a58c53104d4d26889f20ae35843dc711a14072a9e031e17",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "be52786a015ebed4ef043f278fb6b0fdab3168c1bf2542560a1add81b5c75484",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "214d386382d3600f971d19e9b2d7a7865c5955fad332dbcdb535d5a6b17fb3cd",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "538e4d3d2463936aecf79b9a9ec36ce473b5b09fede21f068b000e37509224f6",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8e6502eeb50d05425dfe624efcd89496befd8eeb011ff57f49447177fdb682a5",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "f36f989e3ad2d2f7869dff3f665ebb43162bf2942f48fe2f1990343b557ca0e1",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "43a9c55227644a005c1ced14c06571e023cedc3f2c32b88323dca736c0898f6a",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "60f6796054fec8021cbb3c940b6273eb7eab9e5bf1a8901f5ccf38ad3ab45b6a",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "a35c43fdb98d5ffd84d960b9ed93e94997071547c943b3a4da27b93b6263ed0e",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "86a07ce8476c11567511c95f9a9cd93583b1d4aa0a542407d172a0a6cff5d617",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "f2d0e6a793e6c6f1e5224c7e87178cd6179bb453e82c1a3499e3eb3544c2f08c",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c2dcadb96f62705d8892422038e79060e8f104a732c3e9383581fdd88c11cc37",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "8c43029aa731150bc090be15005cb482970085241fadf37022a6b9c7da47e885",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8b8f509ee56867d325df80d1a76b9380c071fbe4dd9cef20393eaeb78fc7d1aa",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "499f0eec4b82e8e7fea5257a5adad97a1f69e01a1e3b49ff8946f066a7299deb",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "b26e872975f3dfb533b675e563f8f5199c49acc5893a07c275895de378d88131",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-125158328e025fb89c96ce0d",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-2cdf8916d915e21b3f25fa71",
+          "resolves": true
+        },
+        "production": {
+          "release_id": "production-season-2026-2cdf8916d915e21b3f25fa71",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-3eb5ba3cd1a4a6987ed08de745358880",
+      "rehashed_here": 10,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "78b6a15359cdaf2687b3dd651d337fb79ae2e838104ee565db85e7adb08a9029",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0c53e347e0d54459207c6d06343e54f60b9364fcb7f53d0671d09526576335cb",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "1ed5fb52594e1bce3a58c53104d4d26889f20ae35843dc711a14072a9e031e17",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "95d8bbec10239be7120f62fe4679040e25cf7ec254175ca35a8122340ac6a63d",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "214d386382d3600f971d19e9b2d7a7865c5955fad332dbcdb535d5a6b17fb3cd",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "fabfc1225eba70e3efc02ce230db81a2bf25f15b908f5ed01b5be3120b4aa143",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8e6502eeb50d05425dfe624efcd89496befd8eeb011ff57f49447177fdb682a5",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "f36f989e3ad2d2f7869dff3f665ebb43162bf2942f48fe2f1990343b557ca0e1",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "ef654981da205fd15e56c1370ae54cb9c165a4db2c0f0b63c8c6ff4e3d714163",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "711614e43eb35ebb0fb65eb65f529ab57c4c92b2269eb088ebf7a684a8f96613",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "a83a173b846a67e4d7b2ddf75d0108388c3d2b4868169e99743b14397ae9dd85",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "780259c2446cf0fc5465902937f4752d1b9bf1e2f48a081e2ed860b8b1fcb52b",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "d7f77f46dc2da4d4567bbe2e75562e596ddf7e8d602751ee8d156067f5ed05c9",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c2dcadb96f62705d8892422038e79060e8f104a732c3e9383581fdd88c11cc37",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "8c43029aa731150bc090be15005cb482970085241fadf37022a6b9c7da47e885",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8b8f509ee56867d325df80d1a76b9380c071fbe4dd9cef20393eaeb78fc7d1aa",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "89754228d1cba7fad5c1bd403d5d3d05fb668175773af6df47f55c0ba2349e3c",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "e6726c4b2bfdc22686811beab262f3d5d84c83200d39346f2449004d1a819afe",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-2cdf8916d915e21b3f25fa71",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-d0272a48d3a0252fd4196db3",
+          "resolves": true
+        },
+        "production": {
+          "release_id": "production-season-2026-d0272a48d3a0252fd4196db3",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 18,
+      "bundle_id": "bundle-2026-b90d191b8dfbcde394c4f617ec7ecced",
+      "rehashed_here": 17,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "9ca1696a129cec463b8a3919965acc508aabe7b93d0ed9dea705b1f173155cd3",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8ac381f0d02774102a77df42e671c50c685207283cbb06adfc4ffce715514885",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "9af9e42cc8bb76b084968eb339273905317b798118a7e44f27b35d4518237465",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "5aba0e41d12d1e29dd5582c3ba50674576bf736fc534a868ac4c21d6c2c581de",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4b5497989f1816ff193436ea73d7122f3c988ff92d13a04e80b2124c03617a6f",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "860b0ce80f2ee7a3416007d4da0367e7f75eae274b5366933aca9edadd0090a1",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "26579327583b938c61954301c37c7720b8abcb56c37b5546aa54a15d19af270c",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "311d03067ea8e1d65e59c4248eb2acb93af399d703ef2f1a7fae6f59d39f4358",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c27372e8372753fad2ee294048eae954fa438d7b42a6fd2bef4a8d8c2a67e66d",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "ecd7ecf0c3ca3970ccd62a6eb0c9062301cb98f716459a153efe68d8e4f75ece",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "68c8968b75d8beb9e98b97a168fa296c7c0c0e428f694adca873d63ac14e11bc",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "e2859922cc689bd85e16f2b9409b8add7b38d1d6d6d81e128e8f3cdc0bec382a",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "22e1593db5ceca3a7457a19f468dbed4ea42ef6784feb11fad5108ca713d9ae4",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c27d1e0e08b4ab79a4430bf4dc3601472809d402ebb8fd9522113b1363333dfa",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "cd24939fda1e6b1a69244fefcbea2a7007e1383173725749e34671c01106013d",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "155560bce6dcf1d0f625b0db12790101bb58070a8f209f7be696a2918d8accd6",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "689f140704204d31a0b0f711845df8e8a7865b45aea2c72b89eafe6d951fe5ba",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-d0272a48d3a0252fd4196db3",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-58b22e1d6b2ffc4d752b105f",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 18,
+      "bundle_id": "bundle-2026-a1e7ceddbea718565fb674183e0325bc",
+      "rehashed_here": 5,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "40625c12c818586f8441c397cbeb1b2cda0bea26d612701c7eef06f0b7b99841",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8ac381f0d02774102a77df42e671c50c685207283cbb06adfc4ffce715514885",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "9af9e42cc8bb76b084968eb339273905317b798118a7e44f27b35d4518237465",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "5aba0e41d12d1e29dd5582c3ba50674576bf736fc534a868ac4c21d6c2c581de",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4b5497989f1816ff193436ea73d7122f3c988ff92d13a04e80b2124c03617a6f",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "860b0ce80f2ee7a3416007d4da0367e7f75eae274b5366933aca9edadd0090a1",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "26579327583b938c61954301c37c7720b8abcb56c37b5546aa54a15d19af270c",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "311d03067ea8e1d65e59c4248eb2acb93af399d703ef2f1a7fae6f59d39f4358",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "70de939ba4ab1724e0c6307d0a58a77a896682a60a98c01371721961568aaa3e",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "ecd7ecf0c3ca3970ccd62a6eb0c9062301cb98f716459a153efe68d8e4f75ece",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "68c8968b75d8beb9e98b97a168fa296c7c0c0e428f694adca873d63ac14e11bc",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "e2859922cc689bd85e16f2b9409b8add7b38d1d6d6d81e128e8f3cdc0bec382a",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6bd73c4ed516b776a8b245ff590332dbe94bb6afbc8ffef3e312ccb74ad6b114",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c27d1e0e08b4ab79a4430bf4dc3601472809d402ebb8fd9522113b1363333dfa",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "cd24939fda1e6b1a69244fefcbea2a7007e1383173725749e34671c01106013d",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "396e05c11b7fc496cd627d13ab6d39c82635c96049f32e635c4a5863ea381494",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "58e4086e212e722f62aaf5c78534d44cb008c1d762f99416b15c094862c8c0e2",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-58b22e1d6b2ffc4d752b105f",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-a45c8f0d77eb46e0b5a7604c",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 18,
+      "bundle_id": "bundle-2026-851fdc60fa24a1ff2ac0ba543af2fdfb",
+      "rehashed_here": 10,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "a15fad75a10a4ed331687315035991fe1c10f5517dbf70968b5b73a18f16b694",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8ac381f0d02774102a77df42e671c50c685207283cbb06adfc4ffce715514885",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "9af9e42cc8bb76b084968eb339273905317b798118a7e44f27b35d4518237465",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "3ef734de366bd6265f32296372c245b7f62a8604b3855ae105c6faf48119ee5e",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4b5497989f1816ff193436ea73d7122f3c988ff92d13a04e80b2124c03617a6f",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "7989ed9bdef1c976123f16eb1e465e983a244571f87381db8beaa36ff9c7505e",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "26579327583b938c61954301c37c7720b8abcb56c37b5546aa54a15d19af270c",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "311d03067ea8e1d65e59c4248eb2acb93af399d703ef2f1a7fae6f59d39f4358",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4f072db45a7bd64fa41c114734ea7c9cc55b8048b93b1e6eec5ebe55a9feab1d",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4602931090e411c11d90c3329831c18462a6ff1103bb690ba4b417c1d6dcf361",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "46808ca78edcd987bc8f749358aeb93417181d62f69916022a473bb430e39815",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "8395d500b02bd0a96312d70614b0945e1e8a70b642d5440fb9b23477b94456f1",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "533ff4793bafe7732d51f5e11ff15b1368f395c30d5ed4ae33ec0b4875ab6627",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c27d1e0e08b4ab79a4430bf4dc3601472809d402ebb8fd9522113b1363333dfa",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "cd24939fda1e6b1a69244fefcbea2a7007e1383173725749e34671c01106013d",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6d238f907ef88a1b43b17e7bd969f163dafdb52ec09e2e211292e1309a2460e9",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "3a4d4ba179718030123b76c0fc1f6e42653647b19137c12e2d1ea940acb42cbd",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-a45c8f0d77eb46e0b5a7604c",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-7a59b8a92d0f7a85ca0a377b",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-c768a8208aa45ff7d38e257dd14055ec",
+      "rehashed_here": 18,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "7b4592e081c9752100b02f7ef6f0dc6ac33832617a7da18069f825baceee77b7",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "dc2f2fd0aefadbbf562e39fb4d501cfc180ee62d227d2da379f189ec8c3432ef",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4537abcb2c8c1bef8f98364ad3aa1c2f79c439ce744dfbe83b07ae6f7b497922",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "81bafe3aec0c81e0b85d92a036de09250da22d5a445ea02df75059afdb52b0e4",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "bf0855ebaf0ac3826c4aa704770cad030ab258a2487a415db95912a93dabce2d",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0f028eff4b8bee8e5f0165e5421118992bb74782957cfb4b2debb21d55b1ef03",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "e988e81f528533d33aa9b9ea426b86ada691e696f1f3e72242fd2acd53fdfdd3",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "37755ad904cda6a5419de51bd4c6abcc447944af308695837e6c5487b96ffbe4",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "88532d32be5140cc254a301afc509c0b78a04b5e857457dad7a1562082bb13fd",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "9142e80f781de42fd7cf26c0c6929327ba2cd3a5f4f79b4310fd73acd2939a1a",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "fac5394ade14238a313883cde5f2adc7604d4f53cbec53fc85e51924be30397f",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6f1f4e1482ca58092dbd378c7c7c3d1c83e8453316e0cb48939ef0b560461614",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "5ac6805f801393940614a835fa2398c511d87d7a47239cd8450ee8f5f8660701",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c5d4f0ec6f9899134e6692b56bf5683d4cbb3ffdcf4ff0ccd91e82fc95ccb654",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "90e55af9797a1d980902f1d8ad001b695e6b02b884af1e77c782551d7238f354",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "153f3a11e3dc704ab5e6cee112b8bee503041574ce302f0219caa75d6afcb2ce",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "d508f30459aff6048a21ece4b625691a4b4dd616ff8279af140caa56a3bc5062",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "ca519ce91038f069c8d2e73ff7c2480da0cb37b55d6d31de861107348c90026b",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-7a59b8a92d0f7a85ca0a377b",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-ac3d6668440e1f3494ba92da",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-1e66fdd1eab306824d786f66a3bdd7a4",
+      "rehashed_here": 5,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "9d281469f0aa515354b121103eb1bf4e241f6f90b1066f4cd2d6a531d0c79137",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0c53e347e0d54459207c6d06343e54f60b9364fcb7f53d0671d09526576335cb",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "1ed5fb52594e1bce3a58c53104d4d26889f20ae35843dc711a14072a9e031e17",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "95d8bbec10239be7120f62fe4679040e25cf7ec254175ca35a8122340ac6a63d",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "214d386382d3600f971d19e9b2d7a7865c5955fad332dbcdb535d5a6b17fb3cd",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "fabfc1225eba70e3efc02ce230db81a2bf25f15b908f5ed01b5be3120b4aa143",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8e6502eeb50d05425dfe624efcd89496befd8eeb011ff57f49447177fdb682a5",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "f36f989e3ad2d2f7869dff3f665ebb43162bf2942f48fe2f1990343b557ca0e1",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "66647a9ba034ead7bfd95ea0157ce91d48da46144a65c1a56fc4e094337cf896",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "711614e43eb35ebb0fb65eb65f529ab57c4c92b2269eb088ebf7a684a8f96613",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "a83a173b846a67e4d7b2ddf75d0108388c3d2b4868169e99743b14397ae9dd85",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "780259c2446cf0fc5465902937f4752d1b9bf1e2f48a081e2ed860b8b1fcb52b",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "3a472c64e17349e42690f93e836ac8b862a46d7f2ac04ea4d5e2abf44edb3fbe",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c2dcadb96f62705d8892422038e79060e8f104a732c3e9383581fdd88c11cc37",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "8c43029aa731150bc090be15005cb482970085241fadf37022a6b9c7da47e885",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8b8f509ee56867d325df80d1a76b9380c071fbe4dd9cef20393eaeb78fc7d1aa",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "80a5ba34023c231283b246aac022d65d7a885a93d474dae72414915ae1fe2d98",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "2892c41c9b1b7bbda1bd8f3399b798fe3fd8170d7f40718f9ef6c9f62b3e7751",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-ac3d6668440e1f3494ba92da",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-b1e0ac13c88baf86b97ab213",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-1192a3ee0f6be2d2083bd08d711a8b48",
+      "rehashed_here": 10,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "e50e9c8103366882adcfb0bc17b9cadfffb31bcb9ca8d8e2486d783b14a41301",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0c53e347e0d54459207c6d06343e54f60b9364fcb7f53d0671d09526576335cb",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "1ed5fb52594e1bce3a58c53104d4d26889f20ae35843dc711a14072a9e031e17",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "5df1689f49bce07f6551201173ab084e7f92ab6f36b37cc3b4dff5b6f71dbeea",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "214d386382d3600f971d19e9b2d7a7865c5955fad332dbcdb535d5a6b17fb3cd",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "61405386d103ce7f494bc867fc000e90812b55cdddf95a4e8dee353bb084ba98",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8e6502eeb50d05425dfe624efcd89496befd8eeb011ff57f49447177fdb682a5",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "f36f989e3ad2d2f7869dff3f665ebb43162bf2942f48fe2f1990343b557ca0e1",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "09a985c8ebd40570eb80d1c69b009e63be9413525c6674677c4c29961c7a5786",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "ba580e47718954be97dbf2c472ddee80f9f5ae1865d910f4665bc02c134b15d4",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8f7f434cb5009c72c76ed426af6a84e5ec9d45a8aa7718109b1788e77ac5f793",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "a411ae6e7a2115d01326c40984af5d9420714297510d6484119dfc926f3a5168",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "9392de43cd3936b1ed43b1896ea51bfd01d5fa625e2ceb2c56ab860feca14021",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c2dcadb96f62705d8892422038e79060e8f104a732c3e9383581fdd88c11cc37",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "8c43029aa731150bc090be15005cb482970085241fadf37022a6b9c7da47e885",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8b8f509ee56867d325df80d1a76b9380c071fbe4dd9cef20393eaeb78fc7d1aa",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "5f8ed156bb21d652647d58efb1453b5b7d40afc1873f7f7abc84f7d3afc8ab19",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "0741810337fe9437c993b72ea0815c4d60cc93014ad2672a5faffdb2549ff4aa",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-b1e0ac13c88baf86b97ab213",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    },
+    {
+      "all_ok": true,
+      "bindings": {
+        "preview": {
+          "release_id": "preview-season-2026-85c47f754f2351405181a679",
+          "resolves": true
+        },
+        "production": {
+          "release_id": "production-season-2026-85c47f754f2351405181a679",
+          "resolves": true
+        }
+      },
+      "blobs_rows": 19,
+      "bundle_id": "bundle-2026-e0333469ec316215afa9f3d1791fc9ef",
+      "rehashed_here": 6,
+      "rows": [
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "correction-report.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "0f7ba32820138ab6d7073e84915894c1ea22d514855f1b01c58156c005838af5",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "b140d66871e2a25927b0cdc64401d8f12be94fcb25dd94c617acdfb7188496a2",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "current_ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4d00f2d24f22351d06030d7cef2b7425f1661ec37526d2a79731e10c86526b8c",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "features.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "199b439400333111a56adbd3c59ae1e0c3e701d52208299233ad3a1467fea582",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "finals.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4099a5f7647c27b5d813a8d25eb01f7f8b9f617aa8a0b2249f69fce3b28d39ff",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "grades.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "67200beb02d480f584dc1c97d08bf0b8680030e2e12c00b2e05b13b61c75346a",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "measurements.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "5bc105cf4c0e29ef433dcaf0f0e55549f295f717bcf97fd10668d452141a32fb",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "model-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "offsets.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "01a0a025e42fb76c81c20f8c6083244b6edfa4d1c3c8c4d93d94abd04ca20ad8",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "predictions.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "361fd108ecb708bfc53d715892adf75d2c47b229e04e36dbc448f125221d47f4",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "rating_roles.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "8d848ba405aaa8e2ff2a4dab1019dd0e2399bdd930d93e1545f26b644efaf2f9",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "ratings.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "0433ae34772d8b14db9a7ecee79ff1022e84143f23a092da99584238e4aa01d8",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "revision-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "9f1e779b93e2e96aa74422af16e7662ae3c10c43e9f30eb773993ecbe0598302",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "run-manifest.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "fc9a0dfbcbd2f31c07aace4999604a1b9ba6b4520ff8b583f403224fcb81e132",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "schedule.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "4b28dde1b2cda195ba3ab9619951f9f6b156109c8d2a5869c54b4377ccd530b2",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "pinned/conf/season/2026/score_reconciliation_exceptions.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "841c7c02d06191c2a52fdf012d8ef3718bfa4d8abbeae320038acb6bd187c637",
+          "stored_size_ok": true
+        },
+        {
+          "already_rehashed": true,
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "scoring_events.parquet",
+          "stored_hash_ok": true,
+          "stored_sha256": "c49c6fd37f4a19475f20f566e735122c9430a1d7d30633ccb7cbbf6ffec9bf72",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "serving-projections.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "9c936e619bf432dc4c2da290a29ead04bbddd8f3519ab1a81a0efefabdc823ac",
+          "stored_size_ok": true
+        },
+        {
+          "raw_hash_vs_local_file": true,
+          "raw_hash_vs_manifest": true,
+          "raw_size_ok": true,
+          "rel": "verification.json",
+          "stored_hash_ok": true,
+          "stored_sha256": "39f8ba8b8748c4a5a77540b980f5f9fab62dd7a959d71817724240f74f3d5aba",
+          "stored_size_ok": true
+        }
+      ],
+      "run_id": "season-2026-85c47f754f2351405181a679",
+      "trust_status": "SELF_CONSISTENT_UNANCHORED",
+      "verify_archive_bundle_passed": true
+    }
+  ],
+  "reader_ops": {
+    "GetObject": 387,
+    "HeadObject": 48
+  },
+  "union_manifest_blob_refs": 118,
+  "unique_blobs_rehashed": 118
+}

@@ -1,0 +1,123 @@
+{
+  "bucket": "cks-picks-cfb-archive",
+  "capabilities_proven": [
+    "DISPOSABLE_PG_RESTORATION_VERIFIED",
+    "SERVING_STATE_READBACK_EQUIVALENT"
+  ],
+  "cluster_cleaned_up": true,
+  "completed_at_utc": "2026-12-21T22:01:31.281204+00:00",
+  "dry_run": false,
+  "durations_ms": {
+    "total_ms": 64912.5
+  },
+  "inventory_sha256": "d5ff01cbb983a397d12d41b015cd65d2ba36b8893e2aed5135d2fb40507aa00c",
+  "orphan_report": {
+    "committed_bundles_count": 9,
+    "orphaned_blob_keys": [],
+    "orphaned_blobs_bytes": 0,
+    "orphaned_blobs_count": 0,
+    "prefix": "archives/season-releases/v1",
+    "referenced_blobs_bytes": 43139282,
+    "referenced_blobs_count": 108,
+    "total_blobs_bytes": 43139282,
+    "total_blobs_count": 108,
+    "uncommitted_manifest_bundle_ids": [],
+    "uncommitted_run_ids": [],
+    "unparseable_manifest_keys": []
+  },
+  "overall_passed": true,
+  "peak_temp_staging_bytes": {
+    "reader": 47300828,
+    "writer": 2892783
+  },
+  "prefix": "archives/season-releases/v1",
+  "processed_runs": [
+    {
+      "archive_manifest_sha256": "23bb8e3503ad85f247918f0357a3d98cf6a9e27ff13d325ff48e0372eab9e22f",
+      "bundle_id": "bundle-2026-1e66fdd1eab306824d786f66a3bdd7a4",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "environments": {
+        "preview": {
+          "binding_verified": true,
+          "disposable_pg_verified": true,
+          "neon_live_readback_matched": null,
+          "preview_proof_verified": false,
+          "readback_sha256": "f67efd9cb5fc22bdc9e29cf2d30b77fe48e3a7862551f553f73e71ea46568742",
+          "release_id": "preview-season-2026-ac3d6668440e1f3494ba92da",
+          "resolved_chart_set": "charts_v2"
+        }
+      },
+      "manifest_representation_authenticated": true,
+      "pinned_exception_source": "git:7f49dfd353aa",
+      "projection_set": "resume_v1",
+      "reused_existing_manifest": false,
+      "run_id": "season-2026-ac3d6668440e1f3494ba92da",
+      "trust_status": "AUTHENTICATED"
+    }
+  ],
+  "processed_runs_count": 1,
+  "reader_metrics": {
+    "ambiguous_writes_probed": 0,
+    "ambiguous_writes_resolved_conflict": 0,
+    "ambiguous_writes_resolved_identical": 0,
+    "ambiguous_writes_unresolved": 0,
+    "compressed_bytes_total": 0,
+    "conflicts_409_conditional_count": 0,
+    "conflicts_409_lock_count": 0,
+    "conflicts_412_count": 0,
+    "multipart_aborts_attempted": 0,
+    "multipart_aborts_succeeded": 0,
+    "multipart_aborts_unresolved": 0,
+    "multipart_uploads_completed": 0,
+    "multipart_uploads_started": 0,
+    "objects_reused_existing": {
+      "blobs": 0,
+      "metadata": 0
+    },
+    "objects_uploaded_new": {
+      "blobs": 0,
+      "metadata": 0
+    },
+    "raw_bytes_total": 0,
+    "requests_by_operation": {
+      "GetObject": 88,
+      "HeadObject": 8,
+      "ListObjectsV2": 3
+    },
+    "retries_by_operation": {},
+    "unresolved_abort_diagnostics": []
+  },
+  "schema_version": "season_canonical_backfill_receipt_v1",
+  "started_at_utc": "2026-12-21T22:00:26.368493+00:00",
+  "writer_metrics": {
+    "ambiguous_writes_probed": 0,
+    "ambiguous_writes_resolved_conflict": 0,
+    "ambiguous_writes_resolved_identical": 0,
+    "ambiguous_writes_unresolved": 0,
+    "compressed_bytes_total": 4348388,
+    "conflicts_409_conditional_count": 0,
+    "conflicts_409_lock_count": 0,
+    "conflicts_412_count": 0,
+    "multipart_aborts_attempted": 0,
+    "multipart_aborts_succeeded": 0,
+    "multipart_aborts_unresolved": 0,
+    "multipart_uploads_completed": 0,
+    "multipart_uploads_started": 0,
+    "objects_reused_existing": {
+      "blobs": 14,
+      "metadata": 0
+    },
+    "objects_uploaded_new": {
+      "blobs": 5,
+      "metadata": 4
+    },
+    "raw_bytes_total": 49151361,
+    "requests_by_operation": {
+      "GetObject": 59,
+      "HeadObject": 25,
+      "PutObject": 9
+    },
+    "retries_by_operation": {},
+    "unresolved_abort_diagnostics": []
+  }
+}

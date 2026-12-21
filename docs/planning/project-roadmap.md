@@ -93,14 +93,14 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - On `dev` since Step 1.1 (live results per infra-branch docs, not re-verified): N1a local archive library; N1b R2 transport with a live synthetic rehearsal; N1c restore into a disposable PostgreSQL with a live synthetic rehearsal; N1d Phase 1 inventory, Phase 2 Bucket Lock, Phase 3 dry run (10 eligible bundles).
 - Partial: the canonical archive is still empty and no real release has been restored from R2. The tooling is on `dev`, but the weekly workflow does not call it yet (Step 1.6).
 
-**Dependencies and blockers.** The owner must authorize writes to R2 for the live backfill. Step 1.1 is complete; 1.2 needs that authorization.
+**Dependencies and blockers.** Steps 1.1 and 1.2 are complete. Step 1.3 needs a documented disposition list and owner decisions on the Neon-only and CSV-export classes.
 
 **Execution sequence.** Order reflects dependencies: 1.2 needs 1.1 or runs alongside it; 1.5 needs the 1.3 and 1.4 findings; 1.7 needs 1.2 and 1.6.
 
 | Step | Deliverable | Completion criterion | Contract |
 |---|---|---|---|
 | 1.1 | Merge N1a to N1d archive tooling into `dev` | Tooling on `dev`, its tests green. **Done 2026-12-21** (`5f76457f`) | [`n1-archive-integration.md`](../plans/2026-12-21/n1-archive-integration.md) |
-| 1.2 | N1d Phase 3 live backfill: pilot `season-2026-85c47f75…`, then the other nine eligible bundles | Each eligible bundle is in R2 and restores into a disposable PostgreSQL with matching readback. Partial: pilot done (1 of 10 archived and restored, 2026-12-21); the other nine need owner authorization to write to R2 | Exists: `docs/plans/2026-12-20/n1d-historical-backfill.md` on the infra branch |
+| 1.2 | N1d Phase 3 live backfill: pilot `season-2026-85c47f75…`, then the other nine eligible bundles | Each eligible bundle is in R2 and restores into a disposable PostgreSQL with matching readback. Done 2026-12-21: 10 of 10 archived and restored (162 objects, 14 bindings; `session_logs/2026-12-21/n1d-04c-canonical-backfill-remaining.md`) | Exists: `docs/plans/2026-12-20/n1d-historical-backfill.md` on the infra branch |
 | 1.3 | Classify every retained historical release | Each is either restored, or explicitly documented as irrecoverable, metadata-only or awaiting an owner decision | Part of the 1.2 contract plus a documented disposition list |
 | 1.4 | Coverage inventory across predictions, results, lines and grades (N1d covers 2026 releases only) | Inventory states, per game, what survives and where | New contract |
 | 1.5 | Game-level prediction history ledger: immutable originals plus append-only results and corrections | History rebuildable from R2 alone for the archived scope | New contract |
@@ -127,7 +127,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - The weekly workflow archives each run before it finishes.
 - The Neon free-plan prune drill removes serving releases without losing any required record.
 
-**Next action.** Step 1.2: owner authorization to write the remaining nine eligible bundles to canonical R2 (the pilot `season-2026-85c47f75…` is archived and restored).
+**Next action.** Step 1.3: classify every retained release (documented disposition list; owner decisions on the Neon-only and CSV-export classes).
 
 ### Phase 2 — Evaluation methodology
 
@@ -212,8 +212,8 @@ Counts are deliverable measures, not documents or commits. "Infra" evidence is o
 
 | Phase | Deliverable | Acceptance test | Status | Evidence | Blocker | Next action |
 |---|---|---|---|---|---|---|
-| 1 | N1d canonical backfill | Eligible bundles archived in R2: 1 of 10 | in progress | Pilot archived; rerun idempotent (`session_logs/2026-12-21/n1d-04b-canonical-backfill-pilot.md`) | Owner authorization to write the other nine | Authorize remaining nine bundles (Step 1.2) |
-| 1 | Archive restored from R2 for real releases | Real releases restored with matching readback: 1 of 10 | in progress | Pilot restored, readback `256538df…` for Preview and Production | Backfill of the other nine (above) | Restore each bundle as it is archived |
+| 1 | N1d canonical backfill | Eligible bundles archived in R2: 10 of 10 | done | Pilot and remaining nine archived; reruns idempotent (`session_logs/2026-12-21/n1d-04b-canonical-backfill-pilot.md`, `n1d-04c-canonical-backfill-remaining.md`) | None | Step 1.3 |
+| 1 | Archive restored from R2 for real releases | Real releases restored with matching readback: 10 of 10 | done | All 14 bindings restored; readback equals live Neon or prune export (`n1d-04c-canonical-backfill-remaining-equivalence-matrix.json`) | None | Step 1.3 |
 | 1 | N1a to N1d merged to `dev` | Tooling on `dev`, tests green | done | [Integration contract](../plans/2026-12-21/n1-archive-integration.md), merge `5f76457f` | None | None |
 | 1 | Historical-release classification | Every retained release restored or documented | in progress | Inventory per infra docs (not verified on `dev`) | Owner decision for 3 live Neon-only runs | Record dispositions |
 | 1 | Coverage inventory | Per-game survival of predictions, results, lines, grades | not started | None | None | Write contract |

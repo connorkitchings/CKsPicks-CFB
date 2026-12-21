@@ -1,0 +1,132 @@
+{
+  "bucket": "cks-picks-cfb-archive",
+  "capabilities_proven": [
+    "DISPOSABLE_PG_RESTORATION_VERIFIED",
+    "SERVING_STATE_READBACK_EQUIVALENT"
+  ],
+  "cluster_cleaned_up": true,
+  "completed_at_utc": "2026-12-21T21:53:52.220747+00:00",
+  "dry_run": false,
+  "durations_ms": {
+    "total_ms": 109391.48
+  },
+  "inventory_sha256": "d5ff01cbb983a397d12d41b015cd65d2ba36b8893e2aed5135d2fb40507aa00c",
+  "orphan_report": {
+    "committed_bundles_count": 3,
+    "orphaned_blob_keys": [],
+    "orphaned_blobs_bytes": 0,
+    "orphaned_blobs_count": 0,
+    "prefix": "archives/season-releases/v1",
+    "referenced_blobs_bytes": 23633092,
+    "referenced_blobs_count": 43,
+    "total_blobs_bytes": 23633092,
+    "total_blobs_count": 43,
+    "uncommitted_manifest_bundle_ids": [],
+    "uncommitted_run_ids": [],
+    "unparseable_manifest_keys": []
+  },
+  "overall_passed": true,
+  "peak_temp_staging_bytes": {
+    "reader": 47302507,
+    "writer": 2892152
+  },
+  "prefix": "archives/season-releases/v1",
+  "processed_runs": [
+    {
+      "archive_manifest_sha256": "f0c6d4b617b3dee266f24a32b08f68d6ffaae834deb8b176d4ef0c2f5c245cc9",
+      "bundle_id": "bundle-2026-6ef2d263737035c91e80eb9f40c900e3",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "environments": {
+        "preview": {
+          "binding_verified": true,
+          "disposable_pg_verified": true,
+          "neon_live_readback_matched": null,
+          "preview_proof_verified": false,
+          "readback_sha256": "43349ac3cb1e477be4541e23bcdb1179dd11b4c9aa00bb5ad999df67df8bc348",
+          "release_id": "preview-season-2026-125158328e025fb89c96ce0d",
+          "resolved_chart_set": "charts_v2"
+        },
+        "production": {
+          "binding_verified": true,
+          "disposable_pg_verified": true,
+          "neon_live_readback_matched": null,
+          "preview_proof_verified": true,
+          "readback_sha256": "43349ac3cb1e477be4541e23bcdb1179dd11b4c9aa00bb5ad999df67df8bc348",
+          "release_id": "production-season-2026-125158328e025fb89c96ce0d",
+          "resolved_chart_set": "charts_v2"
+        }
+      },
+      "manifest_representation_authenticated": true,
+      "pinned_exception_source": "git:e94cf35aeace",
+      "projection_set": "resume_v1",
+      "reused_existing_manifest": false,
+      "run_id": "season-2026-125158328e025fb89c96ce0d",
+      "trust_status": "AUTHENTICATED"
+    }
+  ],
+  "processed_runs_count": 1,
+  "reader_metrics": {
+    "ambiguous_writes_probed": 0,
+    "ambiguous_writes_resolved_conflict": 0,
+    "ambiguous_writes_resolved_identical": 0,
+    "ambiguous_writes_unresolved": 0,
+    "compressed_bytes_total": 0,
+    "conflicts_409_conditional_count": 0,
+    "conflicts_409_lock_count": 0,
+    "conflicts_412_count": 0,
+    "multipart_aborts_attempted": 0,
+    "multipart_aborts_succeeded": 0,
+    "multipart_aborts_unresolved": 0,
+    "multipart_uploads_completed": 0,
+    "multipart_uploads_started": 0,
+    "objects_reused_existing": {
+      "blobs": 0,
+      "metadata": 0
+    },
+    "objects_uploaded_new": {
+      "blobs": 0,
+      "metadata": 0
+    },
+    "raw_bytes_total": 0,
+    "requests_by_operation": {
+      "GetObject": 124,
+      "HeadObject": 14,
+      "ListObjectsV2": 3
+    },
+    "retries_by_operation": {},
+    "unresolved_abort_diagnostics": []
+  },
+  "schema_version": "season_canonical_backfill_receipt_v1",
+  "started_at_utc": "2026-12-21T21:52:02.828996+00:00",
+  "writer_metrics": {
+    "ambiguous_writes_probed": 0,
+    "ambiguous_writes_resolved_conflict": 0,
+    "ambiguous_writes_resolved_identical": 0,
+    "ambiguous_writes_unresolved": 0,
+    "compressed_bytes_total": 4347667,
+    "conflicts_409_conditional_count": 0,
+    "conflicts_409_lock_count": 0,
+    "conflicts_412_count": 0,
+    "multipart_aborts_attempted": 0,
+    "multipart_aborts_succeeded": 0,
+    "multipart_aborts_unresolved": 0,
+    "multipart_uploads_completed": 0,
+    "multipart_uploads_started": 0,
+    "objects_reused_existing": {
+      "blobs": 1,
+      "metadata": 0
+    },
+    "objects_uploaded_new": {
+      "blobs": 18,
+      "metadata": 5
+    },
+    "raw_bytes_total": 49153669,
+    "requests_by_operation": {
+      "GetObject": 69,
+      "HeadObject": 27,
+      "PutObject": 23
+    },
+    "retries_by_operation": {},
+    "unresolved_abort_diagnostics": []
+  }
+}
