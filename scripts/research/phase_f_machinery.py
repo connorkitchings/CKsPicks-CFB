@@ -78,10 +78,19 @@ FORECAST_FILES = ("team_forecasts.parquet", "game_forecasts.parquet")
 MACHINERY_PATH = "scripts/research/phase_f_machinery.py"
 OUTCOME_LOADER_PATH = "scripts/research/phase_f_outcomes.py"
 PROTOCOL_YAML_PATH = "conf/research/offseason_2027/protocol.yaml"
+PROTOCOL_MD_PATH = "docs/plans/2026-11-12/02-offseason-research-protocol.md"
+CLAUSE_START = "<!-- amendment-24-clause:start -->"
+CLAUSE_END = "<!-- amendment-24-clause:end -->"
 #: Registered hashes the declare command asserts; scoring compares the declaration with
 #: what it re-hashes and never consults these.
 EXPECTED_PROTOCOL_YAML_SHA256 = (
-    "6f964138c2138441433ff0460288c705ce74b6523bc1179e39fa13135211e4b1"
+    "3a0592039da2150d0022b0e599e04b92ff4478600d9cd0e86e4e15c573bba1ee"
+)
+EXPECTED_PROTOCOL_MD_SHA256 = (
+    "33e40767e34581c9c07748f2a178b5b259ae8810ada0c23de67a8aa264449ae4"
+)
+EXPECTED_COMPARATOR_CLAUSE_SHA256 = (
+    "ef9e54c451b947629a21465e2e0ae88e7bd77118eb060507cf9393befa271692"
 )
 EXPECTED_INPUTS_MANIFEST_SHA256 = (
     "edda1b11ec658686e6850511fb85fcb28e58023a77f253f85c1ad8117a3965af"
@@ -709,6 +718,42 @@ def decision_rules(spec: PhaseFSpec) -> dict:
     }
 
 
+def comparator_clause_text(markdown: str) -> str:
+    """The canonical amendment 24 clause: the text between the markers, trailing
+    whitespace stripped per line, LF endings, surrounding blank lines removed."""
+    if markdown.count(CLAUSE_START) != 1 or markdown.count(CLAUSE_END) != 1:
+        raise DeclarationError("the amendment 24 clause markers are not unique")
+    start = markdown.index(CLAUSE_START) + len(CLAUSE_START)
+    end = markdown.index(CLAUSE_END)
+    if end < start:
+        raise DeclarationError("the amendment 24 clause markers are misordered")
+    lines = markdown[start:end].replace("\r\n", "\n").strip().split("\n")
+    return "\n".join(line.rstrip() for line in lines)
+
+
+def comparator_binding(repo_root: Path) -> dict:
+    """Hash the Markdown protocol and its clause, and require the yaml mirror to carry
+    the same clause hash; any difference between the two documents refuses."""
+    import yaml
+
+    root = Path(repo_root)
+    try:
+        markdown_bytes = (root / PROTOCOL_MD_PATH).read_bytes()
+        yaml_bytes = (root / PROTOCOL_YAML_PATH).read_bytes()
+    except FileNotFoundError as error:
+        raise DeclarationError(f"{error.filename} is missing") from error
+    clause = sha256(comparator_clause_text(markdown_bytes.decode()).encode())
+    block = (yaml.safe_load(yaml_bytes) or {}).get("phase_f_comparator")
+    if not isinstance(block, dict) or block.get("clause_sha256") != clause:
+        raise DeclarationError(
+            "protocol.yaml phase_f_comparator differs from the Markdown clause"
+        )
+    return {
+        "protocol_md_sha256": sha256(markdown_bytes),
+        "comparator_clause_sha256": clause,
+    }
+
+
 def _declared(
     spec: PhaseFSpec,
     frozen: Mapping,
@@ -746,6 +791,7 @@ def _declared(
         "machinery_sha256": file_hash(MACHINERY_PATH),
         "outcome_loader_sha256": file_hash(OUTCOME_LOADER_PATH),
         "protocol_yaml_sha256": file_hash(PROTOCOL_YAML_PATH),
+        **comparator_binding(repo_root),
         "outcome_source": source.to_dict(),
         "authorization_text_required": AUTHORIZATION_TEXT,
     }

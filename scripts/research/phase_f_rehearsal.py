@@ -233,6 +233,19 @@ def freeze_synthetic_controls(storage: ResearchStorage) -> str:
     return CONTROLS_PREFIX
 
 
+SYNTHETIC_CLAUSE = "synthetic comparator clause"
+
+
+def write_protocol_scaffold(repo: Path, clause: str = SYNTHETIC_CLAUSE) -> None:
+    """Synthetic Markdown protocol and yaml mirror that bind the same clause text."""
+    markdown, mirror = repo / machinery.PROTOCOL_MD_PATH, repo / machinery.PROTOCOL_YAML_PATH
+    for path in (markdown, mirror):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    markdown.write_text(f"{machinery.CLAUSE_START}\n{clause}\n{machinery.CLAUSE_END}\n")
+    digest = machinery.sha256(machinery.comparator_clause_text(markdown.read_text()).encode())
+    mirror.write_text(f"phase_f_comparator:\n  clause_sha256: {digest}\n")
+
+
 def write_scaffold(root: Path, team, games) -> tuple[Path, Path]:
     """A temporary repository root holding the hashed code files and a forecast directory
     with its manifest, so that nothing in the real repository is hashed or read."""
@@ -240,10 +253,10 @@ def write_scaffold(root: Path, team, games) -> tuple[Path, Path]:
     for rel in (
         machinery.MACHINERY_PATH,
         machinery.OUTCOME_LOADER_PATH,
-        machinery.PROTOCOL_YAML_PATH,
     ):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(f"synthetic {rel}\n")
+    write_protocol_scaffold(repo)
     forecasts.mkdir()
     manifest = {
         "files": machinery.forecast_file_hashes(team, games),

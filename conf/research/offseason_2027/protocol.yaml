@@ -151,3 +151,19 @@ phase_f_population_correction:
   earlier_week_results_as_later_inputs: permitted_when_available_before_the_cutoff
   r0_2026_verification: synthetic_fixtures_only_no_pinned_2026_file
   neutral_site: {source_2026: week_pre_cutoff_schedule_neutral_site_column, matches_registered_convention: true, missing_flags: 0, differences_vs_final_close: 0}
+# Amendment 24 (2026-12-21): served-forecast comparator and evidence tiers. No numeric threshold changes.
+# Authority and clause text: docs/plans/2026-11-12/02-offseason-research-protocol.md (amendment 24, between the
+# amendment-24-clause markers). clause_sha256 is the SHA-256 of that canonical clause text.
+phase_f_comparator:
+  rule_id: first_kickoff_release_with_own_kickoff_fallback
+  primary: production_release_active_at_first_kickoff_of_the_games_week
+  partial_coverage: production_release_active_at_the_games_own_kickoff
+  otherwise: UNCOVERED
+  activation_source: production_season_release_history
+  kickoff_source: pinned_schedule
+  rollbacks_count_as_activations: true
+  tiers_accepted: [tier1_direct_production_rows, tier2_digest_verified_equivalent, tier3_reconstructed_verified]
+  tier4_exceptions: none
+  population_games: 445
+  clause_sha256: ef9e54c451b947629a21465e2e0ae88e7bd77118eb060507cf9393befa271692
+  mirror: docs/plans/2026-11-12/02-offseason-research-protocol.md#amendment-24

@@ -294,6 +294,12 @@ def cmd_declare(args) -> dict:
     )
     if declaration["protocol_yaml_sha256"] != machinery.EXPECTED_PROTOCOL_YAML_SHA256:
         raise ForecastError("protocol.yaml differs from the registered SHA-256")
+    for key, expected in (
+        ("protocol_md_sha256", machinery.EXPECTED_PROTOCOL_MD_SHA256),
+        ("comparator_clause_sha256", machinery.EXPECTED_COMPARATOR_CLAUSE_SHA256),
+    ):
+        if declaration[key] != expected:
+            raise ForecastError(f"{key} differs from the registered SHA-256")
     if declaration["forecast_sha256"] != manifest["forecast_sha256"]:
         raise ForecastError(
             "declaration forecast hash differs from the forecast manifest"
