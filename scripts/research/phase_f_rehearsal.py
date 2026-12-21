@@ -6,14 +6,17 @@ Builds synthetic frozen fits (or copies the real frozen-fit directory read-only 
 temporary lab), synthetic 2026-labelled pregame inputs and synthetic outcomes drawn from
 a known generator, seeds a temporary ledger with thirteen looks, and drives
 `forecast -> declare -> score -> verify` through the real machinery. It then drives the
-refusals: repeat scoring, wrong authorization, declaration drift and the default outcome
-loader. It never reads a 2026 value from the canonical lab, never writes the canonical
-lab, ledger or `conf/`, and the canonical loader of real outcomes does not exist.
+refusals: wrong authorization, declaration drift, the default refusing outcome reader and
+repeat scoring. It never reads a 2026 value from the canonical lab, never writes the
+canonical lab, ledger or `conf/`; its outcome reader serves only synthetic bytes and its
+hashed code files live in a temporary repository root.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
+import io
 import json
 import tempfile
 from pathlib import Path
@@ -31,6 +34,7 @@ from cks_picks_cfb.ratings_lab.artifacts import (
 from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
+from scripts.research.phase_f_outcomes import OutcomeSource
 
 PROTOCOL_ID = "phase_f_rehearsal_protocol"
 PROTOCOL_BYTES = f"protocol_id: {PROTOCOL_ID}\n".encode()
@@ -38,6 +42,8 @@ REHEARSAL_COMMIT = "14" * 20
 SYNTHETIC_WEEKS = (8, 9, 10, 11, 12, 13, 15)
 GAMES_PER_WEEK = 60
 SEED = 20261220
+INPUTS_MANIFEST_SHA256 = "ab" * 32
+TEAM_POOL = 30
 STRUCTURE_SEASONS = (2018, 2019, 2021, 2022, 2023, 2024, 2025)
 
 
@@ -130,6 +136,7 @@ def synthetic_team_rows(weeks=SYNTHETIC_WEEKS, seed: int = SEED) -> pd.DataFrame
                         "season": 2026,
                         "week": week,
                         "game_id": gid,
+                        "team": f"T{(gid * 7 + 11 * i) % TEAM_POOL}",
                         "is_home": is_home,
                         "population": population,
                         "v5": truth + noise[i],
@@ -166,6 +173,15 @@ def synthetic_outcomes(rows: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
             "home_points": home.points,
             "away_points": away.points,
         }
+    )
+
+
+def synthetic_teams(rows: pd.DataFrame) -> pd.DataFrame:
+    """Home and away team ids per game, from the pregame rows."""
+    home = rows.loc[rows.is_home].reset_index(drop=True)
+    away = rows.loc[~rows.is_home].reset_index(drop=True)
+    return pd.DataFrame(
+        {"game_id": home.game_id, "home_team": home.team, "away_team": away.team}
     )
 
 
@@ -217,9 +233,38 @@ def freeze_synthetic_controls(storage: ResearchStorage) -> str:
     return CONTROLS_PREFIX
 
 
+def write_scaffold(root: Path, team, games) -> tuple[Path, Path]:
+    """A temporary repository root holding the hashed code files and a forecast directory
+    with its manifest, so that nothing in the real repository is hashed or read."""
+    repo, forecasts = root / "repo", root / "forecasts"
+    for rel in (
+        machinery.MACHINERY_PATH,
+        machinery.OUTCOME_LOADER_PATH,
+        machinery.PROTOCOL_YAML_PATH,
+    ):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(f"synthetic {rel}\n")
+    forecasts.mkdir()
+    manifest = {
+        "files": machinery.forecast_file_hashes(team, games),
+        "forecast_sha256": machinery.forecast_sha256(team, games),
+        "inputs_manifest_sha256": INPUTS_MANIFEST_SHA256,
+    }
+    (forecasts / "manifest.json").write_bytes(controls.canonical_bytes(manifest))
+    return repo, forecasts
+
+
 def make_environment(
-    storage: ResearchStorage, prefix: str, outcomes
+    storage: ResearchStorage,
+    prefix: str,
+    outcomes: pd.DataFrame,
+    repo_root: Path,
+    forecast_dir: Path,
 ) -> machinery.PhaseFEnvironment:
+    """An environment whose outcome reader serves only the synthetic finals bytes."""
+    buffer = io.BytesIO()
+    outcomes[["season", "game_id", "home_points", "away_points"]].to_parquet(buffer)
+    finals = buffer.getvalue()
     return machinery.PhaseFEnvironment(
         storage=storage,
         commit=lambda: REHEARSAL_COMMIT,
@@ -227,12 +272,17 @@ def make_environment(
         protocol_id=lambda: PROTOCOL_ID,
         frozen_prefix=prefix,
         controls_prefix=CONTROLS_PREFIX,
-        outcome_loader=lambda _spec: outcomes,
+        outcome_source=OutcomeSource(
+            "synthetic_manifest", "synthetic://finals", machinery.sha256(finals)
+        ),
+        outcome_reader=lambda _uri: finals,
+        repo_root=repo_root,
+        forecast_dir=forecast_dir,
     )
 
 
-def rehearse(work_dir: Path) -> dict:
-    """The full synthetic run on synthetic frozen fits; returns the receipts."""
+def build_world(work_dir: Path) -> dict:
+    """Synthetic lab, frozen fits, forecasts, declaration and environment."""
     storage = temporary_storage(work_dir)
     seed_ledger(storage)
     prefix = fits.freeze(synthetic_fit_sources(), storage)["prefix"]
@@ -241,36 +291,82 @@ def rehearse(work_dir: Path) -> dict:
     spec = synthetic_spec()
     rows = synthetic_team_rows(spec.verified_weeks)
     team, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
-    declaration = machinery.build_declaration(spec, frozen, control_fits, team, games)
-    machinery.check_declaration(declaration, spec, frozen, control_fits, team, games)
-    outcomes = synthetic_outcomes(rows)
-    env = make_environment(storage, prefix, outcomes)
-    receipt = machinery.score(
-        env, declaration, spec, team, games, text=machinery.AUTHORIZATION_TEXT
+    repo_root, forecast_dir = write_scaffold(work_dir, team, games)
+    env = make_environment(
+        storage, prefix, synthetic_outcomes(rows), repo_root, forecast_dir
+    )
+    declaration = machinery.build_declaration(
+        spec,
+        frozen,
+        control_fits,
+        team,
+        games,
+        repo_root=repo_root,
+        outcome_source=env.outcome_source,
+        inputs_manifest_sha256=INPUTS_MANIFEST_SHA256,
+        forecast_manifest_sha256=machinery.sha256(
+            (forecast_dir / "manifest.json").read_bytes()
+        ),
+    )
+    return {
+        "env": env,
+        "spec": spec,
+        "declaration": declaration,
+        "team": team,
+        "games": games,
+        "teams": synthetic_teams(rows),
+        "frozen": frozen,
+        "control_fits": control_fits,
+        "rows": rows,
+    }
+
+
+def rehearse(work_dir: Path) -> dict:
+    """The full synthetic run on synthetic frozen fits; returns the receipts."""
+    w = build_world(work_dir)
+    env, declaration = w["env"], w["declaration"]
+
+    def score(environment=env, games=None, text=machinery.AUTHORIZATION_TEXT):
+        return machinery.score(
+            environment,
+            declaration,
+            w["spec"],
+            w["team"],
+            w["games"] if games is None else games,
+            w["teams"],
+            text=text,
+        )
+
+    drifted = w["games"].assign(stack_margin=w["games"].stack_margin + 0.5)
+    refusing = dataclasses.replace(
+        env, outcome_reader=machinery._refusing_outcome_reader
     )
     refusals = {}
-    for name, call in {
-        "repeat_scoring": lambda: machinery.score(
-            env, declaration, spec, team, games, text=machinery.AUTHORIZATION_TEXT
-        ),
-        "wrong_authorization": lambda: machinery.score(
-            env, declaration, spec, team, games, text="go"
-        ),
-    }.items():
+
+    def refuse(name, call):
         try:
             call()
         except (machinery.PhaseFError, PermissionError) as error:
             refusals[name] = type(error).__name__
-    verified = machinery.verify_receipt(env, declaration)
+
+    refuse("wrong_authorization", lambda: score(text="go"))
+    refuse("declaration_drift", lambda: score(games=drifted))
+    refuse("refusing_outcome_reader", lambda: score(environment=refusing))
+    looks_after_refusals = len(ledger.read_all(env.storage, PROTOCOL_ID))
+    receipt = score()
+    refuse("repeat_scoring", score)
+    result = receipt["result"]
     return {
-        "frozen_manifest_sha256": frozen["manifest_sha256"],
+        "frozen_manifest_sha256": w["frozen"]["manifest_sha256"],
         "forecast_sha256": declaration["forecast_sha256"],
         "declaration_verified": True,
-        "adoption": receipt["result"]["adoption"],
-        "outcome": receipt["result"]["outcome"]["label"],
-        "receipt": verified,
+        "scientific_confirmation": result["scientific_confirmation"],
+        "adoption_eligibility": result["adoption_eligibility"],
+        "operational_status": result["operational_status"],
+        "receipt": machinery.verify_receipt(env, declaration),
         "refusals": refusals,
-        "ledger_looks_in_temporary_lab": len(ledger.read_all(storage, PROTOCOL_ID)),
+        "ledger_looks_after_refusals": looks_after_refusals,
+        "ledger_looks_in_temporary_lab": len(ledger.read_all(env.storage, PROTOCOL_ID)),
         "synthetic_only": True,
     }
 

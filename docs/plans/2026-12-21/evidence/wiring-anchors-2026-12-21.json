@@ -1,0 +1,580 @@
+{
+ "e2_anchor": {
+  "exact": true,
+  "max_abs_gap": 0.0,
+  "max_abs_gap_by_column": {
+   "C_O": 0.0,
+   "PROE_O": 0.0,
+   "V_D": 0.0,
+   "X20_D": 0.0,
+   "X20_O": 0.0
+  },
+  "registered_child": "input_frame.parquet",
+  "registered_child_sha256": "a36ab8586476cb236621077319095c49550721b075ca5fc6a0b33044ce5103a0",
+  "registered_stage": "ratings-lab/v1/runs/e2-feasibility-measurements-0e8e97b8489c/measurements.json",
+  "registered_stage_sha256": "18e02ca3753f502947e20f9b6d111f570a0da542ba8f6c8380b8696c8e06c7f9",
+  "rows_joined": 1524,
+  "rows_mine": 1524,
+  "rows_registered": 1524,
+  "status": "PASS",
+  "tolerance": 1e-09,
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "why_not_e2_inputs_for_rows": "e2_inputs_for_rows selects HOLDOUT_SEASON=2026 games and appends 2026 plays after the history seasons; for 2025 that would double count 2025 plays. The same registered components are called in the same order."
+ },
+ "r0_anchor": {
+  "exact": true,
+  "games_per_week": {
+   "1": 48,
+   "10": 52,
+   "11": 51,
+   "12": 58,
+   "13": 60,
+   "14": 67,
+   "15": 9,
+   "16": 1,
+   "2": 50,
+   "3": 47,
+   "4": 50,
+   "5": 51,
+   "6": 50,
+   "7": 56,
+   "8": 59,
+   "9": 53
+  },
+  "max_abs_gap": 0.0,
+  "max_abs_gap_by_column": {
+   "r0_away": 0.0,
+   "r0_home": 0.0,
+   "ridge_away": 0.0,
+   "ridge_home": 0.0
+  },
+  "registered_children_sha256": {
+   "games.parquet": "fc584c20b9c4d9e16a7df7b31c5266eda3a279f436ae3e011bb46807d3839b56",
+   "metrics.json": "acbb03dd571acedb8601bff02bda01c22f65e57af7e0a690a33a35c901561afa",
+   "scoring.json": "a5b95564fa7f2b15819bc20b54b7fcb30c4d962332f07d443f6674e5ff821ec9",
+   "team_power_rating_v1.parquet": "7040df7a466f82fb43d7e2046bc673452bc7f1bc5fe7b62f4bb6699d7c43550c"
+  },
+  "registered_columns": [
+   "ridge_home",
+   "ridge_away",
+   "r0_home",
+   "r0_away"
+  ],
+  "registered_stage": "phase-c-abb85afddcc8",
+  "rows_joined": 762,
+  "rows_mine": 762,
+  "rows_registered": 762,
+  "status": "PASS",
+  "tolerance": 1e-09,
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ]
+ },
+ "sanity_2026": {
+  "manifest_sha256": "edda1b11ec658686e6850511fb85fcb28e58023a77f253f85c1ad8117a3965af",
+  "outcome_columns_forbidden": [
+   "actual",
+   "away_points",
+   "final_margin",
+   "home_points",
+   "outcome",
+   "points"
+  ],
+  "source": "output/phase-f-task5b-inputs-2026-12-20/rebuild-a",
+  "weeks": {
+   "10": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.24944593575390903,
+      "n": 124,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": 0.10221773273581686,
+      "n": 124,
+      "sign": 1
+     },
+     "V_D": {
+      "corr": 0.07467934616091365,
+      "n": 124,
+      "sign": 1
+     },
+     "X20_D": {
+      "corr": 0.25775520800819496,
+      "n": 124,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.18253634976278876,
+      "n": 124,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.812260795712205,
+      "n": 124,
+      "sign": 1
+     }
+    },
+    "games": 62,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 62,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.8542938126024259,
+      "n": 62,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 5.0825381347690355,
+     "mean_v5_margin_home_minus_away": 4.956682678668545,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.8064516129032258,
+     "share_home_v5_margin_positive": 0.6935483870967742,
+     "share_margin_sign_agrees_r0_v5": 0.8548387096774194
+    },
+    "team_rows": 124
+   },
+   "11": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.006043266222477232,
+      "n": 134,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": -0.18322382855288508,
+      "n": 134,
+      "sign": -1
+     },
+     "V_D": {
+      "corr": -0.17312015840998352,
+      "n": 134,
+      "sign": -1
+     },
+     "X20_D": {
+      "corr": 0.1462658959893533,
+      "n": 134,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.12279225532977217,
+      "n": 134,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.8202269656665991,
+      "n": 134,
+      "sign": 1
+     }
+    },
+    "games": 67,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 67,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.8660381584426098,
+      "n": 67,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 4.832053885302418,
+     "mean_v5_margin_home_minus_away": 5.027979793809568,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.7313432835820896,
+     "share_home_v5_margin_positive": 0.6716417910447762,
+     "share_margin_sign_agrees_r0_v5": 0.8507462686567164
+    },
+    "team_rows": 134
+   },
+   "12": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.15425631302691226,
+      "n": 132,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": -0.06839471334076944,
+      "n": 132,
+      "sign": -1
+     },
+     "V_D": {
+      "corr": -0.10797729366820638,
+      "n": 132,
+      "sign": -1
+     },
+     "X20_D": {
+      "corr": 0.28610229228574263,
+      "n": 132,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.24877166144962642,
+      "n": 132,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.8466313534713799,
+      "n": 132,
+      "sign": 1
+     }
+    },
+    "games": 66,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 66,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.9098209336751489,
+      "n": 66,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 5.16126568399336,
+     "mean_v5_margin_home_minus_away": 6.298757336578666,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.6363636363636364,
+     "share_home_v5_margin_positive": 0.6363636363636364,
+     "share_margin_sign_agrees_r0_v5": 0.8484848484848485
+    },
+    "team_rows": 132
+   },
+   "13": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.1863450539840865,
+      "n": 138,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": 0.1490771965586895,
+      "n": 138,
+      "sign": 1
+     },
+     "V_D": {
+      "corr": -0.025233185854965468,
+      "n": 138,
+      "sign": -1
+     },
+     "X20_D": {
+      "corr": 0.24576344003518047,
+      "n": 138,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.17915690255888211,
+      "n": 138,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.8777391424887114,
+      "n": 138,
+      "sign": 1
+     }
+    },
+    "games": 69,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 69,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.938097108879292,
+      "n": 69,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 5.127910921248681,
+     "mean_v5_margin_home_minus_away": 5.078728622024563,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.7391304347826086,
+     "share_home_v5_margin_positive": 0.7101449275362319,
+     "share_margin_sign_agrees_r0_v5": 0.855072463768116
+    },
+    "team_rows": 138
+   },
+   "14": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.05636979245392778,
+      "n": 18,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": -0.05744650153446047,
+      "n": 18,
+      "sign": -1
+     },
+     "V_D": {
+      "corr": 0.03417979387017378,
+      "n": 18,
+      "sign": 1
+     },
+     "X20_D": {
+      "corr": -0.22573975123911674,
+      "n": 18,
+      "sign": -1
+     },
+     "X20_O": {
+      "corr": 0.28285265098014617,
+      "n": 18,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.727365611069901,
+      "n": 18,
+      "sign": 1
+     }
+    },
+    "games": 9,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 9,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.8537750549996254,
+      "n": 9,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 3.417002151947846,
+     "mean_v5_margin_home_minus_away": 6.952601774515492,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.7777777777777778,
+     "share_home_v5_margin_positive": 0.7777777777777778,
+     "share_margin_sign_agrees_r0_v5": 0.7777777777777778
+    },
+    "team_rows": 18
+   },
+   "15": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": null,
+      "n": 2,
+      "sign": null
+     },
+     "PROE_O": {
+      "corr": null,
+      "n": 2,
+      "sign": null
+     },
+     "V_D": {
+      "corr": null,
+      "n": 2,
+      "sign": null
+     },
+     "X20_D": {
+      "corr": null,
+      "n": 2,
+      "sign": null
+     },
+     "X20_O": {
+      "corr": null,
+      "n": 2,
+      "sign": null
+     },
+     "r0": {
+      "corr": null,
+      "n": 2,
+      "sign": null
+     }
+    },
+    "games": 1,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 1,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": null,
+      "n": 1,
+      "sign": null
+     },
+     "mean_r0_margin_home_minus_away": 0.8701135862197624,
+     "mean_v5_margin_home_minus_away": 6.339890106344875,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 1.0,
+     "share_home_v5_margin_positive": 1.0,
+     "share_margin_sign_agrees_r0_v5": 1.0
+    },
+    "team_rows": 2
+   },
+   "7": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.1425133730032265,
+      "n": 118,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": -0.04679936733664675,
+      "n": 118,
+      "sign": -1
+     },
+     "V_D": {
+      "corr": -0.15970193252440223,
+      "n": 118,
+      "sign": -1
+     },
+     "X20_D": {
+      "corr": 0.1550719855898491,
+      "n": 118,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.2210488054690142,
+      "n": 118,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.7273363313176509,
+      "n": 118,
+      "sign": 1
+     }
+    },
+    "games": 59,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 59,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.7648852091314733,
+      "n": 59,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 5.1239502516591315,
+     "mean_v5_margin_home_minus_away": 2.9336627087750973,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.7627118644067796,
+     "share_home_v5_margin_positive": 0.6440677966101694,
+     "share_margin_sign_agrees_r0_v5": 0.847457627118644
+    },
+    "team_rows": 118
+   },
+   "8": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.27072569471479063,
+      "n": 112,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": 0.014768279867063644,
+      "n": 112,
+      "sign": 1
+     },
+     "V_D": {
+      "corr": -0.09554282463310343,
+      "n": 112,
+      "sign": -1
+     },
+     "X20_D": {
+      "corr": 0.11396920727949965,
+      "n": 112,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.3054192599898597,
+      "n": 112,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.829940846512059,
+      "n": 112,
+      "sign": 1
+     }
+    },
+    "games": 56,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 56,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.8510478298768466,
+      "n": 56,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 6.06110542825363,
+     "mean_v5_margin_home_minus_away": 5.186554019558342,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.8214285714285714,
+     "share_home_v5_margin_positive": 0.6964285714285714,
+     "share_margin_sign_agrees_r0_v5": 0.875
+    },
+    "team_rows": 112
+   },
+   "9": {
+    "corr_with_v5": {
+     "C_O": {
+      "corr": 0.14164686852765354,
+      "n": 112,
+      "sign": 1
+     },
+     "PROE_O": {
+      "corr": 0.018755635787835585,
+      "n": 112,
+      "sign": 1
+     },
+     "V_D": {
+      "corr": -0.12954215753689802,
+      "n": 112,
+      "sign": -1
+     },
+     "X20_D": {
+      "corr": 0.22502280994393448,
+      "n": 112,
+      "sign": 1
+     },
+     "X20_O": {
+      "corr": 0.29616214046505523,
+      "n": 112,
+      "sign": 1
+     },
+     "r0": {
+      "corr": 0.8355694726323304,
+      "n": 112,
+      "sign": 1
+     }
+    },
+    "games": 56,
+    "orientation": {
+     "games_with_one_home_and_one_away_row": 56,
+     "games_with_other_row_counts": 0,
+     "margin_corr_r0_v5": {
+      "corr": 0.858597702032541,
+      "n": 56,
+      "sign": 1
+     },
+     "mean_r0_margin_home_minus_away": 6.528890776946726,
+     "mean_v5_margin_home_minus_away": 6.205040694803034,
+     "opponent_swapped": true,
+     "share_home_r0_margin_positive": 0.7857142857142857,
+     "share_home_v5_margin_positive": 0.7142857142857143,
+     "share_margin_sign_agrees_r0_v5": 0.9285714285714286
+    },
+    "team_rows": 112
+   }
+  }
+ },
+ "schema": "phase_f_wiring_anchors_v1",
+ "season_anchored": 2025
+}
