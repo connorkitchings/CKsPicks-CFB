@@ -6,6 +6,8 @@ Stratum CFB (repository `CKsPicks-CFB`) publishes college-football spread and to
 
 V5 is the only operational model. V4 lineage, windows and results are [historical evidence](../docs/modeling/v4_retrospective.md), no longer an operational rollback path. Rollback reactivates a prior verified V5 season release. Six slates are not a prelaunch gate; the cumulative 2026 record is monitoring evidence.
 
+Strategic direction, execution order and next actions live in the [project roadmap](../docs/planning/project-roadmap.md); identify the active phase and advance its next deliverable before opening unrelated downstream work.
+
 ## Architecture
 
 ```text

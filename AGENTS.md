@@ -6,8 +6,9 @@ Entry point for AI coding assistants working on CKsPicks-CFB (Claude Code, Copil
 
 1. This file.
 2. [`docs/status.md`](docs/status.md): live release IDs, week state and scoreboard. Never copy run IDs elsewhere.
-3. [`.codex/QUICKSTART.md`](.codex/QUICKSTART.md): commands. [`.agent/CONTEXT.md`](.agent/CONTEXT.md): architecture. [`.codex/MAP.md`](.codex/MAP.md): file map.
-4. The last three logs in `session_logs/`, then code on demand.
+3. [`docs/planning/project-roadmap.md`](docs/planning/project-roadmap.md): authoritative roadmap — identify the active phase and advance its next deliverable before opening unrelated downstream work.
+4. [`.codex/QUICKSTART.md`](.codex/QUICKSTART.md): commands. [`.agent/CONTEXT.md`](.agent/CONTEXT.md): architecture. [`.codex/MAP.md`](.codex/MAP.md): file map.
+5. The last three logs in `session_logs/`, then code on demand.
 
 Do not read automatically: `artifacts/**`, `.venv/**`, `scripts/research/**` (unless working there), files over 200 KB, or `session_logs/` older than three days.
 

@@ -1,5 +1,7 @@
 # Football Data Architecture Blueprint
 
+> **Status (2026-12-21):** Architecture guidance only. It contains no archive or prediction-history content; the archive and permanent-history work is Phase 1 of the [project roadmap](project-roadmap.md).
+
 **Status:** Approved strategic guidance; roadmap revised and approved 2026-10-29 (supersedes the 2026-10-28 six-stage sequence).
 **Approval:** Owner approved the original blueprint on 2026-10-22, the six-stage roadmap on 2026-10-28, and the amendments below (Stage 1 split, web performance track, merged facts contract, deferred stages) on 2026-10-29.
 **Execution:** Through separately approved outcome-named contracts. This roadmap does not authorize provider captures, database migrations, historical repairs, or release activation.

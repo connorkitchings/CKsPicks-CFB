@@ -65,6 +65,7 @@ V4 code was removed on 2026-10-22; see the [V4 retrospective](../docs/modeling/v
 | `docs/ops/data_first_capture.md` | Isolated research capture workflow |
 | `docs/data/validation.md`, `docs/architecture/` | Data checks and architecture |
 | `docs/modeling/v5_status.md`, `record_methodology.md`, `v4_retrospective.md` | Accepted model, public record policy and historical V4 |
+| `docs/planning/project-roadmap.md` | Authoritative roadmap: active phase, execution order and next actions |
 | `docs/planning/`, `docs/plans/index.md`, `docs/decisions/` | Strategy, implementation contracts and decisions |
 | `docs/archive/`, `docs/archive.md` | Superseded runbooks, V4-era process, experiments, reports and research; indexed in `docs/archive.md` |
 | `tests/`, `web/src/**/*.test.ts` | Python and web behavioral tests |

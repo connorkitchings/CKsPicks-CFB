@@ -1,5 +1,7 @@
 # Data-First Football Forecasting Roadmap
 
+> **Status (2026-12-21):** Historical research direction up to V5 acceptance (V5 is operational; V4 is history), not the current ordering of work. The authoritative roadmap is the [project roadmap](project-roadmap.md).
+
 > **Status: historical research record.** Approved 2026-09-05; corrective replacement 2026-09-08; V5 package approved 2026-09-13; model development complete and accepted (see the [V5 status guide](../modeling/v5_status.md)). Statements below that V4 serves or remains unchanged describe the time they were written: V5 is now the only operational model and V4 is [historical evidence](../modeling/v4_retrospective.md). Live state is in [Current Status](../status.md).
 > **Research namespace:** `artifacts/research/data-first-football-v1/`
 

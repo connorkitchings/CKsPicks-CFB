@@ -1,5 +1,7 @@
 # Direction: model first, site in the summer (2026-11-14)
 
+> **Status (2026-12-21):** Phases 1 to 2 of this direction have elapsed or been overtaken. The summer 2027 site work remains the owner's schedule; the ordering of work now lives in the [project roadmap](project-roadmap.md).
+
 Owner decision of 2026-11-14 on what to work on next. It sets order and timing only. Every item that changes pipeline, model, schema or Production behavior still needs its own contract in `docs/plans/` and owner approval. Live release and week state stays in [Current Status](../status.md); the item list stays in the [offseason backlog](offseason-2027-backlog.md).
 
 ## Decision

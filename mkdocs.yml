@@ -15,6 +15,7 @@ nav:
   - Home: index.md
   - Current Status: status.md
   - V6:
+      - Project Roadmap: planning/project-roadmap.md
       - Model Specification: planning/v6-model-specification.md
       - Roadmap: planning/v6-roadmap.md
       - Matchups and Game Environment: planning/v6-matchup-and-game-environment.md
@@ -43,8 +44,8 @@ nav:
       - V5 Current Status: modeling/v5_status.md
       - V5 Offensive and Defensive Ratings Audit: modeling/v5_offense_defense_ratings_audit_2026.md
       - Football Data Architecture Blueprint: planning/data_architecture_blueprint.md
-      - Data-First Forecasting Roadmap: planning/data-first-football-forecasting-roadmap.md
-      - Production and Historical Roadmap: planning/roadmap.md
+      - Data-First Forecasting Roadmap (Historical): planning/data-first-football-forecasting-roadmap.md
+      - Production and Historical Roadmap (Historical): planning/roadmap.md
       - Offseason 2027 Backlog: planning/offseason-2027-backlog.md
       - Direction 2026-11-14: planning/direction-2026-11-14.md
       - Rating-System Requirements: modeling/rating_system_requirements.md

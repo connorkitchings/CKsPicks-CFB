@@ -10,16 +10,16 @@ The [weekly runbook](ops/weekly_runbook.md) is the sole operational guide: build
 
 ## Start here
 
-For V6, start with the [pregame forecasting roadmap](planning/v6-roadmap.md), then follow the [first experiment](plans/2026-11-19/pooled-team-score-totals-diagnostic.md) to see how the team-score question will be tested.
+Strategic ordering, phase status and the next action live in the [project roadmap](planning/project-roadmap.md). For V6, start with the [pregame forecasting roadmap](planning/v6-roadmap.md), then follow the [first experiment](plans/2026-11-19/pooled-team-score-totals-diagnostic.md) to see how the team-score question will be tested.
 
 - [V5 status guide](modeling/v5_status.md) — accepted model and lineage boundaries.
 - [Weekly runbook](ops/weekly_runbook.md) — environments, revision/prepare/release and rollback.
 - [Repository boundaries](architecture/repository_boundaries.md) — dependency direction and compatibility rules.
 - [Data platform](architecture/data_platform_2026.md) — immutable source lineage and derived serving data.
-- [Football data architecture blueprint](planning/data_architecture_blueprint.md) — approved roadmap, revised 2026-10-29: Stage 1a operational safeguards, web read performance, shared descriptive facts and read-shaped projections; the repair CLI (1b) and temporal profiles (4B) are deferred. Implementation and data-operation gates stay separate.
+- [Football data architecture blueprint](planning/data_architecture_blueprint.md) (architecture guidance; ordering lives in the [project roadmap](planning/project-roadmap.md)) — approved roadmap, revised 2026-10-29: Stage 1a operational safeguards, web read performance, shared descriptive facts and read-shaped projections; the repair CLI (1b) and temporal profiles (4B) are deferred. Implementation and data-operation gates stay separate.
 - [Rating requirements](modeling/rating_system_requirements.md) and [measurement catalog](modeling/measurement_catalog.md) — football meaning, provenance and eligibility.
 - [Ratings laboratory](research/ratings-lab-v1.md) and [research capture](ops/data_first_capture.md) — isolated research workflows.
-- [Research roadmap](planning/data-first-football-forecasting-roadmap.md) and [2026 roadmap](planning/roadmap.md) — research direction and historical execution record.
+- [Research roadmap](planning/data-first-football-forecasting-roadmap.md) and [2026 roadmap](planning/roadmap.md) — historical records of research direction and execution; current ordering lives in the [project roadmap](planning/project-roadmap.md).
 - [Evaluation policy](modeling/evaluation.md) — chronology and evidence boundaries.
 - [Implementation contracts](plans/index.md) — task authorization and lifecycle.
 - [Decision log](decisions/decision_log.md) — architectural and publication decisions.

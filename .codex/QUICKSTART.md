@@ -67,6 +67,6 @@ Schema changes start in `contracts/` and append migrations under `contracts/migr
 
 ## Research
 
-Use `scripts/research/README.md`, the [research roadmap](../docs/planning/data-first-football-forecasting-roadmap.md) and an approved task contract. Development evidence is 2015–2019 and 2021–2025; exclude 2020 and prevent future leakage. Market data is post-model comparison evidence. The original Phase 4B retained manifest is prohibited as a forecasting parent. Research cannot alter serving or public publication without separate promotion.
+Start from the [project roadmap](../docs/planning/project-roadmap.md) (authoritative; identify the active phase and its next deliverable). Then use `scripts/research/README.md`, the historical [data-first research roadmap](../docs/planning/data-first-football-forecasting-roadmap.md) and an approved task contract. Development evidence is 2015–2019 and 2021–2025; exclude 2020 and prevent future leakage. Market data is post-model comparison evidence. The original Phase 4B retained manifest is prohibited as a forecasting parent. Research cannot alter serving or public publication without separate promotion.
 
 V4 code was removed on 2026-10-22. See the [V4 retrospective](../docs/modeling/v4_retrospective.md) for lineage and the recovery commit. Use Make for pipeline work and `npm --prefix web run ...` for web work.

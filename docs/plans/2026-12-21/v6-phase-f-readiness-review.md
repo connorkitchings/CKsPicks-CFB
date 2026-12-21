@@ -1,5 +1,7 @@
 # V6 Phase F readiness review (2026-12-21, session 06)
 
+> **Status (2026-12-21):** Read-only point-in-time input. Decisions D1, D2, D4 and D5 are held, not registered; amendments 25 to 28 and the 443-game mask are not registered. D6's accidental exposure disclosure is an established fact whose formal research registration is deferred. What happens next is owned by Phases 2 and 3 of the [project roadmap](../../planning/project-roadmap.md).
+
 Status: review only. Nothing was scored, declared, pushed, or read from Production, Preview or R2. No amendment is registered; the protocol, its yaml mirror, the 445-game population and every pinned hash are unchanged. The only code change is the Production readback tool's target verification (synthetic tests only; the tool was not run).
 
 Builds on the [provenance remediation contract](v6-provenance-identity-remediation-contract.md) and its results; the gate v2 state is unchanged at 189 of 445 games proven, declaration blocked.

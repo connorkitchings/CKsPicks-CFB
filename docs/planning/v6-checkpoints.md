@@ -1,5 +1,7 @@
 # V6 evidence checkpoints
 
+> **Status (2026-12-21):** The E2 sections are stale: "Proposed matchup checkpoint" still reads "If E2 is approved", but E2 was approved, executed as look 13 on 2026-12-20 and closed with an additive-only result and no interaction claim. See the [project roadmap](project-roadmap.md) and the [Phase F readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md).
+
 Use this page when drafting an increment and when interpreting a run. The contract records approval, the frozen design, and its full result. The shared experiment ledger records each scoring look. The [roadmap](v6-roadmap.md) records which decisions follow.
 
 | When | Enter in the contract | Action |

@@ -1,5 +1,7 @@
 # 2026 Operations and Ratings Research Roadmap
 
+> **Status (2026-12-21):** Historical record of the V5 transformation and V4 history up to V5 acceptance; it is not the current ordering of work. The authoritative roadmap is the [project roadmap](project-roadmap.md).
+
 > **Status: historical.** Last updated 2026-09-22; this is the record of the 2026 V4-to-V5 transition and the R1/R2 successor work, not current guidance. V5 is the only operational model: see [Current Status](../status.md), the [V5 status guide](../modeling/v5_status.md) and the [weekly runbook](../ops/weekly_runbook.md). V4 is documented in the [retrospective](../modeling/v4_retrospective.md); rollback now reactivates a prior verified V5 release. Research direction is in the [data-first football forecasting roadmap](data-first-football-forecasting-roadmap.md).
 
 > **Current V5 checkpoint (2026-09-22):** [V5 model development is complete and accepted](../modeling/v5_status.md). V5 serves the public site (V4 is the rollback). Week 4 finals and refreshed 07/08 parents gate a current forecast; verified Preview serving and rollback proof precede a separate activation decision. Six slates of the cumulative 2026 record are monitoring, not a prelaunch requirement.
