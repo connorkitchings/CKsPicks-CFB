@@ -46,6 +46,7 @@ export interface SlateViewProps {
   displayOnlyNotice?: string | null;
   /** The final regular-season close is live: show the season-complete notice with the final record. */
   regularSeasonComplete?: boolean;
+  cfpHref?: string;
   initialSort?: SlateSort;
   emptyMessage?: string;
   /** The clock for awaiting-result states; passed down so server and browser render the same text. */
@@ -87,6 +88,7 @@ export function SlateView({
   dbError = null,
   displayOnlyNotice = null,
   regularSeasonComplete = false,
+  cfpHref,
   initialSort = "kickoff",
   emptyMessage,
   now,
@@ -152,8 +154,9 @@ export function SlateView({
               </div>
               {weeks.length > 1 && <WeekNav season={season} week={week} weeks={weeks} basePath={basePath} compact className="max-sm:hidden" />}
             </div>
+            {cfpHref && <Link href={cfpHref} className="inline-flex min-h-11 items-center font-semibold text-sm text-accent-ink hover:underline">College Football Playoff →</Link>}
             {regularSeasonComplete && (
-              <RegularSeasonComplete performance={performance} games={games} />
+              <RegularSeasonComplete performance={performance} games={games} cfpAvailable={Boolean(cfpHref)} />
             )}
             <p className="max-w-3xl text-sm leading-relaxed text-ink-muted max-sm:hidden">Explore the week’s games, compare football forecasts with market lines, and revisit published results.</p>
             <p className="text-xs text-ink-muted">{activatedAt ? `Data published ${etDateTime(activatedAt)}. ` : ""}Schedules, lines and results reflect published data; no live score feed.</p>

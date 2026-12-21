@@ -14,7 +14,7 @@ function rateText(t: Tally): string {
  * Shown once the final regular-season close is live: the official record ends with the final regular week,
  * so the page says so and states the final cumulative record. Postseason games are not predicted or graded.
  */
-export function RegularSeasonComplete({ performance, games }: { performance: Performance[]; games: Game[] }) {
+export function RegularSeasonComplete({ performance, games, cfpAvailable = false }: { performance: Performance[]; games: Game[]; cfpAvailable?: boolean }) {
   const record = seasonRecordThrough(performance, games);
   return (
     <Notice tone="info" title="Regular season complete">
@@ -24,7 +24,7 @@ export function RegularSeasonComplete({ performance, games }: { performance: Per
         {rateText(record.total)}
       </p>
       <p className="mt-1 text-ink-muted" data-testid="regular-season-scope">
-        The record covers the regular season only. Postseason games are not predicted, graded or part of it.
+        The record covers the regular season only. {cfpAvailable ? "CFP forecasts and grades are tracked separately." : "Postseason games are not predicted, graded or part of it."}
       </p>
     </Notice>
   );

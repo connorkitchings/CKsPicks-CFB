@@ -17,6 +17,7 @@ import { uiFixture } from "@/test/fixtures/publication";
 export type SlateSearchParams = Promise<{
   season?: string;
   week?: string;
+  cfp?: string;
   mode?: string;
   sort?: string;
   q?: string;
