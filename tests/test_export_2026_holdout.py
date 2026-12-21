@@ -630,6 +630,22 @@ def test_a_new_unclassified_reader_withdraws_the_ruling(tmp_path):
     assert "unclassified readers" in results[0]["result"]["reason"]
 
 
+def test_an_unclassified_reader_inside_the_archive_package_withdraws_the_ruling(
+    tmp_path,
+):
+    archive = tmp_path / "src/cks_picks_cfb/season/archive"
+    archive.mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    (archive / "new_reader.py").write_text(
+        "from pathlib import Path\nPath('conf/season/2026/score_reconciliation_exceptions.json')\n"
+    )
+    world = exceptions_world()
+    rows, results = recover([exceptions_entry()], world, root=tmp_path)
+
+    assert state_of(rows, "score_reconciliation_exceptions") == "unverified"
+    assert "unclassified readers" in results[0]["result"]["reason"]
+
+
 def manifest_entry():
     return {
         "week": 7,

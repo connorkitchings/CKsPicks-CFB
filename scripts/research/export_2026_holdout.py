@@ -548,6 +548,12 @@ EXCEPTIONS_READERS = {
     "scripts/research/phase_f_rebuild_spike.py": "pin_integrity",
     "scripts/research/run_score_attribution_investigation.py": "research_report",
     "scripts/research/verify_2026_manifest_pins.py": "pin_integrity",
+    # Season release archive: pin copy and integrity checks only, never a forecast.
+    "src/cks_picks_cfb/season/archive/builder.py": "pin_copy",  # copies the pinned bytes into the bundle
+    "src/cks_picks_cfb/season/archive/contracts.py": "archive_schema",  # names the key; never reads the file
+    "src/cks_picks_cfb/season/archive/inventory.py": "pin_integrity",  # resolves pinned bytes by SHA-256
+    "src/cks_picks_cfb/season/archive/rehearsal.py": "synthetic_rehearsal",  # docstring mention only
+    "src/cks_picks_cfb/season/archive/verifier.py": "pin_integrity",  # checks the pinned array's SHA-256
     "src/cks_picks_cfb/season/inputs.py": "verification_gate",
     "src/cks_picks_cfb/season/manifest.py": "pin_integrity",
     "src/cks_picks_cfb/season/verification.py": "verification_gate",

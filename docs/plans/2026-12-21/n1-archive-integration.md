@@ -38,8 +38,28 @@ Step 1.1 of the [project roadmap](../../planning/project-roadmap.md) merges the 
 3. PostgreSQL suites, serial, mirroring the CI `database` job, with `DATABASE_URL`, `PREVIEW_DATABASE_URL`, `TEST_DATABASE_URL` and `CFBD_API_KEY` blanked, JUnit output, and the CI zero-skips script run verbatim. At least 156, 24 and 2 executed tests in `test_season_release_postgres`, `test_season_archive_restore_pg` and `test_season_archive_backfill`, each with 0 skipped; `find_postgres_binaries()` and `find_pg_bin()` resolve the same directory; the only skips are the baseline `TEST_DATABASE_URL`-gated suites.
 4. Post-merge skip set equals the baseline skip set.
 5. `mkdocs build --strict` and `git diff --check` pass; `git diff 5d7d29d3 HEAD -- .github/workflows/ci.yml` is empty; the roadmap, plans index and N1d contract no longer say the tooling is off `dev`; `ruff format --check` covers the new files.
-6. Weekly operations unchanged: the changed-path list matches the infra change set plus this contract, its logs and the docs edits; `git diff 2b61c52b <final> -- scripts/pipeline scripts/ops/weekly_automation.py .github/workflows/weekly-season-update.yml Makefile conf contracts web` is empty; `rg "season\.archive" src scripts --glob '!src/cks_picks_cfb/season/archive/**'` matches only the four archive CLIs; no variable, secret, R2 object, Neon database or workflow is read or modified.
+6. Weekly operations unchanged: the changed-path list matches the infra change set plus this contract, its logs, the docs edits and the two Amendment A1 files (`scripts/research/export_2026_holdout.py`, `tests/test_export_2026_holdout.py`); `git diff 2b61c52b <final> -- scripts/pipeline scripts/ops/weekly_automation.py .github/workflows/weekly-season-update.yml Makefile conf contracts web` is empty; `rg "season\.archive" src scripts --glob '!src/cks_picks_cfb/season/archive/**'` matches only the four archive CLIs; no variable, secret, R2 object, Neon database or workflow is read or modified.
 7. Preservation: the infra branch still equals `5d7d29d3` with a clean worktree; `dev`'s first-parent chain contains `2b61c52b`; nothing is pushed.
+
+## Amendment A1 (owner, 2026-12-21)
+
+**Failure.** The first full `make check` on the merged tree failed 3 tests in `tests/test_export_2026_holdout.py`. The holdout export's `verification_only_input` ruling (`scripts/research/export_2026_holdout.py`, `EXCEPTIONS_READERS` and `check_ruling`) scans `src/` and `scripts/` for `score_reconciliation_exceptions` and `.score_exceptions`, and withdraws the ruling when a reader is missing from `EXCEPTIONS_READERS`. Five merged archive modules mention the token, so the reader-set test failed; the ruling then rejected, which flipped `score_reconciliation_exceptions` and `revision_manifest` to `unverified` and failed the other two tests.
+
+**Decision.** Option 1: classify the five modules as non-forecast readers. This is a compatibility correction that follows the precedent of `eb9a7701` and `d61114ae`, each of which added one reader to the same dict. `scan_repository`, `EXCEPTIONS_TOKENS`, `FORECAST_CLASSES` and `check_ruling` are unchanged, and the archive directory is not excluded from scanning. Every class is outside `FORECAST_CLASSES`.
+
+| Module (`src/cks_picks_cfb/season/archive/`) | Class | Role |
+|---|---|---|
+| `builder.py` | `pin_copy` | Copies the pinned exceptions bytes, as declared by `revision-manifest.json`, into the archive bundle as a raw artifact. |
+| `contracts.py` | `archive_schema` | Names `score_reconciliation_exceptions` as a required scientific key for sets that support pinned exceptions. It never reads the file. |
+| `inventory.py` | `pin_integrity` | Resolves the pinned bytes by exact SHA-256 (embedded, working tree or git history) and fails closed on mismatch. |
+| `rehearsal.py` | `synthetic_rehearsal` | Docstring mention only. Synthetic R2 rehearsal of 18- and 19-file prepared candidates. |
+| `verifier.py` | `pin_integrity` | Strictly parses the pinned array and checks its SHA-256 and logical URI against the revision pin. |
+
+**Concurrence.** Codex reviewed the five modules independently and agrees none feeds a forecast.
+
+**Hash-dependency check.** The only pinned artifact tied to this exporter is `docs/plans/2026-12-20/evidence/holdout-week-evidence-2026-12-20.json` (`evidence_sha256: 2d0ec58a…`, pinned in `conf/research/offseason_2027/protocol.yaml`). Its hash still matches, and neither it nor the pin is touched. Its recorded readers map (11 readers) already predates the two Phase F readers added on 2026-12-21, so it is a frozen snapshot by design. No hash of the script's bytes appears in the repo, and no test or tool compares the live readers map to the frozen one.
+
+**Changes.** `scripts/research/export_2026_holdout.py` gains the five entries. `tests/test_export_2026_holdout.py` gains `test_an_unclassified_reader_inside_the_archive_package_withdraws_the_ruling`, which shows fail-closed detection still covers the archive package.
 
 ## Owner refinements (binding)
 
