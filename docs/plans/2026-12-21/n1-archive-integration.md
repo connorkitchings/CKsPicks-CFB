@@ -90,4 +90,4 @@ Step 1.2 (the historical backfill), any R2, Neon or database access, Production 
 
 ## Result
 
-Merged into local `dev` as `5f76457f`, plus Amendment A1 (`0c1fd257`) and the docs commit. All acceptance gates passed locally on PostgreSQL 14: `make check` exit 0; 146 passed in the local archive and release suites; 156, 24 and 2 executed with 0 skipped in the three PostgreSQL suites; the post-merge skip count is 21, equal to the baseline. PostgreSQL 16 validation by CI is pending an owner-authorized push. Details: [session log 09](../../../session_logs/2026-12-21/09-n1-archive-integration.md).
+Merged into local `dev` as `5f76457f`, plus Amendment A1 (`0c1fd257`) and the docs commit. All acceptance gates passed locally on PostgreSQL 14: `make check` exit 0; 146 passed in the local archive and release suites; 156, 24 and 2 executed with 0 skipped in the three PostgreSQL suites; the post-merge skip count is 21, equal to the baseline. PostgreSQL 16 validation by CI is pending an owner-authorized push. Details: `session_logs/2026-12-21/09-n1-archive-integration.md`.
