@@ -4,7 +4,9 @@
         --inputs-dir DIR --inputs-manifest-sha256 H --frozen-prefix P \\
         --controls-prefix Q --output-dir OUT
     uv run python -m scripts.research.phase_f_forecasts declare --lab-root LAB \\
-        --forecast-dir OUT --frozen-prefix P --controls-prefix Q --output DECL.json
+        --forecast-dir OUT --forecast-manifest-sha256 H --inputs-manifest-sha256 I \\
+        --outcome-manifest-name N --finals-uri U --finals-sha256 F \\
+        --frozen-prefix P --controls-prefix Q --output DECL.json
 
 `forecast` reads only the hash-pinned pregame input files (no outcome column exists in
 them), applies the frozen candidate fits (stack, blend, B) and the frozen `p_a` control fit
@@ -31,6 +33,7 @@ from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_inputs as inputs_mod
 from scripts.research import phase_f_machinery as machinery
+from scripts.research.phase_f_outcomes import OutcomeSource
 
 SCHEMA = "phase_f_task5b_forecasts_v1"
 FORECAST_FILES = ("team_forecasts.parquet", "game_forecasts.parquet")
@@ -235,9 +238,26 @@ def cmd_declare(args) -> dict:
         storage, args.frozen_prefix, args.controls_prefix
     )
     out = Path(args.forecast_dir)
-    manifest = json.loads((out / "manifest.json").read_bytes())
-    if sha256((out / "manifest.json").read_bytes()) != args.forecast_manifest_sha256:
+    raw_manifest = (out / "manifest.json").read_bytes()
+    manifest = json.loads(raw_manifest)
+    for name, given, expected in (
+        (
+            "forecast manifest",
+            args.forecast_manifest_sha256,
+            machinery.EXPECTED_FORECAST_MANIFEST_SHA256,
+        ),
+        (
+            "inputs manifest",
+            args.inputs_manifest_sha256,
+            machinery.EXPECTED_INPUTS_MANIFEST_SHA256,
+        ),
+    ):
+        if given != expected:
+            raise ForecastError(f"{name} SHA-256 differs from the registered value")
+    if sha256(raw_manifest) != args.forecast_manifest_sha256:
         raise ForecastError("forecast manifest differs from the expected SHA-256")
+    if manifest["inputs_manifest_sha256"] != args.inputs_manifest_sha256:
+        raise ForecastError("forecast manifest records a different inputs manifest")
     tables = []
     for name in FORECAST_FILES:
         data = (out / name).read_bytes()
@@ -246,8 +266,34 @@ def cmd_declare(args) -> dict:
         tables.append(pd.read_parquet(pd.io.common.BytesIO(data)))
     team, games = tables
     spec = machinery.population_spec()
-    declaration = machinery.build_declaration(spec, frozen, control_fits, team, games)
-    machinery.check_declaration(declaration, spec, frozen, control_fits, team, games)
+    repo_root = Path(__file__).resolve().parents[2]
+    source = OutcomeSource(
+        args.outcome_manifest_name, args.finals_uri, args.finals_sha256
+    )
+    declaration = machinery.build_declaration(
+        spec,
+        frozen,
+        control_fits,
+        team,
+        games,
+        repo_root=repo_root,
+        outcome_source=source,
+        inputs_manifest_sha256=args.inputs_manifest_sha256,
+        forecast_manifest_sha256=args.forecast_manifest_sha256,
+    )
+    machinery.check_declaration(
+        declaration,
+        spec,
+        frozen,
+        control_fits,
+        team,
+        games,
+        repo_root=repo_root,
+        outcome_source=source,
+        forecast_manifest=raw_manifest,
+    )
+    if declaration["protocol_yaml_sha256"] != machinery.EXPECTED_PROTOCOL_YAML_SHA256:
+        raise ForecastError("protocol.yaml differs from the registered SHA-256")
     if declaration["forecast_sha256"] != manifest["forecast_sha256"]:
         raise ForecastError(
             "declaration forecast hash differs from the forecast manifest"
@@ -275,6 +321,10 @@ def main(argv: list[str] | None = None) -> None:
     d = sub.choices["declare"]
     d.add_argument("--forecast-dir", required=True)
     d.add_argument("--forecast-manifest-sha256", required=True)
+    d.add_argument("--inputs-manifest-sha256", required=True)
+    d.add_argument("--outcome-manifest-name", required=True)
+    d.add_argument("--finals-uri", required=True)
+    d.add_argument("--finals-sha256", required=True)
     d.add_argument("--output", required=True)
     args = parser.parse_args(argv)
     result = (cmd_forecast if args.command == "forecast" else cmd_declare)(args)

@@ -12,27 +12,35 @@ through `PhaseFEnvironment.outcome_loader`, which `real()` sets to a loader that
     verify_receipt(env, ...)                                                 reads the receipt
 
 `score` refuses unless the authorization text is exactly "Authorized: score Phase F.",
-verifies the declaration against the frozen-fit manifest and the forecast hashes, refuses
-if any receipt for this run already exists, writes a create-once started marker, appends
-the ledger look, and only then calls the outcome loader. A crash after the outcome
-loader therefore still blocks a second evaluation.
+verifies the whole declaration (fits, forecasts, machinery, loader and protocol hashes,
+decision rules, outcome source), refuses if any receipt for this run already exists or the
+ledger does not hold 13 looks, runs a key-only outcome preflight, and only then writes a
+create-once started marker, appends the ledger look and loads the outcomes. A refusal
+therefore never spends look 14, and a crash after the loader still blocks a second run.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
-from cks_picks_cfb.ratings_lab import e2_layer, ledger, scoring
+from cks_picks_cfb.ratings_lab import e2_layer, ledger, multiple_comparisons, scoring
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import ResearchStorage, sha256
 from scripts.research import e2_feasibility as e2
 from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
+from scripts.research.expected_score_selection import SEASON_LIMIT
+from scripts.research.phase_e_distributions import TOL as MAE_TOL
+
+if TYPE_CHECKING:
+    from scripts.research.phase_f_outcomes import OutcomeSource
 
 AUTHORIZATION_TEXT = "Authorized: score Phase F."
 FAMILY = "v6_phase_f_confirmation"
@@ -63,7 +71,31 @@ TEAM_COLUMNS = (
     "v5_sigma",
     *e2_layer.INPUTS,
 )
-OUTCOME_COLUMNS = ("season", "week", "game_id", "home_points", "away_points")
+#: The loader's columns (`phase_f_outcomes.OUTCOME_COLUMNS`); `week` comes from the games.
+OUTCOME_COLUMNS = ("season", "game_id", "home_points", "away_points")
+TEAM_ID_COLUMNS = ("game_id", "home_team", "away_team")
+FORECAST_FILES = ("team_forecasts.parquet", "game_forecasts.parquet")
+MACHINERY_PATH = "scripts/research/phase_f_machinery.py"
+OUTCOME_LOADER_PATH = "scripts/research/phase_f_outcomes.py"
+PROTOCOL_YAML_PATH = "conf/research/offseason_2027/protocol.yaml"
+#: Registered hashes the declare command asserts; scoring compares the declaration with
+#: what it re-hashes and never consults these.
+EXPECTED_PROTOCOL_YAML_SHA256 = (
+    "6f964138c2138441433ff0460288c705ce74b6523bc1179e39fa13135211e4b1"
+)
+EXPECTED_INPUTS_MANIFEST_SHA256 = (
+    "edda1b11ec658686e6850511fb85fcb28e58023a77f253f85c1ad8117a3965af"
+)
+EXPECTED_FORECAST_MANIFEST_SHA256 = (
+    "090f2df2d2f731178d67b8e434a42654da07b8b6bd666a6fa2687e4bb299f684"
+)
+#: Confirmation never displaces Operational V5 (amendments 19 and 23).
+OPERATIONAL_STATUS = {
+    "model": "operational_v5",
+    "displaced": False,
+    "note": "V5 remains operational pending a separate promotion contract and "
+    "owner approval",
+}
 MODULES = (
     "scripts/research/phase_f_machinery.py",
     "scripts/research/phase_f_fits.py",
@@ -231,6 +263,14 @@ def with_control_points(
     return out
 
 
+def forecast_file_hashes(team: pd.DataFrame, games: pd.DataFrame) -> dict:
+    """SHA-256 of each forecast table's parquet bytes, keyed by `FORECAST_FILES`."""
+    return {
+        name: sha256(e2.parquet_bytes(frame))
+        for name, frame in zip(FORECAST_FILES, (team, games), strict=True)
+    }
+
+
 def forecast_sha256(team: pd.DataFrame, games: pd.DataFrame) -> str:
     return sha256(e2.parquet_bytes(team) + e2.parquet_bytes(games))
 
@@ -259,10 +299,21 @@ def _gain(diff: np.ndarray, blocks, index) -> dict:
     }
 
 
-def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> dict:
-    """Score the declared forecasts against outcomes; a pure function."""
+def evaluate(
+    spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame, teams: pd.DataFrame
+) -> dict:
+    """Score the declared forecasts against outcomes; a pure function.
+
+    `teams` (`TEAM_ID_COLUMNS`, one row per game) comes from pregame data, never from the
+    outcomes; it feeds only the team-clustered sensitivity interval for totals.
+    """
     if not set(OUTCOME_COLUMNS) <= set(outcomes.columns):
         raise PhaseFError(f"outcomes need columns {OUTCOME_COLUMNS}")
+    if (
+        not set(TEAM_ID_COLUMNS) <= set(teams.columns)
+        or teams.duplicated("game_id").any()
+    ):
+        raise PhaseFError(f"teams need one row per game with columns {TEAM_ID_COLUMNS}")
     if outcomes.duplicated(["season", "game_id"]).any():
         raise PhaseFError("outcomes hold a duplicated game")
     frame = games.merge(
@@ -270,9 +321,11 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
         on=["season", "game_id"],
         how="left",
         validate="1:1",
-    )
+    ).merge(teams[list(TEAM_ID_COLUMNS)], on="game_id", how="left", validate="1:1")
     if frame[["home_points", "away_points"]].isna().any().any():
         raise PhaseFError("a forecast game has no outcome")
+    if frame[["home_team", "away_team"]].isna().any().any():
+        raise PhaseFError("a forecast game has no team ids")
     if len(outcomes) != len(games):
         raise PhaseFError("outcomes hold games that were not forecast")
     if spec.games_per_week is not None:
@@ -304,10 +357,10 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
         if spec.early_week_max is not None
         else None
     )
-    raw, gates = {}, {}
+    raw, gates, diffs = {}, {}, {}
     for cand in (*CANDIDATES, CONTROL):
         for t in POINT_TARGETS:
-            diff = err["v5", t] - err[cand, t]
+            diff = diffs[f"{cand}_{t}"] = err["v5", t] - err[cand, t]
             raw[f"{cand}_{t}"] = _gain(diff, blocks, index)
             gates[f"{cand}_{t}"] = {
                 "not_worse_than_tolerance": bool(diff.mean() >= -spec.worse_tolerance),
@@ -329,27 +382,31 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
     ]
     control_holm = _holm_pass({k: raw[k] for k in control_family}, spec.alpha)
     hypotheses.update({k: control_holm[k] for k in control_family if CONTROL in k})
-    for key, g in gates.items():
-        g["identities"] = True  # margin = h - a and total = h + a hold by construction
-        g["hypothesis"] = hypotheses[key]["passes"]
-        g["passes"] = bool(
-            g["hypothesis"]
-            and g["not_worse_than_tolerance"]
-            and g["early_weeks_not_worse"] is not False
+    for cand in (*CANDIDATES, CONTROL):
+        # candidate-level 0.10 gate: neither target's pooled MAE may be worse than V5
+        # by more than the tolerance, or the candidate passes on no target
+        both_ok = all(
+            gates[f"{cand}_{t}"]["not_worse_than_tolerance"] for t in POINT_TARGETS
         )
+        for t in POINT_TARGETS:
+            g = gates[f"{cand}_{t}"]
+            g["identities"] = True  # margin = h - a, total = h + a: by construction
+            g["not_worse_on_both_targets"] = both_ok
+            g["hypothesis"] = hypotheses[f"{cand}_{t}"]["passes"]
+            g["passes"] = bool(
+                g["hypothesis"] and both_ok and g["early_weeks_not_worse"] is not False
+            )
     # stack against the blend on team-score MAE (per game, mean of its two team rows)
-    stack_team = _team_score_gain(frame, "blend", "stack")
-    team_gain = _gain(stack_team, blocks, index)
-    outcome = classify(
+    team_gain = _gain(_team_score_gain(frame, "blend", "stack"), blocks, index)
+    confirmation = classify(
         {
             c: {t: gates[f"{c}_{t}"]["passes"] for t in POINT_TARGETS}
             for c in CANDIDATES
         },
         team_gain["ci95"][0] > 0,
     )
-    adoption = adoption_decision(
-        outcome,
-        {t: gates[f"{CONTROL}_{t}"]["passes"] for t in POINT_TARGETS},
+    probability = _probability(
+        spec, frame, actual["margin"], blocks, index, confirmation["label"], err
     )
     return {
         "population": {
@@ -360,27 +417,70 @@ def evaluate(spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame) -> d
         "hypotheses": hypotheses,
         "gates": gates,
         "stack_over_blend_team_score": team_gain,
-        "probability": _probability(
-            spec, frame, actual["margin"], blocks, index, outcome
+        "probability": probability,
+        "sensitivity": _sensitivity(frame, err, diffs, blocks, index),
+        "scientific_confirmation": confirmation,
+        "adoption_eligibility": adoption_eligibility(
+            confirmation["label"],
+            {t: gates[f"{CONTROL}_{t}"]["passes"] for t in POINT_TARGETS},
         ),
-        "outcome": outcome,
-        "adoption": adoption,
+        "operational_status": dict(OPERATIONAL_STATUS),
     }
 
 
-def adoption_decision(outcome: Mapping, control_clears: Mapping[str, bool]) -> dict:
-    """Amendment 23: the blend is adoptable only if it is confirmed and its control
-    `blend_pa_v5` clears on no target; the stack and B have no eligible control, so
-    their results are reported and are never adoptable."""
-    cleared = bool(any(control_clears.values()))
+def _sensitivity(frame, err, diffs, blocks, index) -> dict:
+    """Reports that decide nothing: game-level intervals (amendment 2), team-clustered
+    intervals for totals (amendment 15), and SPA and MCS on the shared block index."""
+    intervals = {}
+    for key, diff in diffs.items():
+        mean = float(diff.mean())
+        half = scoring.Z_95 * float(diff.std(ddof=1)) / np.sqrt(len(diff))
+        intervals[key] = {
+            "mean_gain": mean,
+            "game_level_ci95": [mean - half, mean + half],
+        }
+        if key.endswith("_total"):
+            clustered = scoring.dyadic_team_se(
+                diff, frame.home_team.to_numpy(), frame.away_team.to_numpy()
+            )
+            intervals[key]["team_clustered"] = clustered
+    arms = (*CANDIDATES, CONTROL)
+    spa, mcs = {}, {}
+    for t in POINT_TARGETS:
+        family = {a: err[a, t] for a in arms}
+        spa[t] = multiple_comparisons.spa(err["v5", t], family, blocks, index)
+        mcs[t] = multiple_comparisons.mcs({"v5": err["v5", t], **family}, blocks, index)
+    blocks_n = int(len(index.blocks))
     return {
-        "amendment_16_blocks_adoption": cleared,
+        "decides_nothing": True,
+        "block_bootstrap_blocks": blocks_n,
+        "block_disclosure": f"the season-week block bootstrap has {blocks_n} blocks; "
+        "its intervals, Holm p-values, SPA and MCS are coarse at that block count",
+        "intervals": intervals,
+        "spa_benchmark_v5": spa,
+        "mcs_over_v5_and_arms": mcs,
+    }
+
+
+def adoption_eligibility(label: str, control_clears: Mapping[str, bool]) -> dict:
+    """Amendment 23: only a confirmed blend whose control `blend_pa_v5` clears on no
+    target is eligible; the stack and B have no eligible control and are never adoptable."""
+    cleared = sorted(t for t, v in control_clears.items() if v)
+    if label != "confirmed_blend":
+        blend = f"not confirmed (scientific label {label})"
+    elif cleared:
+        blend = f"blocked: control {CONTROL} clears on {', '.join(cleared)}"
+    else:
+        blend = "confirmed and the control clears no target"
+    no_control = f"{NO_CONTROL_LABEL}: no eligible control is registered (amendment 23)"
+    return {
+        "stack": {"eligible": False, "reason": no_control},
+        "blend": {"eligible": blend.startswith("confirmed and"), "reason": blend},
+        "b": {"eligible": False, "reason": no_control},
         "control": CONTROL,
         "controls": CONTROLLED_CANDIDATE,
         "control_clears_by_target": {t: bool(v) for t, v in control_clears.items()},
-        "blend_adoptable": bool(outcome["label"] == "confirmed_blend" and not cleared),
-        "stack": NO_CONTROL_LABEL,
-        "b": NO_CONTROL_LABEL,
+        "amendment_16_blocks_adoption": bool(cleared),
         "note": "confirmation is not production adoption; a future control needs a "
         "new prospective amendment and an unseen population",
     }
@@ -408,7 +508,8 @@ def _team_score_gain(
 
 
 def classify(passes: Mapping[str, Mapping[str, bool]], stack_beats_blend: bool) -> dict:
-    """Amendment 19 outcome table from per-candidate per-target gate results."""
+    """Amendment 19 label, literal precedence: confirmed_stack > confirmed_blend >
+    v5_retained_stack_descriptive > partial_confirmation > unsuccessful."""
     full = {c: all(passes[c].values()) for c in CANDIDATES}
     any_pass = {c: any(passes[c].values()) for c in CANDIDATES}
     if full["stack"] and stack_beats_blend:
@@ -416,8 +517,8 @@ def classify(passes: Mapping[str, Mapping[str, bool]], stack_beats_blend: bool) 
     elif full["blend"]:
         label = "confirmed_blend"
     elif full["stack"]:
-        # literal amendment 19: the stack passes both targets without beating the blend
-        # and the blend fails: V5 is retained and the stack result is descriptive
+        # the stack passes both targets without beating the blend and the blend fails:
+        # V5 is retained and the stack result is descriptive
         label = "v5_retained_stack_descriptive"
     elif any(any_pass.values()):
         label = "partial_confirmation"
@@ -427,11 +528,31 @@ def classify(passes: Mapping[str, Mapping[str, bool]], stack_beats_blend: bool) 
         "label": label,
         "candidate_passes": {c: dict(passes[c]) for c in CANDIDATES},
         "stack_beats_blend_team_score": bool(stack_beats_blend),
-        "v5_stays_operational": label not in ("confirmed_stack", "confirmed_blend"),
     }
 
 
-def _probability(spec, frame, margin, blocks, index, outcome) -> dict:
+def _mae_non_regression(frame: pd.DataFrame, err: Mapping) -> dict:
+    """Amendment 18 MAE non-regression of the blend mean (B's mean) against V5, with the
+    registered semantics of `phase_e_distributions.mae_gates`: not worse overall by more
+    than TOL and not worse in any season by more than SEASON_LIMIT + TOL. 2026 is one
+    season; the weeks 0 to 4 component cannot be evaluated here (amendment 22)."""
+    out = {}
+    for t in POINT_TARGETS:
+        worse = pd.Series(err["blend", t] - err["v5", t])
+        seasons = worse.groupby(frame.season.to_numpy()).mean()
+        overall = float(worse.mean())
+        out[t] = {
+            "worse_overall": overall,
+            "worse_by_season": {str(s): float(v) for s, v in seasons.items()},
+            "weeks_le_4": "not evaluable on 2026 (amendment 22)",
+            "ok": bool(
+                overall <= MAE_TOL and (seasons <= SEASON_LIMIT + MAE_TOL).all()
+            ),
+        }
+    return out
+
+
+def _probability(spec, frame, margin, blocks, index, label, err) -> dict:
     """B on the blend mean against V5's stored-sigma Gaussian (separate Holm family)."""
     home_win = (margin > 0).astype(float)
     mu_b, s_b = frame.blend_margin.to_numpy(float), frame.sigma_b.to_numpy(float)
@@ -455,30 +576,40 @@ def _probability(spec, frame, margin, blocks, index, outcome) -> dict:
     )
     slope_ok = bool(0.85 <= calib["recalibration_slope"] <= 1.15)
     cov_ok = bool(0.87 <= calib["coverage"] <= 0.93)
+    mae = _mae_non_regression(frame, err)
     return {
         "family": holm,
         "calibration": {k: float(v) for k, v in calib.items()},
         "slope_ok": slope_ok,
         "coverage_ok": cov_ok,
+        "mae_non_regression": mae,
         "b_passes": bool(
-            all(v["passes"] for v in holm.values()) and slope_ok and cov_ok
+            all(v["passes"] for v in holm.values())
+            and slope_ok
+            and cov_ok
+            and all(v["ok"] for v in mae.values())
         ),
-        "informational_only": outcome["label"] == "confirmed_stack",
+        "informational_only": label == "confirmed_stack",
         "note": "B is confirmable only for the blend mean; informational if the stack is selected",
     }
 
 
 # ------------------------------------------------------------------ environment
-def _refusing_outcome_loader(spec: PhaseFSpec) -> pd.DataFrame:
+def _refusing_outcome_reader(uri: str) -> bytes:
     raise PermissionError(
-        "no real outcome loader exists in Task 5a; Task 6 wires one and only after "
-        f'the exact text "{AUTHORIZATION_TEXT}"'
+        "no real outcome reader is wired; one is supplied only after the exact text "
+        f'"{AUTHORIZATION_TEXT}"'
     )
 
 
 @dataclass(frozen=True)
 class PhaseFEnvironment:
-    """Everything `score` reads from the outside world, injected explicitly."""
+    """Everything `score` reads from the outside world, injected explicitly.
+
+    `outcome_reader(uri) -> bytes` is the only route to 2026 outcomes (through
+    `phase_f_outcomes`); the default refuses. `repo_root` locates the hashed code files,
+    `forecast_dir` the forecast manifest written by the forecast command.
+    """
 
     storage: ResearchStorage
     commit: Callable[[], str]
@@ -486,12 +617,19 @@ class PhaseFEnvironment:
     protocol_id: Callable[[], str]
     frozen_prefix: str
     controls_prefix: str
-    outcome_loader: Callable[[PhaseFSpec], pd.DataFrame] = field(
-        default=_refusing_outcome_loader
-    )
+    outcome_source: OutcomeSource | None = None
+    outcome_reader: Callable[[str], bytes] = _refusing_outcome_reader
+    repo_root: Path = ledger.REPO_ROOT
+    forecast_dir: Path | None = None
 
     @classmethod
-    def real(cls, frozen_prefix: str, controls_prefix: str) -> PhaseFEnvironment:
+    def real(
+        cls,
+        frozen_prefix: str,
+        controls_prefix: str,
+        outcome_source: OutcomeSource | None = None,
+        forecast_dir: Path | None = None,
+    ) -> PhaseFEnvironment:
         import yaml
 
         from scripts.research import simple_benchmarks as benchmarks
@@ -505,26 +643,97 @@ class PhaseFEnvironment:
             )["protocol_id"],
             frozen_prefix=frozen_prefix,
             controls_prefix=controls_prefix,
+            outcome_source=outcome_source,
+            forecast_dir=forecast_dir,
         )
 
 
 # ------------------------------------------------------------------ declaration
-def build_declaration(
+def decision_rules(spec: PhaseFSpec) -> dict:
+    """The registered decision rules, bound into the declaration as text."""
+    return {
+        "population": "445 FBS-vs-FBS games, Weeks 7 to 15 (amendment 23); no "
+        "377-game fallback; neutral-site, venue and manifest-stamp interpretations as "
+        "in amendment 23",
+        "outcomes": "score-reconciliation exceptions are play-by-play feed defects; "
+        "official finals are used as published and the exceptions file is not read",
+        "hypotheses": f"Holm family, alpha {spec.alpha}: stack and blend against V5 on "
+        "margin MAE and on total MAE; the control replaces the blend in a family with "
+        "the stack (amendment 23)",
+        "pass_rule": "a hypothesis passes when its Holm-adjusted p <= alpha and its "
+        "95% season-week block lower bound > 0",
+        "candidate_gate": f"a candidate (and the control) passes a target only if its "
+        f"hypothesis on that target passes and neither target's pooled MAE is worse "
+        f"than V5 by more than {spec.worse_tolerance}; one target beyond the "
+        "tolerance fails both",
+        "families": {
+            "point": "stack and blend, each on margin and total",
+            "probability": "B on the blend mean: log loss (gain >= 0.0025) and CRPS "
+            "(gain >= 0.025), slope 0.85 to 1.15, coverage 0.87 to 0.93, and MAE "
+            "non-regression of the blend mean (amendment 18): not worse than V5 "
+            "overall by more than 1e-9 and not worse per season by more than 0.10; "
+            "the weeks 0 to 4 component is not evaluable on 2026 (amendment 22)",
+        },
+        "outcome_table": [
+            {
+                "label": "confirmed_stack",
+                "condition": "stack passes every gate on both targets and beats the "
+                "blend on team-score MAE with a lower bound above 0",
+            },
+            {
+                "label": "confirmed_blend",
+                "condition": "blend passes every gate on both targets and the "
+                "confirmed-stack condition is not met",
+            },
+            {
+                "label": "v5_retained_stack_descriptive",
+                "condition": "stack passes both targets without beating the blend "
+                "and the blend fails; V5 retained, stack result descriptive",
+            },
+            {
+                "label": "partial_confirmation",
+                "condition": "a candidate passes on one target only; recorded",
+            },
+            {"label": "unsuccessful", "condition": "neither candidate confirms"},
+        ],
+        "precedence": "confirmed_stack > confirmed_blend > "
+        "v5_retained_stack_descriptive > partial_confirmation > unsuccessful",
+        "adoption": f"the stack and B have no eligible control and are "
+        f"{NO_CONTROL_LABEL}; the blend is eligible only if confirmed_blend and "
+        f"{CONTROL}, under the same candidate-level gate, clears no target",
+        "control_disclosure": "under the candidate-level gate the control can clear "
+        "less often than under a per-target gate; it shares half its mean with the blend",
+        "operational_status": OPERATIONAL_STATUS["note"],
+        "sensitivity": "game-level and team-clustered intervals, SPA and MCS are "
+        "reported on the 9-block season-week bootstrap and decide nothing",
+    }
+
+
+def _declared(
     spec: PhaseFSpec,
     frozen: Mapping,
     control_fits: Mapping,
     team: pd.DataFrame,
     games: pd.DataFrame,
+    repo_root: Path,
+    source: OutcomeSource | None,
 ) -> dict:
-    if len(games) != (sum(spec.games_per_week) if spec.games_per_week else len(games)):
-        raise DeclarationError(
-            "forecast game count differs from the declared population"
-        )
+    """Every declaration field that can be re-derived at scoring time."""
+    if source is None:
+        raise DeclarationError("no outcome source is declared")
+
+    def file_hash(path: str) -> str:
+        try:
+            return sha256((Path(repo_root) / path).read_bytes())
+        except FileNotFoundError as error:
+            raise DeclarationError(f"{path} is missing") from error
+
     return {
         "family": FAMILY,
         "arm": ARM,
         "expected_look": EXPECTED_LOOK,
         "spec": spec.to_dict(),
+        "decision_rules": decision_rules(spec),
         "frozen_fits_manifest_sha256": frozen["manifest_sha256"],
         "frozen_fit_files": frozen["manifest"]["files"],
         "control": CONTROL,
@@ -532,8 +741,36 @@ def build_declaration(
         "control_fit_files": control_fits["manifest"]["files"],
         "families_without_control": {"stack": NO_CONTROL_LABEL, "b": NO_CONTROL_LABEL},
         "forecast_sha256": forecast_sha256(team, games),
+        "forecast_data_sha256": forecast_file_hashes(team, games),
         "forecast_games": int(len(games)),
+        "machinery_sha256": file_hash(MACHINERY_PATH),
+        "outcome_loader_sha256": file_hash(OUTCOME_LOADER_PATH),
+        "protocol_yaml_sha256": file_hash(PROTOCOL_YAML_PATH),
+        "outcome_source": source.to_dict(),
         "authorization_text_required": AUTHORIZATION_TEXT,
+    }
+
+
+def build_declaration(
+    spec: PhaseFSpec,
+    frozen: Mapping,
+    control_fits: Mapping,
+    team: pd.DataFrame,
+    games: pd.DataFrame,
+    *,
+    repo_root: Path,
+    outcome_source: OutcomeSource,
+    inputs_manifest_sha256: str,
+    forecast_manifest_sha256: str,
+) -> dict:
+    if len(games) != (sum(spec.games_per_week) if spec.games_per_week else len(games)):
+        raise DeclarationError(
+            "forecast game count differs from the declared population"
+        )
+    return {
+        **_declared(spec, frozen, control_fits, team, games, repo_root, outcome_source),
+        "inputs_manifest_sha256": inputs_manifest_sha256,
+        "forecast_manifest_sha256": forecast_manifest_sha256,
     }
 
 
@@ -544,17 +781,27 @@ def check_declaration(
     control_fits: Mapping,
     team: pd.DataFrame,
     games: pd.DataFrame,
+    *,
+    repo_root: Path,
+    outcome_source: OutcomeSource | None,
+    forecast_manifest: bytes,
 ) -> None:
-    if declaration["spec"] != spec.to_dict():
-        raise DeclarationError("spec differs from the declaration")
-    if declaration["frozen_fits_manifest_sha256"] != frozen["manifest_sha256"]:
-        raise DeclarationError("frozen-fit manifest differs from the declaration")
-    if declaration["control_fits_manifest_sha256"] != control_fits["manifest_sha256"]:
-        raise DeclarationError("control-fit manifest differs from the declaration")
-    if declaration["control"] != CONTROL:
-        raise DeclarationError("the declared control is not the registered control")
-    if declaration["forecast_sha256"] != forecast_sha256(team, games):
-        raise DeclarationError("forecasts differ from the declared hash")
+    """Re-derive and re-hash everything; any difference from the declaration refuses."""
+    manifest = json.loads(forecast_manifest)
+    observed = {
+        **_declared(spec, frozen, control_fits, team, games, repo_root, outcome_source),
+        "inputs_manifest_sha256": manifest.get("inputs_manifest_sha256"),
+        "forecast_manifest_sha256": sha256(forecast_manifest),
+    }
+    for key, value in observed.items():
+        if declaration.get(key) != value:
+            raise DeclarationError(f"{key} differs from the declaration")
+    if set(declaration) != set(observed):
+        raise DeclarationError("the declaration holds unexpected fields")
+    if manifest.get("files") != observed["forecast_data_sha256"]:
+        raise DeclarationError(
+            "forecast manifest file hashes differ from the forecasts"
+        )
 
 
 # ------------------------------------------------------------------ the one scoring
@@ -580,15 +827,31 @@ def score(
     spec: PhaseFSpec,
     team: pd.DataFrame,
     games: pd.DataFrame,
+    teams: pd.DataFrame,
     *,
     text: str,
 ) -> dict:
-    """Score once. Refuses a repeat, a bad authorization and any declaration mismatch."""
+    """Score once. Every refusal, including the key-only outcome preflight, happens
+    before the started marker, so a refusal never spends look 14."""
+    from scripts.research import phase_f_outcomes as outcome_loader
+
     if text != AUTHORIZATION_TEXT:
         raise AuthorizationError(f'score needs the exact text "{AUTHORIZATION_TEXT}"')
     frozen = fits.load_frozen(env.storage, env.frozen_prefix)
     control_fits = controls.load_controls(env.storage, env.controls_prefix)
-    check_declaration(declaration, spec, frozen, control_fits, team, games)
+    if env.forecast_dir is None:
+        raise DeclarationError("no forecast directory to verify the manifest against")
+    check_declaration(
+        declaration,
+        spec,
+        frozen,
+        control_fits,
+        team,
+        games,
+        repo_root=env.repo_root,
+        outcome_source=env.outcome_source,
+        forecast_manifest=(Path(env.forecast_dir) / "manifest.json").read_bytes(),
+    )
     rid = run_id(declaration)
     started, done = (f"{PHASE_F_ROOT}/{rid}/{n}.json" for n in ("started", "scoring"))
     if _exists(env.storage, started) or _exists(env.storage, done):
@@ -601,6 +864,10 @@ def score(
         raise PhaseFError(
             f"expected {EXPECTED_LOOK - 1} earlier looks, found {len(looks)}"
         )
+    game_ids = games.game_id.tolist()
+    outcome_loader.preflight_keys(
+        spec, env.outcome_source, env.outcome_reader, game_ids
+    )
     commit = env.commit()
     env.storage.write(
         key=started,
@@ -620,15 +887,17 @@ def score(
         ),
         protocol_reader=env.protocol_reader,
     )
-    outcomes = env.outcome_loader(spec)  # first and only outcome access
-    result = evaluate(spec, games, outcomes)
+    outcomes = outcome_loader.load_outcomes(  # first and only outcome access
+        spec, env.outcome_source, env.outcome_reader, game_ids
+    )
+    result = evaluate(spec, games, outcomes, teams)
     receipt = {
         "run_id": rid,
         "commit": commit,
         "look_count": EXPECTED_LOOK,
         "declaration_sha256": sha256(_json(declaration)),
         "result_sha256": sha256(_json(result)),
-        "outcome": result["outcome"]["label"],
+        "outcome": result["scientific_confirmation"]["label"],
     }
     env.storage.write(key=f"{PHASE_F_ROOT}/{rid}/result.json", data=_json(result))
     env.storage.write(key=done, data=_json(receipt))

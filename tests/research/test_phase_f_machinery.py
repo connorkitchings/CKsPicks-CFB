@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import json
 from pathlib import Path
 
@@ -10,8 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cks_picks_cfb.ratings_lab import ledger
-from scripts.research import phase_f_controls as controls
+from cks_picks_cfb.ratings_lab import ledger, multiple_comparisons
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
 from scripts.research import phase_f_rehearsal as rehearsal
@@ -32,21 +32,33 @@ def lab(tmp_path):
 
 
 @pytest.fixture
-def world(lab, sources):
-    prefix = fits.freeze(sources, lab)["prefix"]
-    frozen = fits.load_frozen(lab, prefix)
-    control_fits = controls.load_controls(lab, rehearsal.freeze_synthetic_controls(lab))
-    spec = rehearsal.synthetic_spec()
-    rows = rehearsal.synthetic_team_rows(WEEKS)
-    team, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
-    declaration = machinery.build_declaration(spec, frozen, control_fits, team, games)
-    env = rehearsal.make_environment(lab, prefix, rehearsal.synthetic_outcomes(rows))
-    return env, spec, declaration, team, games, frozen
+def world(tmp_path):
+    return rehearsal.build_world(tmp_path)
 
 
-def run(world, text=machinery.AUTHORIZATION_TEXT):
-    env, spec, declaration, team, games, _ = world
-    return machinery.score(env, declaration, spec, team, games, text=text)
+def run(w, text=machinery.AUTHORIZATION_TEXT, *, env=None, games=None, decl=None):
+    return machinery.score(
+        env or w["env"],
+        decl or w["declaration"],
+        w["spec"],
+        w["team"],
+        w["games"] if games is None else games,
+        w["teams"],
+        text=text,
+    )
+
+
+def looks(w):
+    return len(ledger.read_all(w["env"].storage, rehearsal.PROTOCOL_ID))
+
+
+def marker_written(w):
+    key = f"{machinery.PHASE_F_ROOT}/{machinery.run_id(w['declaration'])}/started.json"
+    return machinery._exists(w["env"].storage, key)
+
+
+def outcomes_of(w):
+    return rehearsal.synthetic_outcomes(w["rows"])
 
 
 # ------------------------------------------------------------------ frozen fits
@@ -115,7 +127,7 @@ def test_a_failed_anchor_writes_nothing(sources, lab):
 
 # ------------------------------------------------------------------ machinery
 def test_forecast_is_outcome_blind_and_respects_identities(world):
-    _, _, _, team, games, _ = world
+    team, games = world["team"], world["games"]
     assert not {"home_points", "away_points", "points", "truth"} & (
         set(team.columns) | set(games.columns)
     )
@@ -126,7 +138,7 @@ def test_forecast_is_outcome_blind_and_respects_identities(world):
 
 
 def test_forecast_rejects_outcome_columns_and_unverified_weeks(world):
-    _, spec, _, _, _, frozen = world
+    spec, frozen = world["spec"], world["frozen"]
     rows = rehearsal.synthetic_team_rows(WEEKS).drop(columns="truth")
     with pytest.raises(machinery.PhaseFError):
         machinery.forecast(spec, frozen, rows.assign(home_points=1.0))
@@ -140,110 +152,195 @@ def test_forecast_rejects_outcome_columns_and_unverified_weeks(world):
 
 
 def test_verified_weeks_are_an_input_not_a_constant(world):
-    _, _, _, _, _, frozen = world
     subset = (8, 9, 10)
     spec = rehearsal.synthetic_spec(subset)
     rows = rehearsal.synthetic_team_rows(subset).drop(columns="truth")
-    _, games = machinery.forecast(spec, frozen, rows)
+    _, games = machinery.forecast(spec, world["frozen"], rows)
     assert set(games.week) == set(subset)
 
 
 def test_synthetic_rehearsal_passes_end_to_end(world):
     result = run(world)
+    confirmation = result["result"]["scientific_confirmation"]
     assert result["look_count"] == machinery.EXPECTED_LOOK
-    assert result["outcome"] in {
-        "confirmed_stack",
-        "confirmed_blend",
-        "partial_confirmation",
-        "v5_retained_stack_descriptive",
-        "unsuccessful",
-    }
+    assert result["outcome"] == confirmation["label"]
     # the planted truth equals the blend, so the blend must beat the noisy V5
-    assert result["result"]["outcome"]["candidate_passes"]["blend"] == {
-        "margin": True,
-        "total": True,
-    }
-    assert machinery.verify_receipt(world[0], world[2])["outcome"] == result["outcome"]
-    adoption = result["result"]["adoption"]
-    assert adoption["control"] == "blend_pa_v5" and adoption["controls"] == "blend"
-    assert adoption["stack"] == adoption["b"] == "reported_not_adoptable"
+    assert confirmation["candidate_passes"]["blend"] == {"margin": True, "total": True}
+    assert (
+        machinery.verify_receipt(world["env"], world["declaration"])["outcome"]
+        == result["outcome"]
+    )
+    eligibility = result["result"]["adoption_eligibility"]
+    assert eligibility["control"] == "blend_pa_v5"
+    assert not eligibility["stack"]["eligible"] and not eligibility["b"]["eligible"]
+    assert result["result"]["operational_status"] == machinery.OPERATIONAL_STATUS
+    assert {"outcome", "adoption"}.isdisjoint(result["result"])
 
 
 def test_repeat_evaluation_is_refused(world):
     run(world)
     with pytest.raises(machinery.RepeatEvaluationError):
         run(world)
-    assert len(ledger.read_all(world[0].storage, rehearsal.PROTOCOL_ID)) == 14
+    assert looks(world) == 14
 
 
 def test_a_crash_after_the_outcome_access_still_blocks_a_rerun(world):
-    env, spec, declaration, team, games, _ = world
     calls = []
+    real_reader = world["env"].outcome_reader
 
-    def explode(_spec):
-        calls.append(1)
-        raise RuntimeError("crash after the outcome loader was reached")
+    def explode_on_the_load(uri):
+        calls.append(uri)
+        if len(calls) > 1:  # the first call is the key-only preflight
+            raise RuntimeError("crash after the outcome loader was reached")
+        return real_reader(uri)
 
-    crashing = rehearsal.make_environment(env.storage, env.frozen_prefix, None)
-    crashing = type(crashing)(**{**crashing.__dict__, "outcome_loader": explode})
+    crashing = dataclasses.replace(world["env"], outcome_reader=explode_on_the_load)
     with pytest.raises(RuntimeError):
-        machinery.score(
-            crashing, declaration, spec, team, games, text=machinery.AUTHORIZATION_TEXT
-        )
+        run(world, env=crashing)
     with pytest.raises(machinery.RepeatEvaluationError):
         run(world)
-    assert calls == [1]
+    assert len(calls) == 2
 
 
 def test_wrong_authorization_text_is_refused_before_any_write(world):
     with pytest.raises(machinery.AuthorizationError):
         run(world, text="Authorized: score Phase F")
-    assert len(ledger.read_all(world[0].storage, rehearsal.PROTOCOL_ID)) == 13
+    assert looks(world) == 13 and not marker_written(world)
 
 
-def test_declaration_drift_is_refused(world):
-    env, spec, declaration, team, games, _ = world
-    tampered = games.assign(stack_margin=games.stack_margin + 0.5)
+def test_declaration_drift_is_refused_and_leaves_no_marker(world):
+    tampered = world["games"].assign(stack_margin=world["games"].stack_margin + 0.5)
     with pytest.raises(machinery.DeclarationError):
-        machinery.score(
-            env, declaration, spec, team, tampered, text=machinery.AUTHORIZATION_TEXT
-        )
+        run(world, games=tampered)
     other = machinery.PhaseFSpec(verified_weeks=WEEKS, early_week_max=9)
     with pytest.raises(machinery.DeclarationError):
         machinery.score(
-            env, declaration, other, team, games, text=machinery.AUTHORIZATION_TEXT
-        )
-    swapped = {**declaration, "control_fits_manifest_sha256": "0" * 64}
-    with pytest.raises(machinery.DeclarationError):
-        machinery.score(
-            env, swapped, spec, team, games, text=machinery.AUTHORIZATION_TEXT
-        )
-
-
-def test_the_real_environment_has_no_reachable_outcome_loader(world):
-    default = machinery.PhaseFEnvironment(
-        storage=world[0].storage,
-        commit=lambda: rehearsal.REHEARSAL_COMMIT,
-        protocol_reader=lambda _c: rehearsal.PROTOCOL_BYTES,
-        protocol_id=lambda: rehearsal.PROTOCOL_ID,
-        frozen_prefix=world[0].frozen_prefix,
-        controls_prefix=world[0].controls_prefix,
-    )
-    with pytest.raises(PermissionError):
-        default.outcome_loader(world[1])
-    with pytest.raises(PermissionError):
-        machinery.score(
-            default,
-            world[2],
-            world[1],
-            world[3],
-            world[4],
+            world["env"],
+            world["declaration"],
+            other,
+            world["team"],
+            world["games"],
+            world["teams"],
             text=machinery.AUTHORIZATION_TEXT,
         )
+    assert looks(world) == 13 and not marker_written(world)
+
+
+TAMPERS = {
+    "rules_text": lambda d: {
+        **d,
+        "decision_rules": {**d["decision_rules"], "candidate_gate": "any pass"},
+    },
+    "outcome_table": lambda d: {
+        **d,
+        "decision_rules": {**d["decision_rules"], "outcome_table": []},
+    },
+    "spec": lambda d: {**d, "spec": {**d["spec"], "alpha": 0.2}},
+    "frozen_manifest": lambda d: {**d, "frozen_fits_manifest_sha256": "0" * 64},
+    "control_manifest": lambda d: {**d, "control_fits_manifest_sha256": "0" * 64},
+    "forecast_hash": lambda d: {**d, "forecast_sha256": "0" * 64},
+    "forecast_data": lambda d: {
+        **d,
+        "forecast_data_sha256": {k: "0" * 64 for k in d["forecast_data_sha256"]},
+    },
+    "machinery_hash": lambda d: {**d, "machinery_sha256": "0" * 64},
+    "loader_hash": lambda d: {**d, "outcome_loader_sha256": "0" * 64},
+    "protocol_hash": lambda d: {**d, "protocol_yaml_sha256": "0" * 64},
+    "outcome_source": lambda d: {
+        **d,
+        "outcome_source": {**d["outcome_source"], "finals_sha256": "0" * 64},
+    },
+    "inputs_manifest": lambda d: {**d, "inputs_manifest_sha256": "0" * 64},
+    "forecast_manifest": lambda d: {**d, "forecast_manifest_sha256": "0" * 64},
+    "extra_field": lambda d: {**d, "note": "added"},
+}
+
+
+@pytest.mark.parametrize("name", sorted(TAMPERS))
+def test_a_tampered_declaration_is_refused_without_a_marker(world, name):
+    tampered = TAMPERS[name](world["declaration"])
+    with pytest.raises(machinery.DeclarationError):
+        run(world, decl=tampered)
+    assert looks(world) == 13 and not marker_written(world)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        machinery.MACHINERY_PATH,
+        machinery.OUTCOME_LOADER_PATH,
+        machinery.PROTOCOL_YAML_PATH,
+    ],
+)
+def test_a_changed_hashed_file_is_refused_without_a_marker(world, path):
+    target = world["env"].repo_root / path
+    target.write_text(target.read_text() + "# edited after the declaration\n")
+    with pytest.raises(machinery.DeclarationError):
+        run(world)
+    assert looks(world) == 13 and not marker_written(world)
+
+
+def test_a_different_outcome_source_or_missing_source_is_refused(world):
+    env = world["env"]
+    swapped = dataclasses.replace(
+        env,
+        outcome_source=dataclasses.replace(env.outcome_source, finals_uri="elsewhere"),
+    )
+    with pytest.raises(machinery.DeclarationError):
+        run(world, env=swapped)
+    with pytest.raises(machinery.DeclarationError):
+        run(world, env=dataclasses.replace(env, outcome_source=None))
+    assert looks(world) == 13 and not marker_written(world)
+
+
+def test_the_default_outcome_reader_refuses_and_names_the_authorization(world):
+    default = machinery.PhaseFEnvironment.__dataclass_fields__["outcome_reader"].default
+    with pytest.raises(PermissionError, match="Authorized: score Phase F."):
+        default("any-uri")
+    real_like = dataclasses.replace(world["env"], outcome_reader=default)
+    with pytest.raises(PermissionError):
+        run(world, env=real_like)
+    assert looks(world) == 13 and not marker_written(world)
+
+
+def test_a_failing_key_preflight_spends_no_look(world):
+    corrupt = dataclasses.replace(world["env"], outcome_reader=lambda _uri: b"junk")
+    with pytest.raises(RuntimeError):
+        run(world, env=corrupt)
+    assert looks(world) == 13 and not marker_written(world)
+
+
+def test_an_existing_started_marker_blocks_scoring(world):
+    rid = machinery.run_id(world["declaration"])
+    world["env"].storage.write(
+        key=f"{machinery.PHASE_F_ROOT}/{rid}/started.json", data=b"{}"
+    )
+    with pytest.raises(machinery.RepeatEvaluationError):
+        run(world)
+    assert looks(world) == 13
+
+
+def test_a_ledger_without_thirteen_looks_is_refused_without_a_marker(world):
+    ledger.append(
+        world["env"].storage,
+        ledger.LedgerEntry(
+            run_id="rehearsal-14",
+            commit=rehearsal.REHEARSAL_COMMIT,
+            protocol_hash=machinery.sha256(rehearsal.PROTOCOL_BYTES),
+            family="unrelated_family",
+            arm="rehearsal",
+            look_count=14,
+            protocol_id=rehearsal.PROTOCOL_ID,
+        ),
+        protocol_reader=lambda _c: rehearsal.PROTOCOL_BYTES,
+    )
+    with pytest.raises(machinery.PhaseFError):
+        run(world)
+    assert not marker_written(world)
 
 
 def test_no_phase_f_module_references_a_2026_outcome_source():
-    forbidden = ("final", "load_headline_targets", "load_training_targets")
+    forbidden = ("load_headline_targets", "load_training_targets")
     for name in ("phase_f_machinery", "phase_f_fits"):
         tree = ast.parse(Path(f"scripts/research/{name}.py").read_text())
         called = {
@@ -253,23 +350,19 @@ def test_no_phase_f_module_references_a_2026_outcome_source():
             for n in ast.walk(tree)
             if isinstance(n, ast.Call)
         }
-        assert not called & set(forbidden[1:])
+        assert not called & set(forbidden)
 
 
 def test_early_week_gate_is_a_spec_input(world):
-    env, _, _, _, _, frozen = world
-    spec = rehearsal.synthetic_spec()
-    rows = rehearsal.synthetic_team_rows(WEEKS)
-    _, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
-    outcomes = rehearsal.synthetic_outcomes(rows)
-    none = machinery.evaluate(spec, games, outcomes)
+    spec = world["spec"]
+    outcomes = outcomes_of(world)
+    none = machinery.evaluate(spec, world["games"], outcomes, world["teams"])
     assert none["gates"]["blend_margin"]["early_weeks_not_worse"] is None
     early = machinery.PhaseFSpec(
         verified_weeks=WEEKS, early_week_max=9, games_per_week=spec.games_per_week
     )
-    assert machinery.evaluate(early, games, outcomes)["gates"]["blend_margin"][
-        "early_weeks_not_worse"
-    ] in (True, False)
+    result = machinery.evaluate(early, world["games"], outcomes, world["teams"])
+    assert result["gates"]["blend_margin"]["early_weeks_not_worse"] in (True, False)
 
 
 def test_classification_table():
@@ -289,6 +382,7 @@ def test_classification_table():
     )
     assert c({"stack": one, "blend": nopass}, False)["label"] == "partial_confirmation"
     assert c({"stack": nopass, "blend": nopass}, False)["label"] == "unsuccessful"
+    assert "v5_stays_operational" not in c({"stack": allpass, "blend": allpass}, True)
 
 
 def test_the_amendment_23_population_is_445_games():
@@ -299,43 +393,27 @@ def test_the_amendment_23_population_is_445_games():
 
 
 def test_a_week_with_the_wrong_game_count_is_refused(world):
-    _, spec, _, _, _, frozen = world
     rows = rehearsal.synthetic_team_rows(WEEKS).drop(columns="truth")
     short = rows[rows.game_id != rows.game_id.iloc[0]]
     with pytest.raises(machinery.PhaseFError):
-        machinery.forecast(spec, frozen, short)
-
-
-def test_control_substituted_for_the_blend_clears_or_not_by_the_same_gate():
-    # a clearing control blocks adoption of a confirmed blend; a failing control does not
-    confirmed = {"label": "confirmed_blend"}
-    blocked = machinery.adoption_decision(confirmed, {"margin": False, "total": True})
-    assert blocked["amendment_16_blocks_adoption"] and not blocked["blend_adoptable"]
-    open_ = machinery.adoption_decision(confirmed, {"margin": False, "total": False})
-    assert not open_["amendment_16_blocks_adoption"] and open_["blend_adoptable"]
-    stack = machinery.adoption_decision(
-        {"label": "confirmed_stack"}, {"margin": False, "total": False}
-    )
-    assert not stack["blend_adoptable"] and stack["stack"] == "reported_not_adoptable"
+        machinery.forecast(world["spec"], world["frozen"], short)
 
 
 def test_the_control_is_scored_on_its_own_forecast_and_in_the_substituted_family(world):
-    env, spec, declaration, team, games, _ = world
-    result = machinery.evaluate(spec, games, env.outcome_loader(spec))
+    result = machinery.evaluate(
+        world["spec"], world["games"], outcomes_of(world), world["teams"]
+    )
     for t in machinery.POINT_TARGETS:
         assert result["gates"][f"blend_pa_v5_{t}"]["pooled_mae"]["blend_pa_v5"] > 0
-        assert (
-            result["hypotheses"][f"blend_pa_v5_{t}"]["p_holm"]
-            >= result["hypotheses"][f"blend_pa_v5_{t}"]["p"]
-        )
-    assert result["adoption"]["control_clears_by_target"] == {
+        hyp = result["hypotheses"][f"blend_pa_v5_{t}"]
+        assert hyp["p_holm"] >= hyp["p"]
+    assert result["adoption_eligibility"]["control_clears_by_target"] == {
         t: result["gates"][f"blend_pa_v5_{t}"]["passes"]
         for t in machinery.POINT_TARGETS
     }
 
 
-def test_control_points_apply_the_frozen_fit_to_aligned_placebo_rows(world):
-    _, _, _, _, _, frozen = world
+def test_control_points_apply_the_frozen_fit_to_aligned_placebo_rows():
     rows = rehearsal.synthetic_team_rows(WEEKS).drop(columns=["truth", "p_a"])
     with pytest.raises(machinery.PhaseFError):
         machinery.with_control_points(rows, rows.iloc[::-1], {"p_a": {}})
@@ -343,13 +421,199 @@ def test_control_points_apply_the_frozen_fit_to_aligned_placebo_rows(world):
 
 def test_rehearsal_driver_reports_refusals(tmp_path):
     result = rehearsal.rehearse(tmp_path)
-    assert result["declaration_verified"] and result["adoption"]["stack"]
-    assert result["synthetic_only"] and result["ledger_looks_in_temporary_lab"] == 14
-    assert set(result["refusals"]) == {"repeat_scoring", "wrong_authorization"}
+    assert result["declaration_verified"] and result["synthetic_only"]
+    assert not result["adoption_eligibility"]["stack"]["eligible"]
+    assert result["ledger_looks_after_refusals"] == 13
+    assert result["ledger_looks_in_temporary_lab"] == 14
+    assert set(result["refusals"]) == {
+        "wrong_authorization",
+        "declaration_drift",
+        "refusing_outcome_reader",
+        "repeat_scoring",
+    }
     json.dumps(result)
-    assert isinstance(pd.DataFrame(), pd.DataFrame)
 
 
 def test_an_early_week_gate_needs_a_verified_early_week():
     with pytest.raises(machinery.PhaseFError):
         machinery.PhaseFSpec(verified_weeks=WEEKS, early_week_max=4)
+
+
+# ------------------------------------------------------------------ adversarial scoring
+CRAFT_WEEKS = (7, 8, 9, 10, 11, 12, 13, 14, 15)
+PER_WEEK = 20
+V5_ERROR = 6.0
+
+
+def crafted(arms: dict, seed: int = 0):
+    """Games, outcomes and team ids where each arm's mean absolute error is dictated.
+
+    `arms` maps an arm to (margin error, total error) added to V5's 6.0 baseline shape:
+    every arm shares one per-game jitter so a paired difference is exactly the offset.
+    """
+    rng = np.random.default_rng(seed)
+    n = PER_WEEK * len(CRAFT_WEEKS)
+    home, away = rng.integers(14, 42, n), rng.integers(7, 35, n)
+    actual = {
+        "margin": (home - away).astype(float),
+        "total": (home + away).astype(float),
+    }
+    sign = rng.choice([-1.0, 1.0], n)
+    jitter = rng.uniform(0, 1, n)
+    games = pd.DataFrame(
+        {
+            "season": 2026,
+            "week": np.repeat(CRAFT_WEEKS, PER_WEEK),
+            "game_id": 5_000_000 + np.arange(n),
+            "population": "fbs_fbs",
+            "g": 3.0,
+            "v5_sigma": 17.9,
+            "sigma_b": 17.0,
+            "win_prob_b": 0.6,
+            "win_prob_v5": 0.6,
+        }
+    )
+    defaults = {"v5": (V5_ERROR, V5_ERROR)}
+    for arm, (m_err, t_err) in {**defaults, **arms}.items():
+        games[f"{arm}_margin"] = actual["margin"] + sign * (m_err + jitter)
+        games[f"{arm}_total"] = actual["total"] + sign * (t_err + jitter)
+    outcomes = pd.DataFrame(
+        {
+            "season": 2026,
+            "game_id": games.game_id,
+            "home_points": home,
+            "away_points": away,
+        }
+    )
+    teams = pd.DataFrame(
+        {
+            "game_id": games.game_id,
+            "home_team": [f"H{i % 25}" for i in range(n)],
+            "away_team": [f"A{(i * 3) % 25}" for i in range(n)],
+        }
+    )
+    spec = machinery.PhaseFSpec(verified_weeks=CRAFT_WEEKS, early_week_max=None)
+    return spec, games, outcomes, teams
+
+
+GOOD, BAD = (1.0, 1.0), (V5_ERROR, V5_ERROR)
+
+
+def evaluate_arms(**arms):
+    arms = {"stack": BAD, "blend": BAD, "blend_pa_v5": BAD, **arms}
+    return machinery.evaluate(*crafted(arms))
+
+
+def test_a_target_worse_than_the_tolerance_fails_both_targets_and_no_partial():
+    worse = evaluate_arms(blend=(1.0, V5_ERROR + 0.11), stack=(1.0, V5_ERROR + 0.11))
+    assert worse["scientific_confirmation"]["candidate_passes"]["blend"] == {
+        "margin": False,
+        "total": False,
+    }
+    assert worse["scientific_confirmation"]["label"] == "unsuccessful"
+    # the same margin win with a total only 0.09 worse passes on margin alone: partial
+    within = evaluate_arms(blend=(1.0, V5_ERROR + 0.09), stack=(1.0, V5_ERROR + 0.09))
+    assert within["scientific_confirmation"]["candidate_passes"]["blend"] == {
+        "margin": True,
+        "total": False,
+    }
+    assert within["scientific_confirmation"]["label"] == "partial_confirmation"
+
+
+def test_a_control_clearing_one_target_blocks_the_blend():
+    result = evaluate_arms(blend=GOOD, blend_pa_v5=(1.0, V5_ERROR))
+    assert result["scientific_confirmation"]["label"] == "confirmed_blend"
+    eligibility = result["adoption_eligibility"]
+    assert eligibility["control_clears_by_target"] == {"margin": True, "total": False}
+    assert eligibility["amendment_16_blocks_adoption"] is True
+    assert eligibility["blend"]["eligible"] is False
+    assert "blocked" in eligibility["blend"]["reason"]
+
+
+def test_a_control_worse_than_tolerance_on_the_other_target_clears_nothing():
+    result = evaluate_arms(blend=GOOD, blend_pa_v5=(1.0, V5_ERROR + 0.2))
+    assert result["adoption_eligibility"]["control_clears_by_target"] == {
+        "margin": False,
+        "total": False,
+    }
+    assert result["adoption_eligibility"]["blend"]["eligible"] is True
+
+
+def test_a_confirmed_stack_with_a_passing_blend_leaves_nothing_adoptable():
+    result = evaluate_arms(stack=(0.5, 0.5), blend=GOOD)
+    assert result["scientific_confirmation"]["label"] == "confirmed_stack"
+    assert result["scientific_confirmation"]["stack_beats_blend_team_score"] is True
+    eligibility = result["adoption_eligibility"]
+    assert not any(eligibility[c]["eligible"] for c in ("stack", "blend", "b"))
+    assert result["operational_status"]["displaced"] is False
+    assert result["operational_status"]["model"] == "operational_v5"
+
+
+def test_the_stack_and_b_are_never_eligible_under_any_label():
+    for label in (
+        "confirmed_stack",
+        "confirmed_blend",
+        "v5_retained_stack_descriptive",
+        "partial_confirmation",
+        "unsuccessful",
+    ):
+        eligibility = machinery.adoption_eligibility(
+            label, {"margin": False, "total": False}
+        )
+        assert not eligibility["stack"]["eligible"] and not eligibility["b"]["eligible"]
+        assert "reported_not_adoptable" in eligibility["stack"]["reason"]
+        assert eligibility["blend"]["eligible"] is (label == "confirmed_blend")
+
+
+def test_b_fails_on_blend_mae_regression_even_within_the_season_limit():
+    sound = evaluate_arms(blend=GOOD)["probability"]["mae_non_regression"]
+    assert all(v["ok"] for v in sound.values())
+    # worse than V5 by 0.05: inside the 0.10 season limit but not "not worse overall"
+    slight = evaluate_arms(blend=(V5_ERROR + 0.05, V5_ERROR + 0.05))["probability"]
+    assert not slight["mae_non_regression"]["margin"]["ok"]
+    assert slight["b_passes"] is False
+    assert "not evaluable" in slight["mae_non_regression"]["total"]["weeks_le_4"]
+    # worse than the season limit
+    large = evaluate_arms(blend=(V5_ERROR + 0.3, V5_ERROR))["probability"]
+    assert not large["mae_non_regression"]["margin"]["ok"]
+    assert large["mae_non_regression"]["total"]["ok"]
+
+
+def test_sensitivity_reports_are_present_and_decide_nothing(monkeypatch):
+    result = evaluate_arms(blend=GOOD)
+    sens = result["sensitivity"]
+    assert sens["decides_nothing"] is True
+    assert (
+        sens["block_bootstrap_blocks"] == 9 and "9 blocks" in sens["block_disclosure"]
+    )
+    assert set(sens["intervals"]) == {
+        f"{a}_{t}"
+        for a in ("stack", "blend", "blend_pa_v5")
+        for t in machinery.POINT_TARGETS
+    }
+    for key, entry in sens["intervals"].items():
+        lo, hi = entry["game_level_ci95"]
+        assert lo <= entry["mean_gain"] <= hi
+        assert ("team_clustered" in entry) == key.endswith("_total")
+    for t in machinery.POINT_TARGETS:
+        assert "statistic" in sens["spa_benchmark_v5"][t]
+        assert set(sens["mcs_over_v5_and_arms"][t]["pvalues"]) == {
+            "v5",
+            "stack",
+            "blend",
+            "blend_pa_v5",
+        }
+    # garbage SPA and MCS output changes no label, gate or eligibility
+    monkeypatch.setattr(multiple_comparisons, "spa", lambda *a, **k: {"junk": 1})
+    monkeypatch.setattr(multiple_comparisons, "mcs", lambda *a, **k: {"junk": 1})
+    again = evaluate_arms(blend=GOOD)
+    for key in ("scientific_confirmation", "adoption_eligibility", "gates"):
+        assert again[key] == result[key]
+
+
+def test_evaluate_needs_team_ids_for_every_game():
+    spec, games, outcomes, teams = crafted({"blend": GOOD})
+    with pytest.raises(machinery.PhaseFError):
+        machinery.evaluate(spec, games, outcomes, teams.iloc[:-1])
+    with pytest.raises(machinery.PhaseFError):
+        machinery.evaluate(spec, games, outcomes, teams.drop(columns="home_team"))
