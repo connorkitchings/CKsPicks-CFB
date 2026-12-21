@@ -5,9 +5,9 @@
 - **Worked On:** Implementing the approved provenance and identity remediation contract in worktree `connor/v6-provenance-remediation-impl`: amendment 24 with independent hash binding, gate v2, team-frame and identity-keyed outcome alignment, declaration binding, Production readback tool, outcome-blind rebuild inventory.
 - **Outcome:** Code and amendment 24 are done and tested (full `tests/research`: all pass). Gate v2 on real evidence exits 1: 189 of 445 games proven (tier 1: 69, tier 2: 120), 251 metadata only (Weeks 9 to 12), 5 `UNCOVERED` (four Week 7 games, the Week 15 game). The declaration stays blocked.
 - **Plan Contract:** [`docs/plans/2026-12-21/v6-provenance-identity-remediation-contract.md`](../../docs/plans/2026-12-21/v6-provenance-identity-remediation-contract.md)
-- **Approval / Status:** Implemented; nothing scored, declaration not built, nothing pushed; local merge to `dev` only.
+- **Approval / Status:** Implemented and merged into local `dev` (`51d10666`); nothing scored, declaration not built, nothing pushed. Full `make check` not rerun since the final holdout test fix.
 - **Blockers:** Production `season_release_history` returned 0 production rows for activations 1 to 15 (readback aborted by design); Weeks 9 to 12 rebuild lacks pinned input bytes that exist only in R2 (and needs a prior-weeks-only finals allowance); no legacy serving record found for four Week 7 games.
-- **Next:** Owner rulings on the decisions in the contract's results section.
+- **Next:** The five priorities below, starting with a full `make check`.
 
 **tags:** ["research", "phase-f", "v6", "provenance", "implementation"]
 
@@ -23,3 +23,17 @@
 - Production readback ran once through `with_production_pipeline_env.sh` (restricted role, read-only transaction); it aborted at target verification with 0 live rows. A count-only diagnostic was added to the abort message and the same statements were rerun. No data beyond history rows 1 to 15 for the production environment was queried.
 - Evidence: `docs/plans/2026-12-21/evidence/served-parity-gate-v2-2026-12-21.json` (`0d753a82…`), `rebuild-inventory-2026-12-21.json` (`a5b6d482…`), `production-readback-2026-12-21.json`; each generator run twice with identical hashes.
 - The first commit message claimed the lab-root default fix; the edit had not applied, and was redone in a later commit.
+- The first `make check` failed 3 tests in `tests/test_export_2026_holdout.py` (the rebuild inventory was an unclassified reader of the exceptions file); fixed by classifying it as `pin_integrity`, verified on that file only.
+- The merge into local `dev` was done from the main checkout; the implementation worktree is kept on disk.
+
+## Next session (resume point)
+
+Resume in worktree `connor/v6-provenance-remediation-impl` (or a fresh worktree from `dev`). In order:
+
+1. Rerun the full `make check`.
+2. Investigate the Production release history discrepancy (restricted role saw 0 production history rows for activations 1 to 15); new Production reads need owner authorization.
+3. Coordinate with Codex on recovering the historical R2 inputs for Weeks 9 to 12 (Codex takes over Gemini's infrastructure work during Gemini's quota reset).
+4. Investigate legacy serving evidence for the four unresolved Week 7 games.
+5. Resolve the remaining provenance gaps before the Phase F declaration.
+
+Constraints carried forward: preserve frozen forecasts, ledger entries, registered thresholds and the 445-game population; no declaration, scoring, production change or push until the gaps are resolved and the owner authorizes.

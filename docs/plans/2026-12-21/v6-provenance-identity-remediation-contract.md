@@ -235,3 +235,18 @@ Totals: tier 1, 69; tier 2, 120; metadata only, 251; `UNCOVERED`, 5. Rollback 12
 | Production rows for `98cfabfd`, `49d16064` | 9, 1 | Same as above (Week 14 is already tier 2) |
 
 Disclosure added this session: two session-log lines printed during planning showed Week 6 scores and a 166-157-6 record, and a further identifier search printed three Week 6 early-game scores. Weeks 0 to 6 are outside the 445-game population and already disclosed as exposed (amendment 22); no Week 7 to 15 result was seen.
+
+### Verification status at the end of the session
+
+- `uv run pytest tests/research` passed in full (674 tests before the final test addition); `ruff check`, `ruff format --check`, `mkdocs build --strict` and `git diff --check` were clean.
+- The first full `make check` had 3 failures, all in `tests/test_export_2026_holdout.py`, caused by the new rebuild inventory reading the score reconciliation exceptions file without being classified. The fix (classifying it as a `pin_integrity` reader in `scripts/research/export_2026_holdout.py`) was verified only by rerunning that file (31 passed). **The full `make check` has not been rerun since that fix.**
+
+### Priorities for the next session
+
+1. Rerun the full `make check` after the holdout test fix.
+2. Investigate the Production release history discrepancy (0 production rows for activations 1 to 15 through the restricted role). Any new Production read, including a count-and-range diagnostic, needs fresh owner authorization.
+3. Coordinate with Codex on recovering the historical R2 inputs for Weeks 9 to 12 (the 12 or 13 pinned inputs per release listed above) and on the prior-weeks-only finals allowance. Codex takes over Gemini's infrastructure work while Gemini's weekly quota resets.
+4. Investigate legacy serving evidence for the four unresolved Week 7 games.
+5. Resolve the remaining provenance gaps before proceeding with the Phase F declaration.
+
+Preserved unchanged: frozen forecasts, ledger entries (13, head `44a22a3d…`), registered thresholds and the 445-game population.
