@@ -121,3 +121,8 @@ Per task as above. For this contract: `git diff --check`, `uv run mkdocs build -
 ## Handoff/amendments
 
 Resume gate: owner approval recorded above covers R1, A22, V2 and 5a only. Next action: Terra runs R1 and 5a in parallel. A mechanical amendment may proceed if architecture, interfaces, scope and acceptance are unchanged; a material conflict returns to Sol. Amendments are recorded here with reason, previous approach, revised approach and impact. None so far.
+
+
+## Update 2026-12-21
+
+Pre-declaration remediation (decision rules, declaration binding, outcome loader, V5 parity gate, wiring anchors): see [the contract](../2026-12-21/v6-pre-declaration-remediation.md). The V5 parity gate currently fails on Week 14.

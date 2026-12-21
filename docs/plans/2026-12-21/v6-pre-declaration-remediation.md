@@ -4,7 +4,7 @@
 - **Created:** 2026-12-21
 - **Planner:** Sol
 - **Approval source:** Owner message of 2026-12-21 approving the remediation and five decisions, plus five Codex requirements
-- **Implementation log:** [`session_logs/2026-12-21/02-v6-pre-declaration-remediation.md`](../../../session_logs/2026-12-21/02-v6-pre-declaration-remediation.md)
+- **Implementation log:** `session_logs/2026-12-21/02-v6-pre-declaration-remediation.md`
 - **Commit policy:** Commit on the branch `connor/v6-pre-declaration-remediation` in logical commits, merge into local `dev`, do not push
 
 ## Goal and acceptance
@@ -63,4 +63,18 @@ Approved; implement on the branch above. Stop conditions are listed under constr
 
 ## Results
 
-Pending; filled in at the end of implementation.
+Implementation log: `session_logs/2026-12-21/02-v6-pre-declaration-remediation.md`. Branch `connor/v6-pre-declaration-remediation`.
+
+| Blocker | Status | Evidence |
+|---|---|---|
+| 0.10 gate never binds | **Resolved** | Candidate-level gate on both targets, control included; adversarial tests (worse by 0.11 gives no pass and no partial). Disclosure: the control can clear less often under this gate. |
+| Code and outcome source not bound | **Resolved** | Declaration binds machinery, loader, protocol (`6f964138…`) and source-spec hashes, manifests and data hashes plus `decision_rules`; `check_declaration` refuses any mismatch before the started marker. |
+| Required reports | **Resolved** | Game-level and team-clustered intervals, SPA and MCS on the shared block index, 9-block disclosure; they decide nothing. |
+| B MAE non-regression | **Resolved** | Registered `mae_gates` semantics (`TOL`, `SEASON_LIMIT`); weeks 4 and under recorded as not evaluable on 2026. |
+| Outcome loader | **Resolved (synthetic only)** | Four columns, 445 declared games, key-only preflight; exceptions file not read; holdout reader tests green. |
+| V5 served parity | **UNRESOLVED, gate fails** | Weeks 7-9 pass on tier A. Weeks 10-13 and 15 match only on tier B (Preview database) and **need owner or Codex acceptance**. Week 14 **fails**: game `401869534` reconstructed margin -1.8677 and total 51.6265 against served 10.0653 and 52.0686; the served value is the same in all four retained Preview releases holding Week 14. Cause not diagnosed. Evidence `evidence/v5-served-parity-2026-12-21.json` (sha256 `04d9187a…`, identical on two runs). |
+| R0 and E2 anchors | **Resolved** | Both at max gap 0.0 over 2025 weeks 1-16 (762 games R0, 1524 team rows E2); evidence `evidence/wiring-anchors-2026-12-21.json` (sha256 `96d6929f…`, identical on two runs). The E2 anchor uses the pinned measurements frame; the look-13 structure hash was not recomputed. 2026 sanity checks recorded, deciding nothing. |
+| Task 5b session logs | **Resolved** | `session_logs/2026-12-20/16-…` and `17-…`, marked as written after the fact. |
+| Hash invariants | **Held** | Forecast data `5f9fc3f6…` and `a14b4e58…` reproduced by recomputing from `rebuild-a` with the remediated code; fit manifests `68867e9c…`, `c52287d1…`; inputs manifest `edda1b11…`; protocol `6f964138…`; ledger 13 entries, head `44a22a3d…`; no `phase-f/` directory. |
+
+**Owner decisions needed:** (1) the Week 14 parity mismatch on game `401869534` (the declaration should not be built until explained or ruled on); (2) acceptance of tier B for weeks 10-13 and 15; (3) whether to bind the team-id frame into the declaration directly rather than through the inputs manifest hash.

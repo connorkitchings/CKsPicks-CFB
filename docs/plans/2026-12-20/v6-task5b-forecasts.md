@@ -44,3 +44,8 @@ uv run python -m scripts.research.phase_f_forecasts declare --lab-root ~/cfb_rat
   --controls-prefix ratings-lab/v1/frozen-fits/phase-f-controls-1a7636a9a9ef \
   --output ~/cfb_ratings_lab_v6/output/phase-f-task5b-forecasts-2026-12-20/declaration.json
 ```
+
+
+## Update 2026-12-21
+
+The declaration command above is superseded: `declare` now also takes `--inputs-manifest-sha256`, `--outcome-manifest-name`, `--finals-uri` and `--finals-sha256`. See the [pre-declaration remediation](../2026-12-21/v6-pre-declaration-remediation.md). Not run; the real declaration is not built.
