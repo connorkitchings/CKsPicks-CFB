@@ -1,0 +1,1007 @@
+{
+  "outcome_blind": "no finals, outcome or grade bytes were opened; pins are only hashed",
+  "recoverability": [
+    {
+      "complete": false,
+      "missing": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version 493a1b3e983f2f2695c0daf4 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=5c4adef3e6bb33a51f5ba01c/data.parquet (sha256 198a45adbb734b6e8882f96ce43d6fe1c106c08cfe287d55ecfcbcff14178825)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=90da80b0736ab327f6f131d0/data.parquet (sha256 80d7b220a50a63fe4e3742e7a03f4d47e53bb72d5112040539c114ce237bd39e)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=077cad9e81b17fc00817578c/data.parquet (sha256 1713750b60160957f8c74179e57954736cf5dc37ee7fa637b8109635de4c7a4d)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=493a1b3e983f2f2695c0daf4/data.parquet (sha256 1f456dc45971518787de851d0a491a3c5c48efd95fa032f107e1b01ad61ddd2f)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=1df8a3a733dc7945322d0573/data.parquet (sha256 c39017b29b510657df7aa311890dd8b70fee1a73f26e4054fd7353deef7c57dc)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=49c4d98e087199ab372f7c39/data.parquet (sha256 d746575b2086b6d0496f9e94158ea8419bbc816e48536f4a460758993d9928a7)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=49c4d98e087199ab372f7c39/data.parquet (sha256 d746575b2086b6d0496f9e94158ea8419bbc816e48536f4a460758993d9928a7)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "release": "923f3c7b",
+      "week": 9
+    },
+    {
+      "complete": false,
+      "missing": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version 5d4eb4588d653091e065b701 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=5e28f1822e5b393e1d6c9e66/data.parquet (sha256 9c3419d672d7da8b203aba508a22b06e5c9e270b52202da45998c78b57f07da5)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=ff7cd4df0a4a58f04fd91bcd/data.parquet (sha256 d6c121bc2aa212db2007f990324fa6fc890fe76b19d972ae1a7a0fa61a702a14)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=3b5ac7db17984ca9360fdd2e/data.parquet (sha256 0cccc6d75bb0f24750db8a7ef9c4c2d0b114a42b4217d624e8d94ac01a903ca0)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=5d4eb4588d653091e065b701/data.parquet (sha256 2f7c1a90e6a8706c700f444bb8df687144ef96c7f2bef58d702f03f31bc9c084)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=e447200fdb526ef616419895/data.parquet (sha256 97bfa6057ef14113163f405cbecade30e588c3e43b22cb577533d6b0c63c1de1)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=94a74eff4dfd1b9bcf728dea/data.parquet (sha256 d5ef35b3ba1fffa73f720b2e1e26b8de6970362819c9e1d539d0b0805afc8d81)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=94a74eff4dfd1b9bcf728dea/data.parquet (sha256 d5ef35b3ba1fffa73f720b2e1e26b8de6970362819c9e1d539d0b0805afc8d81)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "release": "3921681d",
+      "week": 10
+    },
+    {
+      "complete": false,
+      "missing": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version 065328d48017733f10f481e7 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=3972f8a626766f6ab14d5619/data.parquet (sha256 bbc375aa6a0fb5b0feb087ff514a1d3ca4f61dfa9d6b14a0c7e97c80afc41606)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=305f3a27adcfaff844c95a9b/data.parquet (sha256 bdf052fb216832f39753537ad97acde4dd63c6fa55ca3bef025aa86ea616e0e1)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=050c749cc42af3a0c915cfa6/data.parquet (sha256 9ddce6d4d7bec118e3e54c59c26a7bfe808d7aeee04fef816015a1bf80560d73)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=065328d48017733f10f481e7/data.parquet (sha256 c46565e75c383b9e6aad8d014b6e9c0be9940391278f5b5b8181b17d733c4897)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=ed3b3ce54815a58195e61346/data.parquet (sha256 f1caf1277bfc0b0f0f37d4171c612b18105077f1913e465526ca7eb3d54c65f0)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=4e8caffb6fe1a906ca70d75d/data.parquet (sha256 db7a09f1e5faff45fc8a8add141e02541c11dbf852175ab6b9407295b87f913c)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=4e8caffb6fe1a906ca70d75d/data.parquet (sha256 db7a09f1e5faff45fc8a8add141e02541c11dbf852175ab6b9407295b87f913c)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "release": "5d50a63e",
+      "week": 11
+    },
+    {
+      "complete": false,
+      "missing": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version dfbad6e8cc03349ec00b42d2 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=111477a2c27dd60bf87c7c71/data.parquet (sha256 9e8926a527f4d6e0459116c8b0fc5a444794a6173908bf39ccc12f0a8708605a)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=06b14b141072db0e667e0348/data.parquet (sha256 d3d3bd39dc1040d41b5718b2e94eb3c5ff2d6b37b21c902af3422d574b71e0f7)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=d05b1b292f13ed3576ef4afe/data.parquet (sha256 4556edeb271c4478f63471f5b3f9e29dae770bb504b85d6f258e80e0a2e28573)",
+        "revision pin 'historical_lines' bytes absent: lake/silver/dataset=market_quotes/version=69fe880a7b0b5b54611b534e/data.parquet (sha256 50dc7741adf0a71ee3a17690279851f49473f0e04dbb9ac49bf48b51b5171ce4)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=dfbad6e8cc03349ec00b42d2/data.parquet (sha256 f8a6d0e919d26a2c0e97dc4e9e4d19e65a1f0928a244c8bd0dd7667f73fb7bd9)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=8b1023d9ba15155b22878658/data.parquet (sha256 5ddb42da9500fb420319be7ea8e637d84b0ebea8a09494635e919af864c91068)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=9d9c3625e1f9f567d477c0e7/data.parquet (sha256 664f0907fcb3f53c8b8c34e2cf23e8a600e8c878617d38c1013e4a7d2859abc0)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=9d9c3625e1f9f567d477c0e7/data.parquet (sha256 664f0907fcb3f53c8b8c34e2cf23e8a600e8c878617d38c1013e4a7d2859abc0)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "release": "06917363",
+      "week": 12
+    }
+  ],
+  "releases": {
+    "06917363": {
+      "code": {
+        "commit_in_git": true,
+        "prepare_calls_grade_predictions_with_inputs_finals": true,
+        "season_modules_vs_head": {
+          "grading": "same_blob_as_head",
+          "inputs": "differs_from_head",
+          "prepare": "same_blob_as_head",
+          "projection_football": "differs_from_head",
+          "projection_serving": "same_blob_as_head",
+          "release": "differs_from_head"
+        },
+        "sha": "5fb66530f760c379fb135715de437e1c62e68e98"
+      },
+      "complete": false,
+      "identity_recovery": {
+        "as_of": "2026-11-16T17:07:02Z",
+        "mode": "live",
+        "status": "verified_against_run_id",
+        "through_week": 11,
+        "window": {
+          "from": "2026-11-16T17:01:59Z",
+          "to": "2026-11-16T17:19:41.361931+00:00"
+        }
+      },
+      "market": {
+        "captured_at_range": null,
+        "quote_sha256": "f8a6d0e919d26a2c0e97dc4e9e4d19e65a1f0928a244c8bd0dd7667f73fb7bd9",
+        "quote_version": "dfbad6e8cc03349ec00b42d2"
+      },
+      "model_manifest": {
+        "found_at": [
+          "main-conf:season/2026/model_manifest_v1.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-0b05a41b44b750330074c196/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-85c47f754f2351405181a679/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-8692720892f1aed5f7248573/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-125158328e025fb89c96ce0d/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-2cdf8916d915e21b3f25fa71/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-58b22e1d6b2ffc4d752b105f/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-7a59b8a92d0f7a85ca0a377b/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-a45c8f0d77eb46e0b5a7604c/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-ac3d6668440e1f3494ba92da/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-b1e0ac13c88baf86b97ab213/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-d0272a48d3a0252fd4196db3/model-manifest.json",
+          "repo-conf:season/2026/model_manifest_v1.json"
+        ],
+        "sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605"
+      },
+      "model_pins": [
+        {
+          "name": "bridge",
+          "outcome_bearing": false,
+          "sha256": "a507d0c7cba5419868eac5c0955853d3e2855fc857aabf36f5cd192d5e7a90f1",
+          "source": "lab-source:artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json",
+          "status": "present_verified",
+          "uri": "artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json"
+        },
+        {
+          "name": "historical_events",
+          "outcome_bearing": false,
+          "sha256": "fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet"
+        },
+        {
+          "name": "historical_population",
+          "outcome_bearing": false,
+          "sha256": "e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet"
+        },
+        {
+          "name": "priors",
+          "outcome_bearing": false,
+          "sha256": "6091ef53492928b3b95c185373bf6f23954200b3c876699cdfc6bc6d31d127cc",
+          "source": "lab-source/preview-2026-11-15:rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet",
+          "status": "present_verified",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet"
+        },
+        {
+          "name": "terminal",
+          "outcome_bearing": false,
+          "sha256": "4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet"
+        }
+      ],
+      "registered_predictions_digest": {
+        "authenticated": true,
+        "rows": 695,
+        "sha256": "607c0cb55cb65a4a01829fc2469175db7ba22eeb3d6564b9d71918d6991442f6"
+      },
+      "release": "06917363",
+      "required_gaps": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version dfbad6e8cc03349ec00b42d2 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=111477a2c27dd60bf87c7c71/data.parquet (sha256 9e8926a527f4d6e0459116c8b0fc5a444794a6173908bf39ccc12f0a8708605a)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=06b14b141072db0e667e0348/data.parquet (sha256 d3d3bd39dc1040d41b5718b2e94eb3c5ff2d6b37b21c902af3422d574b71e0f7)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=d05b1b292f13ed3576ef4afe/data.parquet (sha256 4556edeb271c4478f63471f5b3f9e29dae770bb504b85d6f258e80e0a2e28573)",
+        "revision pin 'historical_lines' bytes absent: lake/silver/dataset=market_quotes/version=69fe880a7b0b5b54611b534e/data.parquet (sha256 50dc7741adf0a71ee3a17690279851f49473f0e04dbb9ac49bf48b51b5171ce4)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=dfbad6e8cc03349ec00b42d2/data.parquet (sha256 f8a6d0e919d26a2c0e97dc4e9e4d19e65a1f0928a244c8bd0dd7667f73fb7bd9)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=8b1023d9ba15155b22878658/data.parquet (sha256 5ddb42da9500fb420319be7ea8e637d84b0ebea8a09494635e919af864c91068)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=9d9c3625e1f9f567d477c0e7/data.parquet (sha256 664f0907fcb3f53c8b8c34e2cf23e8a600e8c878617d38c1013e4a7d2859abc0)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=9d9c3625e1f9f567d477c0e7/data.parquet (sha256 664f0907fcb3f53c8b8c34e2cf23e8a600e8c878617d38c1013e4a7d2859abc0)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "retained_row": {
+        "fields": {
+          "active_week": 12,
+          "code_sha": "5fb66530f760c379fb135715de437e1c62e68e98",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-11-16 17:19:41.361931+00:00",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "release_id": "production-season-2026-06917363a8ab1b8b79bcb525",
+          "revision_manifest_sha256": "84f25f5bd2706e264b01e9f41437693c00166216087f7aaa1b4cdc8cfeddb2cf",
+          "run_manifest_sha256": "c4787bbc1f3901fda6cb8b4fd9110fb3930d8ed30f8dfc08cc248d9478c81dfb",
+          "run_manifest_uri": "season-run:season-2026-06917363a8ab1b8b79bcb525/run-manifest.json",
+          "verification_sha256": "436381756d75983931080f8bb1a145ca140f775b88a0285e530c00d4f51375e1",
+          "verification_uri": "season-run:season-2026-06917363a8ab1b8b79bcb525/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        "missing_fields": []
+      },
+      "revision_manifest": {
+        "found_at": [
+          "main-conf:season/2026/revision_manifest_w12_v2.json",
+          "repo-conf:season/2026/revision_manifest_w12_v2.json"
+        ],
+        "sha256": "84f25f5bd2706e264b01e9f41437693c00166216087f7aaa1b4cdc8cfeddb2cf"
+      },
+      "revision_pins": [
+        {
+          "name": "byplay",
+          "outcome_bearing": false,
+          "sha256": "9e8926a527f4d6e0459116c8b0fc5a444794a6173908bf39ccc12f0a8708605a",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=byplay/version=111477a2c27dd60bf87c7c71/data.parquet"
+        },
+        {
+          "name": "drives",
+          "outcome_bearing": false,
+          "sha256": "d3d3bd39dc1040d41b5718b2e94eb3c5ff2d6b37b21c902af3422d574b71e0f7",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=drives/version=06b14b141072db0e667e0348/data.parquet"
+        },
+        {
+          "name": "finals",
+          "outcome_bearing": true,
+          "sha256": "4556edeb271c4478f63471f5b3f9e29dae770bb504b85d6f258e80e0a2e28573",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=game_outcomes/version=d05b1b292f13ed3576ef4afe/data.parquet"
+        },
+        {
+          "name": "historical_lines",
+          "outcome_bearing": false,
+          "sha256": "50dc7741adf0a71ee3a17690279851f49473f0e04dbb9ac49bf48b51b5171ce4",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=market_quotes/version=69fe880a7b0b5b54611b534e/data.parquet"
+        },
+        {
+          "name": "market_quotes",
+          "outcome_bearing": false,
+          "sha256": "f8a6d0e919d26a2c0e97dc4e9e4d19e65a1f0928a244c8bd0dd7667f73fb7bd9",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=market_quotes/version=dfbad6e8cc03349ec00b42d2/data.parquet"
+        },
+        {
+          "name": "reconciliation",
+          "outcome_bearing": false,
+          "sha256": "5ddb42da9500fb420319be7ea8e637d84b0ebea8a09494635e919af864c91068",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=source_reconciliation/version=8b1023d9ba15155b22878658/data.parquet"
+        },
+        {
+          "name": "schedule",
+          "outcome_bearing": false,
+          "sha256": "664f0907fcb3f53c8b8c34e2cf23e8a600e8c878617d38c1013e4a7d2859abc0",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=9d9c3625e1f9f567d477c0e7/data.parquet"
+        },
+        {
+          "name": "score_reconciliation_exceptions",
+          "outcome_bearing": false,
+          "sha256": "e4dd1f6cf99f20249b12391fa57798df3ad1f92d575bbbc7efccd0fbf6771934",
+          "source": "git:8145ebe83b1ff2384de5e22e6953d0dc22986292",
+          "status": "present_verified",
+          "uri": "conf/season/2026/score_reconciliation_exceptions.json"
+        },
+        {
+          "name": "teams",
+          "outcome_bearing": false,
+          "sha256": "b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet"
+        },
+        {
+          "name": "venue_games",
+          "outcome_bearing": false,
+          "sha256": "664f0907fcb3f53c8b8c34e2cf23e8a600e8c878617d38c1013e4a7d2859abc0",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=9d9c3625e1f9f567d477c0e7/data.parquet"
+        },
+        {
+          "name": "venues",
+          "outcome_bearing": false,
+          "sha256": "338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet"
+        }
+      ],
+      "run_artifacts": {
+        "local_dirs": [],
+        "note": "season-run:season-2026-06917363a8ab1b8b79bcb525/ artifacts absent under local run roots",
+        "required_for_rebuild": false,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525",
+        "run_manifest_uri": "season-run:season-2026-06917363a8ab1b8b79bcb525/run-manifest.json"
+      },
+      "week": 12
+    },
+    "3921681d": {
+      "code": {
+        "commit_in_git": true,
+        "prepare_calls_grade_predictions_with_inputs_finals": true,
+        "season_modules_vs_head": {
+          "grading": "same_blob_as_head",
+          "inputs": "differs_from_head",
+          "prepare": "same_blob_as_head",
+          "projection_football": "differs_from_head",
+          "projection_serving": "same_blob_as_head",
+          "release": "differs_from_head"
+        },
+        "sha": "50a78c6f2af620093a75cb6ee208996c88331941"
+      },
+      "complete": false,
+      "identity_recovery": {
+        "as_of": "2026-11-01T21:13:07Z",
+        "mode": "live",
+        "status": "verified_against_run_id",
+        "through_week": 9,
+        "window": {
+          "from": "2026-11-01T21:08:50Z",
+          "to": "2026-11-02T04:56:45.254623+00:00"
+        }
+      },
+      "market": {
+        "captured_at_range": null,
+        "quote_sha256": "2f7c1a90e6a8706c700f444bb8df687144ef96c7f2bef58d702f03f31bc9c084",
+        "quote_version": "5d4eb4588d653091e065b701"
+      },
+      "model_manifest": {
+        "found_at": [
+          "main-conf:season/2026/model_manifest_v1.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-0b05a41b44b750330074c196/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-85c47f754f2351405181a679/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-8692720892f1aed5f7248573/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-125158328e025fb89c96ce0d/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-2cdf8916d915e21b3f25fa71/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-58b22e1d6b2ffc4d752b105f/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-7a59b8a92d0f7a85ca0a377b/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-a45c8f0d77eb46e0b5a7604c/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-ac3d6668440e1f3494ba92da/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-b1e0ac13c88baf86b97ab213/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-d0272a48d3a0252fd4196db3/model-manifest.json",
+          "repo-conf:season/2026/model_manifest_v1.json"
+        ],
+        "sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605"
+      },
+      "model_pins": [
+        {
+          "name": "bridge",
+          "outcome_bearing": false,
+          "sha256": "a507d0c7cba5419868eac5c0955853d3e2855fc857aabf36f5cd192d5e7a90f1",
+          "source": "lab-source:artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json",
+          "status": "present_verified",
+          "uri": "artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json"
+        },
+        {
+          "name": "historical_events",
+          "outcome_bearing": false,
+          "sha256": "fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet"
+        },
+        {
+          "name": "historical_population",
+          "outcome_bearing": false,
+          "sha256": "e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet"
+        },
+        {
+          "name": "priors",
+          "outcome_bearing": false,
+          "sha256": "6091ef53492928b3b95c185373bf6f23954200b3c876699cdfc6bc6d31d127cc",
+          "source": "lab-source/preview-2026-11-15:rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet",
+          "status": "present_verified",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet"
+        },
+        {
+          "name": "terminal",
+          "outcome_bearing": false,
+          "sha256": "4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet"
+        }
+      ],
+      "registered_predictions_digest": {
+        "authenticated": true,
+        "rows": 562,
+        "sha256": "5872f5fb119269f803484b0e82dc92e7461cc059ccf3b62fedd02074a14486d8"
+      },
+      "release": "3921681d",
+      "required_gaps": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version 5d4eb4588d653091e065b701 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=5e28f1822e5b393e1d6c9e66/data.parquet (sha256 9c3419d672d7da8b203aba508a22b06e5c9e270b52202da45998c78b57f07da5)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=ff7cd4df0a4a58f04fd91bcd/data.parquet (sha256 d6c121bc2aa212db2007f990324fa6fc890fe76b19d972ae1a7a0fa61a702a14)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=3b5ac7db17984ca9360fdd2e/data.parquet (sha256 0cccc6d75bb0f24750db8a7ef9c4c2d0b114a42b4217d624e8d94ac01a903ca0)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=5d4eb4588d653091e065b701/data.parquet (sha256 2f7c1a90e6a8706c700f444bb8df687144ef96c7f2bef58d702f03f31bc9c084)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=e447200fdb526ef616419895/data.parquet (sha256 97bfa6057ef14113163f405cbecade30e588c3e43b22cb577533d6b0c63c1de1)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=94a74eff4dfd1b9bcf728dea/data.parquet (sha256 d5ef35b3ba1fffa73f720b2e1e26b8de6970362819c9e1d539d0b0805afc8d81)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=94a74eff4dfd1b9bcf728dea/data.parquet (sha256 d5ef35b3ba1fffa73f720b2e1e26b8de6970362819c9e1d539d0b0805afc8d81)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "retained_row": {
+        "fields": {
+          "active_week": 10,
+          "code_sha": "50a78c6f2af620093a75cb6ee208996c88331941",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-11-02 04:56:45.254623+00:00",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "release_id": "production-season-2026-3921681d03fcfcb0ebfe96b6",
+          "revision_manifest_sha256": "65f7da0bab12955167530a60c8e9bc82b5b18dc5bb863230ee26687e538ac8ee",
+          "run_manifest_sha256": "52bb96a9d0d38fedb45b70a19e4eefeede2655a09ff1c94a8bb18a09997f8bd4",
+          "run_manifest_uri": "season-run:season-2026-3921681d03fcfcb0ebfe96b6/run-manifest.json",
+          "verification_sha256": "7d84c5d99ab9b4bf5a1b46032a71fe4224331bcdcaea829c71f7a5d742669a03",
+          "verification_uri": "season-run:season-2026-3921681d03fcfcb0ebfe96b6/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        "missing_fields": []
+      },
+      "revision_manifest": {
+        "found_at": [
+          "main-conf:season/2026/revision_manifest_w10_v1.json",
+          "repo-conf:season/2026/revision_manifest_w10_v1.json"
+        ],
+        "sha256": "65f7da0bab12955167530a60c8e9bc82b5b18dc5bb863230ee26687e538ac8ee"
+      },
+      "revision_pins": [
+        {
+          "name": "byplay",
+          "outcome_bearing": false,
+          "sha256": "9c3419d672d7da8b203aba508a22b06e5c9e270b52202da45998c78b57f07da5",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=byplay/version=5e28f1822e5b393e1d6c9e66/data.parquet"
+        },
+        {
+          "name": "drives",
+          "outcome_bearing": false,
+          "sha256": "d6c121bc2aa212db2007f990324fa6fc890fe76b19d972ae1a7a0fa61a702a14",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=drives/version=ff7cd4df0a4a58f04fd91bcd/data.parquet"
+        },
+        {
+          "name": "finals",
+          "outcome_bearing": true,
+          "sha256": "0cccc6d75bb0f24750db8a7ef9c4c2d0b114a42b4217d624e8d94ac01a903ca0",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=game_outcomes/version=3b5ac7db17984ca9360fdd2e/data.parquet"
+        },
+        {
+          "name": "market_quotes",
+          "outcome_bearing": false,
+          "sha256": "2f7c1a90e6a8706c700f444bb8df687144ef96c7f2bef58d702f03f31bc9c084",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=market_quotes/version=5d4eb4588d653091e065b701/data.parquet"
+        },
+        {
+          "name": "reconciliation",
+          "outcome_bearing": false,
+          "sha256": "97bfa6057ef14113163f405cbecade30e588c3e43b22cb577533d6b0c63c1de1",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=source_reconciliation/version=e447200fdb526ef616419895/data.parquet"
+        },
+        {
+          "name": "schedule",
+          "outcome_bearing": false,
+          "sha256": "d5ef35b3ba1fffa73f720b2e1e26b8de6970362819c9e1d539d0b0805afc8d81",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=94a74eff4dfd1b9bcf728dea/data.parquet"
+        },
+        {
+          "name": "score_reconciliation_exceptions",
+          "outcome_bearing": false,
+          "sha256": "10b86bbaeeec30736e47de1acf4aa900014bb0d39a6d7837a8b38ac63a31e2f4",
+          "source": "git:c3ee43ee7aaf7057aa53fd86f3b464ffaea5c806",
+          "status": "present_verified",
+          "uri": "conf/season/2026/score_reconciliation_exceptions.json"
+        },
+        {
+          "name": "teams",
+          "outcome_bearing": false,
+          "sha256": "b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet"
+        },
+        {
+          "name": "venue_games",
+          "outcome_bearing": false,
+          "sha256": "d5ef35b3ba1fffa73f720b2e1e26b8de6970362819c9e1d539d0b0805afc8d81",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=94a74eff4dfd1b9bcf728dea/data.parquet"
+        },
+        {
+          "name": "venues",
+          "outcome_bearing": false,
+          "sha256": "338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet"
+        }
+      ],
+      "run_artifacts": {
+        "local_dirs": [],
+        "note": "season-run:season-2026-3921681d03fcfcb0ebfe96b6/ artifacts absent under local run roots",
+        "required_for_rebuild": false,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6",
+        "run_manifest_uri": "season-run:season-2026-3921681d03fcfcb0ebfe96b6/run-manifest.json"
+      },
+      "week": 10
+    },
+    "5d50a63e": {
+      "code": {
+        "commit_in_git": true,
+        "prepare_calls_grade_predictions_with_inputs_finals": true,
+        "season_modules_vs_head": {
+          "grading": "same_blob_as_head",
+          "inputs": "differs_from_head",
+          "prepare": "same_blob_as_head",
+          "projection_football": "differs_from_head",
+          "projection_serving": "same_blob_as_head",
+          "release": "differs_from_head"
+        },
+        "sha": "e613add3d55ce416eb4ca16bbe34958000a48dbe"
+      },
+      "complete": false,
+      "identity_recovery": {
+        "as_of": "2026-11-08T18:03:33Z",
+        "mode": "live",
+        "status": "verified_against_run_id",
+        "through_week": 10,
+        "window": {
+          "from": "2026-11-08T17:59:18Z",
+          "to": "2026-11-08T18:11:25.207408+00:00"
+        }
+      },
+      "market": {
+        "captured_at_range": null,
+        "quote_sha256": "c46565e75c383b9e6aad8d014b6e9c0be9940391278f5b5b8181b17d733c4897",
+        "quote_version": "065328d48017733f10f481e7"
+      },
+      "model_manifest": {
+        "found_at": [
+          "main-conf:season/2026/model_manifest_v1.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-0b05a41b44b750330074c196/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-85c47f754f2351405181a679/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-8692720892f1aed5f7248573/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-125158328e025fb89c96ce0d/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-2cdf8916d915e21b3f25fa71/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-58b22e1d6b2ffc4d752b105f/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-7a59b8a92d0f7a85ca0a377b/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-a45c8f0d77eb46e0b5a7604c/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-ac3d6668440e1f3494ba92da/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-b1e0ac13c88baf86b97ab213/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-d0272a48d3a0252fd4196db3/model-manifest.json",
+          "repo-conf:season/2026/model_manifest_v1.json"
+        ],
+        "sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605"
+      },
+      "model_pins": [
+        {
+          "name": "bridge",
+          "outcome_bearing": false,
+          "sha256": "a507d0c7cba5419868eac5c0955853d3e2855fc857aabf36f5cd192d5e7a90f1",
+          "source": "lab-source:artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json",
+          "status": "present_verified",
+          "uri": "artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json"
+        },
+        {
+          "name": "historical_events",
+          "outcome_bearing": false,
+          "sha256": "fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet"
+        },
+        {
+          "name": "historical_population",
+          "outcome_bearing": false,
+          "sha256": "e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet"
+        },
+        {
+          "name": "priors",
+          "outcome_bearing": false,
+          "sha256": "6091ef53492928b3b95c185373bf6f23954200b3c876699cdfc6bc6d31d127cc",
+          "source": "lab-source/preview-2026-11-15:rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet",
+          "status": "present_verified",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet"
+        },
+        {
+          "name": "terminal",
+          "outcome_bearing": false,
+          "sha256": "4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet"
+        }
+      ],
+      "registered_predictions_digest": {
+        "authenticated": true,
+        "rows": 629,
+        "sha256": "bd2f8df308aa77b94cc9f2b4719642b184ab615430cfbf7cbaca6d0df73885bf"
+      },
+      "release": "5d50a63e",
+      "required_gaps": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version 065328d48017733f10f481e7 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=3972f8a626766f6ab14d5619/data.parquet (sha256 bbc375aa6a0fb5b0feb087ff514a1d3ca4f61dfa9d6b14a0c7e97c80afc41606)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=305f3a27adcfaff844c95a9b/data.parquet (sha256 bdf052fb216832f39753537ad97acde4dd63c6fa55ca3bef025aa86ea616e0e1)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=050c749cc42af3a0c915cfa6/data.parquet (sha256 9ddce6d4d7bec118e3e54c59c26a7bfe808d7aeee04fef816015a1bf80560d73)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=065328d48017733f10f481e7/data.parquet (sha256 c46565e75c383b9e6aad8d014b6e9c0be9940391278f5b5b8181b17d733c4897)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=ed3b3ce54815a58195e61346/data.parquet (sha256 f1caf1277bfc0b0f0f37d4171c612b18105077f1913e465526ca7eb3d54c65f0)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=4e8caffb6fe1a906ca70d75d/data.parquet (sha256 db7a09f1e5faff45fc8a8add141e02541c11dbf852175ab6b9407295b87f913c)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=4e8caffb6fe1a906ca70d75d/data.parquet (sha256 db7a09f1e5faff45fc8a8add141e02541c11dbf852175ab6b9407295b87f913c)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "retained_row": {
+        "fields": {
+          "active_week": 11,
+          "code_sha": "e613add3d55ce416eb4ca16bbe34958000a48dbe",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-11-08 18:11:25.207408+00:00",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "release_id": "production-season-2026-5d50a63ef62a6751f30d7599",
+          "revision_manifest_sha256": "530fea76620d47d20c654efcebf03e0a1c8d93232159f076c70b3cf0e75acbf8",
+          "run_manifest_sha256": "05fc054d4d908c6d1ef020ced7dc9d04ec41ffa1b79f17e9347bfbd970ca3a80",
+          "run_manifest_uri": "season-run:season-2026-5d50a63ef62a6751f30d7599/run-manifest.json",
+          "verification_sha256": "f36a431eff081020387943fb45a0054ae77f517dd1ab2e625f60e4b2dd2c1033",
+          "verification_uri": "season-run:season-2026-5d50a63ef62a6751f30d7599/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        "missing_fields": []
+      },
+      "revision_manifest": {
+        "found_at": [
+          "main-conf:season/2026/revision_manifest_w11_v1.json",
+          "repo-conf:season/2026/revision_manifest_w11_v1.json"
+        ],
+        "sha256": "530fea76620d47d20c654efcebf03e0a1c8d93232159f076c70b3cf0e75acbf8"
+      },
+      "revision_pins": [
+        {
+          "name": "byplay",
+          "outcome_bearing": false,
+          "sha256": "bbc375aa6a0fb5b0feb087ff514a1d3ca4f61dfa9d6b14a0c7e97c80afc41606",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=byplay/version=3972f8a626766f6ab14d5619/data.parquet"
+        },
+        {
+          "name": "drives",
+          "outcome_bearing": false,
+          "sha256": "bdf052fb216832f39753537ad97acde4dd63c6fa55ca3bef025aa86ea616e0e1",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=drives/version=305f3a27adcfaff844c95a9b/data.parquet"
+        },
+        {
+          "name": "finals",
+          "outcome_bearing": true,
+          "sha256": "9ddce6d4d7bec118e3e54c59c26a7bfe808d7aeee04fef816015a1bf80560d73",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=game_outcomes/version=050c749cc42af3a0c915cfa6/data.parquet"
+        },
+        {
+          "name": "market_quotes",
+          "outcome_bearing": false,
+          "sha256": "c46565e75c383b9e6aad8d014b6e9c0be9940391278f5b5b8181b17d733c4897",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=market_quotes/version=065328d48017733f10f481e7/data.parquet"
+        },
+        {
+          "name": "reconciliation",
+          "outcome_bearing": false,
+          "sha256": "f1caf1277bfc0b0f0f37d4171c612b18105077f1913e465526ca7eb3d54c65f0",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=source_reconciliation/version=ed3b3ce54815a58195e61346/data.parquet"
+        },
+        {
+          "name": "schedule",
+          "outcome_bearing": false,
+          "sha256": "db7a09f1e5faff45fc8a8add141e02541c11dbf852175ab6b9407295b87f913c",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=4e8caffb6fe1a906ca70d75d/data.parquet"
+        },
+        {
+          "name": "score_reconciliation_exceptions",
+          "outcome_bearing": false,
+          "sha256": "3c978b7c5e1e56ea20cded105123ee2a07b2db7d20e0824576c041fd62227ada",
+          "source": "git:e613add3d55ce416eb4ca16bbe34958000a48dbe",
+          "status": "present_verified",
+          "uri": "conf/season/2026/score_reconciliation_exceptions.json"
+        },
+        {
+          "name": "teams",
+          "outcome_bearing": false,
+          "sha256": "b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet"
+        },
+        {
+          "name": "venue_games",
+          "outcome_bearing": false,
+          "sha256": "db7a09f1e5faff45fc8a8add141e02541c11dbf852175ab6b9407295b87f913c",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=4e8caffb6fe1a906ca70d75d/data.parquet"
+        },
+        {
+          "name": "venues",
+          "outcome_bearing": false,
+          "sha256": "338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet"
+        }
+      ],
+      "run_artifacts": {
+        "local_dirs": [],
+        "note": "season-run:season-2026-5d50a63ef62a6751f30d7599/ artifacts absent under local run roots",
+        "required_for_rebuild": false,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599",
+        "run_manifest_uri": "season-run:season-2026-5d50a63ef62a6751f30d7599/run-manifest.json"
+      },
+      "week": 11
+    },
+    "923f3c7b": {
+      "code": {
+        "commit_in_git": true,
+        "prepare_calls_grade_predictions_with_inputs_finals": true,
+        "season_modules_vs_head": {
+          "grading": "same_blob_as_head",
+          "inputs": "differs_from_head",
+          "prepare": "same_blob_as_head",
+          "projection_football": "differs_from_head",
+          "projection_serving": "same_blob_as_head",
+          "release": "differs_from_head"
+        },
+        "sha": "84e749ef0ac81e68c3864d7253f41190c4e01a7e"
+      },
+      "complete": false,
+      "identity_recovery": {
+        "as_of": "2026-10-26T15:09:32Z",
+        "mode": "live",
+        "status": "verified_against_run_id",
+        "through_week": 8,
+        "window": {
+          "from": "2026-10-26T15:04:28Z",
+          "to": "2026-10-26T16:08:20.367746+00:00"
+        }
+      },
+      "market": {
+        "captured_at_range": null,
+        "quote_sha256": "1f456dc45971518787de851d0a491a3c5c48efd95fa032f107e1b01ad61ddd2f",
+        "quote_version": "493a1b3e983f2f2695c0daf4"
+      },
+      "model_manifest": {
+        "found_at": [
+          "main-conf:season/2026/model_manifest_v1.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-0b05a41b44b750330074c196/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-85c47f754f2351405181a679/model-manifest.json",
+          "main-season-artifacts:2026/epa-candidate/season-2026-8692720892f1aed5f7248573/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-125158328e025fb89c96ce0d/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-2cdf8916d915e21b3f25fa71/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-58b22e1d6b2ffc4d752b105f/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-7a59b8a92d0f7a85ca0a377b/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-a45c8f0d77eb46e0b5a7604c/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-ac3d6668440e1f3494ba92da/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-b1e0ac13c88baf86b97ab213/model-manifest.json",
+          "main-season-artifacts:2026/preview/season-2026-d0272a48d3a0252fd4196db3/model-manifest.json",
+          "repo-conf:season/2026/model_manifest_v1.json"
+        ],
+        "sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605"
+      },
+      "model_pins": [
+        {
+          "name": "bridge",
+          "outcome_bearing": false,
+          "sha256": "a507d0c7cba5419868eac5c0955853d3e2855fc857aabf36f5cd192d5e7a90f1",
+          "source": "lab-source:artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json",
+          "status": "present_verified",
+          "uri": "artifacts/research/data-first-football-v1/forecasts/intended-update/runs/v5-intended-update-corrected-w5-r1/bundle.json"
+        },
+        {
+          "name": "historical_events",
+          "outcome_bearing": false,
+          "sha256": "fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet"
+        },
+        {
+          "name": "historical_population",
+          "outcome_bearing": false,
+          "sha256": "e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet"
+        },
+        {
+          "name": "priors",
+          "outcome_bearing": false,
+          "sha256": "6091ef53492928b3b95c185373bf6f23954200b3c876699cdfc6bc6d31d127cc",
+          "source": "lab-source/preview-2026-11-15:rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet",
+          "status": "present_verified",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/states_2026/priors.parquet"
+        },
+        {
+          "name": "terminal",
+          "outcome_bearing": false,
+          "sha256": "4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2",
+          "source": null,
+          "status": "absent",
+          "uri": "rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet"
+        }
+      ],
+      "registered_predictions_digest": {
+        "authenticated": true,
+        "rows": 500,
+        "sha256": "0aff4fd7ef8e7f7d20e125aa8eeabee77e446bfa200f7a341e1372ceaa800fc1"
+      },
+      "release": "923f3c7b",
+      "required_gaps": [
+        "market snapshot captured_at timestamps unreadable: market_quotes version 493a1b3e983f2f2695c0daf4 bytes not present",
+        "model pin 'historical_events' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/comparison/admitted_events.parquet (sha256 fda63e7931f91afbd6d4cd94adba182516c71d2e7924fa8c22a33bc609fd6a8b)",
+        "model pin 'historical_population' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/eligibility/population_raw.parquet (sha256 e35f679239dbf5730571ede6000a675092e04e42228b7c2b76ae92aabfbb2501)",
+        "model pin 'terminal' bytes absent: rebuild/6a/6a-rebuild-w6-20261012-r2/ratings/terminal.parquet (sha256 4dfdbbe34be29fe31e7624c0fcc87e3db1e09477e9f1ee3e6f7c1eaff5cb4bb2)",
+        "revision pin 'byplay' bytes absent: lake/silver/dataset=byplay/version=5c4adef3e6bb33a51f5ba01c/data.parquet (sha256 198a45adbb734b6e8882f96ce43d6fe1c106c08cfe287d55ecfcbcff14178825)",
+        "revision pin 'drives' bytes absent: lake/silver/dataset=drives/version=90da80b0736ab327f6f131d0/data.parquet (sha256 80d7b220a50a63fe4e3742e7a03f4d47e53bb72d5112040539c114ce237bd39e)",
+        "revision pin 'finals' bytes absent: lake/silver/dataset=game_outcomes/version=077cad9e81b17fc00817578c/data.parquet (sha256 1713750b60160957f8c74179e57954736cf5dc37ee7fa637b8109635de4c7a4d)",
+        "revision pin 'market_quotes' bytes absent: lake/silver/dataset=market_quotes/version=493a1b3e983f2f2695c0daf4/data.parquet (sha256 1f456dc45971518787de851d0a491a3c5c48efd95fa032f107e1b01ad61ddd2f)",
+        "revision pin 'reconciliation' bytes absent: lake/silver/dataset=source_reconciliation/version=1df8a3a733dc7945322d0573/data.parquet (sha256 c39017b29b510657df7aa311890dd8b70fee1a73f26e4054fd7353deef7c57dc)",
+        "revision pin 'schedule' bytes absent: lake/silver/dataset=games/version=49c4d98e087199ab372f7c39/data.parquet (sha256 d746575b2086b6d0496f9e94158ea8419bbc816e48536f4a460758993d9928a7)",
+        "revision pin 'teams' bytes absent: lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet (sha256 b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1)",
+        "revision pin 'venue_games' bytes absent: lake/silver/dataset=games/version=49c4d98e087199ab372f7c39/data.parquet (sha256 d746575b2086b6d0496f9e94158ea8419bbc816e48536f4a460758993d9928a7)",
+        "revision pin 'venues' bytes absent: lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet (sha256 338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af)"
+      ],
+      "retained_row": {
+        "fields": {
+          "active_week": 9,
+          "code_sha": "84e749ef0ac81e68c3864d7253f41190c4e01a7e",
+          "config_sha": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "created_at": "2026-10-26 16:08:20.367746+00:00",
+          "grading_policy_sha256": "63e963c8b22f73e8120c5b5d1d2b0ffdaa72f95d5f665873759424c052262718",
+          "model_manifest_sha256": "a46fa768b45dd9b274b12f4a7efe52ac01ae749f005998aa0c4992e2cd836605",
+          "release_id": "production-season-2026-923f3c7bb97d007642b4d14c",
+          "revision_manifest_sha256": "cd87af16a1913a7b0061b3ac35f961dc71323b3392a44cb44e6884fda05f3dd5",
+          "run_manifest_sha256": "5dcfb5cc25f36f5312c122e72d2442968ab67675b4eef98a7b9cc4c731e604d6",
+          "run_manifest_uri": "season-run:season-2026-923f3c7bb97d007642b4d14c/run-manifest.json",
+          "verification_sha256": "cca4b01936154d880f155adb9e446bf927a6c108bdaa26f6b937e2ceeab2a1e2",
+          "verification_uri": "season-run:season-2026-923f3c7bb97d007642b4d14c/verification.json",
+          "workflow_version": "season_workflow_v1"
+        },
+        "missing_fields": []
+      },
+      "revision_manifest": {
+        "found_at": [
+          "main-conf:season/2026/revision_manifest_w9_v3.json",
+          "repo-conf:season/2026/revision_manifest_w9_v3.json"
+        ],
+        "sha256": "cd87af16a1913a7b0061b3ac35f961dc71323b3392a44cb44e6884fda05f3dd5"
+      },
+      "revision_pins": [
+        {
+          "name": "byplay",
+          "outcome_bearing": false,
+          "sha256": "198a45adbb734b6e8882f96ce43d6fe1c106c08cfe287d55ecfcbcff14178825",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=byplay/version=5c4adef3e6bb33a51f5ba01c/data.parquet"
+        },
+        {
+          "name": "drives",
+          "outcome_bearing": false,
+          "sha256": "80d7b220a50a63fe4e3742e7a03f4d47e53bb72d5112040539c114ce237bd39e",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=drives/version=90da80b0736ab327f6f131d0/data.parquet"
+        },
+        {
+          "name": "finals",
+          "outcome_bearing": true,
+          "sha256": "1713750b60160957f8c74179e57954736cf5dc37ee7fa637b8109635de4c7a4d",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=game_outcomes/version=077cad9e81b17fc00817578c/data.parquet"
+        },
+        {
+          "name": "market_quotes",
+          "outcome_bearing": false,
+          "sha256": "1f456dc45971518787de851d0a491a3c5c48efd95fa032f107e1b01ad61ddd2f",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=market_quotes/version=493a1b3e983f2f2695c0daf4/data.parquet"
+        },
+        {
+          "name": "reconciliation",
+          "outcome_bearing": false,
+          "sha256": "c39017b29b510657df7aa311890dd8b70fee1a73f26e4054fd7353deef7c57dc",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=source_reconciliation/version=1df8a3a733dc7945322d0573/data.parquet"
+        },
+        {
+          "name": "schedule",
+          "outcome_bearing": false,
+          "sha256": "d746575b2086b6d0496f9e94158ea8419bbc816e48536f4a460758993d9928a7",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=49c4d98e087199ab372f7c39/data.parquet"
+        },
+        {
+          "name": "score_reconciliation_exceptions",
+          "outcome_bearing": false,
+          "sha256": "a9c7541e2db0b1769ba0aa514d2ab226b74ba7aa7cf49785a578a00366d39237",
+          "source": "git:d8c5ac353aa4deb396a45838b969140d7c073b66",
+          "status": "present_verified",
+          "uri": "conf/season/2026/score_reconciliation_exceptions.json"
+        },
+        {
+          "name": "teams",
+          "outcome_bearing": false,
+          "sha256": "b02787de8cb46ddc42c9e008fd75a43b1174a95f79fd6a8b309d98d5381e12e1",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=teams/version=590e986596436aa001ff77b7/data.parquet"
+        },
+        {
+          "name": "venue_games",
+          "outcome_bearing": false,
+          "sha256": "d746575b2086b6d0496f9e94158ea8419bbc816e48536f4a460758993d9928a7",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=games/version=49c4d98e087199ab372f7c39/data.parquet"
+        },
+        {
+          "name": "venues",
+          "outcome_bearing": false,
+          "sha256": "338f3e65f3454cb448213fa666fa408d4f9fafa60afd90225d8d75ea647486af",
+          "source": null,
+          "status": "absent",
+          "uri": "lake/silver/dataset=venues/version=c713b15888c8aaf66b7b0b93/data.parquet"
+        }
+      ],
+      "run_artifacts": {
+        "local_dirs": [],
+        "note": "season-run:season-2026-923f3c7bb97d007642b4d14c/ artifacts absent under local run roots",
+        "required_for_rebuild": false,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c",
+        "run_manifest_uri": "season-run:season-2026-923f3c7bb97d007642b4d14c/run-manifest.json"
+      },
+      "week": 9
+    }
+  },
+  "schema": "phase_f_rebuild_spike_v1",
+  "stage": "6a_inventory"
+}
