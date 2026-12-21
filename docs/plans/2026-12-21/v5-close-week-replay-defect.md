@@ -33,3 +33,5 @@ Operational V5 must not change inside the Phase F work. A later contract should 
 5. **Activation history completeness.** Retain the Production activation history in the repository (it was exported only through activation 15), so the serving release at any kickoff can be shown without a database read.
 
 Each item needs an owner decision, its own tests and a Preview rehearsal before any Production activation. None is authorised by this note.
+
+Status update (2026-12-21): the implementation of the [provenance and identity remediation contract](v6-provenance-identity-remediation-contract.md#implementation-results-2026-12-21) did not change this defect. It remains a separate future infrastructure initiative. The empty Production `season_release_history` read recorded there makes item 5 (retain the activation history in the repository) more urgent.
