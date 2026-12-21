@@ -43,6 +43,11 @@ test("CFP records separate prospective and retrospective picks and preserve mark
   assert.deepEqual(cfpRecordByProvenance(cfpFixture.games, "spread", "retrospective"), { win: 1, loss: 0, push: 0 });
   assert.deepEqual(cfpRecordByProvenance(cfpFixture.games, "spread", "prospective"), { win: 0, loss: 0, push: 0 });
   assert.deepEqual(cfpRecordByProvenance(cfpFixture.games, "total", "retrospective"), { win: 0, loss: 1, push: 0 });
+  const mixedGames = cfpFixture.games.map((game) => game.gameId === 1004
+    ? { ...game, homePoints: 24, awayPoints: 14, spreadResult: "loss" as const, totalResult: "push" as const }
+    : game);
+  assert.deepEqual(cfpRecord(mixedGames, "spread"), { win: 1, loss: 1, push: 0 });
+  assert.deepEqual(cfpRecord(mixedGames, "total"), { win: 0, loss: 1, push: 1 });
   const unlined = cfpGameView(cfpFixture.games[2], cfpFixture, "predictions");
   assert.equal(unlined.publicationMode, "predictions");
   if (unlined.publicationMode === "predictions") {

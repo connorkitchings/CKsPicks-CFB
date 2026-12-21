@@ -13,7 +13,7 @@ import { CfpMatchupSheet } from "@/components/matchup/CfpMatchupSheet";
 import {
   CFP_ROUNDS,
   CFP_ROUND_LABELS,
-  cfpRecordByProvenance,
+  cfpRecord,
   type CfpProjection,
   type CfpRound,
   type CfpTeamRating,
@@ -54,15 +54,12 @@ export function CfpSlate({
   const roundGames = projection.games
     .filter((game) => game.round === round)
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const hasRetrospective = projection.games.some((game) => game.retrospective === true);
   const selectedGame = selectedGameId !== null
     ? projection.games.find((g) => g.gameId === selectedGameId) ?? null
     : null;
 
-  const prospectiveSpread = cfpRecordByProvenance(projection.games, "spread", "prospective");
-  const prospectiveTotal = cfpRecordByProvenance(projection.games, "total", "prospective");
-  const retroSpread = cfpRecordByProvenance(projection.games, "spread", "retrospective");
-  const retroTotal = cfpRecordByProvenance(projection.games, "total", "retrospective");
+  const spreadRecord = cfpRecord(projection.games, "spread");
+  const totalRecord = cfpRecord(projection.games, "total");
 
   const isBracket = view === "bracket";
 
@@ -133,117 +130,27 @@ export function CfpSlate({
           </nav>
         )}
 
-        {mode === "predictions" && (
-          <>
-            {/* Compact mobile summary so the first game sits above the fold */}
-            <details
-              data-testid="cfp-mobile-summary"
-              className="rounded-xl border border-line bg-surface-card text-xs sm:hidden"
-            >
-              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-ink">
-                <span className="min-w-0 truncate">
-                  {!isBracket ? (
-                    <>
-                      <strong className="font-semibold">CFP record</strong>{" "}
-                      <span className="font-mono tabular-nums text-ink-muted">
-                        Prosp {formatRecord(prospectiveSpread)}/{formatRecord(prospectiveTotal)}
-                        {hasRetrospective ? ` · Retro ${formatRecord(retroSpread)}/${formatRecord(retroTotal)}` : ""}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-ink-muted">Frozen Week 15 V5 ratings · separate CFP record</span>
-                  )}
-                </span>
-                <span className="shrink-0 font-semibold text-accent-ink">Details ▾</span>
-              </summary>
-              <div className="space-y-2.5 border-t border-line px-3 py-2.5 text-ink-muted">
-                <p className="leading-relaxed">
-                  CFP forecasts use frozen Week 15 V5 ratings and the existing V5 home/away convention, including at neutral sites.
-                  {hasRetrospective ? " First-round picks are backfilled retrospectively from the pre-kickoff Week 15 state and CFBD lines." : ""}{" "}
-                  CFP grades are tracked separately from the official regular-season record (Weeks 0–15).
-                </p>
-                {!isBracket && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-lg border border-line bg-surface-inset p-2">
-                      <p className="text-[11px] font-semibold uppercase text-ink-muted">Prospective</p>
-                      <p className="mt-0.5 font-mono text-xs tabular-nums text-ink">
-                        ATS {formatRecord(prospectiveSpread)} · O/U {formatRecord(prospectiveTotal)}
-                      </p>
-                    </div>
-                    {hasRetrospective && (
-                      <div className="rounded-lg border border-line bg-surface-inset p-2">
-                        <p className="text-[11px] font-semibold uppercase text-ink-muted">Retrospective (R1)</p>
-                        <p className="mt-0.5 font-mono text-xs tabular-nums text-ink">
-                          ATS {formatRecord(retroSpread)} · O/U {formatRecord(retroTotal)}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </details>
-
-            {/* Desktop notice & split record card */}
-            <div className="hidden space-y-6 sm:block">
-              <Notice tone="info">
-                CFP forecasts use frozen Week 15 V5 ratings and the existing V5 home/away convention, including at neutral sites.
-                {hasRetrospective ? " First-round picks are backfilled retrospectively from the pre-kickoff Week 15 state and CFBD lines." : ""}{" "}
-                CFP grades are tracked separately from the official regular-season record.
-              </Notice>
-
-              {!isBracket && (
-                <Card as="section" aria-label="CFP record">
-                  <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="font-semibold text-ink">CFP record</h2>
-                    <span className="text-xs text-ink-muted">Separate from regular season (Weeks 0–15)</span>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg border border-line bg-surface-inset p-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                        Prospective <span className="font-normal normal-case">(live pre-kickoff)</span>
-                      </p>
-                      <div className="mt-1.5 grid grid-cols-2 gap-2">
-                        <div>
-                          <p className="text-[11px] uppercase text-ink-muted">Spread</p>
-                          <p data-testid="cfp-record-prospective-spread" className="font-mono text-lg font-semibold tabular-nums text-ink">
-                            {formatRecord(prospectiveSpread)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[11px] uppercase text-ink-muted">Total</p>
-                          <p data-testid="cfp-record-prospective-total" className="font-mono text-lg font-semibold tabular-nums text-ink">
-                            {formatRecord(prospectiveTotal)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {hasRetrospective && (
-                      <div className="rounded-lg border border-line bg-surface-inset p-3">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                          Retrospective <span className="font-normal normal-case">(R1 backfill)</span>
-                        </p>
-                        <div className="mt-1.5 grid grid-cols-2 gap-2">
-                          <div>
-                            <p className="text-[11px] uppercase text-ink-muted">Spread</p>
-                            <p data-testid="cfp-record-spread" className="font-mono text-lg font-semibold tabular-nums text-ink">
-                              {formatRecord(retroSpread)}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-[11px] uppercase text-ink-muted">Total</p>
-                            <p data-testid="cfp-record-total" className="font-mono text-lg font-semibold tabular-nums text-ink">
-                              {formatRecord(retroTotal)}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              )}
+        {mode === "predictions" && !isBracket && (
+          <Card as="section" aria-label="CFP record" padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-ink">CFP record</h2>
+              <p className="hidden text-xs text-ink-muted sm:block">Separate from regular season (Weeks 0–15)</p>
             </div>
-          </>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 sm:gap-x-12">
+              <div>
+                <p className="text-[11px] uppercase text-ink-muted">Spread</p>
+                <p data-testid="cfp-record-spread" className="font-mono text-sm font-semibold tabular-nums text-ink sm:text-lg">
+                  {formatRecord(spreadRecord)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase text-ink-muted">Total</p>
+                <p data-testid="cfp-record-total" className="font-mono text-sm font-semibold tabular-nums text-ink sm:text-lg">
+                  {formatRecord(totalRecord)}
+                </p>
+              </div>
+            </div>
+          </Card>
         )}
 
         {isBracket ? (
