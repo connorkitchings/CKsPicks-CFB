@@ -161,3 +161,7 @@ Run and pass every check in `.worktrees/cfp-bracket-experience`:
 ## Implementation evidence
 
 Implemented on 2026-12-20 in `.worktrees/cfp-bracket-experience` (`cfp/bracket-experience`, commits `2743a8ab` and refinement pass `ec684779`) and integrated into local `dev` via merge commit `4c3083a4`. Metadata-only R2 refresh produced `lake/cfp/season=2026/projections/sha256=5cfa82580dc999e8332e94dc96e7ffd121729488ee2f4d000cb03b0b6cb22e2a.json` with all 8 existing forecasts, market lines, grades, and retrospective flags verified numerically identical to `af36672f`. Full validation passed on integrated `dev`: `make check` (712 files formatted, ruff, contracts, 32 quality checks, full pytest suite, `mkdocs --strict`, web lint/typecheck/586 unit tests/production build, 14 noon-dispatch tests), `make web-e2e` (561 passed, 10 skipped), `git diff --check`, and visual screenshot review across `1440×900`, `1280×800`, and `390×844` (light & dark) with zero horizontal overflow. Worktree `.worktrees/cfp-bracket-experience` and branch `cfp/bracket-experience` cleaned up after validation. No push or deployment performed.
+
+## Owner amendment (2026-12-21)
+
+The Games view displays one combined CFP record with spread and total results across all graded playoff games, including first-round backfills. Remove the methodology banner and the mobile methodology disclosure from Games and Bracket. Keep the first-round provenance in the projection, card labels and matchup details. The CFP record remains separate from the regular-season record.

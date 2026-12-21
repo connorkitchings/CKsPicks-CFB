@@ -2,13 +2,15 @@ import { expect, test } from "@playwright/test";
 
 const fixture = "/?fixture=cfp&now=2026-12-20T12%3A00%3A00Z";
 
-test("CFP defaults to upcoming round, shows split records, winner disagreement, matchup sheet and regular-season link", async ({ page }) => {
+test("CFP defaults to upcoming round, shows a combined record, winner disagreement, matchup sheet and regular-season link", async ({ page }) => {
   await page.goto(fixture);
   await expect(page.getByRole("heading", { name: "College Football Playoff" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Quarterfinals" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("No market line").first()).toBeVisible();
   await expect(page.getByText("Ohio State -8.0")).toBeVisible();
-  await expect(page.getByTestId("cfp-record-prospective-spread")).toHaveText("0–0–0");
+  await expect(page.getByTestId("cfp-record-prospective-spread")).toHaveCount(0);
+  await expect(page.getByTestId("cfp-record-total")).toHaveText("0–1–0");
+  await expect(page.getByText("CFP forecasts use frozen Week 15 V5 ratings", { exact: false })).toHaveCount(0);
   await expect(page.getByTestId("cfp-record-spread")).toHaveText("1–0–0");
   await expect(page.getByTestId("cfp-winner-disagreement-1004")).toBeVisible();
 
@@ -77,6 +79,10 @@ test("CFP interactive bracket works on desktop with path highlighting and matchu
 
 test("CFP mobile bracket carousel and market mode hide model data with zero overflow", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(fixture);
+  await expect(page.getByTestId("cfp-record-spread")).toHaveText("1–0–0");
+  await expect(page.getByTestId("cfp-record-total")).toHaveText("0–1–0");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.goto(`${fixture}&mode=market&cfp=1`);
   await expect(page.getByRole("heading", { name: "College Football Playoff" })).toBeVisible();
   await expect(page.getByTestId("cfp-record-spread")).toHaveCount(0);
