@@ -1,0 +1,325 @@
+{
+  "bundle_id": "bundle-2026-e0333469ec316215afa9f3d1791fc9ef",
+  "run_id": "season-2026-85c47f754f2351405181a679",
+  "s2_equals_s1_keys_sizes_etags_last_modified": true,
+  "schema": "n1d_phase3_pilot_canonical_snapshots_v1",
+  "snapshots": {
+    "S0": {
+      "bucket": "cks-picks-cfb-archive",
+      "label": "S0",
+      "multipart_uploads_bucket_wide": 0,
+      "object_count": 0,
+      "objects": [],
+      "prefix": "archives/season-releases/v1",
+      "reader_list_calls": "ListObjectsV2"
+    },
+    "S1": {
+      "bucket": "cks-picks-cfb-archive",
+      "label": "S1",
+      "multipart_uploads_bucket_wide": 0,
+      "object_count": 24,
+      "objects": [
+        {
+          "etag": "\"cd83301a108e64f4febc0f1c4b5e867b\"",
+          "key": "archives/season-releases/v1/blobs/sha256/01/01a0a025e42fb76c81c20f8c6083244b6edfa4d1c3c8c4d93d94abd04ca20ad8",
+          "last_modified": "2026-12-21T21:20:06.670000+00:00",
+          "size": 20221
+        },
+        {
+          "etag": "\"e9f962c4cfc4b122707ba2166144c7c2\"",
+          "key": "archives/season-releases/v1/blobs/sha256/04/0433ae34772d8b14db9a7ecee79ff1022e84143f23a092da99584238e4aa01d8",
+          "last_modified": "2026-12-21T21:20:08.084000+00:00",
+          "size": 101518
+        },
+        {
+          "etag": "\"ae7fc373a835810ec35db0d636911f12\"",
+          "key": "archives/season-releases/v1/blobs/sha256/0f/0f7ba32820138ab6d7073e84915894c1ea22d514855f1b01c58156c005838af5",
+          "last_modified": "2026-12-21T21:20:03.278000+00:00",
+          "size": 304
+        },
+        {
+          "etag": "\"a1a75dbce53a5017b83d1415fd8731bb\"",
+          "key": "archives/season-releases/v1/blobs/sha256/19/199b439400333111a56adbd3c59ae1e0c3e701d52208299233ad3a1467fea582",
+          "last_modified": "2026-12-21T21:20:04.750000+00:00",
+          "size": 39788
+        },
+        {
+          "etag": "\"2aa6a9311bf5df0dbdca479afffe3256\"",
+          "key": "archives/season-releases/v1/blobs/sha256/36/361fd108ecb708bfc53d715892adf75d2c47b229e04e36dbc448f125221d47f4",
+          "last_modified": "2026-12-21T21:20:06.999000+00:00",
+          "size": 63353
+        },
+        {
+          "etag": "\"f61d3b7406e299825982986f1c0d73ee\"",
+          "key": "archives/season-releases/v1/blobs/sha256/39/39f8ba8b8748c4a5a77540b980f5f9fab62dd7a959d71817724240f74f3d5aba",
+          "last_modified": "2026-12-21T21:20:11.476000+00:00",
+          "size": 4207
+        },
+        {
+          "etag": "\"56dfee7cb932df43c29222bd62019622\"",
+          "key": "archives/season-releases/v1/blobs/sha256/40/4099a5f7647c27b5d813a8d25eb01f7f8b9f617aa8a0b2249f69fce3b28d39ff",
+          "last_modified": "2026-12-21T21:20:05.131000+00:00",
+          "size": 4807
+        },
+        {
+          "etag": "\"45765ad732b08ba693fb0cbc2763ea9e\"",
+          "key": "archives/season-releases/v1/blobs/sha256/4b/4b28dde1b2cda195ba3ab9619951f9f6b156109c8d2a5869c54b4377ccd530b2",
+          "last_modified": "2026-12-21T21:20:09.096000+00:00",
+          "size": 56621
+        },
+        {
+          "etag": "\"d8f7500c23a3a8dd6dba7151f940bf9c\"",
+          "key": "archives/season-releases/v1/blobs/sha256/4d/4d00f2d24f22351d06030d7cef2b7425f1661ec37526d2a79731e10c86526b8c",
+          "last_modified": "2026-12-21T21:20:04.345000+00:00",
+          "size": 106521
+        },
+        {
+          "etag": "\"106fc5f0ca4551402216008276b855e8\"",
+          "key": "archives/season-releases/v1/blobs/sha256/5b/5bc105cf4c0e29ef433dcaf0f0e55549f295f717bcf97fd10668d452141a32fb",
+          "last_modified": "2026-12-21T21:20:05.950000+00:00",
+          "size": 107390
+        },
+        {
+          "etag": "\"7e3c6d95050793ee9320e4ad282e507a\"",
+          "key": "archives/season-releases/v1/blobs/sha256/67/67200beb02d480f584dc1c97d08bf0b8680030e2e12c00b2e05b13b61c75346a",
+          "last_modified": "2026-12-21T21:20:05.523000+00:00",
+          "size": 242417
+        },
+        {
+          "etag": "\"184e596c45b3a86019752d06b6343995\"",
+          "key": "archives/season-releases/v1/blobs/sha256/6b/6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "last_modified": "2026-12-21T21:20:06.258000+00:00",
+          "size": 613
+        },
+        {
+          "etag": "\"6ca3788f3a8353178afafb37932b1136\"",
+          "key": "archives/season-releases/v1/blobs/sha256/84/841c7c02d06191c2a52fdf012d8ef3718bfa4d8abbeae320038acb6bd187c637",
+          "last_modified": "2026-12-21T21:20:09.612000+00:00",
+          "size": 1428
+        },
+        {
+          "etag": "\"176ead42f8beef12f63e1b50e52a28a7\"",
+          "key": "archives/season-releases/v1/blobs/sha256/8d/8d848ba405aaa8e2ff2a4dab1019dd0e2399bdd930d93e1545f26b644efaf2f9",
+          "last_modified": "2026-12-21T21:20:07.554000+00:00",
+          "size": 1735857
+        },
+        {
+          "etag": "\"a4e699e4b90cd5b2dc10379c85b9ff0c\"",
+          "key": "archives/season-releases/v1/blobs/sha256/9c/9c936e619bf432dc4c2da290a29ead04bbddd8f3519ab1a81a0efefabdc823ac",
+          "last_modified": "2026-12-21T21:20:11.166000+00:00",
+          "size": 7326405
+        },
+        {
+          "etag": "\"76833bfdf94802b590f71ec4eb090470\"",
+          "key": "archives/season-releases/v1/blobs/sha256/9f/9f1e779b93e2e96aa74422af16e7662ae3c10c43e9f30eb773993ecbe0598302",
+          "last_modified": "2026-12-21T21:20:08.444000+00:00",
+          "size": 1468
+        },
+        {
+          "etag": "\"6999ada9c5b3e184b9541cd440552f89\"",
+          "key": "archives/season-releases/v1/blobs/sha256/b1/b140d66871e2a25927b0cdc64401d8f12be94fcb25dd94c617acdfb7188496a2",
+          "last_modified": "2026-12-21T21:20:03.975000+00:00",
+          "size": 1950137
+        },
+        {
+          "etag": "\"0f03a514bf10ebec49e530072b98f24e\"",
+          "key": "archives/season-releases/v1/blobs/sha256/c4/c49c6fd37f4a19475f20f566e735122c9430a1d7d30633ccb7cbbf6ffec9bf72",
+          "last_modified": "2026-12-21T21:20:10.022000+00:00",
+          "size": 121298
+        },
+        {
+          "etag": "\"1eed0a2a2a5c04bfdde17f5dce266095\"",
+          "key": "archives/season-releases/v1/blobs/sha256/fc/fc9a0dfbcbd2f31c07aace4999604a1b9ba6b4520ff8b583f403224fcb81e132",
+          "last_modified": "2026-12-21T21:20:08.768000+00:00",
+          "size": 1805
+        },
+        {
+          "etag": "\"2bfc4d4238184c1ba506271b78b23246\"",
+          "key": "archives/season-releases/v1/bundles/bundle-2026-e0333469ec316215afa9f3d1791fc9ef/archive-manifest.json",
+          "last_modified": "2026-12-21T21:20:11.965000+00:00",
+          "size": 13876
+        },
+        {
+          "etag": "\"fbe875ba00fca50d9a28145e6308b2cf\"",
+          "key": "archives/season-releases/v1/releases/preview/preview-season-2026-85c47f754f2351405181a679/binding.json",
+          "last_modified": "2026-12-21T21:20:37.953000+00:00",
+          "size": 711
+        },
+        {
+          "etag": "\"079463d55f19f08ab073bae1f57db2d4\"",
+          "key": "archives/season-releases/v1/releases/production/production-season-2026-85c47f754f2351405181a679/binding.json",
+          "last_modified": "2026-12-21T21:20:50.095000+00:00",
+          "size": 717
+        },
+        {
+          "etag": "\"054707a5e50a12f02112d22a7a8a3f8d\"",
+          "key": "archives/season-releases/v1/runs/2026/season-2026-85c47f754f2351405181a679/bundles/bundle-2026-e0333469ec316215afa9f3d1791fc9ef.json",
+          "last_modified": "2026-12-21T21:20:12.262000+00:00",
+          "size": 726
+        },
+        {
+          "etag": "\"23ccf5ef2c4cd6efe0e08bf20cb35f1d\"",
+          "key": "archives/season-releases/v1/runs/2026/season-2026-85c47f754f2351405181a679/scientific-identity.json",
+          "last_modified": "2026-12-21T21:20:11.694000+00:00",
+          "size": 17794
+        }
+      ],
+      "prefix": "archives/season-releases/v1",
+      "reader_list_calls": "ListObjectsV2"
+    },
+    "S2": {
+      "bucket": "cks-picks-cfb-archive",
+      "label": "S2",
+      "multipart_uploads_bucket_wide": 0,
+      "object_count": 24,
+      "objects": [
+        {
+          "etag": "\"cd83301a108e64f4febc0f1c4b5e867b\"",
+          "key": "archives/season-releases/v1/blobs/sha256/01/01a0a025e42fb76c81c20f8c6083244b6edfa4d1c3c8c4d93d94abd04ca20ad8",
+          "last_modified": "2026-12-21T21:20:06.670000+00:00",
+          "size": 20221
+        },
+        {
+          "etag": "\"e9f962c4cfc4b122707ba2166144c7c2\"",
+          "key": "archives/season-releases/v1/blobs/sha256/04/0433ae34772d8b14db9a7ecee79ff1022e84143f23a092da99584238e4aa01d8",
+          "last_modified": "2026-12-21T21:20:08.084000+00:00",
+          "size": 101518
+        },
+        {
+          "etag": "\"ae7fc373a835810ec35db0d636911f12\"",
+          "key": "archives/season-releases/v1/blobs/sha256/0f/0f7ba32820138ab6d7073e84915894c1ea22d514855f1b01c58156c005838af5",
+          "last_modified": "2026-12-21T21:20:03.278000+00:00",
+          "size": 304
+        },
+        {
+          "etag": "\"a1a75dbce53a5017b83d1415fd8731bb\"",
+          "key": "archives/season-releases/v1/blobs/sha256/19/199b439400333111a56adbd3c59ae1e0c3e701d52208299233ad3a1467fea582",
+          "last_modified": "2026-12-21T21:20:04.750000+00:00",
+          "size": 39788
+        },
+        {
+          "etag": "\"2aa6a9311bf5df0dbdca479afffe3256\"",
+          "key": "archives/season-releases/v1/blobs/sha256/36/361fd108ecb708bfc53d715892adf75d2c47b229e04e36dbc448f125221d47f4",
+          "last_modified": "2026-12-21T21:20:06.999000+00:00",
+          "size": 63353
+        },
+        {
+          "etag": "\"f61d3b7406e299825982986f1c0d73ee\"",
+          "key": "archives/season-releases/v1/blobs/sha256/39/39f8ba8b8748c4a5a77540b980f5f9fab62dd7a959d71817724240f74f3d5aba",
+          "last_modified": "2026-12-21T21:20:11.476000+00:00",
+          "size": 4207
+        },
+        {
+          "etag": "\"56dfee7cb932df43c29222bd62019622\"",
+          "key": "archives/season-releases/v1/blobs/sha256/40/4099a5f7647c27b5d813a8d25eb01f7f8b9f617aa8a0b2249f69fce3b28d39ff",
+          "last_modified": "2026-12-21T21:20:05.131000+00:00",
+          "size": 4807
+        },
+        {
+          "etag": "\"45765ad732b08ba693fb0cbc2763ea9e\"",
+          "key": "archives/season-releases/v1/blobs/sha256/4b/4b28dde1b2cda195ba3ab9619951f9f6b156109c8d2a5869c54b4377ccd530b2",
+          "last_modified": "2026-12-21T21:20:09.096000+00:00",
+          "size": 56621
+        },
+        {
+          "etag": "\"d8f7500c23a3a8dd6dba7151f940bf9c\"",
+          "key": "archives/season-releases/v1/blobs/sha256/4d/4d00f2d24f22351d06030d7cef2b7425f1661ec37526d2a79731e10c86526b8c",
+          "last_modified": "2026-12-21T21:20:04.345000+00:00",
+          "size": 106521
+        },
+        {
+          "etag": "\"106fc5f0ca4551402216008276b855e8\"",
+          "key": "archives/season-releases/v1/blobs/sha256/5b/5bc105cf4c0e29ef433dcaf0f0e55549f295f717bcf97fd10668d452141a32fb",
+          "last_modified": "2026-12-21T21:20:05.950000+00:00",
+          "size": 107390
+        },
+        {
+          "etag": "\"7e3c6d95050793ee9320e4ad282e507a\"",
+          "key": "archives/season-releases/v1/blobs/sha256/67/67200beb02d480f584dc1c97d08bf0b8680030e2e12c00b2e05b13b61c75346a",
+          "last_modified": "2026-12-21T21:20:05.523000+00:00",
+          "size": 242417
+        },
+        {
+          "etag": "\"184e596c45b3a86019752d06b6343995\"",
+          "key": "archives/season-releases/v1/blobs/sha256/6b/6b2c7af0446b6c67e46abceb05b19a6467547d90940e7ae3a9bf1bc0d5e1f4a6",
+          "last_modified": "2026-12-21T21:20:06.258000+00:00",
+          "size": 613
+        },
+        {
+          "etag": "\"6ca3788f3a8353178afafb37932b1136\"",
+          "key": "archives/season-releases/v1/blobs/sha256/84/841c7c02d06191c2a52fdf012d8ef3718bfa4d8abbeae320038acb6bd187c637",
+          "last_modified": "2026-12-21T21:20:09.612000+00:00",
+          "size": 1428
+        },
+        {
+          "etag": "\"176ead42f8beef12f63e1b50e52a28a7\"",
+          "key": "archives/season-releases/v1/blobs/sha256/8d/8d848ba405aaa8e2ff2a4dab1019dd0e2399bdd930d93e1545f26b644efaf2f9",
+          "last_modified": "2026-12-21T21:20:07.554000+00:00",
+          "size": 1735857
+        },
+        {
+          "etag": "\"a4e699e4b90cd5b2dc10379c85b9ff0c\"",
+          "key": "archives/season-releases/v1/blobs/sha256/9c/9c936e619bf432dc4c2da290a29ead04bbddd8f3519ab1a81a0efefabdc823ac",
+          "last_modified": "2026-12-21T21:20:11.166000+00:00",
+          "size": 7326405
+        },
+        {
+          "etag": "\"76833bfdf94802b590f71ec4eb090470\"",
+          "key": "archives/season-releases/v1/blobs/sha256/9f/9f1e779b93e2e96aa74422af16e7662ae3c10c43e9f30eb773993ecbe0598302",
+          "last_modified": "2026-12-21T21:20:08.444000+00:00",
+          "size": 1468
+        },
+        {
+          "etag": "\"6999ada9c5b3e184b9541cd440552f89\"",
+          "key": "archives/season-releases/v1/blobs/sha256/b1/b140d66871e2a25927b0cdc64401d8f12be94fcb25dd94c617acdfb7188496a2",
+          "last_modified": "2026-12-21T21:20:03.975000+00:00",
+          "size": 1950137
+        },
+        {
+          "etag": "\"0f03a514bf10ebec49e530072b98f24e\"",
+          "key": "archives/season-releases/v1/blobs/sha256/c4/c49c6fd37f4a19475f20f566e735122c9430a1d7d30633ccb7cbbf6ffec9bf72",
+          "last_modified": "2026-12-21T21:20:10.022000+00:00",
+          "size": 121298
+        },
+        {
+          "etag": "\"1eed0a2a2a5c04bfdde17f5dce266095\"",
+          "key": "archives/season-releases/v1/blobs/sha256/fc/fc9a0dfbcbd2f31c07aace4999604a1b9ba6b4520ff8b583f403224fcb81e132",
+          "last_modified": "2026-12-21T21:20:08.768000+00:00",
+          "size": 1805
+        },
+        {
+          "etag": "\"2bfc4d4238184c1ba506271b78b23246\"",
+          "key": "archives/season-releases/v1/bundles/bundle-2026-e0333469ec316215afa9f3d1791fc9ef/archive-manifest.json",
+          "last_modified": "2026-12-21T21:20:11.965000+00:00",
+          "size": 13876
+        },
+        {
+          "etag": "\"fbe875ba00fca50d9a28145e6308b2cf\"",
+          "key": "archives/season-releases/v1/releases/preview/preview-season-2026-85c47f754f2351405181a679/binding.json",
+          "last_modified": "2026-12-21T21:20:37.953000+00:00",
+          "size": 711
+        },
+        {
+          "etag": "\"079463d55f19f08ab073bae1f57db2d4\"",
+          "key": "archives/season-releases/v1/releases/production/production-season-2026-85c47f754f2351405181a679/binding.json",
+          "last_modified": "2026-12-21T21:20:50.095000+00:00",
+          "size": 717
+        },
+        {
+          "etag": "\"054707a5e50a12f02112d22a7a8a3f8d\"",
+          "key": "archives/season-releases/v1/runs/2026/season-2026-85c47f754f2351405181a679/bundles/bundle-2026-e0333469ec316215afa9f3d1791fc9ef.json",
+          "last_modified": "2026-12-21T21:20:12.262000+00:00",
+          "size": 726
+        },
+        {
+          "etag": "\"23ccf5ef2c4cd6efe0e08bf20cb35f1d\"",
+          "key": "archives/season-releases/v1/runs/2026/season-2026-85c47f754f2351405181a679/scientific-identity.json",
+          "last_modified": "2026-12-21T21:20:11.694000+00:00",
+          "size": 17794
+        }
+      ],
+      "prefix": "archives/season-releases/v1",
+      "reader_list_calls": "ListObjectsV2"
+    }
+  }
+}
