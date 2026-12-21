@@ -72,6 +72,7 @@ from cks_picks_cfb.season.archive.rehearsal import (
     _probe_conditional_put_412,
     _probe_interrupted_multipart_abort,
     _probe_readonly_token_rejects_write,
+    _run_locked_prefix_experiment,
 )
 from cks_picks_cfb.season.archive.store import (
     archive_manifest_rel_path,
@@ -173,10 +174,12 @@ class FakeR2Bucket:
         bucket: str = CANONICAL_ARCHIVE_BUCKET,
         *,
         locked_prefixes: tuple[str, ...] = (),
+        block_locked_multipart_abort: bool = False,
         page_size: int = 1000,
     ) -> None:
         self.bucket = bucket
         self.locked_prefixes = locked_prefixes
+        self.block_locked_multipart_abort = block_locked_multipart_abort
         self.page_size = page_size
         self._lock = threading.Lock()
         self.objects: dict[str, bytes] = {}
@@ -399,6 +402,12 @@ class FakeR2Client:
         upload_id = kwargs["UploadId"]
         key = kwargs["Key"]
         with self.store._lock:
+            if self.store.block_locked_multipart_abort and self.store.is_locked(key):
+                raise _client_error(
+                    "ObjectLockedByBucketPolicy",
+                    409,
+                    operation="AbortMultipartUpload",
+                )
             if upload_id not in self.store.multiparts:
                 raise _client_error(
                     "NoSuchUpload", 404, operation="AbortMultipartUpload"
@@ -1709,11 +1718,18 @@ def test_full_synthetic_r2_rehearsal_and_locked_409_experiment_offline(
         is True
     )
 
-    # Confirm Bucket Lock experiment observed both single-part and multipart 409 + abort
+    # Confirm Bucket Lock experiment observed both single-part and multipart 409 + abort + byte identity
     lock_check = receipt["checks"]["bucket_lock_409_experiment"]
     assert lock_check["single_part_409_observed"] is True
+    assert lock_check["single_part_original_bytes_preserved"] is True
     assert lock_check["multipart_409_observed"] is True
+    assert lock_check["multipart_original_bytes_preserved"] is True
+    assert lock_check["multipart_abort_attempted"] is True
     assert lock_check["multipart_abort_succeeded"] is True
+    assert lock_check["multipart_abort_blocked_by_policy_409"] is False
+    assert lock_check["multipart_abort_outcome"] == "confirmed"
+    assert lock_check["metrics"]["multipart_aborts_succeeded"] == 1
+    assert lock_check["metrics"]["multipart_aborts_unresolved"] == 0
     assert bucket.multiparts == {}
 
     # Confirm multipart upload actually ran in writer metrics
@@ -1823,3 +1839,203 @@ def test_list_registered_bundle_ids_fails_closed_on_common_prefixes_and_bad_name
     )
     assert TrustStatus.AUTHENTICATED.value == "AUTHENTICATED"
     assert extract_archive_bundle is not None
+
+
+# ---------------------------------------------------------------------------
+# 8. Bucket Lock 409 rehearsal regression tests (Phase 2 amendment safeguards)
+# ---------------------------------------------------------------------------
+
+
+def test_locked_prefix_experiment_successful_and_policy_blocked_cleanup() -> None:
+    mp_bytes = MIN_MULTIPART_PART_SIZE_BYTES + (64 * 1024)
+
+    # Case 1: Provider permits AbortMultipartUpload cleanup -> "confirmed"
+    bucket_ok = FakeR2Bucket(
+        locked_prefixes=("rehearsal-locked/n1b/lock-ok-01/",),
+        block_locked_multipart_abort=False,
+    )
+    lr_ok, lw_ok = _make_pair_configs(
+        prefix="rehearsal-locked/n1b/lock-ok-01",
+        allow_locked_rehearsal_prefix=True,
+    )
+    res_ok = _run_locked_prefix_experiment(
+        locked_reader_cfg=lr_ok,
+        locked_writer_cfg=lw_ok,
+        reader_factory=lambda _c: FakeR2Client(bucket_ok, read_only=True),
+        writer_factory=lambda _c: FakeR2Client(bucket_ok, read_only=False),
+        multipart_bytes=mp_bytes,
+    )
+    assert res_ok["passed"] is True
+    assert res_ok["single_part_409_observed"] is True
+    assert res_ok["single_part_original_bytes_preserved"] is True
+    assert res_ok["multipart_409_observed"] is True
+    assert res_ok["multipart_original_bytes_preserved"] is True
+    assert res_ok["multipart_abort_attempted"] is True
+    assert res_ok["multipart_abort_succeeded"] is True
+    assert res_ok["multipart_abort_blocked_by_policy_409"] is False
+    assert res_ok["multipart_abort_outcome"] == "confirmed"
+    assert res_ok["metrics"]["multipart_aborts_attempted"] == 1
+    assert res_ok["metrics"]["multipart_aborts_succeeded"] == 1
+    assert res_ok["metrics"]["multipart_aborts_unresolved"] == 0
+    assert res_ok["metrics"]["unresolved_abort_diagnostics"] == []
+
+    # Case 2: Provider blocks AbortMultipartUpload with exact 409 ObjectLockedByBucketPolicy
+    # (live Cloudflare R2 behavior) -> passes while preserving truthful unresolved metrics
+    bucket_r2 = FakeR2Bucket(
+        locked_prefixes=("rehearsal-locked/n1b/lock-r2-01/",),
+        block_locked_multipart_abort=True,
+    )
+    lr_r2, lw_r2 = _make_pair_configs(
+        prefix="rehearsal-locked/n1b/lock-r2-01",
+        allow_locked_rehearsal_prefix=True,
+    )
+    res_r2 = _run_locked_prefix_experiment(
+        locked_reader_cfg=lr_r2,
+        locked_writer_cfg=lw_r2,
+        reader_factory=lambda _c: FakeR2Client(bucket_r2, read_only=True),
+        writer_factory=lambda _c: FakeR2Client(bucket_r2, read_only=False),
+        multipart_bytes=mp_bytes,
+    )
+    assert res_r2["passed"] is True
+    assert res_r2["single_part_409_observed"] is True
+    assert res_r2["single_part_original_bytes_preserved"] is True
+    assert res_r2["multipart_409_observed"] is True
+    assert res_r2["multipart_original_bytes_preserved"] is True
+    assert res_r2["multipart_abort_attempted"] is True
+    # Truthful metrics: unresolved abort MUST NEVER be recorded as successful cleanup!
+    assert res_r2["multipart_abort_succeeded"] is False
+    assert res_r2["multipart_abort_blocked_by_policy_409"] is True
+    assert res_r2["multipart_abort_outcome"] == "blocked_by_bucket_lock_409"
+    assert res_r2["metrics"]["multipart_aborts_attempted"] == 1
+    assert res_r2["metrics"]["multipart_aborts_succeeded"] == 0
+    assert res_r2["metrics"]["multipart_aborts_unresolved"] == 1
+    assert len(res_r2["metrics"]["unresolved_abort_diagnostics"]) == 1
+    assert (
+        res_r2["metrics"]["unresolved_abort_diagnostics"][0]["error_type"]
+        == "ObjectLockedByBucketPolicy"
+    )
+
+
+@pytest.mark.parametrize(
+    ("abort_code", "abort_status"),
+    [
+        ("AccessDenied", 403),
+        ("InternalError", 500),
+        ("InvalidArgument", 400),
+    ],
+)
+def test_locked_prefix_experiment_fails_on_unexpected_abort_error(
+    abort_code: str, abort_status: int
+) -> None:
+    mp_bytes = MIN_MULTIPART_PART_SIZE_BYTES + (64 * 1024)
+    bucket = FakeR2Bucket(locked_prefixes=("rehearsal-locked/n1b/lock-err-01/",))
+    lr, lw = _make_pair_configs(
+        prefix="rehearsal-locked/n1b/lock-err-01",
+        allow_locked_rehearsal_prefix=True,
+    )
+
+    def _fail_abort(op: str, _kwargs: dict[str, Any]) -> Any:
+        if op == "AbortMultipartUpload":
+            raise _client_error(
+                abort_code, abort_status, operation="AbortMultipartUpload"
+            )
+        return None
+
+    with pytest.raises(ArchiveIntegrityError, match="unexpected outcome"):
+        _run_locked_prefix_experiment(
+            locked_reader_cfg=lr,
+            locked_writer_cfg=lw,
+            reader_factory=lambda _c: FakeR2Client(bucket, read_only=True),
+            writer_factory=lambda _c: FakeR2Client(
+                bucket, read_only=False, hook=_fail_abort
+            ),
+            multipart_bytes=mp_bytes,
+        )
+
+
+def test_locked_prefix_experiment_fails_on_missing_abort_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mp_bytes = MIN_MULTIPART_PART_SIZE_BYTES + (64 * 1024)
+    bucket = FakeR2Bucket(locked_prefixes=("rehearsal-locked/n1b/lock-noabort-01/",))
+    lr, lw = _make_pair_configs(
+        prefix="rehearsal-locked/n1b/lock-noabort-01",
+        allow_locked_rehearsal_prefix=True,
+    )
+    monkeypatch.setattr(
+        R2ArchiveStoreWriter,
+        "_abort_multipart_best_effort",
+        lambda self, *, key, upload_id: None,
+    )
+    with pytest.raises(
+        ArchiveIntegrityError, match="did not attempt explicit AbortMultipartUpload"
+    ):
+        _run_locked_prefix_experiment(
+            locked_reader_cfg=lr,
+            locked_writer_cfg=lw,
+            reader_factory=lambda _c: FakeR2Client(bucket, read_only=True),
+            writer_factory=lambda _c: FakeR2Client(bucket, read_only=False),
+            multipart_bytes=mp_bytes,
+        )
+
+
+def test_locked_prefix_experiment_fails_on_byte_identity_mismatch() -> None:
+    mp_bytes = MIN_MULTIPART_PART_SIZE_BYTES + (64 * 1024)
+
+    # 1. Single-part sentinel byte tampering detected by independent reader
+    bucket_s = FakeR2Bucket(locked_prefixes=("rehearsal-locked/n1b/lock-tamper-s/",))
+    lr_s, lw_s = _make_pair_configs(
+        prefix="rehearsal-locked/n1b/lock-tamper-s",
+        allow_locked_rehearsal_prefix=True,
+    )
+
+    def _tamper_sentinel_get(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "GetObject" and kwargs["Key"].endswith("/_lock_sentinel.json"):
+            bad = b'{"probe":"tampered_sentinel"}'
+            return {"Body": FakeStreamingBody(bad), "ContentLength": len(bad)}
+        return None
+
+    with pytest.raises(ArchiveIntegrityError, match="locked sentinel bytes changed"):
+        _run_locked_prefix_experiment(
+            locked_reader_cfg=lr_s,
+            locked_writer_cfg=lw_s,
+            reader_factory=lambda _c: FakeR2Client(
+                bucket_s, read_only=True, hook=_tamper_sentinel_get
+            ),
+            writer_factory=lambda _c: FakeR2Client(bucket_s, read_only=False),
+            multipart_bytes=mp_bytes,
+        )
+
+    # 2. Multipart locked blob substitution (valid gzip of different bytes) -> ArchiveIntegrityError
+    import gzip as _gzip
+
+    bucket_m = FakeR2Bucket(
+        locked_prefixes=("rehearsal-locked/n1b/lock-tamper-m/",),
+        block_locked_multipart_abort=True,
+    )
+    lr_m, lw_m = _make_pair_configs(
+        prefix="rehearsal-locked/n1b/lock-tamper-m",
+        allow_locked_rehearsal_prefix=True,
+    )
+    substituted_gz = _gzip.compress(
+        b"substituted-payload-bytes", compresslevel=6, mtime=0
+    )
+
+    def _tamper_blob_get(op: str, kwargs: dict[str, Any]) -> Any:
+        if op == "GetObject" and "/blobs/sha256/" in kwargs["Key"]:
+            return {
+                "Body": FakeStreamingBody(substituted_gz),
+                "ContentLength": len(substituted_gz),
+            }
+        return None
+
+    with pytest.raises(ArchiveIntegrityError):
+        _run_locked_prefix_experiment(
+            locked_reader_cfg=lr_m,
+            locked_writer_cfg=lw_m,
+            reader_factory=lambda _c: FakeR2Client(
+                bucket_m, read_only=True, hook=_tamper_blob_get
+            ),
+            writer_factory=lambda _c: FakeR2Client(bucket_m, read_only=False),
+            multipart_bytes=mp_bytes,
+        )

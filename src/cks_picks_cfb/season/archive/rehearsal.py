@@ -742,7 +742,15 @@ def _run_locked_prefix_experiment(
     writer_factory: Callable[[R2ArchiveConfig], S3ArchiveClient],
     multipart_bytes: int,
 ) -> dict[str, Any]:
-    """Verify 409 ObjectLockedByBucketPolicy + explicit AbortMultipartUpload on a locked prefix."""
+    """Verify 409 ObjectLockedByBucketPolicy overwrite protection, byte identity, and abort behavior.
+
+    Preserves truthful cleanup metrics: when the provider rejects ``AbortMultipartUpload``
+    under a Bucket Lock rule with exact ``409 ObjectLockedByBucketPolicy`` (observed live
+    on Cloudflare R2), ``multipart_abort_succeeded`` remains ``False`` and
+    ``multipart_aborts_unresolved`` remains incremented while ``multipart_abort_outcome``
+    records ``"blocked_by_bucket_lock_409"``. Any missing abort attempt, unrelated abort
+    error, or post-conflict byte-identity mismatch fails closed.
+    """
     if (
         locked_reader_cfg.mode != "rehearsal"
         or locked_writer_cfg.mode != "rehearsal"
@@ -765,7 +773,12 @@ def _run_locked_prefix_experiment(
             )
 
     sentinel_key = f"{locked_writer_cfg.prefix}/_lock_sentinel.json"
-    sentinel_bytes = b'{"probe":"n1b_bucket_lock_sentinel"}'
+    sentinel_bytes = b'{"probe":"n1b_bucket_lock_sentinel","v":1}'
+    conflicting_sentinel_bytes = (
+        b'{"probe":"n1b_bucket_lock_sentinel_conflicting","v":2}'
+    )
+    sentinel_sha256 = sha256_hex(sentinel_bytes)
+
     with R2ArchiveStoreWriter(
         locked_writer_cfg,
         client=writer_factory(locked_writer_cfg),
@@ -777,7 +790,9 @@ def _run_locked_prefix_experiment(
                 f"locked sentinel {sentinel_key!r} already existed unexpectedly"
             )
         before_409 = locked_metrics.conflicts_409_lock_count
-        recreated = l_writer._publish_json_once("_lock_sentinel.json", sentinel_bytes)
+        recreated = l_writer._publish_json_once(
+            "_lock_sentinel.json", conflicting_sentinel_bytes
+        )
         if recreated:
             raise ArchiveIntegrityError(
                 "locked sentinel write unexpectedly reported created=True"
@@ -787,6 +802,20 @@ def _run_locked_prefix_experiment(
             raise ArchiveIntegrityError(
                 "expected 409 ObjectLockedByBucketPolicy on locked rehearsal prefix "
                 "(got 412 PreconditionFailed instead — confirm Bucket Lock rule covers this prefix)"
+            )
+
+        # Independently verify single-part sentinel bytes remained identical after rejected overwrite
+        with R2ArchiveStoreReader(
+            locked_reader_cfg, client=reader_factory(locked_reader_cfg)
+        ) as indep_reader:
+            after_sentinel = indep_reader._read_bounded_object(
+                sentinel_key,
+                max_bytes=indep_reader.limits.max_manifest_bytes,
+                not_found_message=f"locked sentinel vanished after 409 probe: {sentinel_key}",
+            )
+        if after_sentinel != sentinel_bytes:
+            raise ArchiveIntegrityError(
+                "locked sentinel bytes changed after rejected 409 PutObject overwrite"
             )
 
         mp_cfg = R2ArchiveConfig(
@@ -810,11 +839,16 @@ def _run_locked_prefix_experiment(
             metrics=locked_metrics,
         ) as mp_writer:
             payload = _generate_incompressible_bytes(multipart_bytes, seed=99)
-            _stats, first_created = mp_writer.store_gzip_blob_once((payload,))
+            orig_stats, first_created = mp_writer.store_gzip_blob_once((payload,))
             if not first_created:
                 raise ArchiveConflictError("multipart lock blob already existed")
+
             before_mp_409 = locked_metrics.conflicts_409_lock_count
-            before_aborts = locked_metrics.multipart_aborts_succeeded
+            before_aborts_attempted = locked_metrics.multipart_aborts_attempted
+            before_aborts_succeeded = locked_metrics.multipart_aborts_succeeded
+            before_aborts_unresolved = locked_metrics.multipart_aborts_unresolved
+            before_diag_len = len(locked_metrics.unresolved_abort_diagnostics)
+
             with mp_writer.open_scratch_file(prefix="lock-mp-probe") as (
                 tmp_fd,
                 write_chunk,
@@ -833,24 +867,93 @@ def _run_locked_prefix_experiment(
                     raise ArchiveIntegrityError(
                         "locked multipart probe unexpectedly reported created=True"
                     )
+
             multipart_409_observed = (
                 locked_metrics.conflicts_409_lock_count > before_mp_409
             )
-            multipart_abort_succeeded = (
-                locked_metrics.multipart_aborts_succeeded > before_aborts
-            )
-            if not (multipart_409_observed and multipart_abort_succeeded):
+            if not multipart_409_observed:
                 raise ArchiveIntegrityError(
-                    "locked multipart probe did not confirm both 409 ObjectLockedByBucketPolicy "
-                    "and explicit AbortMultipartUpload cleanup"
+                    "locked multipart probe did not observe 409 ObjectLockedByBucketPolicy"
+                )
+
+            abort_attempted_delta = (
+                locked_metrics.multipart_aborts_attempted - before_aborts_attempted
+            )
+            abort_succeeded_delta = (
+                locked_metrics.multipart_aborts_succeeded - before_aborts_succeeded
+            )
+            abort_unresolved_delta = (
+                locked_metrics.multipart_aborts_unresolved - before_aborts_unresolved
+            )
+            new_abort_diags = locked_metrics.unresolved_abort_diagnostics[
+                before_diag_len:
+            ]
+
+            if abort_attempted_delta < 1:
+                raise ArchiveIntegrityError(
+                    "locked multipart probe did not attempt explicit AbortMultipartUpload cleanup"
+                )
+
+            if (
+                abort_succeeded_delta >= 1
+                and abort_unresolved_delta == 0
+                and not new_abort_diags
+            ):
+                multipart_abort_outcome = "confirmed"
+                multipart_abort_succeeded = True
+                multipart_abort_blocked_by_policy_409 = False
+            elif (
+                abort_succeeded_delta == 0
+                and abort_unresolved_delta >= 1
+                and len(new_abort_diags) == abort_unresolved_delta
+                and all(
+                    diag.get("key") == blob_key
+                    and diag.get("error_type") == "ObjectLockedByBucketPolicy"
+                    for diag in new_abort_diags
+                )
+            ):
+                # Preserve truthful metrics: abort was attempted and explicitly blocked
+                # by Cloudflare R2's Bucket Lock policy, NOT recorded as succeeded.
+                multipart_abort_outcome = "blocked_by_bucket_lock_409"
+                multipart_abort_succeeded = False
+                multipart_abort_blocked_by_policy_409 = True
+            else:
+                raise ArchiveIntegrityError(
+                    "locked multipart probe AbortMultipartUpload failed with unexpected outcome: "
+                    f"attempted={abort_attempted_delta}, succeeded={abort_succeeded_delta}, "
+                    f"unresolved={abort_unresolved_delta}, diagnostics={new_abort_diags!r}"
+                )
+
+            # Independently verify locked multipart blob bytes remained identical after rejected overwrite
+            with R2ArchiveStoreReader(
+                locked_reader_cfg, client=reader_factory(locked_reader_cfg)
+            ) as indep_reader:
+                decompress_stream(
+                    indep_reader.stream_blob(orig_stats.stored_sha256),
+                    lambda _chunk: None,
+                    codec=orig_stats.codec,
+                    limits=indep_reader.limits,
+                    expected_stored_sha256=orig_stats.stored_sha256,
+                    expected_stored_size_bytes=orig_stats.stored_size_bytes,
+                    expected_raw_sha256=orig_stats.raw_sha256,
+                    expected_raw_size_bytes=orig_stats.raw_size_bytes,
+                    label="locked-multipart-byte-identity",
                 )
 
     return {
         "passed": True,
         "prefix": locked_writer_cfg.prefix,
         "single_part_409_observed": single_part_409_observed,
+        "single_part_original_bytes_preserved": True,
+        "single_part_original_sha256": sentinel_sha256,
         "multipart_409_observed": multipart_409_observed,
+        "multipart_original_bytes_preserved": True,
+        "multipart_original_stored_sha256": orig_stats.stored_sha256,
+        "multipart_original_raw_sha256": orig_stats.raw_sha256,
+        "multipart_abort_attempted": True,
         "multipart_abort_succeeded": multipart_abort_succeeded,
+        "multipart_abort_blocked_by_policy_409": multipart_abort_blocked_by_policy_409,
+        "multipart_abort_outcome": multipart_abort_outcome,
         "metrics": locked_metrics.snapshot(),
     }
 
