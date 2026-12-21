@@ -1,0 +1,16 @@
+{
+  "aborted": "readback hash mismatch at activations [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]: 0 live rows returned, 15 of the mismatched activations absent, 0 present with a different hash",
+  "approved_short_ids": [
+    "98cfabfd",
+    "49d16064"
+  ],
+  "environment": "production",
+  "schema": "phase_f_production_readback_v1",
+  "statements_executed": [
+    "BEGIN READ ONLY",
+    "SET LOCAL statement_timeout = '60s'",
+    "SELECT session_user, current_user, current_setting('transaction_read_only'), current_database()",
+    "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN (%s, %s, %s) ORDER BY table_name, ordinal_position",
+    "SELECT activation_id, release_id, readback_sha256, created_at FROM public.season_release_history WHERE environment = %s AND activation_id BETWEEN %s AND %s ORDER BY activation_id"
+  ]
+}
