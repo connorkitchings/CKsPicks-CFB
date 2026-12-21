@@ -78,3 +78,5 @@ Implementation log: `session_logs/2026-12-21/02-v6-pre-declaration-remediation.m
 | Hash invariants | **Held** | Forecast data `5f9fc3f6…` and `a14b4e58…` reproduced by recomputing from `rebuild-a` with the remediated code; fit manifests `68867e9c…`, `c52287d1…`; inputs manifest `edda1b11…`; protocol `6f964138…`; ledger 13 entries, head `44a22a3d…`; no `phase-f/` directory. |
 
 **Owner decisions needed:** (1) the Week 14 parity mismatch on game `401869534` (the declaration should not be built until explained or ruled on); (2) acceptance of tier B for weeks 10-13 and 15; (3) whether to bind the team-id frame into the declaration directly rather than through the inputs manifest hash.
+
+Week 14 parity root cause: [v6-week14-parity-root-cause.md](v6-week14-parity-root-cause.md) (session log `session_logs/2026-12-21/03-v6-week14-parity-investigation.md`).
