@@ -1,0 +1,177 @@
+{
+  "bucket": "cks-picks-cfb-archive",
+  "capabilities_proven": [],
+  "cluster_cleaned_up": true,
+  "completed_at_utc": "2026-12-21T15:08:35.933457+00:00",
+  "dry_run": true,
+  "durations_ms": {
+    "total_ms": 88633.31
+  },
+  "inventory_sha256": "d5ff01cbb983a397d12d41b015cd65d2ba36b8893e2aed5135d2fb40507aa00c",
+  "orphan_report": null,
+  "overall_passed": true,
+  "peak_temp_staging_bytes": {
+    "reader": 0,
+    "writer": 0
+  },
+  "prefix": "archives/season-releases/v1",
+  "processed_runs": [
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-dc5af482d21b00c98b07c92c7cec5ee5",
+      "classification": "COMPLETE_PREPARED_NEON_RETAINED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false
+      },
+      "pinned_exception_source": "working_tree",
+      "projection_set": "resume_v2",
+      "run_id": "season-2026-0b05a41b44b750330074c196"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-6ef2d263737035c91e80eb9f40c900e3",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false,
+        "production": false
+      },
+      "pinned_exception_source": "git:e94cf35aeace",
+      "projection_set": "resume_v1",
+      "run_id": "season-2026-125158328e025fb89c96ce0d"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-3eb5ba3cd1a4a6987ed08de745358880",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false,
+        "production": false
+      },
+      "pinned_exception_source": "git:5060aa60aad7",
+      "projection_set": "resume_v1",
+      "run_id": "season-2026-2cdf8916d915e21b3f25fa71"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-a1e7ceddbea718565fb674183e0325bc",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false
+      },
+      "pinned_exception_source": null,
+      "projection_set": "core_v1",
+      "run_id": "season-2026-58b22e1d6b2ffc4d752b105f"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-c768a8208aa45ff7d38e257dd14055ec",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false
+      },
+      "pinned_exception_source": "git:8156533366cf",
+      "projection_set": "resume_v1",
+      "run_id": "season-2026-7a59b8a92d0f7a85ca0a377b"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-e0333469ec316215afa9f3d1791fc9ef",
+      "classification": "COMPLETE_PREPARED_NEON_RETAINED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false,
+        "production": false
+      },
+      "pinned_exception_source": "working_tree",
+      "projection_set": "resume_v2",
+      "run_id": "season-2026-85c47f754f2351405181a679"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-851fdc60fa24a1ff2ac0ba543af2fdfb",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false
+      },
+      "pinned_exception_source": null,
+      "projection_set": "core_v1",
+      "run_id": "season-2026-a45c8f0d77eb46e0b5a7604c"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-1e66fdd1eab306824d786f66a3bdd7a4",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false
+      },
+      "pinned_exception_source": "git:7f49dfd353aa",
+      "projection_set": "resume_v1",
+      "run_id": "season-2026-ac3d6668440e1f3494ba92da"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-1192a3ee0f6be2d2083bd08d711a8b48",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false
+      },
+      "pinned_exception_source": "git:26d27a053b97",
+      "projection_set": "charts_v1",
+      "run_id": "season-2026-b1e0ac13c88baf86b97ab213"
+    },
+    {
+      "already_archived": false,
+      "bundle_id": "bundle-2026-b90d191b8dfbcde394c4f617ec7ecced",
+      "classification": "COMPLETE_PREPARED_PREVIOUSLY_PRUNED",
+      "dry_run_validated": true,
+      "existing_bindings": {
+        "preview": false,
+        "production": false
+      },
+      "pinned_exception_source": null,
+      "projection_set": "core_v1",
+      "run_id": "season-2026-d0272a48d3a0252fd4196db3"
+    }
+  ],
+  "processed_runs_count": 10,
+  "reader_metrics": {
+    "ambiguous_writes_probed": 0,
+    "ambiguous_writes_resolved_conflict": 0,
+    "ambiguous_writes_resolved_identical": 0,
+    "ambiguous_writes_unresolved": 0,
+    "compressed_bytes_total": 0,
+    "conflicts_409_conditional_count": 0,
+    "conflicts_409_lock_count": 0,
+    "conflicts_412_count": 0,
+    "multipart_aborts_attempted": 0,
+    "multipart_aborts_succeeded": 0,
+    "multipart_aborts_unresolved": 0,
+    "multipart_uploads_completed": 0,
+    "multipart_uploads_started": 0,
+    "objects_reused_existing": {
+      "blobs": 0,
+      "metadata": 0
+    },
+    "objects_uploaded_new": {
+      "blobs": 0,
+      "metadata": 0
+    },
+    "raw_bytes_total": 0,
+    "requests_by_operation": {
+      "HeadObject": 24
+    },
+    "retries_by_operation": {},
+    "unresolved_abort_diagnostics": []
+  },
+  "schema_version": "season_canonical_backfill_receipt_v1",
+  "started_at_utc": "2026-12-21T15:07:07.299971+00:00",
+  "writer_metrics": null
+}
