@@ -43,7 +43,6 @@ def run(w, text=machinery.AUTHORIZATION_TEXT, *, env=None, games=None, decl=None
         w["spec"],
         w["team"],
         w["games"] if games is None else games,
-        w["teams"],
         text=text,
     )
 
@@ -189,6 +188,8 @@ def test_a_crash_after_the_outcome_access_still_blocks_a_rerun(world):
     real_reader = world["env"].outcome_reader
 
     def explode_on_the_load(uri):
+        if uri != world["env"].outcome_source.finals_uri:
+            return real_reader(uri)  # the schedule pin carries identity only
         calls.append(uri)
         if len(calls) > 1:  # the first call is the key-only preflight
             raise RuntimeError("crash after the outcome loader was reached")
@@ -220,7 +221,6 @@ def test_declaration_drift_is_refused_and_leaves_no_marker(world):
             other,
             world["team"],
             world["games"],
-            world["teams"],
             text=machinery.AUTHORIZATION_TEXT,
         )
     assert looks(world) == 13 and not marker_written(world)
@@ -356,12 +356,13 @@ def test_no_phase_f_module_references_a_2026_outcome_source():
 def test_early_week_gate_is_a_spec_input(world):
     spec = world["spec"]
     outcomes = outcomes_of(world)
-    none = machinery.evaluate(spec, world["games"], outcomes, world["teams"])
+    decl = world["declaration"]
+    none = machinery.evaluate(spec, world["games"], outcomes, decl)
     assert none["gates"]["blend_margin"]["early_weeks_not_worse"] is None
     early = machinery.PhaseFSpec(
         verified_weeks=WEEKS, early_week_max=9, games_per_week=spec.games_per_week
     )
-    result = machinery.evaluate(early, world["games"], outcomes, world["teams"])
+    result = machinery.evaluate(early, world["games"], outcomes, decl)
     assert result["gates"]["blend_margin"]["early_weeks_not_worse"] in (True, False)
 
 
@@ -401,7 +402,7 @@ def test_a_week_with_the_wrong_game_count_is_refused(world):
 
 def test_the_control_is_scored_on_its_own_forecast_and_in_the_substituted_family(world):
     result = machinery.evaluate(
-        world["spec"], world["games"], outcomes_of(world), world["teams"]
+        world["spec"], world["games"], outcomes_of(world), world["declaration"]
     )
     for t in machinery.POINT_TARGETS:
         assert result["gates"][f"blend_pa_v5_{t}"]["pooled_mae"]["blend_pa_v5"] > 0
@@ -485,15 +486,22 @@ def crafted(arms: dict, seed: int = 0):
             "away_points": away,
         }
     )
-    teams = pd.DataFrame(
-        {
-            "game_id": games.game_id,
-            "home_team": [f"H{i % 25}" for i in range(n)],
-            "away_team": [f"A{(i * 3) % 25}" for i in range(n)],
-        }
-    )
+    declaration = {
+        "teams_frame": [
+            {
+                "game_id": int(g),
+                "week": int(w),
+                "home_id": i % 25,
+                "away_id": 100 + (i * 3) % 25,
+                "home_team": f"H{i % 25}",
+                "away_team": f"A{(i * 3) % 25}",
+                "neutral_site": False,
+            }
+            for i, (g, w) in enumerate(zip(games.game_id, games.week, strict=True))
+        ]
+    }
     spec = machinery.PhaseFSpec(verified_weeks=CRAFT_WEEKS, early_week_max=None)
-    return spec, games, outcomes, teams
+    return spec, games, outcomes, declaration
 
 
 GOOD, BAD = (1.0, 1.0), (V5_ERROR, V5_ERROR)
@@ -612,8 +620,12 @@ def test_sensitivity_reports_are_present_and_decide_nothing(monkeypatch):
 
 
 def test_evaluate_needs_team_ids_for_every_game():
-    spec, games, outcomes, teams = crafted({"blend": GOOD})
+    spec, games, outcomes, decl = crafted({"blend": GOOD})
+    short = {"teams_frame": decl["teams_frame"][:-1]}
     with pytest.raises(machinery.PhaseFError):
-        machinery.evaluate(spec, games, outcomes, teams.iloc[:-1])
+        machinery.evaluate(spec, games, outcomes, short)
+    nameless = {"teams_frame": [{"game_id": 1, "week": 7}]}
     with pytest.raises(machinery.PhaseFError):
-        machinery.evaluate(spec, games, outcomes, teams.drop(columns="home_team"))
+        machinery.evaluate(spec, games, outcomes, nameless)
+    with pytest.raises(machinery.PhaseFError):
+        machinery.evaluate(spec, games, outcomes, {})

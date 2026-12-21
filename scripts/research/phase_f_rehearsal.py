@@ -39,10 +39,9 @@ from scripts.research.phase_f_outcomes import OutcomeSource
 PROTOCOL_ID = "phase_f_rehearsal_protocol"
 PROTOCOL_BYTES = f"protocol_id: {PROTOCOL_ID}\n".encode()
 REHEARSAL_COMMIT = "14" * 20
-SYNTHETIC_WEEKS = (8, 9, 10, 11, 12, 13, 15)
+SYNTHETIC_WEEKS = tuple(range(7, 16))  # the nine identity-frame weeks
 GAMES_PER_WEEK = 60
 SEED = 20261220
-INPUTS_MANIFEST_SHA256 = "ab" * 32
 TEAM_POOL = 30
 STRUCTURE_SEASONS = (2018, 2019, 2021, 2022, 2023, 2024, 2025)
 
@@ -176,13 +175,142 @@ def synthetic_outcomes(rows: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
     )
 
 
-def synthetic_teams(rows: pd.DataFrame) -> pd.DataFrame:
-    """Home and away team ids per game, from the pregame rows."""
+def synthetic_games(rows: pd.DataFrame) -> pd.DataFrame:
+    """One identity row per game from the pregame rows; team ids are 1000 + pool index."""
     home = rows.loc[rows.is_home].reset_index(drop=True)
     away = rows.loc[~rows.is_home].reset_index(drop=True)
     return pd.DataFrame(
-        {"game_id": home.game_id, "home_team": home.team, "away_team": away.team}
+        {
+            "game_id": home.game_id,
+            "week": home.week,
+            "home_id": home.team.str[1:].astype(int) + 1000,
+            "away_id": away.team.str[1:].astype(int) + 1000,
+            "home_team": home.team,
+            "away_team": away.team,
+            "neutral_site": False,
+        }
     )
+
+
+def _parquet(frame: pd.DataFrame) -> bytes:
+    buffer = io.BytesIO()
+    frame.to_parquet(buffer, index=False)
+    return buffer.getvalue()
+
+
+class SyntheticPins:
+    """A pin reader serving synthetic bytes by uri (`read_bytes`) or as a callable."""
+
+    def __init__(self, blobs: dict[str, bytes]):
+        self.blobs = blobs
+
+    def read_bytes(self, uri: str) -> bytes:
+        return self.blobs[uri]
+
+    def __call__(self, uri: str) -> bytes:
+        return self.blobs[uri]
+
+
+def write_identity_inputs(
+    root: Path,
+    rows: pd.DataFrame,
+    *,
+    pin_names: dict[str, str] | None = None,
+    input_names: dict[str, str] | None = None,
+) -> machinery.IdentitySource:
+    """Synthetic inputs run (manifest, `inputs_weekNN.parquet`), nine schedule pins and
+    their revision manifests, so the real frame builder runs on synthetic bytes.
+
+    `pin_names` / `input_names` respell a synthetic team in the schedule pins / in the
+    inputs files only, to exercise the alias table."""
+    pin_names, input_names = pin_names or {}, input_names or {}
+    inputs_dir, revisions = root / "inputs", root / "revisions"
+    inputs_dir.mkdir()
+    revisions.mkdir()
+    games = synthetic_games(rows)
+    blobs, files, pins = {}, {}, {}
+    for week in sorted(games.week.unique()):
+        week_games = games[games.week == week]
+        sides = [
+            {
+                "game_id": g.game_id,
+                "week": week,
+                "is_home": is_home,
+                "team": input_names.get(mine, mine),
+                "opponent": input_names.get(other, other),
+            }
+            for g in week_games.itertuples()
+            for is_home, mine, other in (
+                (True, g.home_team, g.away_team),
+                (False, g.away_team, g.home_team),
+            )
+        ]
+        name = f"inputs_week{week:02d}.parquet"
+        raw = _parquet(pd.DataFrame(sides))
+        (inputs_dir / name).write_bytes(raw)
+        files[name] = machinery.sha256(raw)
+        uri = f"lake/silver/dataset=games/synthetic/week{week:02d}.parquet"
+        pin = _parquet(
+            week_games.assign(
+                week=week,
+                home_team=week_games.home_team.replace(pin_names),
+                away_team=week_games.away_team.replace(pin_names),
+            )
+        )
+        blobs[uri] = pin
+        (revisions / f"revision_manifest_w{week}.json").write_text(
+            json.dumps(
+                {"inputs": {"schedule": {"uri": uri, "sha256": machinery.sha256(pin)}}}
+            )
+        )
+        pins[str(week)] = {"manifest": f"w{week}", "pins_read": [uri]}
+    manifest = {"files": files, "pins": pins, "total_games": len(games)}
+    (inputs_dir / "manifest.json").write_bytes(controls.canonical_bytes(manifest))
+    return machinery.IdentitySource(
+        inputs_dir, root, reader=SyntheticPins(blobs), revision_dir=revisions
+    )
+
+
+def synthetic_schedule(rows: pd.DataFrame, swapped=(), edit=None) -> bytes:
+    """The final-close schedule's identity columns: the declared orientation except for
+    `swapped` game ids, plus one game outside the declared population; `edit` may
+    rewrite the identity frame (drop, duplicate or corrupt rows) before it is encoded."""
+    games = synthetic_games(rows)
+    flip = games.game_id.isin(list(swapped))
+    schedule = pd.DataFrame(
+        {
+            "game_id": games.game_id,
+            "season": 2026,
+            "home_id": games.home_id.where(~flip, games.away_id),
+            "away_id": games.away_id.where(~flip, games.home_id),
+            "neutral_site": games.neutral_site,
+        }
+    )
+    extra = pd.DataFrame(
+        [
+            {
+                "game_id": 1,
+                "season": 2026,
+                "home_id": 1,
+                "away_id": 2,
+                "neutral_site": True,
+            }
+        ]
+    )
+    schedule = pd.concat([schedule, extra], ignore_index=True)
+    return _parquet(edit(schedule) if edit else schedule)
+
+
+def synthetic_comparator_releases(rows: pd.DataFrame) -> list[dict]:
+    """Per-game comparator releases that pass the served-parity gate (all tier 1)."""
+    return [
+        {
+            "game_id": int(g),
+            "comparator_release": "synthetic-release",
+            "tier": "tier1_direct_production_rows",
+        }
+        for g in sorted(rows.game_id.unique())
+    ]
 
 
 # ------------------------------------------------------------------ isolated lab
@@ -233,22 +361,42 @@ def freeze_synthetic_controls(storage: ResearchStorage) -> str:
     return CONTROLS_PREFIX
 
 
-def write_scaffold(root: Path, team, games) -> tuple[Path, Path]:
+SYNTHETIC_CLAUSE = "synthetic comparator clause"
+
+
+def write_protocol_scaffold(repo: Path, clause: str = SYNTHETIC_CLAUSE) -> None:
+    """Synthetic Markdown protocol and yaml mirror that bind the same clause text."""
+    markdown, mirror = (
+        repo / machinery.PROTOCOL_MD_PATH,
+        repo / machinery.PROTOCOL_YAML_PATH,
+    )
+    for path in (markdown, mirror):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    markdown.write_text(f"{machinery.CLAUSE_START}\n{clause}\n{machinery.CLAUSE_END}\n")
+    digest = machinery.sha256(
+        machinery.comparator_clause_text(markdown.read_text()).encode()
+    )
+    mirror.write_text(f"phase_f_comparator:\n  clause_sha256: {digest}\n")
+
+
+def write_scaffold(
+    root: Path, team, games, inputs_manifest: bytes
+) -> tuple[Path, Path]:
     """A temporary repository root holding the hashed code files and a forecast directory
     with its manifest, so that nothing in the real repository is hashed or read."""
     repo, forecasts = root / "repo", root / "forecasts"
     for rel in (
         machinery.MACHINERY_PATH,
         machinery.OUTCOME_LOADER_PATH,
-        machinery.PROTOCOL_YAML_PATH,
     ):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(f"synthetic {rel}\n")
+    write_protocol_scaffold(repo)
     forecasts.mkdir()
     manifest = {
         "files": machinery.forecast_file_hashes(team, games),
         "forecast_sha256": machinery.forecast_sha256(team, games),
-        "inputs_manifest_sha256": INPUTS_MANIFEST_SHA256,
+        "inputs_manifest_sha256": machinery.sha256(inputs_manifest),
     }
     (forecasts / "manifest.json").write_bytes(controls.canonical_bytes(manifest))
     return repo, forecasts
@@ -258,13 +406,15 @@ def make_environment(
     storage: ResearchStorage,
     prefix: str,
     outcomes: pd.DataFrame,
+    schedule: bytes,
     repo_root: Path,
     forecast_dir: Path,
+    identity: machinery.IdentitySource,
 ) -> machinery.PhaseFEnvironment:
-    """An environment whose outcome reader serves only the synthetic finals bytes."""
-    buffer = io.BytesIO()
-    outcomes[["season", "game_id", "home_points", "away_points"]].to_parquet(buffer)
-    finals = buffer.getvalue()
+    """An environment whose outcome reader serves only the synthetic finals and
+    final-close schedule bytes."""
+    finals = _parquet(outcomes[["season", "game_id", "home_points", "away_points"]])
+    blobs = {"synthetic://finals": finals, "synthetic://schedule": schedule}
     return machinery.PhaseFEnvironment(
         storage=storage,
         commit=lambda: REHEARSAL_COMMIT,
@@ -273,16 +423,24 @@ def make_environment(
         frozen_prefix=prefix,
         controls_prefix=CONTROLS_PREFIX,
         outcome_source=OutcomeSource(
-            "synthetic_manifest", "synthetic://finals", machinery.sha256(finals)
+            "synthetic_manifest",
+            "synthetic://finals",
+            machinery.sha256(finals),
+            "synthetic://schedule",
+            machinery.sha256(schedule),
         ),
-        outcome_reader=lambda _uri: finals,
+        outcome_reader=SyntheticPins(blobs),
         repo_root=repo_root,
         forecast_dir=forecast_dir,
+        identity=identity,
     )
 
 
-def build_world(work_dir: Path) -> dict:
-    """Synthetic lab, frozen fits, forecasts, declaration and environment."""
+def build_world(work_dir: Path, *, swapped=(), schedule_edit=None) -> dict:
+    """Synthetic lab, frozen fits, forecasts, declaration and environment.
+
+    `swapped` game ids are published in the reverse orientation (schedule ids and finals
+    points both swapped), as a provider's final-close export may do."""
     storage = temporary_storage(work_dir)
     seed_ledger(storage)
     prefix = fits.freeze(synthetic_fit_sources(), storage)["prefix"]
@@ -291,9 +449,22 @@ def build_world(work_dir: Path) -> dict:
     spec = synthetic_spec()
     rows = synthetic_team_rows(spec.verified_weeks)
     team, games = machinery.forecast(spec, frozen, rows.drop(columns="truth"))
-    repo_root, forecast_dir = write_scaffold(work_dir, team, games)
+    identity = write_identity_inputs(work_dir, rows)
+    inputs_manifest = (identity.inputs_dir / "manifest.json").read_bytes()
+    repo_root, forecast_dir = write_scaffold(work_dir, team, games, inputs_manifest)
+    outcomes = synthetic_outcomes(rows)
+    flip = outcomes.game_id.isin(list(swapped))
+    outcomes.loc[flip, ["home_points", "away_points"]] = outcomes.loc[
+        flip, ["away_points", "home_points"]
+    ].to_numpy()
     env = make_environment(
-        storage, prefix, synthetic_outcomes(rows), repo_root, forecast_dir
+        storage,
+        prefix,
+        outcomes,
+        synthetic_schedule(rows, swapped, schedule_edit),
+        repo_root,
+        forecast_dir,
+        identity,
     )
     declaration = machinery.build_declaration(
         spec,
@@ -303,10 +474,12 @@ def build_world(work_dir: Path) -> dict:
         games,
         repo_root=repo_root,
         outcome_source=env.outcome_source,
-        inputs_manifest_sha256=INPUTS_MANIFEST_SHA256,
+        identity=identity,
+        inputs_manifest_sha256=machinery.sha256(inputs_manifest),
         forecast_manifest_sha256=machinery.sha256(
             (forecast_dir / "manifest.json").read_bytes()
         ),
+        comparator_releases=synthetic_comparator_releases(rows),
     )
     return {
         "env": env,
@@ -314,7 +487,7 @@ def build_world(work_dir: Path) -> dict:
         "declaration": declaration,
         "team": team,
         "games": games,
-        "teams": synthetic_teams(rows),
+        "identity": identity,
         "frozen": frozen,
         "control_fits": control_fits,
         "rows": rows,
@@ -333,7 +506,6 @@ def rehearse(work_dir: Path) -> dict:
             w["spec"],
             w["team"],
             w["games"] if games is None else games,
-            w["teams"],
             text=text,
         )
 

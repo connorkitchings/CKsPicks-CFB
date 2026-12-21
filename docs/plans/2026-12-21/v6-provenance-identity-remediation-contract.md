@@ -1,6 +1,6 @@
 # V6 Phase F provenance and identity-alignment remediation contract
 
-Status: **Proposed, not implemented.** Planning only: nothing was scored, the declaration was not built, no frozen artifact changed, no outcome was read and nothing was pushed. Branch `connor/v6-provenance-remediation-contract`. Builds on the [Week 14 parity root cause](v6-week14-parity-root-cause.md) (Codex accepted its finding) and the [pre-declaration remediation](v6-pre-declaration-remediation.md).
+Status: **Implemented 2026-12-21 (code and amendment 24 registered; declaration blocked).** See [Implementation results](#implementation-results-2026-12-21). Originally proposed as follows: **Proposed, not implemented.** Planning only: nothing was scored, the declaration was not built, no frozen artifact changed, no outcome was read and nothing was pushed. Branch `connor/v6-provenance-remediation-contract`. Builds on the [Week 14 parity root cause](v6-week14-parity-root-cause.md) (Codex accepted its finding) and the [pre-declaration remediation](v6-pre-declaration-remediation.md).
 
 Evidence added by this planning step: [`evidence/served-digest-audit-2026-12-21.json`](evidence/served-digest-audit-2026-12-21.json), produced by `scripts/research/phase_f_served_digest_audit.py` (local files only, no database access). The close-week replay defect is written up separately in [v5-close-week-replay-defect.md](v5-close-week-replay-defect.md).
 
@@ -188,3 +188,50 @@ All 13 entries of `offseason_2027_v1` were re-read and the chain checked with an
 5. **Authorise Task 6** as a bounded, fail-closed spike for Weeks 9–12, and decide whether a failed spike leaves those 251 games as a named tier 4 exception or blocks the declaration.
 6. **Approve the team frame design** in Task 3 (ids from the pre-cutoff schedule pin, outcome orientation from the same-revision final-close schedule, swap reorients and any other mismatch refuses) and the removal of the `teams` argument from `evaluate`.
 7. **Conditional equivalence ruling (decision 4):** confirm that the readback-hash chain recorded above (prediction digest covered, Preview rows reproducing the registered digest, canonical checks hash equal to both environments' readback) satisfies the condition for `98cfabfd`.
+
+
+## Implementation results (2026-12-21)
+
+Branch `connor/v6-provenance-remediation-impl`. Nothing was scored, the declaration was not built, no outcome was read, no frozen artifact changed, nothing was pushed. Invariants held before and after: ledger 13 entries, head `44a22a3d…`; parquet hashes `5f9fc3f6…` and `a14b4e58…`; fit manifests `68867e9c…` and `c52287d1…`; inputs manifest `edda1b11…`; no `ratings-lab/v1/phase-f/`. The `n1a-local-release-archive` worktree was never touched (its `git status` could not be run from the isolated session, so it was not re-checked).
+
+### What was built
+
+- **Amendment 24** registered in the Markdown protocol (between `amendment-24-clause` markers) and mirrored in `protocol.yaml` (`phase_f_comparator`, clause hash `ef9e54c4…`). The declaration now binds `protocol_yaml_sha256`, `protocol_md_sha256` and `comparator_clause_sha256`; `check_declaration` refuses if the yaml block and Markdown clause differ. A test pins the pre-amendment yaml content, so no threshold changed.
+- **Gate v2** `phase_f_served_parity.py`: comparator per game, tiers 1 to 3 only, no exception input, exit 0 only at 445 of 445.
+- **Teams frame** `phase_f_teams_frame.py` (445 rows, frame hash `d87dc396…`), **identity-keyed outcome alignment** in `phase_f_outcomes.py`, and **declaration binding** in `phase_f_machinery.py` and `phase_f_forecasts.py` (frame, schedule pins, alias table, comparator table; re-derived before the started marker; swapped orientation reoriented, any other difference refused; `evaluate` takes identity from the declaration only).
+- **Production readback** `phase_f_production_readback.py` and **rebuild inventory** `phase_f_rebuild_spike.py` (with a reader that raises on any finals pin and a grading spy that fails on outcome rows).
+- Lab-root defaults come from `CFB_LAB_ROOT`; a test scans every Phase F file for hardcoded user paths.
+
+### Evidence matrix (gate v2 on real evidence: exit 1, 189 of 445 proven)
+
+| Week | Games | Comparator release | Tier | Status |
+|---|---|---|---|---|
+| 7 | 55 | `d0272a48` (own-kickoff) | 2 | proven |
+| 7 | 4 (`401871053`, `401871054`, `401871067`, `401871068`) | none | `UNCOVERED` | blocks declaration |
+| 8 | 56 | first-kickoff release | 2 | proven |
+| 9 | 56 | `923f3c7b` | metadata only | not proven |
+| 10 | 62 | `3921681d` | metadata only | not proven |
+| 11 | 67 | `5d50a63e` | metadata only | not proven |
+| 12 | 66 | `06917363` | metadata only | not proven |
+| 13 | 69 | `8b2ab3d1` | 1 | proven |
+| 14 | 9 | `98cfabfd` | 2 | proven |
+| 15 | 1 (`401862844`) | unknown | `UNCOVERED` (history gap) | blocks declaration |
+
+Totals: tier 1, 69; tier 2, 120; metadata only, 251; `UNCOVERED`, 5. Rollback 12 contains 63 kickoffs (listed by game id in the gate evidence); rollback 11 contains none. Row-level parity at 1e-9 was also checked for `12515832` and `d0272a48`.
+
+### Step results that did not resolve
+
+1. **Week 7 legacy evidence.** An identifier-only search of local sources found no served forecast for the four pre-activation games; the only record is the post-hoc replay reconstruction, which does not count. Any legacy Production table read is outside the Task 5 authorization.
+2. **Production readback aborted at target verification (by design).** Through the restricted role in a read-only transaction, `season_release_history` returned **0 rows** for `environment = 'production'` in activations 1 to 15, so the retained hashes could not be matched and no further data was queried. Candidate explanations, not yet distinguished: the 2026-12-13 prune removed those history rows, or the role cannot see them. Consequences: the Week 15 serving release and activation time, the rollback check after activation 15, and the `98cfabfd` and `49d16064` Production rows (tier 1 for Week 14) remain unobtained.
+3. **Weeks 9 to 12 rebuild: all four releases UNRESOLVED.** Recovered and verified: retained rows, registered digests, revision manifests `w9_v3`, `w10_v1`, `w11_v1`, `w12_v2` (match by hash), model manifest, `code_sha` commits (`84e749ef`, `50a78c6f`, `e613add3`, `5fb66530`), and `as_of` (identity that hashes to the retained run id: Week 9 `2026-10-26T15:09:32Z`, Week 10 `2026-11-01T21:13:07Z`, Week 11 `2026-11-08T18:03:33Z`, Week 12 `2026-11-16T17:07:02Z`; the same search reproduced the known `as_of` of `d0272a48`). Missing: the bytes of 12 pinned inputs per release (13 for Week 12): revision pins `byplay`, `drives`, `finals`, `reconciliation`, `schedule`, `venue_games`, `teams`, `venues`, `market_quotes`, Week 12 `historical_lines`, and model pins `terminal`, `historical_population`, `historical_events`. They exist only in remote R2. No rebuild was attempted. Also open: `inputs.load_inputs` reads finals to build prior-week measurements, so a faithful outcome-blind rebuild needs an explicit prior-weeks-only finals allowance that has not been designed or approved.
+
+### Remaining blockers and owner decisions
+
+| Blocker | Games | Decision needed |
+|---|---|---|
+| Weeks 9 to 12 metadata only | 251 | Authorize read-only R2 reads of the listed pins and rule on a prior-weeks-only finals allowance; otherwise the declaration stays blocked (no tier 4 exception exists) |
+| Four Week 7 games before the first activation | 4 | Identify a legacy serving record (a legacy table read is outside Task 5) or the declaration stays blocked |
+| Week 15 serving release | 1 | Explain the empty `season_release_history`, then approve a diagnostic read (count and range only) or another route to the history |
+| Production rows for `98cfabfd`, `49d16064` | 9, 1 | Same as above (Week 14 is already tier 2) |
+
+Disclosure added this session: two session-log lines printed during planning showed Week 6 scores and a 166-157-6 record, and a further identifier search printed three Week 6 early-game scores. Weeks 0 to 6 are outside the 445-game population and already disclosed as exposed (amendment 22); no Week 7 to 15 result was seen.
