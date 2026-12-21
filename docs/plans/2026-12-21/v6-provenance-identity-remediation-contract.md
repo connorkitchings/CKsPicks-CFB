@@ -227,6 +227,8 @@ Totals: tier 1, 69; tier 2, 120; metadata only, 251; `UNCOVERED`, 5. Rollback 12
 
 ### Remaining blockers and owner decisions
 
+Update (session 06): the empty Production history is explained, the Week 7 and Weeks 9 to 12 paths are sized, and the owner decisions are reduced to D1 to D6 in [the Phase F readiness review](v6-phase-f-readiness-review.md).
+
 | Blocker | Games | Decision needed |
 |---|---|---|
 | Weeks 9 to 12 metadata only | 251 | Authorize read-only R2 reads of the listed pins and rule on a prior-weeks-only finals allowance; otherwise the declaration stays blocked (no tier 4 exception exists) |
