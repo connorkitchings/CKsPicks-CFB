@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Header, Footer } from "@/components/Header";
-import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { segmentedGroupClass, segmentedItemClass } from "@/components/ui/SegmentedControl";
 import { CfpGameCard } from "./CfpGameCard";
@@ -130,29 +129,6 @@ export function CfpSlate({
           </nav>
         )}
 
-        {mode === "predictions" && !isBracket && (
-          <Card as="section" aria-label="CFP record" padding="sm" className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-ink">CFP record</h2>
-              <p className="hidden text-xs text-ink-muted sm:block">Separate from regular season (Weeks 0–15)</p>
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 sm:gap-x-12">
-              <div>
-                <p className="text-[11px] uppercase text-ink-muted">Spread</p>
-                <p data-testid="cfp-record-spread" className="font-mono text-sm font-semibold tabular-nums text-ink sm:text-lg">
-                  {formatRecord(spreadRecord)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase text-ink-muted">Total</p>
-                <p data-testid="cfp-record-total" className="font-mono text-sm font-semibold tabular-nums text-ink sm:text-lg">
-                  {formatRecord(totalRecord)}
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
-
         {isBracket ? (
           <CfpBracket
             projection={projection}
@@ -162,10 +138,25 @@ export function CfpSlate({
           />
         ) : (
           <section aria-label={`${CFP_ROUND_LABELS[round]} games`}>
-            <h2 className="text-xl font-semibold text-ink">{CFP_ROUND_LABELS[round]}</h2>
-            <p className="mb-3 mt-1 text-xs text-ink-muted">
-              Data published {etDateTime(updatedAt)}. Schedules, lines and results reflect published data.
-            </p>
+            <header className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-ink">{CFP_ROUND_LABELS[round]}</h2>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Data published {etDateTime(updatedAt)}. Schedules, lines and results reflect published data.
+                </p>
+              </div>
+              {mode === "predictions" && (
+                <section aria-label="CFP record" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs sm:gap-x-5 sm:text-sm">
+                  <h3 className="font-medium text-ink-muted">CFP record</h3>
+                  <p className="whitespace-nowrap text-ink-muted">
+                    Spread <span data-testid="cfp-record-spread" className="font-mono font-semibold tabular-nums text-ink">{formatRecord(spreadRecord)}</span>
+                  </p>
+                  <p className="whitespace-nowrap text-ink-muted">
+                    Total <span data-testid="cfp-record-total" className="font-mono font-semibold tabular-nums text-ink">{formatRecord(totalRecord)}</span>
+                  </p>
+                </section>
+              )}
+            </header>
             {roundGames.length === 0 ? (
               <Notice tone="empty">Matchups will appear after they are confirmed.</Notice>
             ) : (
