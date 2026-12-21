@@ -1,0 +1,221 @@
+import ast
+import hashlib
+import io
+import json
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from scripts.research import phase_f_teams_frame as tf
+
+REPO = Path(__file__).resolve().parents[2]
+SOURCE = REPO / "scripts/research/phase_f_teams_frame.py"
+THIS = Path(__file__)
+REAL_ALIASES = dict(tf.ALIASES)
+
+# per week: (game_id, home_id, away_id, pin home, pin away)
+GAMES = {
+    w: [
+        (w * 100 + 1, w * 10 + 1, w * 10 + 2, f"H{w}", f"A{w}"),
+        (w * 100 + 2, w * 10 + 3, w * 10 + 4, "UTSA", f"B{w}"),
+    ]
+    for w in tf.WEEKS
+}
+
+
+def _parquet(frame: pd.DataFrame) -> bytes:
+    buf = io.BytesIO()
+    frame.to_parquet(buf, index=False)
+    return buf.getvalue()
+
+
+class FakeReader:
+    def __init__(self, blobs: dict[str, bytes]):
+        self.blobs = blobs
+
+    def read_bytes(self, uri: str) -> bytes:
+        return self.blobs[uri]
+
+
+def _inputs(week, games, alias_inputs=True):
+    rows = []
+    for gid, _h, _a, home, away in games:
+        home = REAL_ALIASES.get(home, home) if alias_inputs else home
+        away = REAL_ALIASES.get(away, away) if alias_inputs else away
+        rows.append(
+            dict(game_id=gid, week=week, is_home=True, team=home, opponent=away)
+        )
+        rows.append(
+            dict(game_id=gid, week=week, is_home=False, team=away, opponent=home)
+        )
+    return pd.DataFrame(rows)
+
+
+def make(tmp_path, *, mutate_pin=None, mutate_inputs=None, bad_hash_week=None):
+    inputs_dir = tmp_path / "inputs"
+    rev_dir = tmp_path / "rev"
+    inputs_dir.mkdir()
+    rev_dir.mkdir()
+    blobs, files, pins, total = {}, {}, {}, 0
+    for w in tf.WEEKS:
+        games = GAMES[w]
+        pin = pd.DataFrame(
+            [
+                dict(
+                    game_id=g,
+                    week=w,
+                    home_id=h,
+                    away_id=a,
+                    home_team=ht,
+                    away_team=at,
+                    neutral_site=False,
+                    extra_col=1,
+                )
+                for g, h, a, ht, at in games
+            ]
+            + [  # a game outside the population, present in the pin only
+                dict(
+                    game_id=w * 100 + 99,
+                    week=w,
+                    home_id=1,
+                    away_id=2,
+                    home_team="X",
+                    away_team="Y",
+                    neutral_site=True,
+                    extra_col=1,
+                )
+            ]
+        )
+        inputs = _inputs(w, games)
+        if mutate_pin:
+            pin = mutate_pin(w, pin)
+        if mutate_inputs:
+            inputs = mutate_inputs(w, inputs)
+        uri = f"lake/silver/dataset=games/version=v{w}/data.parquet"
+        raw = _parquet(pin)
+        blobs[uri] = raw
+        digest = hashlib.sha256(raw).hexdigest()
+        if bad_hash_week == w:
+            digest = "0" * 64
+        (rev_dir / f"revision_manifest_w{w}.json").write_text(
+            json.dumps({"inputs": {"schedule": {"uri": uri, "sha256": digest}}})
+        )
+        inraw = _parquet(inputs)
+        (inputs_dir / f"inputs_week{w:02d}.parquet").write_bytes(inraw)
+        files[f"inputs_week{w:02d}.parquet"] = hashlib.sha256(inraw).hexdigest()
+        pins[str(w)] = {"manifest": f"w{w}", "pins_read": [uri]}
+        total += len(games)
+    (inputs_dir / "manifest.json").write_text(
+        json.dumps({"files": files, "pins": pins, "total_games": total})
+    )
+    return inputs_dir, rev_dir, FakeReader(blobs)
+
+
+def build(tmp_path, **kw):
+    inputs_dir, rev_dir, reader = make(tmp_path, **kw)
+    return tf.build_teams_frame(
+        inputs_dir, tmp_path, reader=reader, revision_dir=rev_dir
+    )
+
+
+def test_teams_frame_happy_path_projects_identity_only(tmp_path):
+    frame = build(tmp_path)
+    assert list(frame.columns) == list(tf.TEAM_FRAME_COLUMNS)
+    assert len(frame) == 18
+    assert frame.game_id.is_monotonic_increasing
+    assert frame.home_id.dtype.kind == "i"
+    row = frame[frame.game_id == 702].iloc[0]
+    assert row.home_team == "UTSA"  # declared pin spelling is kept
+
+
+def test_teams_frame_unknown_alias_refuses(tmp_path):
+    def mutate(w, inputs):
+        return inputs.replace("B8", "Bee Eight")
+
+    with pytest.raises(tf.TeamsFrameError, match="alias table"):
+        build(tmp_path, mutate_inputs=mutate)
+
+
+def test_teams_frame_alias_only_through_table(tmp_path, monkeypatch):
+    monkeypatch.setattr(tf, "ALIASES", {})
+    with pytest.raises(tf.TeamsFrameError, match="alias table"):
+        build(tmp_path)
+
+
+def test_teams_frame_duplicate_game_refuses(tmp_path):
+    def mutate(w, pin):
+        return pd.concat([pin, pin.iloc[:1]]) if w == 9 else pin
+
+    with pytest.raises(tf.TeamsFrameError, match="repeats a game id"):
+        build(tmp_path, mutate_pin=mutate)
+
+
+def test_teams_frame_game_missing_from_pin_refuses(tmp_path):
+    def mutate(w, pin):
+        return pin[pin.game_id != 1001] if w == 10 else pin
+
+    with pytest.raises(tf.TeamsFrameError, match="missing from the pin"):
+        build(tmp_path, mutate_pin=mutate)
+
+
+def test_teams_frame_extra_game_in_inputs_refuses(tmp_path):
+    def mutate(w, inputs):
+        if w != 11:
+            return inputs
+        extra = _inputs(11, [(1199, 1, 2, "H", "A")])
+        return pd.concat([inputs, extra])
+
+    with pytest.raises(tf.TeamsFrameError):
+        build(tmp_path, mutate_inputs=mutate)
+
+
+def test_teams_frame_is_home_disagreement_refuses(tmp_path):
+    def mutate(w, inputs):
+        if w != 12:
+            return inputs
+        inputs = inputs.copy()
+        inputs["is_home"] = ~inputs.is_home
+        return inputs
+
+    with pytest.raises(tf.TeamsFrameError, match="alias table"):
+        build(tmp_path, mutate_inputs=mutate)
+
+
+def test_teams_frame_pin_hash_mismatch_refuses(tmp_path):
+    with pytest.raises(tf.TeamsFrameError, match="manifest hash"):
+        build(tmp_path, bad_hash_week=13)
+
+
+def test_teams_frame_sha256_is_deterministic_and_order_free(tmp_path):
+    frame = build(tmp_path)
+    again = build(tmp_path / "again") if (tmp_path / "again").mkdir() is None else None
+    assert tf.frame_sha256(frame) == tf.frame_sha256(again)
+    assert tf.frame_sha256(frame) == tf.frame_sha256(
+        frame.sample(frac=1, random_state=1)
+    )
+    changed = frame.copy()
+    changed.loc[0, "home_id"] += 1
+    assert tf.frame_sha256(changed) != tf.frame_sha256(frame)
+
+
+def test_teams_frame_reads_no_outcome_column():
+    assert not set(tf.PIN_COLUMNS + tf.INPUT_COLUMNS) & {
+        "home_points",
+        "away_points",
+        "score",
+        "result",
+        "final",
+        "winner",
+    }
+    tree = ast.parse(SOURCE.read_text())
+    tree.body[0].value.value = ""  # the module docstring names what is not read
+    code = ast.unparse(tree)
+    assert "read_table(" in code
+    assert not re.search(r"points|score|result|final|winner|game_outcomes", code)
+
+
+def test_teams_frame_files_have_no_machine_paths():
+    for path in (SOURCE, THIS):
+        assert "/" + "Users/" not in path.read_text()

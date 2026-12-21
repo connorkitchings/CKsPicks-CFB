@@ -36,6 +36,7 @@ from cks_picks_cfb.ratings_lab.artifacts import ResearchStorage, sha256
 from scripts.research import e2_feasibility as e2
 from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
+from scripts.research import phase_f_teams_frame as teams_frame
 from scripts.research.expected_score_selection import SEASON_LIMIT
 from scripts.research.phase_e_distributions import TOL as MAE_TOL
 
@@ -308,21 +309,35 @@ def _gain(diff: np.ndarray, blocks, index) -> dict:
     }
 
 
+def declared_teams(declaration: Mapping) -> pd.DataFrame:
+    """The declared identity frame, one row per game; the only source of team identity."""
+    records = declaration.get("teams_frame")
+    if not isinstance(records, list) or not records:
+        raise PhaseFError("the declaration holds no teams frame")
+    frame = pd.DataFrame(records)
+    if set(teams_frame.TEAM_FRAME_COLUMNS) - set(frame.columns):
+        raise PhaseFError(f"teams frame needs columns {teams_frame.TEAM_FRAME_COLUMNS}")
+    if frame.duplicated("game_id").any():
+        raise PhaseFError("the declared teams frame repeats a game")
+    return frame
+
+
 def evaluate(
-    spec: PhaseFSpec, games: pd.DataFrame, outcomes: pd.DataFrame, teams: pd.DataFrame
+    spec: PhaseFSpec,
+    games: pd.DataFrame,
+    outcomes: pd.DataFrame,
+    declaration: Mapping,
+    swapped_game_ids: tuple[int, ...] = (),
 ) -> dict:
     """Score the declared forecasts against outcomes; a pure function.
 
-    `teams` (`TEAM_ID_COLUMNS`, one row per game) comes from pregame data, never from the
-    outcomes; it feeds only the team-clustered sensitivity interval for totals.
+    `outcomes` are already in the declared orientation (`align_outcomes`). Team identity
+    comes only from the declaration's `teams_frame`; it feeds the team-clustered
+    sensitivity interval for totals. `swapped_game_ids` are recorded in the result.
     """
     if not set(OUTCOME_COLUMNS) <= set(outcomes.columns):
         raise PhaseFError(f"outcomes need columns {OUTCOME_COLUMNS}")
-    if (
-        not set(TEAM_ID_COLUMNS) <= set(teams.columns)
-        or teams.duplicated("game_id").any()
-    ):
-        raise PhaseFError(f"teams need one row per game with columns {TEAM_ID_COLUMNS}")
+    teams = declared_teams(declaration)
     if outcomes.duplicated(["season", "game_id"]).any():
         raise PhaseFError("outcomes hold a duplicated game")
     frame = games.merge(
@@ -434,6 +449,11 @@ def evaluate(
             {t: gates[f"{CONTROL}_{t}"]["passes"] for t in POINT_TARGETS},
         ),
         "operational_status": dict(OPERATIONAL_STATUS),
+        "outcome_alignment": {
+            "swapped_game_ids": sorted(int(g) for g in swapped_game_ids),
+            "note": "published finals reoriented to the declared home team; margin "
+            "signs follow the declared home team",
+        },
     }
 
 
@@ -612,6 +632,18 @@ def _refusing_outcome_reader(uri: str) -> bytes:
 
 
 @dataclass(frozen=True)
+class IdentitySource:
+    """Where the declared team-identity frame is re-derived from: the inputs run's
+    directory (manifest plus `inputs_weekNN.parquet`), the lab root, an optional pin
+    reader (`read_bytes(uri)`; None uses the real storage) and the revision manifests."""
+
+    inputs_dir: Path
+    lab_root: Path | str
+    reader: object | None = None
+    revision_dir: Path = teams_frame.REVISION_DIR
+
+
+@dataclass(frozen=True)
 class PhaseFEnvironment:
     """Everything `score` reads from the outside world, injected explicitly.
 
@@ -630,6 +662,7 @@ class PhaseFEnvironment:
     outcome_reader: Callable[[str], bytes] = _refusing_outcome_reader
     repo_root: Path = ledger.REPO_ROOT
     forecast_dir: Path | None = None
+    identity: IdentitySource | None = None
 
     @classmethod
     def real(
@@ -638,6 +671,7 @@ class PhaseFEnvironment:
         controls_prefix: str,
         outcome_source: OutcomeSource | None = None,
         forecast_dir: Path | None = None,
+        identity: IdentitySource | None = None,
     ) -> PhaseFEnvironment:
         import yaml
 
@@ -654,6 +688,7 @@ class PhaseFEnvironment:
             controls_prefix=controls_prefix,
             outcome_source=outcome_source,
             forecast_dir=forecast_dir,
+            identity=identity,
         )
 
 
@@ -754,6 +789,93 @@ def comparator_binding(repo_root: Path) -> dict:
     }
 
 
+def derive_identity(identity: IdentitySource | None) -> tuple[pd.DataFrame, dict]:
+    """Rebuild the identity frame and read the nine schedule pins it verified."""
+    if identity is None:
+        raise DeclarationError("no identity source is declared")
+    inputs_dir, revision_dir = Path(identity.inputs_dir), Path(identity.revision_dir)
+    try:
+        frame = teams_frame.build_teams_frame(
+            inputs_dir,
+            identity.lab_root,
+            reader=identity.reader,
+            revision_dir=revision_dir,
+        )
+        manifest = json.loads((inputs_dir / "manifest.json").read_bytes())
+        pins = {}
+        for week in teams_frame.WEEKS:
+            name = manifest["pins"][str(week)]["manifest"]
+            path = revision_dir / f"revision_manifest_{name}.json"
+            ref = json.loads(path.read_bytes())["inputs"]["schedule"]
+            pins[str(week)] = {"uri": ref["uri"], "sha256": ref["sha256"]}
+    except (teams_frame.TeamsFrameError, OSError, KeyError, ValueError) as error:
+        raise DeclarationError(f"team identity cannot be derived: {error}") from error
+    return frame, pins
+
+
+def frame_records(frame: pd.DataFrame) -> list[dict]:
+    """The frame as canonical JSON-able records, ordered by game id."""
+    return [
+        {
+            "game_id": int(r.game_id),
+            "week": int(r.week),
+            "home_id": int(r.home_id),
+            "away_id": int(r.away_id),
+            "home_team": str(r.home_team),
+            "away_team": str(r.away_team),
+            "neutral_site": bool(r.neutral_site),
+        }
+        for r in frame[list(teams_frame.TEAM_FRAME_COLUMNS)]
+        .sort_values("game_id")
+        .itertuples()
+    ]
+
+
+def comparator_release_table(rows, game_ids) -> list[dict] | None:
+    """Per-game comparator release and tier, from the served parity gate's game rows.
+
+    Every declared game needs exactly one row in tier 1 to 3 with a real release; the
+    served-parity gate must have passed. None (no table supplied) is carried as None."""
+    if rows is None:
+        return None
+    from scripts.research.phase_f_served_parity import PASSING_TIERS, UNCOVERED
+
+    table = [
+        {
+            "game_id": int(r["game_id"]),
+            "comparator_release": str(r["comparator_release"]),
+            "tier": str(r["tier"]),
+        }
+        for r in rows
+    ]
+    ids = [r["game_id"] for r in table]
+    if len(set(ids)) != len(ids) or set(ids) != {int(g) for g in game_ids}:
+        raise DeclarationError("comparator releases do not cover the declared games")
+    bad = sorted(
+        r["game_id"]
+        for r in table
+        if r["tier"] not in PASSING_TIERS or r["comparator_release"] == UNCOVERED
+    )
+    if bad:
+        raise DeclarationError(
+            f"games {bad[:10]} are uncovered or not tier 1 to 3: the gate must pass"
+        )
+    return sorted(table, key=lambda r: r["game_id"])
+
+
+def _require_inputs_manifest(identity: IdentitySource | None, expected) -> None:
+    if identity is None:
+        raise DeclarationError("no identity source is declared")
+    try:
+        raw = (Path(identity.inputs_dir) / "manifest.json").read_bytes()
+    except OSError as error:
+        raise DeclarationError(f"inputs manifest is unreadable: {error}") from error
+    if sha256(raw) != expected:
+        raise DeclarationError(
+            "identity inputs differ from the forecast inputs manifest"
+        )
+
+
 def _declared(
     spec: PhaseFSpec,
     frozen: Mapping,
@@ -762,10 +884,15 @@ def _declared(
     games: pd.DataFrame,
     repo_root: Path,
     source: OutcomeSource | None,
+    identity: IdentitySource | None,
+    comparator_releases,
 ) -> dict:
     """Every declaration field that can be re-derived at scoring time."""
     if source is None:
         raise DeclarationError("no outcome source is declared")
+    frame, pins = derive_identity(identity)
+    if set(frame.game_id) != set(games.game_id) or len(frame) != len(games):
+        raise DeclarationError("identity frame games differ from the forecast games")
 
     def file_hash(path: str) -> str:
         try:
@@ -793,6 +920,13 @@ def _declared(
         "protocol_yaml_sha256": file_hash(PROTOCOL_YAML_PATH),
         **comparator_binding(repo_root),
         "outcome_source": source.to_dict(),
+        "teams_frame": frame_records(frame),
+        "teams_frame_sha256": teams_frame.frame_sha256(frame),
+        "schedule_pins": pins,
+        "alias_table": dict(teams_frame.ALIASES),
+        "comparator_releases": comparator_release_table(
+            comparator_releases, frame.game_id
+        ),
         "authorization_text_required": AUTHORIZATION_TEXT,
     }
 
@@ -806,15 +940,29 @@ def build_declaration(
     *,
     repo_root: Path,
     outcome_source: OutcomeSource,
+    identity: IdentitySource,
     inputs_manifest_sha256: str,
     forecast_manifest_sha256: str,
+    comparator_releases=None,
 ) -> dict:
+    """`comparator_releases` is the passing served-parity gate's per-game rows."""
     if len(games) != (sum(spec.games_per_week) if spec.games_per_week else len(games)):
         raise DeclarationError(
             "forecast game count differs from the declared population"
         )
+    _require_inputs_manifest(identity, inputs_manifest_sha256)
     return {
-        **_declared(spec, frozen, control_fits, team, games, repo_root, outcome_source),
+        **_declared(
+            spec,
+            frozen,
+            control_fits,
+            team,
+            games,
+            repo_root,
+            outcome_source,
+            identity,
+            comparator_releases,
+        ),
         "inputs_manifest_sha256": inputs_manifest_sha256,
         "forecast_manifest_sha256": forecast_manifest_sha256,
     }
@@ -830,12 +978,27 @@ def check_declaration(
     *,
     repo_root: Path,
     outcome_source: OutcomeSource | None,
+    identity: IdentitySource | None,
     forecast_manifest: bytes,
 ) -> None:
-    """Re-derive and re-hash everything; any difference from the declaration refuses."""
+    """Re-derive and re-hash everything; any difference from the declaration refuses.
+
+    The per-game comparator table comes from the served-parity gate and cannot be
+    re-derived here: it is re-validated (coverage and tiers) and bound by the hash."""
     manifest = json.loads(forecast_manifest)
+    _require_inputs_manifest(identity, manifest.get("inputs_manifest_sha256"))
     observed = {
-        **_declared(spec, frozen, control_fits, team, games, repo_root, outcome_source),
+        **_declared(
+            spec,
+            frozen,
+            control_fits,
+            team,
+            games,
+            repo_root,
+            outcome_source,
+            identity,
+            declaration.get("comparator_releases"),
+        ),
         "inputs_manifest_sha256": manifest.get("inputs_manifest_sha256"),
         "forecast_manifest_sha256": sha256(forecast_manifest),
     }
@@ -873,7 +1036,6 @@ def score(
     spec: PhaseFSpec,
     team: pd.DataFrame,
     games: pd.DataFrame,
-    teams: pd.DataFrame,
     *,
     text: str,
 ) -> dict:
@@ -896,6 +1058,7 @@ def score(
         games,
         repo_root=env.repo_root,
         outcome_source=env.outcome_source,
+        identity=env.identity,
         forecast_manifest=(Path(env.forecast_dir) / "manifest.json").read_bytes(),
     )
     rid = run_id(declaration)
@@ -913,6 +1076,17 @@ def score(
     game_ids = games.game_id.tolist()
     outcome_loader.preflight_keys(
         spec, env.outcome_source, env.outcome_reader, game_ids
+    )
+    # outcome-blind identity preflight: the final-close schedule must align with the
+    # declared frame (no points are involved; zeros stand in for them)
+    declared = declared_teams(declaration)
+    schedule = outcome_loader.load_schedule_identity(
+        env.outcome_source, env.outcome_reader
+    )
+    outcome_loader.align_outcomes(
+        pd.DataFrame({"game_id": game_ids, "home_points": 0, "away_points": 0}),
+        schedule,
+        declared,
     )
     commit = env.commit()
     env.storage.write(
@@ -936,7 +1110,14 @@ def score(
     outcomes = outcome_loader.load_outcomes(  # first and only outcome access
         spec, env.outcome_source, env.outcome_reader, game_ids
     )
-    result = evaluate(spec, games, outcomes, teams)
+    aligned = outcome_loader.align_outcomes(outcomes, schedule, declared)
+    result = evaluate(
+        spec,
+        games,
+        aligned.points.assign(season=spec.season),
+        declaration,
+        aligned.swapped_game_ids,
+    )
     receipt = {
         "run_id": rid,
         "commit": commit,

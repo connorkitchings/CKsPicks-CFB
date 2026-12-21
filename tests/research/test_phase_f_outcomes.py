@@ -171,12 +171,19 @@ def test_only_the_finals_uri_is_ever_read(tmp_path):
 
 
 def test_source_from_manifest_reads_the_finals_pin_without_data():
-    manifest = {"inputs": {"finals": {"uri": "u", "sha256": "abc"}}}
+    manifest = {
+        "inputs": {
+            "finals": {"uri": "u", "sha256": "abc"},
+            "schedule": {"uri": "su", "sha256": "def"},
+        }
+    }
     source = po.OutcomeSource.from_manifest(manifest, "final")
     assert source.to_dict() == {
         "manifest_name": "final",
         "finals_uri": "u",
         "finals_sha256": "abc",
+        "schedule_uri": "su",
+        "schedule_sha256": "def",
     }
     with pytest.raises(po.PhaseFOutcomeError):
         po.OutcomeSource.from_manifest({"inputs": {}}, "final")
