@@ -2,6 +2,11 @@
 
 Stratum CFB follows [semantic versioning](https://semver.org/) for the website: a major version for a redesign, a minor version for a new feature, a patch for a fix. Weekly data releases do not change the version. The version lives in `web/package.json` (shown in the site footer and reported by `/api/health`); `pyproject.toml` carries the same number. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.2] - 2026-12-21
+
+### Changed
+- Place the CFP record within the round heading to reduce vertical space.
+
 ## [2.1.1] - 2026-12-21
 
 ### Changed

@@ -288,9 +288,9 @@ test("footer carries the team-logo trademark attribution", async ({ page }) => {
 
 test("footer shows the site version and /api/health reports it", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByTestId("app-version")).toHaveText("Stratum CFB v2.1.1");
+  await expect(page.getByTestId("app-version")).toHaveText("Stratum CFB v2.1.2");
   const health = await (await request.get("/api/health")).json();
-  expect(health.appVersion).toBe("2.1.1");
+  expect(health.appVersion).toBe("2.1.2");
 });
 
 test.describe("final week (/?week=4)", () => {
