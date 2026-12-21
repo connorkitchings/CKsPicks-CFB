@@ -80,7 +80,7 @@ The site uses semantic versioning, recorded in `web/package.json` (mirrored in `
 
 The editorial interface uses Games / Teams / Graphs / Model, with global team search, a common analysis canvas, light/dark themes, and persistent phone navigation. The [implementation contract](../docs/plans/2026-11-15/site-redesign-and-analytical-usability.md) records scope and validation state.
 
-Games defaults to the upcoming CFP round once the verified 2026 playoff projection is published; regular-season weeks remain available through the existing week URLs. CFP comparisons and grades use a separate record and the frozen final regular-season V5 ratings. The committed playoff projection supplies the bracket and game cards.
+Games defaults to the upcoming CFP round once the verified 2026 playoff projection is published; regular-season weeks remain available through the existing week URLs. CFP comparisons and grades use one combined playoff record and the frozen final regular-season V5 ratings. The CFP record is separate from the regular season. The committed playoff projection supplies the bracket and game cards.
 
 Games offers Today / Upcoming / Results / All, card/list layouts and model-versus-market comparison. Upcoming and awaiting-published-result states use the existing Eastern-time rules; the site is not a live scoreboard. The Model vs market view shows spread and total together, side by side on larger screens and stacked on phones, with separate coverage and point scales. Point differences are descriptive comparisons. Line-capture timestamps remain in serving provenance but are hidden in the interface. Forecast updates and release activation are distinct timestamps.
 
