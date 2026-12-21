@@ -81,6 +81,9 @@ CANONICAL_ARCHIVE_PREFIX = "archives/season-releases/v1"
 DEFAULT_MULTIPART_PART_SIZE_BYTES = 16 * 1024 * 1024  # 16 MiB
 MIN_MULTIPART_PART_SIZE_BYTES = 5 * 1024 * 1024  # 5 MiB (S3/R2 minimum non-final part)
 MAX_MULTIPART_PART_SIZE_BYTES = 64 * 1024 * 1024  # 64 MiB
+# Canonical archives are strictly single-part-only because Cloudflare R2 Bucket Locks
+# reject AbortMultipartUpload with 409 ObjectLockedByBucketPolicy across locked prefixes.
+CANONICAL_MAX_SINGLE_PART_BLOB_BYTES = 64 * 1024 * 1024  # 64 MiB
 
 LAKE_BUCKET_DENYLIST: frozenset[str] = frozenset(
     {
@@ -413,6 +416,8 @@ class R2ArchiveConfig:
     prefix: str = CANONICAL_ARCHIVE_PREFIX
     endpoint_url: str | None = None
     part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES
+    allow_multipart_uploads: bool | None = None
+    max_single_part_blob_bytes: int = CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
     connect_timeout_s: int = 10
     read_timeout_s: int = 60
     retry_policy: R2RetryPolicy = field(default_factory=R2RetryPolicy)
@@ -502,6 +507,42 @@ class R2ArchiveConfig:
                     f"rehearsal prefix {self.prefix!r} does not match allowed rehearsal namespace pattern"
                 )
 
+        if self.mode == "canonical":
+            if self.allow_multipart_uploads is True:
+                raise ArchiveValidationError(
+                    "multipart uploads are structurally prohibited in mode='canonical' "
+                    "(Cloudflare R2 Bucket Lock blocks AbortMultipartUpload with 409 ObjectLockedByBucketPolicy)"
+                )
+            if self.allow_multipart_uploads not in {None, False}:
+                raise ArchiveValidationError(
+                    f"allow_multipart_uploads must be a bool or None, got {self.allow_multipart_uploads!r}"
+                )
+            object.__setattr__(self, "allow_multipart_uploads", False)
+        else:
+            if self.allow_multipart_uploads is None:
+                object.__setattr__(self, "allow_multipart_uploads", True)
+            elif not isinstance(self.allow_multipart_uploads, bool):
+                raise ArchiveValidationError(
+                    f"allow_multipart_uploads must be a bool or None, got {self.allow_multipart_uploads!r}"
+                )
+
+        if (
+            not isinstance(self.max_single_part_blob_bytes, int)
+            or isinstance(self.max_single_part_blob_bytes, bool)
+            or self.max_single_part_blob_bytes <= 0
+        ):
+            raise ArchiveValidationError(
+                f"max_single_part_blob_bytes must be a positive integer, got {self.max_single_part_blob_bytes!r}"
+            )
+        if (
+            self.mode == "canonical"
+            and self.max_single_part_blob_bytes > CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
+        ):
+            raise ArchiveValidationError(
+                f"canonical max_single_part_blob_bytes ({self.max_single_part_blob_bytes}) "
+                f"cannot exceed CANONICAL_MAX_SINGLE_PART_BLOB_BYTES ({CANONICAL_MAX_SINGLE_PART_BLOB_BYTES})"
+            )
+
         if (
             not isinstance(self.part_size_bytes, int)
             or isinstance(self.part_size_bytes, bool)
@@ -531,6 +572,8 @@ class R2ArchiveConfig:
         prefix: str | None = None,
         env: Mapping[str, str] | None = None,
         part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
+        allow_multipart_uploads: bool | None = None,
+        max_single_part_blob_bytes: int = CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
         retry_policy: R2RetryPolicy | None = None,
         allow_locked_rehearsal_prefix: bool = False,
     ) -> R2ArchiveConfig:
@@ -575,6 +618,8 @@ class R2ArchiveConfig:
             prefix=resolved_prefix,
             endpoint_url=endpoint,
             part_size_bytes=part_size_bytes,
+            allow_multipart_uploads=allow_multipart_uploads,
+            max_single_part_blob_bytes=max_single_part_blob_bytes,
             retry_policy=retry_policy or R2RetryPolicy(),
             allow_locked_rehearsal_prefix=allow_locked_rehearsal_prefix,
         )
@@ -587,6 +632,8 @@ class R2ArchiveConfig:
         prefix: str | None = None,
         env: Mapping[str, str] | None = None,
         part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
+        allow_multipart_uploads: bool | None = None,
+        max_single_part_blob_bytes: int = CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
         retry_policy: R2RetryPolicy | None = None,
         allow_locked_rehearsal_prefix: bool = False,
     ) -> R2ArchiveConfig:
@@ -597,6 +644,8 @@ class R2ArchiveConfig:
             prefix=prefix,
             env=env,
             part_size_bytes=part_size_bytes,
+            allow_multipart_uploads=allow_multipart_uploads,
+            max_single_part_blob_bytes=max_single_part_blob_bytes,
             retry_policy=retry_policy,
             allow_locked_rehearsal_prefix=allow_locked_rehearsal_prefix,
         )
@@ -609,6 +658,8 @@ class R2ArchiveConfig:
         prefix: str | None = None,
         env: Mapping[str, str] | None = None,
         part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
+        allow_multipart_uploads: bool | None = None,
+        max_single_part_blob_bytes: int = CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
         retry_policy: R2RetryPolicy | None = None,
         allow_locked_rehearsal_prefix: bool = False,
     ) -> R2ArchiveConfig:
@@ -619,6 +670,8 @@ class R2ArchiveConfig:
             prefix=prefix,
             env=env,
             part_size_bytes=part_size_bytes,
+            allow_multipart_uploads=allow_multipart_uploads,
+            max_single_part_blob_bytes=max_single_part_blob_bytes,
             retry_policy=retry_policy,
             allow_locked_rehearsal_prefix=allow_locked_rehearsal_prefix,
         )
@@ -629,7 +682,15 @@ def validate_reader_writer_pair(
     writer_cfg: R2ArchiveConfig,
 ) -> None:
     """Assert reader and writer target the identical bucket/namespace with distinct credentials."""
-    for field_name in ("mode", "account_id", "endpoint_url", "bucket", "prefix"):
+    for field_name in (
+        "mode",
+        "account_id",
+        "endpoint_url",
+        "bucket",
+        "prefix",
+        "allow_multipart_uploads",
+        "max_single_part_blob_bytes",
+    ):
         r_val = getattr(reader_cfg, field_name)
         w_val = getattr(writer_cfg, field_name)
         if r_val != w_val:
@@ -1294,6 +1355,20 @@ class R2ArchiveStoreReader:
 class R2ArchiveStoreWriter(R2ArchiveStoreReader):
     """Write-once conditional Cloudflare R2 archive store implementing ArchiveStoreWriter."""
 
+    @property
+    def single_part_only_max_blob_bytes(self) -> int | None:
+        """Maximum compressed blob size when multipart uploads are disabled, else None."""
+        if self._config.mode == "canonical" or not self._config.allow_multipart_uploads:
+            return self._config.max_single_part_blob_bytes
+        return None
+
+    def _assert_multipart_allowed(self) -> None:
+        if self._config.mode == "canonical" or not self._config.allow_multipart_uploads:
+            raise ArchiveValidationError(
+                "multipart uploads are structurally prohibited in canonical/single-part-only mode "
+                "(Cloudflare R2 Bucket Lock blocks AbortMultipartUpload with 409 ObjectLockedByBucketPolicy)"
+            )
+
     def _abort_multipart_best_effort(self, *, key: str, upload_id: str) -> None:
         """Best-effort AbortMultipartUpload cleanup that NEVER masks the primary exception."""
         max_attempts = self._config.retry_policy.max_attempts
@@ -1491,6 +1566,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         raise AssertionError("unreachable")
 
     def _create_multipart_with_retry(self, *, key: str) -> str:
+        self._assert_multipart_allowed()
         max_attempts = self._config.retry_policy.max_attempts
         for attempt in range(1, max_attempts + 1):
             self._metrics.record_request("CreateMultipartUpload")
@@ -1580,6 +1656,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         tmp_fd: int,
         stats: EncodedStreamStats,
     ) -> bool:
+        self._assert_multipart_allowed()
         max_attempts = self._config.retry_policy.max_attempts
         part_size = self._config.part_size_bytes
 
@@ -1731,7 +1808,8 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         *,
         compresslevel: int = DEFAULT_GZIP_COMPRESSLEVEL,
     ) -> tuple[EncodedStreamStats, bool]:
-        """Compress to local scratch, HeadObject pre-check, and conditionally upload to R2."""
+        """Compress to local scratch, enforce single-part canonical policy, and upload to R2."""
+        single_part_cap = self.single_part_only_max_blob_bytes
         with self.open_scratch_file(prefix="r2-blob") as (tmp_fd, write_chunk):
             stats = compress_gzip_stream(
                 source_chunks,
@@ -1740,6 +1818,15 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
                 compresslevel=compresslevel,
             )
             os.fsync(tmp_fd)
+            if (
+                single_part_cap is not None
+                and stats.stored_size_bytes > single_part_cap
+            ):
+                raise ArchiveResourceLimitError(
+                    f"compressed blob size {stats.stored_size_bytes} bytes exceeds "
+                    f"canonical single-part limit {single_part_cap} bytes "
+                    f"(multipart uploads are structurally prohibited in mode={self._config.mode!r})"
+                )
             self._metrics.record_blob_bytes(
                 stats.raw_size_bytes, stats.stored_size_bytes
             )
@@ -1752,7 +1839,10 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
                 self._metrics.record_reused("blobs")
                 return stats, False
 
-            if stats.stored_size_bytes <= self._config.part_size_bytes:
+            if (
+                single_part_cap is not None
+                or stats.stored_size_bytes <= self._config.part_size_bytes
+            ):
                 created = self._upload_blob_single_part(
                     key=key, tmp_fd=tmp_fd, stats=stats
                 )

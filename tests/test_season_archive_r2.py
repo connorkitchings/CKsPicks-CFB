@@ -24,6 +24,7 @@ from botocore.exceptions import ClientError
 from cks_picks_cfb.season.archive import (
     CANONICAL_ARCHIVE_BUCKET,
     CANONICAL_ARCHIVE_PREFIX,
+    CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
     MANDATORY_REHEARSAL_CHECKS,
     MIN_MULTIPART_PART_SIZE_BYTES,
     REHEARSAL_RECEIPT_SCHEMA_VERSION,
@@ -39,6 +40,7 @@ from cks_picks_cfb.season.archive import (
     ArchiveValidationError,
     IncompleteBundleRegistrationError,
     IncompleteRunPublicationError,
+    LocalArchiveStore,
     ProvenanceVariantError,
     R2ArchiveConfig,
     R2ArchiveStoreReader,
@@ -2039,3 +2041,352 @@ def test_locked_prefix_experiment_fails_on_byte_identity_mismatch() -> None:
             writer_factory=lambda _c: FakeR2Client(bucket_m, read_only=False),
             multipart_bytes=mp_bytes,
         )
+
+
+# ---------------------------------------------------------------------------
+# 9. Canonical single-part-only policy & 64 MiB boundary regression tests
+# ---------------------------------------------------------------------------
+
+
+def test_canonical_single_part_config_prohibits_multipart_and_overrides() -> None:
+    assert CANONICAL_MAX_SINGLE_PART_BLOB_BYTES == 64 * 1024 * 1024
+
+    # Default canonical config enforces single-part-only (64 MiB max)
+    r_can, w_can = _make_pair_configs(mode="canonical", prefix=CANONICAL_ARCHIVE_PREFIX)
+    assert r_can.allow_multipart_uploads is False
+    assert w_can.allow_multipart_uploads is False
+    assert r_can.max_single_part_blob_bytes == CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
+    assert w_can.max_single_part_blob_bytes == CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
+    validate_reader_writer_pair(r_can, w_can)
+
+    # Default rehearsal config preserves multipart capability
+    r_reh, w_reh = _make_pair_configs(
+        mode="rehearsal", prefix="rehearsal/n1b/mp-default"
+    )
+    assert r_reh.allow_multipart_uploads is True
+    assert w_reh.allow_multipart_uploads is True
+    validate_reader_writer_pair(r_reh, w_reh)
+
+    # Contradictory configuration overrides in canonical mode MUST fail closed
+    with pytest.raises(ArchiveValidationError, match="structurally prohibited"):
+        R2ArchiveConfig(
+            mode="canonical",
+            bucket=CANONICAL_ARCHIVE_BUCKET,
+            account_id=TEST_ACCOUNT_ID,
+            access_key_id=TEST_WRITER_AK,
+            secret_access_key=TEST_WRITER_SK,
+            prefix=CANONICAL_ARCHIVE_PREFIX,
+            allow_multipart_uploads=True,
+        )
+
+    env = {
+        "CFB_R2_ARCHIVE_WRITE_BUCKET": CANONICAL_ARCHIVE_BUCKET,
+        "CFB_R2_ARCHIVE_WRITE_ACCOUNT_ID": TEST_ACCOUNT_ID,
+        "CFB_R2_ARCHIVE_WRITE_ACCESS_KEY": TEST_WRITER_AK,
+        "CFB_R2_ARCHIVE_WRITE_SECRET_KEY": TEST_WRITER_SK,
+    }
+    with pytest.raises(ArchiveValidationError, match="structurally prohibited"):
+        R2ArchiveConfig.writer_from_env(
+            mode="canonical",
+            prefix=CANONICAL_ARCHIVE_PREFIX,
+            env=env,
+            allow_multipart_uploads=True,
+        )
+
+    with pytest.raises(ArchiveValidationError, match="cannot exceed"):
+        R2ArchiveConfig(
+            mode="canonical",
+            bucket=CANONICAL_ARCHIVE_BUCKET,
+            account_id=TEST_ACCOUNT_ID,
+            access_key_id=TEST_WRITER_AK,
+            secret_access_key=TEST_WRITER_SK,
+            prefix=CANONICAL_ARCHIVE_PREFIX,
+            max_single_part_blob_bytes=CANONICAL_MAX_SINGLE_PART_BLOB_BYTES + 1,
+        )
+
+    with pytest.raises(ArchiveValidationError, match="positive integer"):
+        R2ArchiveConfig(
+            mode="canonical",
+            bucket=CANONICAL_ARCHIVE_BUCKET,
+            account_id=TEST_ACCOUNT_ID,
+            access_key_id=TEST_WRITER_AK,
+            secret_access_key=TEST_WRITER_SK,
+            prefix=CANONICAL_ARCHIVE_PREFIX,
+            max_single_part_blob_bytes=0,
+        )
+
+    # Pair validation rejects mismatched single-part caps
+    w_small = R2ArchiveConfig(
+        mode="canonical",
+        bucket=CANONICAL_ARCHIVE_BUCKET,
+        account_id=TEST_ACCOUNT_ID,
+        access_key_id=TEST_WRITER_AK,
+        secret_access_key=TEST_WRITER_SK,
+        prefix=CANONICAL_ARCHIVE_PREFIX,
+        max_single_part_blob_bytes=1024,
+    )
+    with pytest.raises(ArchiveValidationError, match="max_single_part_blob_bytes"):
+        validate_reader_writer_pair(r_can, w_small)
+
+    # Structural defense-in-depth: direct multipart calls on canonical writer fail with 0 API calls
+    bucket = FakeR2Bucket()
+    ops_called: list[str] = []
+
+    def _record_op(op: str, _kwargs: dict[str, Any]) -> None:
+        ops_called.append(op)
+
+    writer = R2ArchiveStoreWriter(w_can, client=FakeR2Client(bucket, hook=_record_op))
+    assert (
+        writer.single_part_only_max_blob_bytes == CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
+    )
+    with pytest.raises(ArchiveValidationError, match="structurally prohibited"):
+        writer._create_multipart_with_retry(
+            key=f"{CANONICAL_ARCHIVE_PREFIX}/blobs/sha256/aa/{'a' * 64}"
+        )
+    assert ops_called == []
+    assert bucket.multiparts == {}
+
+
+def test_canonical_single_part_exact_64mib_boundaries_and_zero_upload_on_oversize(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise exact 64 MiB - 1, 64 MiB, and 64 MiB + 1 compressed boundaries via PutObject."""
+    from cks_picks_cfb.season.archive import r2_store as r2_mod
+    from cks_picks_cfb.season.archive.codecs import EncodedStreamStats
+
+    cap = CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
+    assert cap == 64 * 1024 * 1024
+
+    def _run_boundary(
+        stored_size: int,
+    ) -> tuple[FakeR2Bucket, R2TransportMetrics, list[str]]:
+        bucket = FakeR2Bucket()
+        ops: list[str] = []
+        _, w_cfg = _make_pair_configs(
+            mode="canonical",
+            prefix=CANONICAL_ARCHIVE_PREFIX,
+            part_size_bytes=MIN_MULTIPART_PART_SIZE_BYTES,  # 5 MiB < 64 MiB proves canonical ignores multipart threshold!
+        )
+
+        def _fake_compress(
+            source_chunks: Any,
+            on_compressed_chunk: Any,
+            *,
+            limits: Any = None,
+            compresslevel: int = 6,
+        ) -> EncodedStreamStats:
+            _ = list(source_chunks)
+            chunk = b"\x00" * (1024 * 1024)
+            remaining = stored_size
+            hasher = hashlib.sha256()
+            while remaining > 0:
+                piece = chunk[:remaining]
+                on_compressed_chunk(piece)
+                hasher.update(piece)
+                remaining -= len(piece)
+            digest = hasher.hexdigest()
+            return EncodedStreamStats(
+                raw_sha256=digest,
+                raw_size_bytes=stored_size,
+                stored_sha256=digest,
+                stored_size_bytes=stored_size,
+                codec=build_gzip_codec_metadata(compresslevel),
+            )
+
+        monkeypatch.setattr(r2_mod, "compress_gzip_stream", _fake_compress)
+        metrics = R2TransportMetrics()
+        writer = R2ArchiveStoreWriter(
+            w_cfg,
+            client=FakeR2Client(bucket, hook=lambda op, _kw: ops.append(op)),
+            metrics=metrics,
+        )
+        writer.store_gzip_blob_once((b"x",))
+        return bucket, metrics, ops
+
+    # 1. Below 64 MiB (64 MiB - 1): succeeds via single-part PutObject, ZERO multipart
+    bucket_below, metrics_below, ops_below = _run_boundary(cap - 1)
+    assert len(bucket_below.objects) == 1
+    assert bucket_below.multiparts == {}
+    assert metrics_below.multipart_uploads_started == 0
+    assert "PutObject" in ops_below
+    assert "CreateMultipartUpload" not in ops_below
+
+    # 2. Exactly at 64 MiB (67,108,864 B): succeeds via single-part PutObject, ZERO multipart
+    bucket_exact, metrics_exact, ops_exact = _run_boundary(cap)
+    assert len(bucket_exact.objects) == 1
+    assert bucket_exact.multiparts == {}
+    assert metrics_exact.multipart_uploads_started == 0
+    assert "PutObject" in ops_exact
+    assert "CreateMultipartUpload" not in ops_exact
+
+    # 3. Above 64 MiB (64 MiB + 1): fails closed with ZERO remote API calls or objects!
+    bucket_over = FakeR2Bucket()
+    ops_over: list[str] = []
+    _, w_cfg_over = _make_pair_configs(
+        mode="canonical", prefix=CANONICAL_ARCHIVE_PREFIX
+    )
+
+    def _fake_compress_over(
+        source_chunks: Any,
+        on_compressed_chunk: Any,
+        *,
+        limits: Any = None,
+        compresslevel: int = 6,
+    ) -> EncodedStreamStats:
+        _ = list(source_chunks)
+        chunk = b"\x00" * (1024 * 1024)
+        remaining = cap + 1
+        while remaining > 0:
+            piece = chunk[:remaining]
+            on_compressed_chunk(piece)
+            remaining -= len(piece)
+        digest = "b" * 64
+        return EncodedStreamStats(
+            raw_sha256=digest,
+            raw_size_bytes=cap + 1,
+            stored_sha256=digest,
+            stored_size_bytes=cap + 1,
+            codec=build_gzip_codec_metadata(compresslevel),
+        )
+
+    monkeypatch.setattr(r2_mod, "compress_gzip_stream", _fake_compress_over)
+    writer_over = R2ArchiveStoreWriter(
+        w_cfg_over,
+        client=FakeR2Client(bucket_over, hook=lambda op, _kw: ops_over.append(op)),
+    )
+    with pytest.raises(ArchiveResourceLimitError, match="canonical single-part limit"):
+        writer_over.store_gzip_blob_once((b"x",))
+    assert ops_over == []
+    assert bucket_over.objects == {}
+    assert bucket_over.multiparts == {}
+
+
+def test_canonical_whole_bundle_preflight_rejects_oversized_before_any_remote_write(
+    tmp_path: Path,
+) -> None:
+    """Reject a canonical bundle before uploading ANY artifact if one blob exceeds the cap."""
+    import gzip as _gzip
+
+    fix = write_synthetic_prepared_run(
+        tmp_path / "prep_oversize",
+        label="canonical-preflight-test",
+        projection_set="resume_v2",
+        include_score_exceptions=True,
+    )
+    proj_gz_size = len(
+        _gzip.compress(
+            fix.original_bytes["serving-projections.json"], compresslevel=6, mtime=0
+        )
+    )
+    # Cap sits cleanly below serving-projections.json gzip size but above smaller artifacts
+    tight_cap = proj_gz_size - 1
+    assert tight_cap > 0
+
+    bucket = FakeR2Bucket(locked_prefixes=(f"{CANONICAL_ARCHIVE_PREFIX}/",))
+    write_ops: list[str] = []
+
+    def _track_writes(op: str, _kwargs: dict[str, Any]) -> None:
+        if op in {
+            "PutObject",
+            "CreateMultipartUpload",
+            "UploadPart",
+            "CompleteMultipartUpload",
+        }:
+            write_ops.append(op)
+
+    w_cfg = R2ArchiveConfig(
+        mode="canonical",
+        bucket=CANONICAL_ARCHIVE_BUCKET,
+        account_id=TEST_ACCOUNT_ID,
+        access_key_id=TEST_WRITER_AK,
+        secret_access_key=TEST_WRITER_SK,
+        prefix=CANONICAL_ARCHIVE_PREFIX,
+        max_single_part_blob_bytes=tight_cap,
+        retry_policy=_fast_retry_policy(),
+    )
+    writer = R2ArchiveStoreWriter(
+        w_cfg, client=FakeR2Client(bucket, hook=_track_writes)
+    )
+
+    with pytest.raises(
+        ArchiveResourceLimitError, match="aborted before initiating any remote upload"
+    ):
+        create_prepared_archive(fix.run_dir, writer, pinned_root=fix.pinned_root)
+
+    # Zero blobs, zero manifests, zero claims, zero multipart uploads created in R2!
+    assert write_ops == []
+    assert bucket.objects == {}
+    assert bucket.multiparts == {}
+
+
+def test_canonical_single_part_preserves_hashes_idempotency_conflicts_and_recovery(
+    tmp_path: Path,
+) -> None:
+    """Verify canonical single-part mode preserves exact N1a hashes, idempotency, conflicts & recovery."""
+    fix = write_synthetic_prepared_run(
+        tmp_path / "prep_can",
+        label="canonical-compat-run",
+        projection_set="resume_v2",
+        include_score_exceptions=True,
+    )
+    fix_sci = write_synthetic_prepared_run(
+        tmp_path / "prep_can_sci",
+        label="canonical-compat-run",
+        projection_set="resume_v2",
+        include_score_exceptions=True,
+        mutate_payload=rename_venue,
+    )
+
+    # Reference local archive bundle identity & manifest digest
+    local_store = LocalArchiveStore(tmp_path / "local_archive")
+    local_pub = create_prepared_archive(
+        fix.run_dir, local_store, pinned_root=fix.pinned_root
+    )
+
+    # Canonical R2 bucket with active Bucket Lock (including 409 on AbortMultipartUpload)
+    bucket = FakeR2Bucket(
+        locked_prefixes=(f"{CANONICAL_ARCHIVE_PREFIX}/",),
+        block_locked_multipart_abort=True,
+    )
+    r_cfg, w_cfg = _make_pair_configs(mode="canonical", prefix=CANONICAL_ARCHIVE_PREFIX)
+    anchor = build_local_candidate_anchor(fix.run_dir, pinned_root=fix.pinned_root)
+
+    w_metrics = R2TransportMetrics()
+    writer = R2ArchiveStoreWriter(
+        w_cfg, client=FakeR2Client(bucket, read_only=False), metrics=w_metrics
+    )
+    pub1 = create_prepared_archive(fix.run_dir, writer, pinned_root=fix.pinned_root)
+    assert pub1.bundle_id == local_pub.bundle_id
+    assert pub1.archive_manifest_sha256 == local_pub.archive_manifest_sha256
+    assert w_metrics.multipart_uploads_started == 0
+
+    binding = bind_release_to_bundle(
+        writer, environment="production", bundle_id=pub1.bundle_id, anchor=anchor
+    )
+    assert binding.bundle_id == pub1.bundle_id
+
+    # Idempotent re-publish reuses existing manifest cleanly under Bucket Lock
+    pub2 = create_prepared_archive(fix.run_dir, writer, pinned_root=fix.pinned_root)
+    assert pub2.reused_existing_manifest is True
+    assert pub2.archive_manifest_sha256 == pub1.archive_manifest_sha256
+
+    # Scientific conflict still fails closed without writing any new objects
+    objs_before = set(bucket.objects)
+    with pytest.raises(ScientificPayloadDivergenceError):
+        create_prepared_archive(
+            fix_sci.run_dir, writer, pinned_root=fix_sci.pinned_root
+        )
+    assert set(bucket.objects) == objs_before
+
+    # Independent read-only reader verifies & extracts byte-identically
+    reader = R2ArchiveStoreReader(r_cfg, client=FakeR2Client(bucket, read_only=True))
+    indep = verify_archive_independently(
+        reader,
+        local_anchor=anchor,
+        extract_dir=tmp_path / "extract_can",
+        expected_original_bytes=fix.original_bytes,
+        expected_release_binding=("production", binding.release_id),
+    )
+    assert indep.binding_verified is True
+    assert indep.extracted_file_count == 19
+    assert bucket.multiparts == {}

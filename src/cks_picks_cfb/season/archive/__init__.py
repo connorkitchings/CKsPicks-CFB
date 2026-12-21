@@ -128,6 +128,7 @@ from cks_picks_cfb.season.archive.pg_disposable import (
 from cks_picks_cfb.season.archive.r2_store import (
     CANONICAL_ARCHIVE_BUCKET,
     CANONICAL_ARCHIVE_PREFIX,
+    CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
     DEFAULT_MULTIPART_PART_SIZE_BYTES,
     LAKE_BUCKET_DENYLIST,
     MAX_MULTIPART_PART_SIZE_BYTES,
@@ -230,6 +231,7 @@ __all__ = [
     "CANONICAL_ARCHIVE_BUCKET",
     "CANONICAL_ARCHIVE_PREFIX",
     "CANONICAL_BACKFILL_RECEIPT_SCHEMA_VERSION",
+    "CANONICAL_MAX_SINGLE_PART_BLOB_BYTES",
     "CanonicalBackfillReceipt",
     "CatalogAuditSummary",
     "CodecMetadata",

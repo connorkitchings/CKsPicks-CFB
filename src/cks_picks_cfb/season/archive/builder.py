@@ -10,6 +10,7 @@ from pathlib import Path
 
 from cks_picks_cfb.season.archive.codecs import (
     DEFAULT_GZIP_COMPRESSLEVEL,
+    compress_gzip_stream,
     decompress_stream,
     validate_supported_codec,
 )
@@ -768,6 +769,53 @@ def create_prepared_archive(
         if reused is not None:
             manifest, manifest_bytes, archive_manifest_sha256 = reused
         else:
+            # Whole-bundle pre-upload compressed-size validation for single-part-only stores
+            # (rejects any oversized artifact before a single remote upload occurs).
+            single_part_cap = getattr(store, "single_part_only_max_blob_bytes", None)
+            if isinstance(single_part_cap, int) and not isinstance(
+                single_part_cap, bool
+            ):
+                preflight_stored_bytes = 0
+                for key, desc in sorted(raw_descriptors.items()):
+                    if key in json_raw:
+                        preflight_iter = (json_raw[key],)
+                    elif key == "score_reconciliation_exceptions":
+                        assert pinned_bytes is not None
+                        preflight_iter = (pinned_bytes,)
+                    else:
+                        preflight_iter = stream_regular_file_nofollow(
+                            prep_fd,
+                            desc.relative_restore_path,
+                            chunk_size=limits.chunk_size_bytes,
+                            max_bytes=limits.max_single_artifact_raw_bytes,
+                        )
+                    pf_stats = compress_gzip_stream(
+                        preflight_iter,
+                        lambda _chunk: None,
+                        limits=limits,
+                        compresslevel=compresslevel,
+                    )
+                    if (
+                        pf_stats.raw_sha256 != desc.raw_sha256
+                        or pf_stats.raw_size_bytes != desc.raw_size_bytes
+                    ):
+                        raise ArchivePathSafetyError(
+                            f"concurrent source file mutation detected during pre-upload check of {key!r}"
+                        )
+                    if pf_stats.stored_size_bytes > single_part_cap:
+                        raise ArchiveResourceLimitError(
+                            f"artifact {key!r} compressed size {pf_stats.stored_size_bytes} bytes "
+                            f"exceeds single-part-only canonical limit {single_part_cap} bytes "
+                            "(aborted before initiating any remote upload)"
+                        )
+                    preflight_stored_bytes += pf_stats.stored_size_bytes
+                    if preflight_stored_bytes > limits.max_total_bundle_stored_bytes:
+                        raise ArchiveResourceLimitError(
+                            f"total stored bundle size {preflight_stored_bytes} exceeds "
+                            f"max_total_bundle_stored_bytes={limits.max_total_bundle_stored_bytes} "
+                            "(aborted before initiating any remote upload)"
+                        )
+
             # Step 1: Write content-addressed blobs via single-pass streaming gzip + os.link
             artifact_records: dict[str, ArtifactRecord] = {}
             total_stored_bytes = 0
