@@ -12,6 +12,7 @@ test("CFP defaults to upcoming round, shows a combined record, winner disagreeme
   await expect(page.getByTestId("cfp-record-total")).toHaveText("0–1–0");
   await expect(page.getByText("CFP forecasts use frozen Week 15 V5 ratings", { exact: false })).toHaveCount(0);
   await expect(page.getByTestId("cfp-record-spread")).toHaveText("1–0–0");
+  await expect(page.getByRole("region", { name: "Quarterfinals games" }).getByRole("region", { name: "CFP record" })).toBeVisible();
   await expect(page.getByTestId("cfp-winner-disagreement-1004")).toBeVisible();
 
   // Open Matchup Comparison Drawer from a Quarterfinal card
