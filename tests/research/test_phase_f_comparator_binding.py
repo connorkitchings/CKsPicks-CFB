@@ -16,7 +16,7 @@ from scripts.research import phase_f_rehearsal as rehearsal
 REPO = Path(__file__).resolve().parents[2]
 #: Canonical hash of the whole parsed protocol.yaml before amendment 24 was added.
 PRE_AMENDMENT_YAML_CANONICAL_SHA256 = (
-    "PRE_AMENDMENT_PLACEHOLDER"
+    "e0dcda91a02f7bfd0d754aeb6f464336c0e6ce1855b56a8a2614e71e272fad2a"
 )
 
 
