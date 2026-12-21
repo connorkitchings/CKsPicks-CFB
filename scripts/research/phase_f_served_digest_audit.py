@@ -752,7 +752,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--lab-root",
         type=Path,
-        default=Path("/Users/connorkitchings/cfb_ratings_lab_v6"),
+        default=Path(os.environ["CFB_LAB_ROOT"])
+        if "CFB_LAB_ROOT" in os.environ
+        else None,
+        required="CFB_LAB_ROOT" not in os.environ,
     )
     parser.add_argument(
         "--worktree", type=Path, default=Path(__file__).resolve().parents[2]
