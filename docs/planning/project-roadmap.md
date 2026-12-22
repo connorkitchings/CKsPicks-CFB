@@ -103,7 +103,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 | 1.1 | Merge N1a to N1d archive tooling into `dev` | Tooling on `dev`, its tests green. **Done 2026-12-21** (`5f76457f`) | [`n1-archive-integration.md`](../plans/2026-12-21/n1-archive-integration.md) |
 | 1.2 | N1d Phase 3 live backfill: pilot `season-2026-85c47f75…`, then the other nine eligible bundles | Each eligible bundle is in R2 and restores into a disposable PostgreSQL with matching readback. Done 2026-12-21: 10 of 10 archived and restored (162 objects, 14 bindings; `session_logs/2026-12-21/n1d-04c-canonical-backfill-remaining.md`) | Exists: `docs/plans/2026-12-20/n1d-historical-backfill.md` on the infra branch |
 | 1.3 | Classify every retained historical release | Each is either restored, or explicitly documented as irrecoverable, metadata-only or awaiting an owner decision | Done: [disposition register](../plans/2026-12-20/n1d-release-disposition-register.md), 27 runs and 42 bindings (2026-12-21) |
-| 1.4 | Coverage inventory across predictions, results, lines and grades (N1d covers 2026 releases only) | Inventory states, per game, what survives and where | Proposed: [`game-coverage-inventory.md`](../plans/2026-12-21/game-coverage-inventory.md) |
+| 1.4 | Coverage inventory across predictions, results, lines and grades (N1d covers 2026 releases only) | Inventory states, per game, what survives and where | Approved 2026-12-21: [`game-coverage-inventory.md`](../plans/2026-12-21/game-coverage-inventory.md) |
 | 1.5 | Game-level prediction history ledger: immutable originals plus append-only results and corrections | History rebuildable from R2 alone for the archived scope | New contract |
 | 1.6 | N1e: archive each new run inside the weekly automation | Weekly workflow archives every run before it finishes. Today's workflow uploads only receipts, the root cause of the `NEON_ONLY_MISSING_PREPARED` class that will recur in 2027 | New contract |
 | 1.7 | N2: supported pruning that refuses without an R2 restore receipt | Prune tool refuses when no matching receipt exists. The backlog's prune item conflicts with this ordering, see [`offseason-2027-backlog.md`](offseason-2027-backlog.md) section F | New contract |
@@ -128,7 +128,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - The weekly workflow archives each run before it finishes.
 - The Neon free-plan prune drill removes serving releases without losing any required record.
 
-**Next action.** Owner review of the Step 1.4 contract; Phase 0 CSV-preservation lock rule and write authorization.
+**Next action.** Owner adds the `archives/serving-row-exports/v1/` Bucket Lock rule in Cloudflare, then authorizes the live serving-row export preservation write. The Phase 0 tooling is built and tested offline.
 
 ### Phase 2 — Evaluation methodology
 
@@ -217,7 +217,7 @@ Counts are deliverable measures, not documents or commits. "Infra" evidence is o
 | 1 | Archive restored from R2 for real releases | Real releases restored with matching readback: 10 of 10 | done | All 14 bindings restored; readback equals live Neon or prune export (`n1d-04c-canonical-backfill-remaining-equivalence-matrix.json`) | None | Step 1.4 |
 | 1 | N1a to N1d merged to `dev` | Tooling on `dev`, tests green | done | [Integration contract](../plans/2026-12-21/n1-archive-integration.md), merge `5f76457f` | None | None |
 | 1 | Historical-release classification | Every retained release restored or documented | done: 27 of 27 runs, 42 of 42 bindings | [Disposition register](../plans/2026-12-20/n1d-release-disposition-register.md); CSV re-hash 52 of 52 | None | None |
-| 1 | Coverage inventory | Per-game survival of predictions, results, lines, grades | not started | None | None | Write contract (Step 1.4) |
+| 1 | Coverage inventory | Per-game survival of predictions, results, lines, grades | in progress | Contract approved; Phase 0 export-preservation tooling built offline (`session_logs/2026-12-21/n1d-07-phase0-serving-export-tooling.md`) | Lock rule and write authorization (owner) | Add the Bucket Lock rule, then authorize the live write |
 | 1 | Game-level history ledger | Rebuildable from R2 alone | not started | None | Needs 1.3 and 1.4 | Write contract after inventory |
 | 1 | N1e weekly archiving | Workflow archives each run before finishing | not started | None | None (1.1 done) | Write contract |
 | 1 | N2 supported pruning | Refuses without restore receipt | not started | None | Needs 1.2 and 1.6 | Write contract |
