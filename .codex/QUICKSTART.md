@@ -46,6 +46,8 @@ Preview rollback is unsupported by the provided wrappers. `make weekly`, `publis
 
 ## Validation
 
+Run focused checks during development. Reserve the full local gate for completed implementation contracts, integration milestones and required push/release checks. Documentation-only changes use scoped validation as described in [AGENTS.md](../AGENTS.md).
+
 ```bash
 make check    # mirrors CI: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/tests/build
 make test

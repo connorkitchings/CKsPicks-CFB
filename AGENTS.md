@@ -58,8 +58,12 @@ Site: the 4-tab interface (Games `/`, Teams `/teams`, Graphs `/stats`, Model `/m
 
 ## Validation
 
+- During implementation, run focused tests and checks for the affected code and interfaces. Use the full suite at the end of a completed implementation contract or cross-subsystem integration milestone, and follow any explicit contract gates.
+- Documentation-only and localized fast-path changes use scoped validation (for example, strict MkDocs, relevant tests and `git diff --check`). Avoid repeating `make check` after each edit, worker handoff or documentation update. Reuse the completed full-suite result when subsequent changes do not affect its tested behavior; run the appropriate checks for those changes.
+- The full pre-push, release and CI gates described above still apply. A failed affected check must be resolved before the applicable gate is considered passed.
+
 ```bash
-make check    # fast local gate: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/unit tests/build (no browser tests)
+make check    # full local gate (completed deliverables): ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/unit tests/build (no browser tests)
 make web-e2e  # browser-test step of Web CI: fixture build + Playwright; required before any dev to main release that touches web/
 make test     # Python tests only
 uv run pytest tests/<file>.py

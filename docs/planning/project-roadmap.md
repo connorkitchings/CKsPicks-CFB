@@ -107,7 +107,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 | 1.5 | Game-level prediction history ledger: immutable originals plus append-only results and corrections | History rebuildable from R2 alone for the archived scope | New contract |
 | 1.6 | N1e: archive each new run inside the weekly automation | Weekly workflow archives every run before it finishes. Today's workflow uploads only receipts, the root cause of the `NEON_ONLY_MISSING_PREPARED` class that will recur in 2027 | New contract |
 | 1.7 | N2: supported pruning that refuses without an R2 restore receipt | Prune tool refuses when no matching receipt exists. The backlog's prune item conflicts with this ordering, see [`offseason-2027-backlog.md`](offseason-2027-backlog.md) section F | New contract |
-| 1.8 | Neon free-plan prune drill | Serving releases are removed with no required record lost | Drill procedure inside the 1.7 contract |
+| 1.8 | Neon retention, capacity and recovery drill | Serving releases can be removed without loss of required records; the retention policy fits the Launch plan and workload | Drill procedure inside the 1.7 contract |
 
 **Next executable contract.** `docs/plans/2026-12-20/n1d-historical-backfill.md` (infra branch) at Phase 3, now that Step 1.1 is done. No new competing plan is created.
 
@@ -126,7 +126,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - A game-level history can be rebuilt from R2 alone for the archived scope.
 - The prune tool refuses without a restore receipt.
 - The weekly workflow archives each run before it finishes.
-- The Neon free-plan prune drill removes serving releases without losing any required record.
+- The Neon retention and recovery drill demonstrates safe removal of obsolete serving releases. Review capacity and measured paid-plan usage when designing permanent history and retention. The owner moved to Neon Launch on 2026-12-22; the former Free-plan budget is historical context. Verified R2 archival and restoration remain required before pruning.
 
 **Next action.** Step 1.4 Phase 1: the offline coverage module (`src/cks_picks_cfb/season/archive/coverage.py`), its CLI (`scripts/ops/inventory_game_coverage.py`) and tests. No access is needed. Phase 2, the read-only live inventory, still needs owner authorization of the read access in the contract's section 10.
 

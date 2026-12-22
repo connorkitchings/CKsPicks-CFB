@@ -19,7 +19,7 @@ Use this skill only for a plan at `docs/plans/YYYY-MM-DD/<descriptive-slug>.md`.
 
 1. Mark the plan `In Progress` and record the implementation session log path.
 2. Perform implementation tasks sequentially and preserve all stated interfaces, constraints, and acceptance criteria.
-3. Run each task's required validation as its logical stage completes.
+3. Run focused validation as each logical stage completes, including any explicit contract checks. Reserve repeated full-suite runs for changes affecting completed validation or required integration gates, and execute the contract's final gate at completion.
 4. Use normal implementation judgment for mechanical details only.
 
 ## 3. Amend safely
