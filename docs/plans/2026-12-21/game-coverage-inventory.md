@@ -1,6 +1,6 @@
 # Step 1.4 contract: game-level historical coverage inventory
 
-- **Status:** Approved 2026-12-21 (Codex review, with refinements R1 to R8 below). Phase 0a (preservation tooling and offline tests) is implemented. Phase 0b (the Bucket Lock rule, then the live write) is done on 2026-12-22: the export is preserved in R2. No Neon access, pruning, reconstruction, model change, evaluation, scoring, deployment or push has happened.
+- **Status:** Approved 2026-12-21 (Codex review, with refinements R1 to R8 below). Phase 0a (preservation tooling and offline tests) is implemented. Phase 0b (the Bucket Lock rule, then the live write) is done on 2026-12-22: the export is preserved in R2. Phase 1 (offline module, CLI and tests) is done on 2026-12-22. No Neon access, pruning, reconstruction, model change, evaluation, scoring, deployment or push has happened.
 - **Date:** 2026-12-21
 - **Baseline:** local `dev` at `f85bdcc4` (Step 1.3 accepted)
 - **Roadmap:** [Phase 1, Step 1.4](../../planning/project-roadmap.md). Step 1.5 (the game-level history ledger) depends on the findings.
@@ -80,6 +80,7 @@ Phase 0a (tooling, offline) is implemented. Phase 0b (lock rule, then the live w
 
 - **2026:** the regular season, Weeks 0-15, from the `schedule` dataset pinned in the revision manifest of the archived bundle `85c47f75` (the latest prepared release). The CFP slate is a separate population, taken from `web/src/data/cfp-2026.json` and its pins.
 - **2015-2025:** the CFBD `games` captures in the lake (`raw/games/year=YYYY`, plus the Bronze capture digests), filtered by the same FBS scope rule the season engine and research already apply. The implementation must cite the exact existing function and must not invent a new rule.
+- **Universe decision (Phase 1, owner-approved 2026-12-22).** The universe is every FBS-involved game, produced by `normalize_fbs_involved_games` (`src/cks_picks_cfb/data/silver/builders.py:200`). Each identity carries its `population`: `fbs_fbs` or `fbs_fcs`. The season engine's subset (FBS versus FBS only, `forecast/live_sources.py:436`) is a filter on `population`, not a separate rule. Every matrix and summary is reported for all games and separately per population.
 - **Universe table:** one record per `(season, week, game_id)` carrying stable team IDs through `contracts/teams.py`, home and away, `neutral_site`, kickoff, and schedule-revision history (the game's presence, week and orientation across the schedule dataset versions in `catalog.dataset_versions` and the release pins).
 
 ## 4. Source catalog
@@ -224,11 +225,24 @@ Reuse existing code and add only what is missing. A new module `src/cks_picks_cf
 - `cks_picks_cfb.data.lake.read_dataset` and `DatasetRef`;
 - `season.release.verify_release_readback`.
 
+**Phase 1 module split.**
+
+- `coverage.py`: pure model, derivation, conflicts, matrices and the outcome-blind scanner. No I/O.
+- `coverage_sources.py`: the only I/O boundary. Source adapters return evidence entries plus a `SourceInspection`. Parquet is read through a hash-verified reader that projects only allowlisted identity columns. Outcome availability comes from an isolated null-mask function that returns only `game_id -> bool`. SQL is built from table and column allowlists, and outcome columns appear only as `IS NOT NULL` flags.
+- `scripts/ops/inventory_game_coverage.py`: `--offline-config PATH`, `--out-dir`, and the gated `--confirm-read-only-live`. The live path is refused unless the flag is passed and `CKS_CREDENTIAL_SCOPE=inventory-read` is active. In Phase 1 it runs only against a fake R2 and a disposable PostgreSQL.
+
+**Derivation rules fixed in Phase 1.**
+
+- A complete inspection of one source establishes absence for that source only. Global `MISSING` needs a complete inspection of every applicable source for that category and season. Otherwise the status is `NOT_VERIFIED` with an explanation naming the uninspected sources.
+- The season-by-week matrix counts each game once (unique games). The model-version and storage matrices are independent overlapping-group matrices: a game counts once in each group where it has any entry, the group status is the best status within that group, and the highest-priority entry never conceals another group's evidence. Overlap totals are reported next to the unique-game total.
+- A different full-row digest is not a conflict. Forecasts are compared inside a group sharing model, cutoff, market snapshot and orientation; a differing prediction digest inside one group is `divergent_forecast`. Differences across model versions, cutoffs, market snapshots or orientation are `legitimate_differences`.
+
 Offline tests use a fake R2, a disposable PostgreSQL, and synthetic outcome columns that prove the guards refuse.
 
 ## 10. Access requirements
 
-Read access (Phase 2):
+Read access (Phase 2). Every Phase 2 command runs through `scripts/ops/run_scoped.py --scope inventory-read`, so the process starts with a restricted environment and `PYTHON_DOTENV_DISABLED=1`. Without it, importing the project package loads every credential in the main checkout's `.env`. The archive reader also needs List and Get on `archives/serving-row-exports/v1/`.
+
 
 | Purpose | Credential | Allowed operations |
 |---|---|---|
@@ -250,7 +264,7 @@ Each gate is separately authorized.
 
 1. **Phase 0a (done, offline):** preservation tooling and offline tests. No Cloudflare, R2 or Neon access.
    **Phase 0b (done 2026-12-22):** the owner added the `archives/serving-row-exports/v1/` Bucket Lock rule and authorized the live write. The sentinel probe returned `409`, the write, readback, restore and idempotent rerun all passed.
-2. **Phase 1:** offline module, CLI and tests (no access).
+2. **Phase 1 (done 2026-12-22):** offline module, CLI and tests (no access), plus the credential-scope prerequisite. Session log `session_logs/2026-12-22/01-step14-phase1-coverage-tooling.md`.
 3. **Phase 2:** read-only live inventory, after owner authorization of the read access in section 10.
 4. **Phase 3:** the report and the Step 1.5 minimum requirements.
 

@@ -1,0 +1,2731 @@
+{
+ "SYNTHETIC": "synthetic fixture data; not real games, releases or results",
+ "conflicts": [
+  {
+   "game_id": 101,
+   "kind": "single_location",
+   "reasons": [
+    "forecast_local_only"
+   ],
+   "season": 2025
+  },
+  {
+   "game_id": 102,
+   "kind": "incomplete_market",
+   "reasons": [
+    "target_total"
+   ],
+   "season": 2025
+  },
+  {
+   "game_id": 2,
+   "kind": "incomplete_market",
+   "reasons": [
+    "target_total"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 2,
+   "kind": "orientation_flip",
+   "reasons": [
+    "entry_orientation_flip",
+    "schedule_revision_flip"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 3,
+   "kind": "divergent_forecast",
+   "reasons": [
+    "prediction_digest_differs_within_key"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 3,
+   "kind": "incomplete_market",
+   "reasons": [
+    "target_spread",
+    "target_total"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 4,
+   "kind": "no_forecast_any_source",
+   "reasons": [
+    "forecast_not_verified"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 5,
+   "kind": "incomplete_market",
+   "reasons": [
+    "target_spread",
+    "target_total"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 5,
+   "kind": "single_location",
+   "reasons": [
+    "forecast_local_only"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 6,
+   "kind": "incomplete_market",
+   "reasons": [
+    "target_spread",
+    "target_total"
+   ],
+   "season": 2026
+  },
+  {
+   "game_id": 6,
+   "kind": "no_forecast_any_source",
+   "reasons": [
+    "forecast_not_verified"
+   ],
+   "season": 2026
+  }
+ ],
+ "counting_note": "season_week_category counts unique games; group matrices overlap",
+ "forecast_seasons": [
+  2026
+ ],
+ "games": [
+  {
+   "category_explanations": {
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "RECONSTRUCTED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "RAW_INPUTS_ONLY",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "RAW_INPUTS_ONLY"
+   },
+   "corrections": [],
+   "forecasts": [
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://research_csv/(2025, 101)-forecast-research_csv-backtest-1",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v6",
+     "orientation": "as_identity",
+     "prediction_digest": "776d226ded817fd39e64528c3ea5d3633d6eeb1a8593a05cf41b44d7b84090a4",
+     "release_id": "backtest-1",
+     "sha256": "a8dc15113b6607e35f310b850b75d6b9edeabe146ea800ace1f7264379c3bf66",
+     "source_id": "research_csv",
+     "status": "RECONSTRUCTED",
+     "storage": "local_only"
+    }
+   ],
+   "grades": [],
+   "identity": {
+    "away_team": "Delta",
+    "away_team_id": "Delta",
+    "game_id": 101,
+    "home_team": "Alpha",
+    "home_team_id": "Alpha",
+    "kickoff": "2025-09-14T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fbs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "Delta",
+      "home_team": "Alpha",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 4
+     }
+    ],
+    "season": 2025,
+    "universe_source": "sched-v1",
+    "week": 4
+   },
+   "markets": [
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "cfbd_retrospective",
+     "locator": "logical://lake/(2025, 101)-market-spread",
+     "market_target": "spread",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "191b6c5ab3fc70cf61a008ba3ec545823bd626193007eb4d75ed39e3c11deaae",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    },
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2025, 101)-market-total",
+     "market_target": "total",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "3981a719e52dd028d003798b62c4da9ca17e93cb30193a6f4b1a84744a6960a8",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    }
+   ],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": false,
+   "results": [
+    {
+     "category": "result_and_grading",
+     "digest_verified": false,
+     "kind": "result",
+     "locator": "logical://lake/hist-res",
+     "orientation": "as_identity",
+     "result_present": true,
+     "sha256": "9a74a1b5d021ee932101bacb41f04de7bcb000ee912a9d02ab374a404110ce2f",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    }
+   ],
+   "source_absence": {},
+   "sources": []
+  },
+  {
+   "category_explanations": {
+    "forecast": "e1_forecast_scope_is_2026_only",
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "NOT_APPLICABLE",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "RAW_INPUTS_ONLY",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "MISSING"
+   },
+   "corrections": [],
+   "forecasts": [],
+   "grades": [],
+   "identity": {
+    "away_team": "Lima FCS",
+    "away_team_id": "Lima FCS",
+    "game_id": 102,
+    "home_team": "Echo",
+    "home_team_id": "Echo",
+    "kickoff": "2025-09-14T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fcs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "Lima FCS",
+      "home_team": "Echo",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 4
+     }
+    ],
+    "season": 2025,
+    "universe_source": "sched-v1",
+    "week": 4
+   },
+   "markets": [
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2025, 102)-market-spread",
+     "market_target": "spread",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "ffc54c86e64e3baf20eef80e73a620eac5c7876f5d5c50a19a5dd91c59283d61",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    }
+   ],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": false,
+   "results": [],
+   "source_absence": {
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": []
+  },
+  {
+   "category_explanations": {},
+   "category_summary": {
+    "forecast": "ORIGINAL_PUBLISHED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "RAW_INPUTS_ONLY",
+    "reproducibility": "ORIGINAL_PUBLISHED",
+    "result_and_grading": "ORIGINAL_PUBLISHED"
+   },
+   "corrections": [],
+   "forecasts": [
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://neon_legacy/(2026, 1)-forecast-neon_legacy-None",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v5",
+     "orientation": "as_identity",
+     "prediction_digest": "9e2a414b7acbf9ad7855b3f32815ca6579384bd59db1e1381a9b029de821c14a",
+     "run_id": "legacy-run",
+     "sha256": "6cdc72ebd9d14d109aa3f7737c680f8dad7caf6517bae3e1517c770e9390e39e",
+     "source_id": "neon_legacy",
+     "status": "RECONSTRUCTED",
+     "storage": "neon_only"
+    },
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://release_archive/(2026, 1)-forecast-release_archive-rel-a",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v6",
+     "orientation": "as_identity",
+     "prediction_digest": "f62d5c8d5cb0412249c784fa82239439299986d4d7ab9d7829e58282d3ff78ac",
+     "release_id": "rel-a",
+     "sha256": "7171ec039008263996cc3a954f581c87750d1a916383bf64a01973286b9ff0d5",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    },
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": true,
+     "kind": "forecast",
+     "locator": "logical://neon_release/(2026, 1)-forecast-neon_release-rel-b",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v6",
+     "orientation": "as_identity",
+     "prediction_digest": "f62d5c8d5cb0412249c784fa82239439299986d4d7ab9d7829e58282d3ff78ac",
+     "release_id": "rel-b",
+     "sha256": "3fc8f8c911c3773319ce18e37dfa1e7c0b3ef7912cf6f787d53133069c4ba441",
+     "source_id": "neon_release",
+     "status": "VERIFIED_EQUIVALENT_COPY",
+     "storage": "neon_only"
+    }
+   ],
+   "grades": [
+    {
+     "category": "result_and_grading",
+     "digest_verified": false,
+     "grade_present": true,
+     "kind": "grade",
+     "locator": "logical://release_archive/moved-grade",
+     "orientation": "as_identity",
+     "sha256": "ede98c6abd8f658d1ec61a8928a936ab4caa3a124983273eb1dddbbfa64a1643",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    }
+   ],
+   "identity": {
+    "away_team": "Bravo",
+    "away_team_id": "Bravo",
+    "game_id": 1,
+    "home_team": "Alpha",
+    "home_team_id": "Alpha",
+    "kickoff": "2026-09-14T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fbs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "Bravo",
+      "home_team": "Alpha",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Bravo",
+      "home_team": "Alpha",
+      "orientation": "as_identity",
+      "version": "sched-v2",
+      "week": 4
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Bravo",
+      "home_team": "Alpha",
+      "orientation": "as_identity",
+      "version": "sched-v3",
+      "week": 4
+     }
+    ],
+    "season": 2026,
+    "universe_source": "sched-v3",
+    "week": 4
+   },
+   "markets": [
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2026, 1)-market-spread",
+     "market_target": "spread",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "94e41d3c96d44c3cab30ad3dd0ad148df1c4bf08f18866cf65277cd261a47426",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    },
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2026, 1)-market-total",
+     "market_target": "total",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "62519117773558d02b181b51d41a4e96f619b14cacc76ce8e7c70e87e9e5690c",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    }
+   ],
+   "pit_reconstruction_capability": true,
+   "prospective_freeze": true,
+   "publication_evidence": true,
+   "results": [
+    {
+     "category": "result_and_grading",
+     "digest_verified": false,
+     "kind": "result",
+     "locator": "logical://release_archive/moved-res",
+     "orientation": "as_identity",
+     "result_present": true,
+     "sha256": "86f068fcc409b502a52c8f78b5fbe739970bb0f7827db21417b8f4af90ff89ad",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    }
+   ],
+   "source_absence": {
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": [
+    {
+     "artifact_role": "freeze_receipt",
+     "category": "reproducibility",
+     "digest_verified": true,
+     "kind": "source",
+     "locator": "logical://release_archive/moved-freeze",
+     "orientation": "as_identity",
+     "sha256": "c4f53cacc361421d3295e259a95fa133508f36564459db45c00de0141c111d04",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    },
+    {
+     "artifact_role": "model_digest",
+     "category": "reproducibility",
+     "digest_verified": true,
+     "kind": "source",
+     "locator": "logical://release_archive/moved-model",
+     "orientation": "as_identity",
+     "sha256": "634a1d10c580f06f8340fbff3176e513005e5177cbd08ba688f36e40a0246425",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    },
+    {
+     "artifact_role": "revision_pin",
+     "category": "reproducibility",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": true,
+     "kind": "source",
+     "locator": "logical://release_archive/moved-pin",
+     "orientation": "as_identity",
+     "sha256": "5b024adf39c3543d92eecde7a57a9c987ee2866645b0232905c20a8d450443cf",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    }
+   ]
+  },
+  {
+   "category_explanations": {
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "ORIGINAL_PUBLISHED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "RAW_INPUTS_ONLY",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "MISSING"
+   },
+   "corrections": [],
+   "forecasts": [
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://release_archive/(2026, 2)-forecast-release_archive-rel-b",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v6",
+     "orientation": "flipped",
+     "prediction_digest": "4e448897946ead9e39e8c61c2994b2ada30968ed9d14ac21ebaba710d823db64",
+     "release_id": "rel-b",
+     "sha256": "a3adc35d4e2e16919cac16428cb5cd4374abe429218e375cbbc634fa7db84e2a",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    }
+   ],
+   "grades": [],
+   "identity": {
+    "away_team": "Delta",
+    "away_team_id": "Delta",
+    "game_id": 2,
+    "home_team": "Charlie",
+    "home_team_id": "Charlie",
+    "kickoff": "2026-09-13T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fbs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "Delta",
+      "home_team": "Charlie",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Charlie",
+      "home_team": "Delta",
+      "orientation": "flipped",
+      "version": "sched-v2",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Delta",
+      "home_team": "Charlie",
+      "orientation": "as_identity",
+      "version": "sched-v3",
+      "week": 3
+     }
+    ],
+    "season": 2026,
+    "universe_source": "sched-v3",
+    "week": 3
+   },
+   "markets": [
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2026, 2)-market-spread",
+     "market_target": "spread",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "59d462385622fef6f53c3f9ae4bd8b932201c18fc69889eb0212b2de6da42278",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    }
+   ],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": true,
+   "results": [],
+   "source_absence": {
+    "forecast": [
+     "neon_release"
+    ],
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": []
+  },
+  {
+   "category_explanations": {
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "ORIGINAL_PUBLISHED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "MISSING",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "MISSING"
+   },
+   "corrections": [],
+   "forecasts": [
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://neon_release/(2026, 3)-forecast-neon_release-rel-b",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v6",
+     "orientation": "as_identity",
+     "prediction_digest": "aac5f09938fa5c6301857dd35af27909210ffd812ba2a20e59d086d88f2081a5",
+     "release_id": "rel-b",
+     "sha256": "4ce931c5045247c1e8b2b971196d3de54a764c79f09d72c364b0938e4a9717b9",
+     "source_id": "neon_release",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "neon_only"
+    },
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://release_archive/(2026, 3)-forecast-release_archive-rel-a",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v6",
+     "orientation": "as_identity",
+     "prediction_digest": "ff2b6d1d938c9b7552ee848de451bbde0b1ae3d624a027c4867794da126e283e",
+     "release_id": "rel-a",
+     "sha256": "f19b821dbe3d58dd2a0bb62dec0078c58654578b47725879cb34dd4c3aa06c6f",
+     "source_id": "release_archive",
+     "status": "ORIGINAL_PUBLISHED",
+     "storage": "locked_archive"
+    }
+   ],
+   "grades": [],
+   "identity": {
+    "away_team": "Echo",
+    "away_team_id": "Echo",
+    "game_id": 3,
+    "home_team": "UMass",
+    "home_team_id": "UMass",
+    "kickoff": "2026-09-13T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fbs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": true,
+      "away_team": "Echo",
+      "home_team": "UMass",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Echo",
+      "home_team": "UMass",
+      "orientation": "as_identity",
+      "version": "sched-v2",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Echo",
+      "home_team": "UMass",
+      "orientation": "as_identity",
+      "version": "sched-v3",
+      "week": 3
+     }
+    ],
+    "season": 2026,
+    "universe_source": "sched-v3",
+    "week": 3
+   },
+   "markets": [],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": true,
+   "results": [],
+   "source_absence": {
+    "market": [
+     "lake"
+    ],
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": []
+  },
+  {
+   "category_explanations": {
+    "forecast": "applicable_sources_not_completely_inspected:neon_legacy",
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "NOT_VERIFIED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "RAW_INPUTS_ONLY",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "MISSING"
+   },
+   "corrections": [],
+   "forecasts": [],
+   "grades": [],
+   "identity": {
+    "away_team": "Golf FCS",
+    "away_team_id": "Golf FCS",
+    "game_id": 4,
+    "home_team": "Foxtrot",
+    "home_team_id": "Foxtrot",
+    "kickoff": "2026-09-13T23:00:00+00:00",
+    "neutral_site": true,
+    "population": "fbs_fcs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "Golf FCS",
+      "home_team": "Foxtrot",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Golf FCS",
+      "home_team": "Foxtrot",
+      "orientation": "as_identity",
+      "version": "sched-v2",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Golf FCS",
+      "home_team": "Foxtrot",
+      "orientation": "as_identity",
+      "version": "sched-v3",
+      "week": 3
+     }
+    ],
+    "season": 2026,
+    "universe_source": "sched-v3",
+    "week": 3
+   },
+   "markets": [
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2026, 4)-market-spread",
+     "market_target": "spread",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "069b2a4e990e5fc0871418f668a703dba8c030f1fb7b24e63ffd8b2c435206ec",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    },
+    {
+     "category": "market",
+     "digest_verified": false,
+     "kind": "market",
+     "line_tag": "retained_prekickoff",
+     "locator": "logical://lake/(2026, 4)-market-total",
+     "market_target": "total",
+     "orientation": "as_identity",
+     "provider": "provider-a",
+     "sha256": "44ea28a05d5b22b7e13301c1c22a9305cd7d3a462ae7cd5a90aa34b061dfd3fc",
+     "source_id": "lake",
+     "status": "RAW_INPUTS_ONLY",
+     "storage": "lake"
+    }
+   ],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": false,
+   "results": [],
+   "source_absence": {
+    "forecast": [
+     "neon_release",
+     "release_archive"
+    ],
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": []
+  },
+  {
+   "category_explanations": {
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "RECONSTRUCTED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "MISSING",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "MISSING"
+   },
+   "corrections": [],
+   "forecasts": [
+    {
+     "category": "forecast",
+     "cutoff_at": "2026-09-01T00:00:00+00:00",
+     "digest_verified": false,
+     "kind": "forecast",
+     "locator": "logical://neon_legacy/(2026, 5)-forecast-neon_legacy-None",
+     "market_snapshot_id": "snap-1",
+     "model_id": "v5",
+     "orientation": "as_identity",
+     "prediction_digest": "a116c9ed46d6207734a43317d30fd88f52ac8634c37d904bbf4e41d865f90475",
+     "run_id": "legacy-run",
+     "sha256": "b2837ba628be542bd47477d8b8a66ba33f00227a246f1ee1d3d7f1b0a660b6aa",
+     "source_id": "neon_legacy",
+     "status": "RECONSTRUCTED",
+     "storage": "local_only"
+    }
+   ],
+   "grades": [],
+   "identity": {
+    "away_team": "India",
+    "away_team_id": "India",
+    "game_id": 5,
+    "home_team": "Hotel",
+    "home_team_id": "Hotel",
+    "kickoff": "2026-09-13T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fbs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "India",
+      "home_team": "Hotel",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "India",
+      "home_team": "Hotel",
+      "orientation": "as_identity",
+      "version": "sched-v2",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "India",
+      "home_team": "Hotel",
+      "orientation": "as_identity",
+      "version": "sched-v3",
+      "week": 3
+     }
+    ],
+    "season": 2026,
+    "universe_source": "sched-v3",
+    "week": 3
+   },
+   "markets": [],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": false,
+   "results": [],
+   "source_absence": {
+    "forecast": [
+     "neon_release",
+     "release_archive"
+    ],
+    "market": [
+     "lake"
+    ],
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": []
+  },
+  {
+   "category_explanations": {
+    "forecast": "applicable_sources_not_completely_inspected:neon_legacy",
+    "reproducibility": "no_applicable_sources_registered"
+   },
+   "category_summary": {
+    "forecast": "NOT_VERIFIED",
+    "identity": "RAW_INPUTS_ONLY",
+    "market": "MISSING",
+    "reproducibility": "NOT_VERIFIED",
+    "result_and_grading": "MISSING"
+   },
+   "corrections": [],
+   "forecasts": [],
+   "grades": [],
+   "identity": {
+    "away_team": "Kilo FCS",
+    "away_team_id": "Kilo FCS",
+    "game_id": 6,
+    "home_team": "Juliet",
+    "home_team_id": "Juliet",
+    "kickoff": "2026-09-13T23:00:00+00:00",
+    "neutral_site": false,
+    "population": "fbs_fcs",
+    "schedule_revisions": [
+     {
+      "alias_renamed": false,
+      "away_team": "Kilo FCS",
+      "home_team": "Juliet",
+      "orientation": "as_identity",
+      "version": "sched-v1",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Kilo FCS",
+      "home_team": "Juliet",
+      "orientation": "as_identity",
+      "version": "sched-v2",
+      "week": 3
+     },
+     {
+      "alias_renamed": false,
+      "away_team": "Kilo FCS",
+      "home_team": "Juliet",
+      "orientation": "as_identity",
+      "version": "sched-v3",
+      "week": 3
+     }
+    ],
+    "season": 2026,
+    "universe_source": "sched-v3",
+    "week": 3
+   },
+   "markets": [],
+   "pit_reconstruction_capability": false,
+   "prospective_freeze": false,
+   "publication_evidence": false,
+   "results": [],
+   "source_absence": {
+    "forecast": [
+     "neon_release",
+     "release_archive"
+    ],
+    "market": [
+     "lake"
+    ],
+    "result_and_grading": [
+     "lake"
+    ]
+   },
+   "sources": []
+  }
+ ],
+ "inspections": [
+  {
+   "category": "forecast",
+   "complete": false,
+   "reason": "not_reachable",
+   "seasons": [
+    2026
+   ],
+   "source_id": "neon_legacy",
+   "storage": "neon_only"
+  },
+  {
+   "category": "forecast",
+   "complete": true,
+   "seasons": [
+    2026
+   ],
+   "source_id": "neon_release",
+   "storage": "neon_only"
+  },
+  {
+   "category": "forecast",
+   "complete": true,
+   "seasons": [
+    2026
+   ],
+   "source_id": "release_archive",
+   "storage": "locked_archive"
+  },
+  {
+   "category": "market",
+   "complete": true,
+   "seasons": [
+    2025,
+    2026
+   ],
+   "source_id": "lake",
+   "storage": "lake"
+  },
+  {
+   "category": "result_and_grading",
+   "complete": true,
+   "seasons": [
+    2025,
+    2026
+   ],
+   "source_id": "lake",
+   "storage": "lake"
+  }
+ ],
+ "legitimate_differences": [
+  {
+   "game_id": 1,
+   "reasons": [
+    "model_version"
+   ],
+   "season": 2026
+  }
+ ],
+ "matrices": {
+  "all": {
+   "model_version_category": {
+    "axes": [
+     "group",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 8,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 8
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 1,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 2,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "v5",
+      "group_total": 2
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 3,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 1,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "v6",
+      "group_total": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 5,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 5
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 2
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 6,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 6
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 1
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 7,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 7
+     }
+    ],
+    "counting": "overlapping_groups",
+    "matrix": "model_version_category",
+    "overlap": {
+     "forecast": {
+      "extra_memberships": 1,
+      "multi_group_games": 1,
+      "sum_of_group_totals": 9,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "identity": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "market": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "reproducibility": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "result_and_grading": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     }
+    },
+    "unique_games": 8
+   },
+   "season_week_category": {
+    "axes": [
+     "season",
+     "week",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 1,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 1,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 2,
+      "week": 4
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 2,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 2,
+      "week": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 2,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 2,
+      "week": 4
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 2,
+      "week": 4
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 1,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 2,
+      "week": 4
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 2,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 1,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 5,
+      "week": 3
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 5,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 5,
+      "week": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 2,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 5,
+      "week": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 5,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 5,
+      "week": 3
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 5,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 5,
+      "week": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     }
+    ],
+    "counting": "unique_games",
+    "matrix": "season_week_category",
+    "unique_games": 8
+   },
+   "storage_category": {
+    "axes": [
+     "group",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 8,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 8
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 2,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "local_only",
+      "group_total": 2
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 3,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "locked_archive",
+      "group_total": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 1
+      },
+      "group": "neon_only",
+      "group_total": 2
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 1,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 5,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "lake",
+      "group_total": 5
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "lake",
+      "group_total": 1
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "locked_archive",
+      "group_total": 1
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 6,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 6
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "locked_archive",
+      "group_total": 1
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 7,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 7
+     }
+    ],
+    "counting": "overlapping_groups",
+    "matrix": "storage_category",
+    "overlap": {
+     "forecast": {
+      "extra_memberships": 2,
+      "multi_group_games": 2,
+      "sum_of_group_totals": 10,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "identity": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "market": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "reproducibility": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     },
+     "result_and_grading": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 8,
+      "union_games": 8,
+      "unique_games": 8
+     }
+    },
+    "unique_games": 8
+   }
+  },
+  "fbs_fbs": {
+   "model_version_category": {
+    "axes": [
+     "group",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 5,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 5
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 2,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "v5",
+      "group_total": 2
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 3,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 1,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "v6",
+      "group_total": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 3,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 2,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 2
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 2
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 1
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 4,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 4
+     }
+    ],
+    "counting": "overlapping_groups",
+    "matrix": "model_version_category",
+    "overlap": {
+     "forecast": {
+      "extra_memberships": 1,
+      "multi_group_games": 1,
+      "sum_of_group_totals": 6,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "identity": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "market": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "reproducibility": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "result_and_grading": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     }
+    },
+    "unique_games": 5
+   },
+   "season_week_category": {
+    "axes": [
+     "season",
+     "week",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 1,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 1,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 2,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 1,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 3,
+      "week": 3
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 3,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 3,
+      "week": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 2,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 3,
+      "week": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 3,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 3,
+      "week": 3
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 3,
+      "week": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 1,
+      "week": 4
+     }
+    ],
+    "counting": "unique_games",
+    "matrix": "season_week_category",
+    "unique_games": 5
+   },
+   "storage_category": {
+    "axes": [
+     "group",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 5,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 5
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 2,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "local_only",
+      "group_total": 2
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 3,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "locked_archive",
+      "group_total": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 1
+      },
+      "group": "neon_only",
+      "group_total": 2
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 3,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "lake",
+      "group_total": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 2,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 2
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "lake",
+      "group_total": 1
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "locked_archive",
+      "group_total": 1
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 1,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "locked_archive",
+      "group_total": 1
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 4,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 4
+     }
+    ],
+    "counting": "overlapping_groups",
+    "matrix": "storage_category",
+    "overlap": {
+     "forecast": {
+      "extra_memberships": 2,
+      "multi_group_games": 2,
+      "sum_of_group_totals": 7,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "identity": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "market": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "reproducibility": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     },
+     "result_and_grading": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 5,
+      "union_games": 5,
+      "unique_games": 5
+     }
+    },
+    "unique_games": 5
+   }
+  },
+  "fbs_fcs": {
+   "model_version_category": {
+    "axes": [
+     "group",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 3,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 1,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 2,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "no_model_id",
+      "group_total": 2
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 1,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 1
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 3,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     }
+    ],
+    "counting": "overlapping_groups",
+    "matrix": "model_version_category",
+    "overlap": {
+     "forecast": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "identity": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "market": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "reproducibility": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "result_and_grading": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     }
+    },
+    "unique_games": 3
+   },
+   "season_week_category": {
+    "axes": [
+     "season",
+     "week",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 1,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 1,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 1,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2025,
+      "universe_total": 1,
+      "week": 4
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 2,
+      "week": 3
+     },
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 2,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 2,
+      "week": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 1,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 1,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 2,
+      "week": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 2,
+      "week": 3
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 2,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "season": 2026,
+      "universe_total": 2,
+      "week": 3
+     }
+    ],
+    "counting": "unique_games",
+    "matrix": "season_week_category",
+    "unique_games": 3
+   },
+   "storage_category": {
+    "axes": [
+     "group",
+     "category"
+    ],
+    "cells": [
+     {
+      "category": "identity",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 3,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "forecast",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 1,
+       "NOT_VERIFIED": 2,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 2,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "lake",
+      "group_total": 2
+     },
+     {
+      "category": "market",
+      "counts": {
+       "MISSING": 1,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 1
+     },
+     {
+      "category": "result_and_grading",
+      "counts": {
+       "MISSING": 3,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 0,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     },
+     {
+      "category": "reproducibility",
+      "counts": {
+       "MISSING": 0,
+       "NOT_APPLICABLE": 0,
+       "NOT_VERIFIED": 3,
+       "ORIGINAL_PUBLISHED": 0,
+       "RAW_INPUTS_ONLY": 0,
+       "RECONSTRUCTED": 0,
+       "VERIFIED_EQUIVALENT_COPY": 0
+      },
+      "group": "none",
+      "group_total": 3
+     }
+    ],
+    "counting": "overlapping_groups",
+    "matrix": "storage_category",
+    "overlap": {
+     "forecast": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "identity": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "market": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "reproducibility": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     },
+     "result_and_grading": {
+      "extra_memberships": 0,
+      "multi_group_games": 0,
+      "sum_of_group_totals": 3,
+      "union_games": 3,
+      "unique_games": 3
+     }
+    },
+    "unique_games": 3
+   }
+  }
+ },
+ "orphan_evidence": {
+  "by_source": {
+   "release_archive": 1
+  },
+  "count": 1
+ },
+ "schema": "game_coverage_inventory_v1",
+ "source_absence": [
+  {
+   "category": "market",
+   "games_absent": 3,
+   "season": 2026,
+   "source_id": "lake"
+  },
+  {
+   "category": "result_and_grading",
+   "games_absent": 1,
+   "season": 2025,
+   "source_id": "lake"
+  },
+  {
+   "category": "result_and_grading",
+   "games_absent": 6,
+   "season": 2026,
+   "source_id": "lake"
+  },
+  {
+   "category": "forecast",
+   "games_absent": 4,
+   "season": 2026,
+   "source_id": "neon_release"
+  },
+  {
+   "category": "forecast",
+   "games_absent": 3,
+   "season": 2026,
+   "source_id": "release_archive"
+  }
+ ],
+ "source_digests": {},
+ "universe_totals": {
+  "all": 8,
+  "fbs_fbs": 5,
+  "fbs_fcs": 3
+ }
+}
