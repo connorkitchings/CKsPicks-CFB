@@ -43,6 +43,7 @@ node_modules/
 .neon
 
 # Local data directory (working copies only; durable data/artifacts live in R2)
+/0
 /data/
 /models/
 catboost_info/
@@ -78,14 +79,20 @@ artifacts/preview/
 artifacts/season/
 artifacts/quality/
 artifacts/rebuild/
-artifacts/backups/2026-10-11/
-artifacts/backups/week6-closeout-20261011/
-artifacts/backups/*/investigation/*.parquet
-artifacts/backups/*/investigation/*captures.json
-artifacts/backups/*/investigation/cfbd_plays_*.json
-artifacts/backups/*/investigation/*.py
-artifacts/research/window2_5a_cfbd_drives/
-artifacts/research/chart-explosiveness/
+
+# Local outputs, including nested runs. Keep their README files visible.
+/artifacts/backups/**
+!/artifacts/backups/**/
+!/artifacts/backups/**/README.md
+/artifacts/research/**
+!/artifacts/research/**/
+!/artifacts/research/**/README.md
+/artifacts/restores/**
+!/artifacts/restores/**/
+!/artifacts/restores/**/README.md
+/artifacts/exports/**
+!/artifacts/exports/**/
+!/artifacts/exports/**/README.md
 
 # Team-logo build staging output
 web/public/logos/v2.staging
