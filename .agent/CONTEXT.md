@@ -25,7 +25,7 @@ Neon `season_releases`, `season_release_policies` and `season_release_*` project
 ## Operational invariants
 
 - R2 is the durable source of truth; Neon is derived serving state and catalog metadata. `CFB_STORAGE_BACKEND=r2` selects the lake; `local` requires the external `CFB_MODEL_DATA_ROOT`. Never use repository-local `./data/`.
-- Neon Launch has been active since the owner's upgrade on 2026-12-22. Plan long-term queryable history with paid storage economics; retain R2 as the durable archive and preserve verified-archive requirements before pruning.
+- Neon Launch has been active since the owner's upgrade on 2026-12-22. Plan long-term queryable history with paid storage economics; retain R2 as the durable archive and preserve verified-archive requirements before pruning. The [December 22 project review](../docs/planning/project-review-2026-12-22.md) compares architecture options and records the initial 2025/2026 website milestone. Its proposed technical changes require follow-on approval.
 - Preview and Production use separate Neon branches and credentials. R2 credentials currently name the same immutable bucket; select the correct credential set with `CFB_ARTIFACT_ENV` through the environment wrappers. See the runbook's Environments section for roles and Keychain setup; never print secrets.
 - Capture current lines before building the revision; reconcile the full FBS schedule against fresh spread and total coverage. Only registered captures enter cumulative market inputs. Registering additional captures can change best-quote grades and needs authorization.
 - Exact per-team-game score reconciliation is mandatory, except for declared hash-pinned exceptions; unused exceptions fail too.

@@ -30,6 +30,7 @@ V5 Blitzkrieg is the only operational model. Research uses 2015â€“2019 and 2021â
 - [Weekly runbook](docs/ops/weekly_runbook.md)
 - [V5 status guide](docs/modeling/v5_status.md)
 - [Rating requirements](docs/modeling/rating_system_requirements.md) and [measurement catalog](docs/modeling/measurement_catalog.md)
+- [Project roadmap](docs/planning/project-roadmap.md) and [December 22 project review](docs/planning/project-review-2026-12-22.md)
 - [Research roadmap](docs/planning/data-first-football-forecasting-roadmap.md)
 - [Implementation contracts](docs/plans/index.md) and the [documentation archive](docs/archive.md)
 - [AI assistant guide](AGENTS.md)

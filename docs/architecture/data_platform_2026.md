@@ -8,6 +8,10 @@
 - `season_release_history` records activation and rollback transitions. Legacy `current_week`, `prediction_runs` and selected-week records remain readable fallback/history when there is no active season release; they do not override an active release.
 - The web application has read-only access and uses Drizzle over Neon HTTP. See the [weekly runbook](../ops/weekly_runbook.md) for environments, credentials and operations, and [Current Status](../status.md) for active identities.
 
+## Capacity and historical serving review
+
+The owner upgraded to Neon Launch on 2026-12-22. The [project review](../planning/project-review-2026-12-22.md) examines whether compact relational game history, independent catalog recovery and a revised serving-release retention policy should be adopted. This is a proposed design for future contracts. Current R2 authority, PostgreSQL interfaces and release gates remain in force.
+
 ## Immutable capture and build contracts
 
 ```text

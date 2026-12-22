@@ -428,7 +428,7 @@ Branch size means Neon's **logical size**: `logical_size` (bytes; 1 MB = 1048576
    - Production: read the current logical size of `br-winter-forest-atfe6qal`.
    - Run the footprint query for `<EPA id>`. The footprint is the `TOTAL` row's bytes: row data only, without indexes or page overhead, so it is not the database growth.
 5. **Apply both gates.**
-   - **Branch capacity:** Preview's measured post-stage logical size < 716.8 MB (70% of 1024 MB, strict), and Production's measured current logical size + the Preview staging delta < 716.8 MB.
+   - **Branch capacity (historical EPA adoption gate under the former Free plan):** Preview's measured post-stage logical size < 716.8 MB (70% of 1024 MB, strict), and Production's measured current logical size + the Preview staging delta < 716.8 MB.
    - **Release footprint:** the `<EPA id>` `TOTAL` bytes ≤ 1.10 × the `<PPA id>` `TOTAL` bytes, from the same release-scoped query.
 
    If either gate fails, stop. If a required Neon branch measurement is unavailable or the footprint query fails, pause before activation and report which measurement is missing. In both cases the PPA release stays active. Record the measurements in the session log and the adoption contract.

@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-21. Active phase: Phase 1 — Permanent data foundation.
+Status: Authoritative strategic roadmap. Last updated 2026-12-22. Active phase: Phase 1 — Permanent data foundation.
 
 ## 1. Purpose and authority
 
@@ -28,6 +28,10 @@ Recorded in [`../decisions/decision_log.md`](../decisions/decision_log.md).
 - Three separate forms of performance evidence are kept apart (section 4).
 - Information boundaries are explicit (section 6).
 - Neutral-site games are a requirement of the evaluation methodology (section 7).
+
+## 2.1 December 22 project review
+
+The owner approved a comprehensive architecture and pipeline review after the Neon Launch upgrade, with cost-efficient reliability as the criterion. Website direction is current-season-first, with 2025 full football analytics and explicitly labeled reconstructed predictions, then complete 2026-to-date coverage, followed by earlier seasons incrementally. Production and research boundaries remain unchanged. See the [project review and proposed architecture direction](project-review-2026-12-22.md) for data-class authority options, cost estimates, risks and follow-on contract proposals. The existing Phase 1 ordering and active Step 1.4 A1 implementation continue to govern while proposed architecture changes await approval.
 
 ## 3. Why this order
 
@@ -109,7 +113,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 | 1.7 | N2: supported pruning that refuses without an R2 restore receipt | Prune tool refuses when no matching receipt exists. The backlog's prune item conflicts with this ordering, see [`offseason-2027-backlog.md`](offseason-2027-backlog.md) section F | New contract |
 | 1.8 | Neon retention, capacity and recovery drill | Serving releases can be removed without loss of required records; the retention policy fits the Launch plan and workload | Drill procedure inside the 1.7 contract |
 
-**Next executable contract.** `docs/plans/2026-12-20/n1d-historical-backfill.md` (infra branch) at Phase 3, now that Step 1.1 is done. No new competing plan is created.
+**Next executable contract.** [Step 1.4 coverage inventory](../plans/2026-12-21/game-coverage-inventory.md), Amendment A1. The historical backfill is complete for the ten eligible bundles.
 
 **Archive coverage versus game-level history.** A successful release archive alone does not establish that every originally published prediction, line, result and grade survives. It is unverified whether original published predictions survive in later bundles. That is why 1.4 and 1.5 are separate deliverables from 1.2.
 

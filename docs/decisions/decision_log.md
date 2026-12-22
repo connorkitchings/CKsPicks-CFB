@@ -2,6 +2,12 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-22: Comprehensive architecture review and historical product direction
+
+- **Decision:** The owner approved a first-principles storage and pipeline review, with cost-efficient reliability. The website remains current-season-first and adds history one season at a time; the initial milestone is complete 2025 analytics with labeled point-in-time reconstructed forecasts and complete 2026-to-date coverage where evidence permits.
+- **Impact:** The [project review](../planning/project-review-2026-12-22.md) evaluates R2 and Neon authority by data class, costs, recoverability, and pipeline simplification. Technical architecture, retention, and reconstruction methodology require follow-on decisions and contracts. Existing A1 and research boundaries remain binding.
+- **Source:** Owner planning conversation, December 22, 2026.
+
 ## 2026-12-22: Step 1.4 Amendment A1, read-only lake token in the `inventory-read` scope
 
 - **Context:** A read-only readiness review of the Step 1.4 contract found Phase 2 could not run as approved: no credential scope carries lake credentials, the inventory CLI reads lake datasets only from local files, held keys are never HEAD-checked, a Preview migrator connection could be labeled Production, class B is claimed from manifest presence without verifying pinned objects, class C never fetches the freeze receipt, and line provenance and forecast-precision handling can misclassify.

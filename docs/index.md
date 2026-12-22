@@ -6,7 +6,7 @@ Stratum CFB forecasts college-football spreads and totals with the V5 Blitzkrieg
 
 [Current status](status.md) owns live release IDs, week state and the scoreboard. [V5 model development is complete and accepted](modeling/v5_status.md). The public record is one continuous point-in-time V5 record from Week 0; [record methodology](modeling/record_methodology.md) explains forecast cutoffs, market selection and grading. V4 is [historical evidence](modeling/v4_retrospective.md), no longer an operational model. Six slates are monitoring evidence, not a prelaunch gate.
 
-The [weekly runbook](ops/weekly_runbook.md) is the sole operational guide: build a revision, commit pinned inputs, prepare from a clean tree, rehearse in Preview and activate the verified atomic release with owner approval. Rollback selects a prior verified V5 season release. Old publish/freeze/close runbooks are archived history.
+The [weekly runbook](ops/weekly_runbook.md) is the sole operational guide: build a revision, commit pinned inputs, prepare from a clean tree, rehearse in Preview and activate the verified atomic release automatically when all weekly automation gates pass, or under the approved manual release procedure. Rollback selects a prior verified V5 season release. Old publish/freeze/close runbooks are archived history.
 
 ## Start here
 
@@ -16,6 +16,7 @@ Strategic ordering, phase status and the next action live in the [project roadma
 - [Weekly runbook](ops/weekly_runbook.md) — environments, revision/prepare/release and rollback.
 - [Repository boundaries](architecture/repository_boundaries.md) — dependency direction and compatibility rules.
 - [Data platform](architecture/data_platform_2026.md) — immutable source lineage and derived serving data.
+- [December 22 project review](planning/project-review-2026-12-22.md) — Neon Launch economics, architecture options, pipeline priorities and 2025/2026 historical product direction.
 - [Football data architecture blueprint](planning/data_architecture_blueprint.md) (architecture guidance; ordering lives in the [project roadmap](planning/project-roadmap.md)) — approved roadmap, revised 2026-10-29: Stage 1a operational safeguards, web read performance, shared descriptive facts and read-shaped projections; the repair CLI (1b) and temporal profiles (4B) are deferred. Implementation and data-operation gates stay separate.
 - [Rating requirements](modeling/rating_system_requirements.md) and [measurement catalog](modeling/measurement_catalog.md) — football meaning, provenance and eligibility.
 - [Ratings laboratory](research/ratings-lab-v1.md) and [research capture](ops/data_first_capture.md) — isolated research workflows.
