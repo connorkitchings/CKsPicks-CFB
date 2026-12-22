@@ -21,6 +21,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from cks_picks_cfb.ops.credential_scope import enforce_credential_scope
+
+# ruff: noqa: E402 -- the scope check must run before any import reaching load_dotenv
+enforce_credential_scope()
+
 from cks_picks_cfb.season.archive.inventory import (
     assert_sanitized_inventory_json,
     build_2026_release_inventory,

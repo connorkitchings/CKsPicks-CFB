@@ -27,11 +27,18 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cks_picks_cfb.ops.credential_scope import enforce_credential_scope
+
+# ruff: noqa: E402 -- the scope check must run before any import reaching load_dotenv
+enforce_credential_scope()
+
 from cks_picks_cfb.season.archive.r2_store import (
     R2ArchiveConfig,
     validate_reader_writer_pair,
 )
-from cks_picks_cfb.season.archive.restore import run_r2_pg_restore_rehearsal
+from cks_picks_cfb.season.archive.restore import (
+    run_r2_pg_restore_rehearsal,
+)
 
 DEFAULT_N1B_RECEIPT_PATH = Path(
     "session_logs/2026-12-20/n1b-03-live-rehearsal-receipt.json"

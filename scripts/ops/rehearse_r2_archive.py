@@ -24,6 +24,11 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cks_picks_cfb.ops.credential_scope import enforce_credential_scope
+
+# ruff: noqa: E402 -- the scope check must run before any import reaching load_dotenv
+enforce_credential_scope()
+
 from cks_picks_cfb.season.archive.r2_store import (
     R2ArchiveConfig,
     validate_reader_writer_pair,

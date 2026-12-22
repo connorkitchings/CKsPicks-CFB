@@ -10,7 +10,7 @@ dependencies = [
     "scikit-learn>=1.4",
     "scipy>=1.13",
     "requests>=2.30",
-    "python-dotenv>=1.0",
+    "python-dotenv>=1.2.0",
     "omegaconf>=2.3", # Training-policy and capture configs
     "cfbd==5.20.1", # Generated client pinned to the audited CFBD API contract
     "pyarrow>=15.0", # Parquet IO
