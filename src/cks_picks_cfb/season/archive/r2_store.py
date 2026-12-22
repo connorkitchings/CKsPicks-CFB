@@ -77,6 +77,10 @@ from cks_picks_cfb.season.archive.store import (
 
 CANONICAL_ARCHIVE_BUCKET = "cks-picks-cfb-archive"
 CANONICAL_ARCHIVE_PREFIX = "archives/season-releases/v1"
+SERVING_EXPORTS_ARCHIVE_PREFIX = "archives/serving-row-exports/v1"
+
+ArchiveMode = Literal["canonical", "rehearsal", "serving_exports"]
+_ARCHIVE_MODES = frozenset({"canonical", "rehearsal", "serving_exports"})
 
 DEFAULT_MULTIPART_PART_SIZE_BYTES = 16 * 1024 * 1024  # 16 MiB
 MIN_MULTIPART_PART_SIZE_BYTES = 5 * 1024 * 1024  # 5 MiB (S3/R2 minimum non-final part)
@@ -84,6 +88,17 @@ MAX_MULTIPART_PART_SIZE_BYTES = 64 * 1024 * 1024  # 64 MiB
 # Canonical archives are strictly single-part-only because Cloudflare R2 Bucket Locks
 # reject AbortMultipartUpload with 409 ObjectLockedByBucketPolicy across locked prefixes.
 CANONICAL_MAX_SINGLE_PART_BLOB_BYTES = 64 * 1024 * 1024  # 64 MiB
+
+
+def _single_part_only_mode(mode: str) -> bool:
+    """Modes under an R2 Bucket Lock, where multipart (and its abort) is structurally forbidden."""
+    return mode in {"canonical", "serving_exports"}
+
+
+_DEFAULT_PREFIX_BY_MODE = {
+    "canonical": CANONICAL_ARCHIVE_PREFIX,
+    "serving_exports": SERVING_EXPORTS_ARCHIVE_PREFIX,
+}
 
 LAKE_BUCKET_DENYLIST: frozenset[str] = frozenset(
     {
@@ -408,7 +423,7 @@ def _env_lake_secrets(env: Mapping[str, str]) -> tuple[set[str], set[str]]:
 class R2ArchiveConfig:
     """Validated Cloudflare R2 archive configuration with strict namespace and credential guards."""
 
-    mode: Literal["canonical", "rehearsal"]
+    mode: ArchiveMode
     bucket: str
     account_id: str
     access_key_id: str = field(repr=False)
@@ -425,9 +440,10 @@ class R2ArchiveConfig:
     allow_noncanonical_bucket: bool = False
 
     def __post_init__(self) -> None:
-        if self.mode not in {"canonical", "rehearsal"}:
+        if self.mode not in _ARCHIVE_MODES:
             raise ArchiveValidationError(
-                f"R2ArchiveConfig mode must be 'canonical' or 'rehearsal', got {self.mode!r}"
+                "R2ArchiveConfig mode must be 'canonical', 'rehearsal' or "
+                f"'serving_exports', got {self.mode!r}"
             )
         if not isinstance(self.account_id, str) or not _ACCOUNT_ID_RE.fullmatch(
             self.account_id
@@ -493,6 +509,12 @@ class R2ArchiveConfig:
                     f"canonical mode requires exact prefix {CANONICAL_ARCHIVE_PREFIX!r}, "
                     f"got {self.prefix!r}"
                 )
+        elif self.mode == "serving_exports":
+            if self.prefix != SERVING_EXPORTS_ARCHIVE_PREFIX:
+                raise ArchiveValidationError(
+                    f"serving_exports mode requires exact prefix "
+                    f"{SERVING_EXPORTS_ARCHIVE_PREFIX!r}, got {self.prefix!r}"
+                )
         else:
             if self.prefix.startswith("archives/") or self.prefix == "archives":
                 raise ArchiveValidationError(
@@ -507,10 +529,10 @@ class R2ArchiveConfig:
                     f"rehearsal prefix {self.prefix!r} does not match allowed rehearsal namespace pattern"
                 )
 
-        if self.mode == "canonical":
+        if _single_part_only_mode(self.mode):
             if self.allow_multipart_uploads is True:
                 raise ArchiveValidationError(
-                    "multipart uploads are structurally prohibited in mode='canonical' "
+                    f"multipart uploads are structurally prohibited in mode={self.mode!r} "
                     "(Cloudflare R2 Bucket Lock blocks AbortMultipartUpload with 409 ObjectLockedByBucketPolicy)"
                 )
             if self.allow_multipart_uploads not in {None, False}:
@@ -535,11 +557,11 @@ class R2ArchiveConfig:
                 f"max_single_part_blob_bytes must be a positive integer, got {self.max_single_part_blob_bytes!r}"
             )
         if (
-            self.mode == "canonical"
+            _single_part_only_mode(self.mode)
             and self.max_single_part_blob_bytes > CANONICAL_MAX_SINGLE_PART_BLOB_BYTES
         ):
             raise ArchiveValidationError(
-                f"canonical max_single_part_blob_bytes ({self.max_single_part_blob_bytes}) "
+                f"{self.mode} max_single_part_blob_bytes ({self.max_single_part_blob_bytes}) "
                 f"cannot exceed CANONICAL_MAX_SINGLE_PART_BLOB_BYTES ({CANONICAL_MAX_SINGLE_PART_BLOB_BYTES})"
             )
 
@@ -568,7 +590,7 @@ class R2ArchiveConfig:
         cls,
         env_prefix: str,
         *,
-        mode: Literal["canonical", "rehearsal"],
+        mode: ArchiveMode,
         prefix: str | None = None,
         env: Mapping[str, str] | None = None,
         part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
@@ -606,7 +628,7 @@ class R2ArchiveConfig:
             if prefix is not None
             else (
                 source.get(f"{env_prefix}_PREFIX", "").strip()
-                or (CANONICAL_ARCHIVE_PREFIX if mode == "canonical" else "")
+                or _DEFAULT_PREFIX_BY_MODE.get(mode, "")
             )
         )
         return cls(
@@ -628,7 +650,7 @@ class R2ArchiveConfig:
     def reader_from_env(
         cls,
         *,
-        mode: Literal["canonical", "rehearsal"] = "canonical",
+        mode: ArchiveMode = "canonical",
         prefix: str | None = None,
         env: Mapping[str, str] | None = None,
         part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
@@ -654,7 +676,7 @@ class R2ArchiveConfig:
     def writer_from_env(
         cls,
         *,
-        mode: Literal["canonical", "rehearsal"] = "canonical",
+        mode: ArchiveMode = "canonical",
         prefix: str | None = None,
         env: Mapping[str, str] | None = None,
         part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
@@ -935,6 +957,19 @@ class R2ArchiveStoreReader:
         validate_relative_posix_path(rel_path)
         return f"{self._config.prefix}/{rel_path}"
 
+    def _assert_release_bundle_mode(self) -> None:
+        if self._config.mode == "serving_exports":
+            raise ArchiveValidationError(
+                "release-bundle operations are refused in mode='serving_exports'"
+            )
+
+    def _assert_serving_export_mode(self) -> None:
+        if self._config.mode != "serving_exports":
+            raise ArchiveValidationError(
+                "serving-export raw-object operations require mode='serving_exports', "
+                f"got {self._config.mode!r}"
+            )
+
     def _retry_sleep(self, operation: str, attempt: int) -> None:
         self._metrics.record_retry(operation)
         delay = self._config.retry_policy.compute_delay(attempt)
@@ -1133,12 +1168,31 @@ class R2ArchiveStoreReader:
         ) as handle:
             yield handle
 
+    def read_serving_export_object(self, rel_path: str, *, max_bytes: int) -> bytes:
+        """Read one raw serving-export object (bounded); raises ArchiveNotFoundError if absent."""
+        self._assert_serving_export_mode()
+        key = self._full_key(rel_path)
+        return self._read_bounded_object(
+            key,
+            max_bytes=max_bytes,
+            not_found_message=f"serving export object not found: {rel_path}",
+        )
+
+    def list_serving_export_keys(self, export_id: str = "") -> tuple[str, ...]:
+        """Sorted prefix-relative keys under the serving-export prefix (or one export_id)."""
+        self._assert_serving_export_mode()
+        return tuple(
+            sorted(k for k, _ in self.list_objects_under_rel_prefix(export_id))
+        )
+
     def has_blob(self, stored_sha256: str) -> bool:
+        self._assert_release_bundle_mode()
         key = self._full_key(blob_rel_path(stored_sha256))
         return self._head_object(key) is not None
 
     def stream_blob(self, stored_sha256: str) -> Iterator[bytes]:
         """Stream a compressed blob from R2 with pre-first-yield retry only (zero splicing)."""
+        self._assert_release_bundle_mode()
         key = self._full_key(blob_rel_path(stored_sha256))
         max_bytes = self._limits.max_compressed_artifact_bytes
         chunk_size = self._limits.chunk_size_bytes
@@ -1255,10 +1309,12 @@ class R2ArchiveStoreReader:
                 body.close()
 
     def has_archive_manifest(self, bundle_id: str) -> bool:
+        self._assert_release_bundle_mode()
         key = self._full_key(archive_manifest_rel_path(bundle_id))
         return self._head_object(key) is not None
 
     def read_archive_manifest_bytes(self, bundle_id: str) -> bytes:
+        self._assert_release_bundle_mode()
         key = self._full_key(archive_manifest_rel_path(bundle_id))
         return self._read_bounded_object(
             key,
@@ -1267,10 +1323,12 @@ class R2ArchiveStoreReader:
         )
 
     def has_scientific_identity(self, season: int, run_id: str) -> bool:
+        self._assert_release_bundle_mode()
         key = self._full_key(scientific_identity_rel_path(season, run_id))
         return self._head_object(key) is not None
 
     def read_scientific_identity_bytes(self, season: int, run_id: str) -> bytes:
+        self._assert_release_bundle_mode()
         key = self._full_key(scientific_identity_rel_path(season, run_id))
         return self._read_bounded_object(
             key,
@@ -1279,12 +1337,14 @@ class R2ArchiveStoreReader:
         )
 
     def has_bundle_registration(self, season: int, run_id: str, bundle_id: str) -> bool:
+        self._assert_release_bundle_mode()
         key = self._full_key(bundle_registration_rel_path(season, run_id, bundle_id))
         return self._head_object(key) is not None
 
     def read_bundle_registration_bytes(
         self, season: int, run_id: str, bundle_id: str
     ) -> bytes:
+        self._assert_release_bundle_mode()
         key = self._full_key(bundle_registration_rel_path(season, run_id, bundle_id))
         return self._read_bounded_object(
             key,
@@ -1293,6 +1353,7 @@ class R2ArchiveStoreReader:
         )
 
     def list_registered_bundle_ids(self, season: int, run_id: str) -> tuple[str, ...]:
+        self._assert_release_bundle_mode()
         # Reuse path validation via scientific_identity_rel_path
         scientific_identity_rel_path(season, run_id)
         dir_prefix = f"{self._config.prefix}/runs/{season}/{run_id}/bundles/"
@@ -1340,10 +1401,12 @@ class R2ArchiveStoreReader:
         return tuple(sorted(bundle_ids))
 
     def has_release_binding(self, environment: str, release_id: str) -> bool:
+        self._assert_release_bundle_mode()
         key = self._full_key(release_binding_rel_path(environment, release_id))
         return self._head_object(key) is not None
 
     def read_release_binding_bytes(self, environment: str, release_id: str) -> bytes:
+        self._assert_release_bundle_mode()
         key = self._full_key(release_binding_rel_path(environment, release_id))
         return self._read_bounded_object(
             key,
@@ -1358,12 +1421,18 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
     @property
     def single_part_only_max_blob_bytes(self) -> int | None:
         """Maximum compressed blob size when multipart uploads are disabled, else None."""
-        if self._config.mode == "canonical" or not self._config.allow_multipart_uploads:
+        if (
+            _single_part_only_mode(self._config.mode)
+            or not self._config.allow_multipart_uploads
+        ):
             return self._config.max_single_part_blob_bytes
         return None
 
     def _assert_multipart_allowed(self) -> None:
-        if self._config.mode == "canonical" or not self._config.allow_multipart_uploads:
+        if (
+            _single_part_only_mode(self._config.mode)
+            or not self._config.allow_multipart_uploads
+        ):
             raise ArchiveValidationError(
                 "multipart uploads are structurally prohibited in canonical/single-part-only mode "
                 "(Cloudflare R2 Bucket Lock blocks AbortMultipartUpload with 409 ObjectLockedByBucketPolicy)"
@@ -1809,6 +1878,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         compresslevel: int = DEFAULT_GZIP_COMPRESSLEVEL,
     ) -> tuple[EncodedStreamStats, bool]:
         """Compress to local scratch, enforce single-part canonical policy, and upload to R2."""
+        self._assert_release_bundle_mode()
         single_part_cap = self.single_part_only_max_blob_bytes
         with self.open_scratch_file(prefix="r2-blob") as (tmp_fd, write_chunk):
             stats = compress_gzip_stream(
@@ -1894,6 +1964,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         return "present"
 
     def _publish_json_once(self, rel_path: str, raw_bytes: bytes) -> bool:
+        self._assert_release_bundle_mode()
         if len(raw_bytes) > self._limits.max_manifest_bytes:
             raise ArchiveResourceLimitError(
                 f"{rel_path!r} size {len(raw_bytes)} exceeds max_manifest_bytes={self._limits.max_manifest_bytes}"
@@ -1983,6 +2054,148 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
                     disp, exc, operation="PutObject", key=key, attempts=attempt
                 )
         raise AssertionError("unreachable")
+
+    def _verify_existing_export_object(
+        self, key: str, raw_bytes: bytes
+    ) -> Literal["absent", "identical"]:
+        """Byte-compare the remote object to raw_bytes; differing bytes are an integrity error."""
+        self._metrics.record_ambiguous_probe()
+        try:
+            remote = self._read_bounded_object(
+                key,
+                max_bytes=max(len(raw_bytes), 1),
+                not_found_message=f"serving export object absent: {key!r}",
+            )
+        except ArchiveNotFoundError:
+            return "absent"
+        except ArchiveResourceLimitError as err:
+            self._metrics.record_ambiguous_resolved_conflict()
+            raise ArchiveIntegrityError(
+                f"existing serving export object {key!r} is larger than the expected bytes"
+            ) from err
+        if remote != raw_bytes:
+            self._metrics.record_ambiguous_resolved_conflict()
+            raise ArchiveIntegrityError(
+                f"existing serving export object {key!r} differs from the expected bytes"
+            )
+        self._metrics.record_ambiguous_resolved_identical()
+        return "identical"
+
+    def put_serving_export_object_once(
+        self,
+        rel_path: str,
+        raw_bytes: bytes,
+        expected_sha256: str,
+        content_type: str,
+    ) -> Literal["created", "verified_existing"]:
+        """Create-only single-part PutObject; any pre-existing object is byte-verified."""
+        self._assert_serving_export_mode()
+        if hashlib.sha256(raw_bytes).hexdigest() != expected_sha256:
+            raise ArchiveIntegrityError(
+                f"{rel_path!r} bytes do not match expected SHA-256 before upload"
+            )
+        cap = min(
+            self._config.max_single_part_blob_bytes,
+            CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
+        )
+        if len(raw_bytes) > cap:
+            raise ArchiveResourceLimitError(
+                f"{rel_path!r} size {len(raw_bytes)} exceeds single-part limit {cap} bytes"
+            )
+        key = self._full_key(rel_path)
+        content_md5 = _md5_base64(raw_bytes)
+        max_attempts = self._config.retry_policy.max_attempts
+
+        for attempt in range(1, max_attempts + 1):
+            self._metrics.record_request("PutObject")
+            disp: _ErrorDisposition | None = None
+            cause: BaseException | None = None
+            try:
+                resp = self._client.put_object(
+                    Bucket=self._config.bucket,
+                    Key=key,
+                    Body=raw_bytes,
+                    ContentLength=len(raw_bytes),
+                    ContentMD5=content_md5,
+                    ContentType=content_type,
+                    IfNoneMatch="*",
+                )
+                etag = resp.get("ETag") if isinstance(resp, Mapping) else None
+                if isinstance(etag, str) and etag.strip():
+                    self._metrics.record_uploaded("blobs")
+                    return "created"
+                # Empty ETag on success is ambiguous: resolve by readback below.
+            except (ClientError, BotoCoreError) as exc:
+                disp = _classify_exception(exc)
+                assert disp is not None
+                cause = exc
+                if disp.kind == "precondition_failed":
+                    self._metrics.record_conflict_412()
+                elif disp.kind == "locked_conflict":
+                    self._metrics.record_conflict_409_lock()
+                elif disp.kind == "conditional_conflict":
+                    self._metrics.record_conflict_409_conditional()
+                elif disp.kind != "retryable":
+                    _raise_classified_error(
+                        disp, exc, operation="PutObject", key=key, attempts=attempt
+                    )
+            if self._verify_existing_export_object(key, raw_bytes) == "identical":
+                self._metrics.record_reused("blobs")
+                return "verified_existing"
+            if attempt < max_attempts:
+                self._retry_sleep("PutObject", attempt)
+                continue
+            self._metrics.record_ambiguous_unresolved()
+            if disp is not None and cause is not None:
+                _raise_classified_error(
+                    disp,
+                    cause,
+                    operation="PutObject",
+                    key=key,
+                    attempts=attempt,
+                    ambiguous_write=True,
+                )
+            raise ArchiveAmbiguousWriteError(
+                f"PutObject returned empty ETag and {key!r} remained absent "
+                f"after {attempt} attempt(s)",
+                operation="PutObject",
+                key=key,
+                attempts=attempt,
+            )
+        raise AssertionError("unreachable")
+
+    def probe_serving_export_lock(
+        self, rel_path: str, sentinel_bytes: bytes
+    ) -> Literal["locked", "unlocked"]:
+        """Re-put the existing sentinel create-only: 409 lock => locked, 412 => unlocked."""
+        self._assert_serving_export_mode()
+        key = self._full_key(rel_path)
+        self._metrics.record_request("PutObject")
+        try:
+            self._client.put_object(
+                Bucket=self._config.bucket,
+                Key=key,
+                Body=sentinel_bytes,
+                ContentLength=len(sentinel_bytes),
+                ContentMD5=_md5_base64(sentinel_bytes),
+                ContentType="application/json",
+                IfNoneMatch="*",
+            )
+        except (ClientError, BotoCoreError) as exc:
+            disp = _classify_exception(exc)
+            assert disp is not None
+            if disp.kind == "locked_conflict":
+                self._metrics.record_conflict_409_lock()
+                return "locked"
+            if disp.kind == "precondition_failed":
+                self._metrics.record_conflict_412()
+                return "unlocked"
+            _raise_classified_error(
+                disp, exc, operation="PutObject", key=key, attempts=1
+            )
+        raise ArchiveIntegrityError(
+            f"lock probe created {key!r}: the sentinel was expected to exist already"
+        )
 
     def publish_scientific_identity_once(
         self, season: int, run_id: str, raw_bytes: bytes
