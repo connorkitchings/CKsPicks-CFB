@@ -98,7 +98,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - Done: all ten eligible bundles are in the canonical archive and restored, and every 2026 historical release has a recorded disposition ([register](../plans/2026-12-20/n1d-release-disposition-register.md)).
 - Partial: the weekly workflow does not call the archive tooling yet (Step 1.6).
 
-**Dependencies and blockers.** Steps 1.1, 1.2 and 1.3 are complete. Step 1.4 needs a new coverage-inventory contract and, for the inventory itself, read-only Neon and lake access.
+**Dependencies and blockers.** Steps 1.1, 1.2 and 1.3 are complete. Step 1.4 has an approved coverage-inventory contract and Amendment A1; the offline implementation and credential provisioning gate precede read-only Neon and lake access.
 
 **Execution sequence.** Order reflects dependencies: 1.2 needs 1.1 or runs alongside it; 1.5 needs the 1.3 and 1.4 findings; 1.7 needs 1.2 and 1.6.
 
@@ -110,7 +110,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 | 1.4 | Coverage inventory across predictions, results, lines and grades (N1d covers 2026 releases only) | Inventory states, per game, what survives and where | Approved 2026-12-21: [`game-coverage-inventory.md`](../plans/2026-12-21/game-coverage-inventory.md). Phase 0b done 2026-12-22: the CSV export is preserved in R2 under the lock rule (`session_logs/2026-12-22/n1d-08-serving-export-live-preservation.md`). Phase 1 done 2026-12-22: offline coverage module, CLI and tests (`session_logs/2026-12-22/01-step14-phase1-coverage-tooling.md`). Amendment A1 approved 2026-12-22 (readiness review found Phase 2 could not run as approved; adds a read-only lake token and reader hardening): Phase 2 not started (`session_logs/2026-12-22/04-step14-a1-readiness-and-amendment.md`) |
 | 1.5 | Game-level prediction history ledger: immutable originals plus append-only results and corrections | History rebuildable from R2 alone for the archived scope | New contract |
 | 1.6 | N1e: archive each new run inside the weekly automation | Weekly workflow archives every run before it finishes. Today's workflow uploads only receipts, the root cause of the `NEON_ONLY_MISSING_PREPARED` class that will recur in 2027 | New contract |
-| 1.7 | N2: supported pruning that refuses without an R2 restore receipt | Prune tool refuses when no matching receipt exists. The backlog's prune item conflicts with this ordering, see [`offseason-2027-backlog.md`](offseason-2027-backlog.md) section F | New contract |
+| 1.7 | N2: supported pruning that refuses without an R2 restore receipt | Prune tool refuses when no matching receipt exists. The backlog now follows this ordering, see [`offseason-2027-backlog.md`](offseason-2027-backlog.md) section F | New contract |
 | 1.8 | Neon retention, capacity and recovery drill | Serving releases can be removed without loss of required records; the retention policy fits the Launch plan and workload | Drill procedure inside the 1.7 contract |
 
 **Next executable contract.** [Step 1.4 coverage inventory](../plans/2026-12-21/game-coverage-inventory.md), Amendment A1. The historical backfill is complete for the ten eligible bundles.
@@ -205,7 +205,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - The close-week replay defect in [`v5-close-week-replay-defect.md`](../plans/2026-12-21/v5-close-week-replay-defect.md), which needs its own contract.
 - Website and record consistency.
 - An end-to-end preseason rehearsal.
-- Site work, scheduled for summer 2027 by the owner's 2026-11-14 direction ([`direction-2026-11-14.md`](direction-2026-11-14.md)).
+- Site work, previously scheduled for summer 2027 ([November direction](direction-2026-11-14.md)). The [December 22 review](project-review-2026-12-22.md) records the owner's first historical milestone, 2025 and 2026-to-date. Its implementation schedule and contract depend on the foundation and evaluation methodology.
 
 **Acceptance criteria.** Phase 1 complete; the replay defect fixed under its own contract; a passing preseason rehearsal.
 

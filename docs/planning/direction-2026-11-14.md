@@ -1,6 +1,6 @@
 # Direction: model first, site in the summer (2026-11-14)
 
-> **Status (2026-12-21):** Phases 1 to 2 of this direction have elapsed or been overtaken. The summer 2027 site work remains the owner's schedule; the ordering of work now lives in the [project roadmap](project-roadmap.md).
+> **Status (2026-12-22):** Historical November direction. Phases 1 to 2 have elapsed or been overtaken; the [project roadmap](project-roadmap.md) governs execution order. The owner subsequently set the initial historical website milestone to 2025 and 2026-to-date, as recorded in the [December 22 review](project-review-2026-12-22.md). The milestone depends on coverage, methodology and serving contracts. No new implementation date was agreed; the earlier summer 2027 site schedule remains the recorded baseline.
 
 Owner decision of 2026-11-14 on what to work on next. It sets order and timing only. Every item that changes pipeline, model, schema or Production behavior still needs its own contract in `docs/plans/` and owner approval. Live release and week state stays in [Current Status](../status.md); the item list stays in the [offseason backlog](offseason-2027-backlog.md).
 

@@ -1,6 +1,6 @@
 # Football Data Architecture Blueprint
 
-> **Status (2026-12-21):** Architecture guidance only. It contains no archive or prediction-history content; the archive and permanent-history work is Phase 1 of the [project roadmap](project-roadmap.md).
+> **Status (2026-12-22):** Approved October architecture guidance and historical baseline. The archive and permanent-history work is Phase 1 of the [project roadmap](project-roadmap.md). The [December 22 project review](project-review-2026-12-22.md) evaluates the full architecture and pipeline in light of Neon Launch and the 2025/2026 historical product milestone. Its proposed architecture changes require follow-on approval. October volume figures and next-contract references below describe that baseline.
 
 **Status:** Approved strategic guidance; roadmap revised and approved 2026-10-29 (supersedes the 2026-10-28 six-stage sequence).
 **Approval:** Owner approved the original blueprint on 2026-10-22, the six-stage roadmap on 2026-10-28, and the amendments below (Stage 1 split, web performance track, merged facts contract, deferred stages) on 2026-10-29.

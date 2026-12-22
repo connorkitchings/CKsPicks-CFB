@@ -6,6 +6,8 @@ Strategic ordering, phase status and the next action live in the [project roadma
 
 Closed contracts dated before 2026-10-01 (Implemented, Merged or Superseded) are archived under `docs/archive/plans/`; see the [archived contracts index](../archive/plans/index.md) and the [V5 contract archive](../archive/v5-contracts/index.md). Status is read from each file's own `Status` line.
 
+**Strategic review, December 22.** The [project review](../planning/project-review-2026-12-22.md) records Neon Launch architecture and cost alternatives, pipeline improvement candidates and the 2025/2026 historical product milestone. Follow-on architecture, methodology and publication work requires approved contracts. Amendment A1 remains the immediate execution dependency.
+
 **Strategic proposal, December 19.** [Matchups and game environment](../planning/v6-matchup-and-game-environment.md) and [draft Amendment 2](2026-12-14/v6-research-completion.md#amendment-2) describe optional work after Phase E. Phase E is complete; E2 look 13 was scored 2026-12-20 (additive-only improvement, no interaction claim; closed) and no E3 execution is authorized.
 
 ## Current Execution

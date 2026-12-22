@@ -1,8 +1,8 @@
 # Offseason 2027 backlog
 
-> **Status (2026-12-21):** The Neon release prune item below has no archive gate and conflicts with the Phase 1 rule that pruning requires an R2 restore receipt (N2). The [project roadmap](project-roadmap.md) governs ordering.
+> **Status (2026-12-22):** This is a candidate backlog. The [project roadmap](project-roadmap.md) governs execution order. The Neon retention item now follows the archive and restore gate, and the [December 22 review](project-review-2026-12-22.md) proposes re-evaluating storage and pipeline architecture on Launch.
 
-Prepared 2026-11-11 as the single list of what to consider in the offseason. Owner decision 2026-11-14: model research starts after the 2026-12-13 final close (previously 2027-01-01), and the order of work is set in the [direction document](direction-2026-11-14.md). It is a backlog, not a commitment: nothing here starts before the final close except the start-now work below, and each item that changes model behavior, data lineage, schemas or Production still needs its own contract (`docs/plans/`) and owner approval. Live release and week state stays in [Current Status](../status.md).
+Prepared 2026-11-11 as the single list of what to consider in the offseason. Owner decision 2026-11-14: model research starts after the 2026-12-13 final close (previously 2027-01-01), and the earlier order was set in the [direction document](direction-2026-11-14.md); the current order is in the [project roadmap](project-roadmap.md). It is a backlog, not a commitment: nothing here starts before the final close except the start-now work below, and each item that changes model behavior, data lineage, schemas or Production still needs its own contract (`docs/plans/`) and owner approval. Live release and week state stays in [Current Status](../status.md).
 
 ## Ground rules
 
@@ -85,6 +85,8 @@ Recovery backup from the 2026-10-28 worktree cleanup (owner decision 2026-11-11:
 - Unused market-quotes catalog version and other small cleanups listed under Open items in the status page.
 
 ## G. Site and product
+
+- **Initial historical coverage milestone (owner direction, 2026-12-22):** keep the current season as the default; support complete 2025 football analytics with clearly labeled point-in-time reconstructed predictions and complete 2026-to-date coverage where verified. Add earlier seasons incrementally. The game coverage inventory, methodology and certification gates precede the historical publication contract. See the [project review](project-review-2026-12-22.md). The implementation schedule remains subject to the roadmap and owner approval.
 
 - Small fixes from the final site review: all closed in PR #39 (`a7d03f2d`, site v2.0.0), including the 404 theme application fix (`66ce7294`), short team names in the forecast card, and the Bye row on team schedules.
 - Web read performance ([contract](../plans/2026-10-29/01-web-read-performance.md), expanded 2026-11-18 with PostgreSQL double-referenced CTE materialization fixes in `tie-sql.ts`, `getCurrentRatings` and `prediction_grades` joins, plus lazy `/stats` chart loading).
