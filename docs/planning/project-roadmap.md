@@ -103,7 +103,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 | 1.1 | Merge N1a to N1d archive tooling into `dev` | Tooling on `dev`, its tests green. **Done 2026-12-21** (`5f76457f`) | [`n1-archive-integration.md`](../plans/2026-12-21/n1-archive-integration.md) |
 | 1.2 | N1d Phase 3 live backfill: pilot `season-2026-85c47f75…`, then the other nine eligible bundles | Each eligible bundle is in R2 and restores into a disposable PostgreSQL with matching readback. Done 2026-12-21: 10 of 10 archived and restored (162 objects, 14 bindings; `session_logs/2026-12-21/n1d-04c-canonical-backfill-remaining.md`) | Exists: `docs/plans/2026-12-20/n1d-historical-backfill.md` on the infra branch |
 | 1.3 | Classify every retained historical release | Each is either restored, or explicitly documented as irrecoverable, metadata-only or awaiting an owner decision | Done: [disposition register](../plans/2026-12-20/n1d-release-disposition-register.md), 27 runs and 42 bindings (2026-12-21) |
-| 1.4 | Coverage inventory across predictions, results, lines and grades (N1d covers 2026 releases only) | Inventory states, per game, what survives and where | Approved 2026-12-21: [`game-coverage-inventory.md`](../plans/2026-12-21/game-coverage-inventory.md) |
+| 1.4 | Coverage inventory across predictions, results, lines and grades (N1d covers 2026 releases only) | Inventory states, per game, what survives and where | Approved 2026-12-21: [`game-coverage-inventory.md`](../plans/2026-12-21/game-coverage-inventory.md). Phase 0b done 2026-12-22: the CSV export is preserved in R2 under the lock rule (`session_logs/2026-12-22/n1d-08-serving-export-live-preservation.md`) |
 | 1.5 | Game-level prediction history ledger: immutable originals plus append-only results and corrections | History rebuildable from R2 alone for the archived scope | New contract |
 | 1.6 | N1e: archive each new run inside the weekly automation | Weekly workflow archives every run before it finishes. Today's workflow uploads only receipts, the root cause of the `NEON_ONLY_MISSING_PREPARED` class that will recur in 2027 | New contract |
 | 1.7 | N2: supported pruning that refuses without an R2 restore receipt | Prune tool refuses when no matching receipt exists. The backlog's prune item conflicts with this ordering, see [`offseason-2027-backlog.md`](offseason-2027-backlog.md) section F | New contract |
@@ -117,7 +117,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 
 **Other risks.**
 
-- The local-only 2026-12-13 prune CSV export (about 269 MB, gitignored `artifacts/season/2026/prune-2026-12-13/`) is not durable. It holds the only serving rows for 4 bindings; integrity was re-verified on 2026-12-21 (52 of 52 files) and the durability requirements are in the [register](../plans/2026-12-20/n1d-release-disposition-register.md) (section 3.3).
+- The local-only 2026-12-13 prune CSV export (about 269 MB, gitignored `artifacts/season/2026/prune-2026-12-13/`) was not durable until 2026-12-22, when it was preserved in R2 (`archives/serving-row-exports/v1/prune-2026-12-13/`, under an Indefinite Bucket Lock rule; readback and restore verified). The local copy is retained. It holds the only serving rows for 4 bindings; integrity was re-verified on 2026-12-21 (52 of 52 files) and the durability requirements are in the [register](../plans/2026-12-20/n1d-release-disposition-register.md) (section 3.3).
 - The CFP data file and other outputs published outside the release bundle may not be covered (inference, unverified).
 
 **Acceptance criteria.**
@@ -128,7 +128,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - The weekly workflow archives each run before it finishes.
 - The Neon free-plan prune drill removes serving releases without losing any required record.
 
-**Next action.** Owner adds the `archives/serving-row-exports/v1/` Bucket Lock rule in Cloudflare, then authorizes the live serving-row export preservation write. The Phase 0 tooling is built and tested offline.
+**Next action.** Step 1.4 Phase 1: the offline coverage module (`src/cks_picks_cfb/season/archive/coverage.py`), its CLI (`scripts/ops/inventory_game_coverage.py`) and tests. No access is needed. Phase 2, the read-only live inventory, still needs owner authorization of the read access in the contract's section 10.
 
 ### Phase 2 — Evaluation methodology
 

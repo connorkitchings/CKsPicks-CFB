@@ -1,6 +1,6 @@
 # Step 1.4 contract: game-level historical coverage inventory
 
-- **Status:** Approved 2026-12-21 (Codex review, with refinements R1 to R8 below). Phase 0a (preservation tooling and offline tests) is implemented. Phase 0b (the Bucket Lock rule, then the live write) is still gated. No live Neon or R2 access, archive write, pruning, reconstruction, model change, evaluation, scoring, deployment or push has happened.
+- **Status:** Approved 2026-12-21 (Codex review, with refinements R1 to R8 below). Phase 0a (preservation tooling and offline tests) is implemented. Phase 0b (the Bucket Lock rule, then the live write) is done on 2026-12-22: the export is preserved in R2. No Neon access, pruning, reconstruction, model change, evaluation, scoring, deployment or push has happened.
 - **Date:** 2026-12-21
 - **Baseline:** local `dev` at `f85bdcc4` (Step 1.3 accepted)
 - **Roadmap:** [Phase 1, Step 1.4](../../planning/project-roadmap.md). Step 1.5 (the game-level history ledger) depends on the findings.
@@ -44,7 +44,9 @@ It preserves all 445 frozen V6 forecasts, the registered research rules and thre
 
 ## 2. Phase 0: serving-row export preservation
 
-Phase 0a (tooling, offline) is implemented. Phase 0b (lock rule, then the live write) is gated.
+Phase 0a (tooling, offline) is implemented. Phase 0b (lock rule, then the live write) is done.
+
+**Phase 0b result (2026-12-22).** 60 objects were created under `archives/serving-row-exports/v1/prune-2026-12-13/` (57 blobs, the sentinel, `manifest.json`, `manifest.sha256`), manifest SHA-256 `03587bd58d8faa16ce2511244b072c1a028b32283cb520dda2e0f6536382ed53`. The lock was proven by `409 ObjectLockedByBucketPolicy` before any export data was uploaded. Readback with the reader credentials and a restore into a scratch directory both passed (57 of 57 files byte-equal to the source and the pins). A rerun created 0 objects and verified 60, and the bucket was unchanged. The 162 canonical release objects equal the final N1d snapshot before and after. Evidence: `session_logs/2026-12-22/n1d-08-serving-export-live-preservation.md`.
 
 **Inputs**
 
@@ -247,7 +249,7 @@ Preservation writes (separate gate, Phase 0):
 Each gate is separately authorized.
 
 1. **Phase 0a (done, offline):** preservation tooling and offline tests. No Cloudflare, R2 or Neon access.
-   **Phase 0b (gated):** the owner adds the `archives/serving-row-exports/v1/` Bucket Lock rule, then separately authorizes the live write. The live run proceeds only if the sentinel probe returns `409`.
+   **Phase 0b (done 2026-12-22):** the owner added the `archives/serving-row-exports/v1/` Bucket Lock rule and authorized the live write. The sentinel probe returned `409`, the write, readback, restore and idempotent rerun all passed.
 2. **Phase 1:** offline module, CLI and tests (no access).
 3. **Phase 2:** read-only live inventory, after owner authorization of the read access in section 10.
 4. **Phase 3:** the report and the Step 1.5 minimum requirements.

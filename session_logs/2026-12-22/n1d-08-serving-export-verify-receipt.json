@@ -1,0 +1,10 @@
+{
+  "mode": "verify_only",
+  "readback": {
+    "blobs_verified": 57,
+    "files_verified": 57,
+    "key_count": 60,
+    "manifest_sha256": "03587bd58d8faa16ce2511244b072c1a028b32283cb520dda2e0f6536382ed53"
+  },
+  "schema": "serving_row_export_receipt_v1"
+}

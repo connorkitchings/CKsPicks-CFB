@@ -2,6 +2,11 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-22: Serving-row export preserved in R2 under the Bucket Lock rule
+
+- **Decision:** Accepted owner direction: write the 57-file 2026-12-13 prune export to `archives/serving-row-exports/v1/prune-2026-12-13/` in `cks-picks-cfb-archive`, under the owner-created Bucket Lock rule `serving-row-exports-v1-indefinite` (Indefinite, Enabled).
+- **Impact:** 60 objects created (manifest SHA-256 `03587bd58d8faa16ce2511244b072c1a028b32283cb520dda2e0f6536382ed53`). The lock was proven by `409 ObjectLockedByBucketPolicy` before any export data was uploaded; readback, restore, an idempotent rerun and a verify-only run passed; the 162 canonical release objects and all other bucket objects were unchanged; the original local export is byte-unchanged. Evidence: `session_logs/2026-12-22/n1d-08-serving-export-live-preservation.md`. The off-machine copy of the CSV export, previously not decided, is resolved. **Not decided (needs future approval):** any Neon removal (needs a verifiable serving-data snapshot, N2/1.7), the Phase 2 read-only inventory access, and the fix for the dotenv side effect on package import noted in the evidence.
+
 ## 2026-12-21: Approve the Step 1.4 coverage contract and the serving-row export archive design
 
 - **Context:** The [Step 1.4 contract](../plans/2026-12-21/game-coverage-inventory.md) defines how to inventory, per game, what survives and where, and how to preserve the local CSV export of the 2026-12-13 prune. Codex reviewed it and approved it with eight refinements.

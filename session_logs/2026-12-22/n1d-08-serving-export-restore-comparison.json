@@ -1,0 +1,585 @@
+{
+ "csv_data_rows_total": 526043,
+ "restore_1_after_write": {
+  "all_match": true,
+  "compared": 57,
+  "files": [
+   {
+    "match": true,
+    "path": "preview/after.json",
+    "restored_sha256": "e801ba46b90ecdd72f74391d96a2eebca2efc47c6ca62acc5ae0516ceeae3b11",
+    "restored_size": 1278,
+    "sha256": "e801ba46b90ecdd72f74391d96a2eebca2efc47c6ca62acc5ae0516ceeae3b11",
+    "size": 1278
+   },
+   {
+    "match": true,
+    "path": "preview/preflight.json",
+    "restored_sha256": "468efa3e3e4636042247ee764d21214caa19d45280fd52678c1be805faf42ab2",
+    "restored_size": 12826,
+    "sha256": "468efa3e3e4636042247ee764d21214caa19d45280fd52678c1be805faf42ab2",
+    "size": 12826
+   },
+   {
+    "data_rows": 1459,
+    "match": true,
+    "path": "preview/season_release_game_results.csv",
+    "restored_data_rows": 1459,
+    "restored_sha256": "bc53ef4c4e50a784480ba291f57eb21dafa674c0304bfb02ec14fc3bbaf697ca",
+    "restored_size": 195375,
+    "sha256": "bc53ef4c4e50a784480ba291f57eb21dafa674c0304bfb02ec14fc3bbaf697ca",
+    "size": 195375
+   },
+   {
+    "data_rows": 1542,
+    "match": true,
+    "path": "preview/season_release_game_venues.csv",
+    "restored_data_rows": 1542,
+    "restored_sha256": "160b88e7b14cf4ce00ece98d0b7d65affee84d652f3f0cb203062889f208544a",
+    "restored_size": 231147,
+    "sha256": "160b88e7b14cf4ce00ece98d0b7d65affee84d652f3f0cb203062889f208544a",
+    "size": 231147
+   },
+   {
+    "data_rows": 1542,
+    "match": true,
+    "path": "preview/season_release_games.csv",
+    "restored_data_rows": 1542,
+    "restored_sha256": "4c59aeaf0bd7b1060bc5802a6e418f4c07703659fa7c53093df03d39266c8bbc",
+    "restored_size": 624871,
+    "sha256": "4c59aeaf0bd7b1060bc5802a6e418f4c07703659fa7c53093df03d39266c8bbc",
+    "size": 624871
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "preview/season_release_history.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "84b13a3f69c26696e75910f718872082d3b4b5301066b96ee6ac6e482397d4dc",
+    "restored_size": 582,
+    "sha256": "84b13a3f69c26696e75910f718872082d3b4b5301066b96ee6ac6e482397d4dc",
+    "size": 582
+   },
+   {
+    "data_rows": 8399,
+    "match": true,
+    "path": "preview/season_release_market_quotes.csv",
+    "restored_data_rows": 8399,
+    "restored_sha256": "deeb3ffbeabac7e5bfaa28a0931cc794528cfc595dbd47c2db476419d419e181",
+    "restored_size": 1872757,
+    "sha256": "deeb3ffbeabac7e5bfaa28a0931cc794528cfc595dbd47c2db476419d419e181",
+    "size": 1872757
+   },
+   {
+    "data_rows": 16762,
+    "match": true,
+    "path": "preview/season_release_market_snapshot_quotes.csv",
+    "restored_data_rows": 16762,
+    "restored_sha256": "1e452adb29aba18c20290c5a0375070321ce683c341f1f0fee1618c79a47203a",
+    "restored_size": 2505970,
+    "sha256": "1e452adb29aba18c20290c5a0375070321ce683c341f1f0fee1618c79a47203a",
+    "size": 2505970
+   },
+   {
+    "data_rows": 3072,
+    "match": true,
+    "path": "preview/season_release_market_snapshots.csv",
+    "restored_data_rows": 3072,
+    "restored_sha256": "b847b8ab9810c29be1793e62631307810c860a683e3007880e542a2c657bc46d",
+    "restored_size": 1357411,
+    "sha256": "b847b8ab9810c29be1793e62631307810c860a683e3007880e542a2c657bc46d",
+    "size": 1357411
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "preview/season_release_matchup_data_publications.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "97ba512b927dfade3c786167fba2560785588d84c84265bcf86f21b24448b28f",
+    "restored_size": 2337,
+    "sha256": "97ba512b927dfade3c786167fba2560785588d84c84265bcf86f21b24448b28f",
+    "size": 2337
+   },
+   {
+    "data_rows": 2916,
+    "match": true,
+    "path": "preview/season_release_prediction_grades.csv",
+    "restored_data_rows": 2916,
+    "restored_sha256": "01fb1d1545e59034ca7e455582ae1a31959c09667f1f891dbc09d00e92aed989",
+    "restored_size": 851496,
+    "sha256": "01fb1d1545e59034ca7e455582ae1a31959c09667f1f891dbc09d00e92aed989",
+    "size": 851496
+   },
+   {
+    "data_rows": 3072,
+    "match": true,
+    "path": "preview/season_release_prediction_market_selections.csv",
+    "restored_data_rows": 3072,
+    "restored_sha256": "02611e8d7bb8c540cf05ad5309be9b2f6f5394a205500488ed25d9b0511c15c9",
+    "restored_size": 863312,
+    "sha256": "02611e8d7bb8c540cf05ad5309be9b2f6f5394a205500488ed25d9b0511c15c9",
+    "size": 863312
+   },
+   {
+    "data_rows": 1537,
+    "match": true,
+    "path": "preview/season_release_predictions.csv",
+    "restored_data_rows": 1537,
+    "restored_sha256": "c6ca4706882e88b0b604ed9fccd94916f00a3314cfecc69ef1169a5b36efcccc",
+    "restored_size": 673315,
+    "sha256": "c6ca4706882e88b0b604ed9fccd94916f00a3314cfecc69ef1169a5b36efcccc",
+    "size": 673315
+   },
+   {
+    "data_rows": 29,
+    "match": true,
+    "path": "preview/season_release_site_week_selections.csv",
+    "restored_data_rows": 29,
+    "restored_sha256": "d58b69af444bd3c86dbc726a31c7225779742d3fddd2d157ac6140f1653dfeec",
+    "restored_size": 4533,
+    "sha256": "d58b69af444bd3c86dbc726a31c7225779742d3fddd2d157ac6140f1653dfeec",
+    "size": 4533
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "preview/season_release_system_stats.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "4560eb303db80e5b4055f72af694fb869bd3b6e892730e8e5b4d064e605d2738",
+    "restored_size": 399,
+    "sha256": "4560eb303db80e5b4055f72af694fb869bd3b6e892730e8e5b4d064e605d2738",
+    "size": 399
+   },
+   {
+    "data_rows": 6344,
+    "match": true,
+    "path": "preview/season_release_team_adjusted_epa.csv",
+    "restored_data_rows": 6344,
+    "restored_sha256": "ec0e9ad12b6a2bf8c74078f54361805f34de28909199d7040151a5af9f2af9bd",
+    "restored_size": 1486379,
+    "sha256": "ec0e9ad12b6a2bf8c74078f54361805f34de28909199d7040151a5af9f2af9bd",
+    "size": 1486379
+   },
+   {
+    "data_rows": 0,
+    "match": true,
+    "path": "preview/season_release_team_epa_snapshots.csv",
+    "restored_data_rows": 0,
+    "restored_sha256": "d9276a5e657e5aaf0c446d1e63b87d1b52c1095c98a4dbd6da3be90130a0aeb0",
+    "restored_size": 311,
+    "sha256": "d9276a5e657e5aaf0c446d1e63b87d1b52c1095c98a4dbd6da3be90130a0aeb0",
+    "size": 311
+   },
+   {
+    "data_rows": 0,
+    "match": true,
+    "path": "preview/season_release_team_game_epa.csv",
+    "restored_data_rows": 0,
+    "restored_sha256": "f595b0b9d4a0eada7ffe4400b7c4683d0aebb024c929fb816a8b8467ab3646aa",
+    "restored_size": 598,
+    "sha256": "f595b0b9d4a0eada7ffe4400b7c4683d0aebb024c929fb816a8b8467ab3646aa",
+    "size": 598
+   },
+   {
+    "data_rows": 46688,
+    "match": true,
+    "path": "preview/season_release_team_game_measurements.csv",
+    "restored_data_rows": 46688,
+    "restored_sha256": "233ee38f43886c0337237f0e1ec377650a6c59822f84de3be4713c19d4a28928",
+    "restored_size": 21262193,
+    "sha256": "233ee38f43886c0337237f0e1ec377650a6c59822f84de3be4713c19d4a28928",
+    "size": 21262193
+   },
+   {
+    "data_rows": 2918,
+    "match": true,
+    "path": "preview/season_release_team_game_stats.csv",
+    "restored_data_rows": 2918,
+    "restored_sha256": "7d78a8aab86b8da6a2b3cf1e0b0b5ed0ab2546f2089f3837e96fde18b2fb78ae",
+    "restored_size": 472945,
+    "sha256": "7d78a8aab86b8da6a2b3cf1e0b0b5ed0ab2546f2089f3837e96fde18b2fb78ae",
+    "size": 472945
+   },
+   {
+    "data_rows": 2918,
+    "match": true,
+    "path": "preview/season_release_team_game_yardage.csv",
+    "restored_data_rows": 2918,
+    "restored_sha256": "35446baf99302d34fd8406717a0727a007486b13bceaa2c0b76953be22de9788",
+    "restored_size": 276065,
+    "sha256": "35446baf99302d34fd8406717a0727a007486b13bceaa2c0b76953be22de9788",
+    "size": 276065
+   },
+   {
+    "data_rows": 13310,
+    "match": true,
+    "path": "preview/season_release_team_possession_adjusted.csv",
+    "restored_data_rows": 13310,
+    "restored_sha256": "45570d2e14520d51c312d79b97913f25a1cfb20f5fe78c0174344dcd29359ef7",
+    "restored_size": 4850548,
+    "sha256": "45570d2e14520d51c312d79b97913f25a1cfb20f5fe78c0174344dcd29359ef7",
+    "size": 4850548
+   },
+   {
+    "data_rows": 40704,
+    "match": true,
+    "path": "preview/season_release_team_possession_stats.csv",
+    "restored_data_rows": 40704,
+    "restored_sha256": "44111d7bb97a9c57799e27cef07fffdf4d351867b2cd98b90d1805700b0d32f4",
+    "restored_size": 20762803,
+    "sha256": "44111d7bb97a9c57799e27cef07fffdf4d351867b2cd98b90d1805700b0d32f4",
+    "size": 20762803
+   },
+   {
+    "data_rows": 15456,
+    "match": true,
+    "path": "preview/season_release_team_rating_components.csv",
+    "restored_data_rows": 15456,
+    "restored_sha256": "d92420a218facbed51fb450f9491c557f5807b77146bf95fbda16ff57beadc39",
+    "restored_size": 29748764,
+    "sha256": "d92420a218facbed51fb450f9491c557f5807b77146bf95fbda16ff57beadc39",
+    "size": 29748764
+   },
+   {
+    "data_rows": 4002,
+    "match": true,
+    "path": "preview/season_release_team_resume.csv",
+    "restored_data_rows": 4002,
+    "restored_sha256": "42624244155cdf63f0b378a33a4576918c3870d10a39b127bc056a0902c3cd86",
+    "restored_size": 1353090,
+    "sha256": "42624244155cdf63f0b378a33a4576918c3870d10a39b127bc056a0902c3cd86",
+    "size": 1353090
+   },
+   {
+    "data_rows": 276,
+    "match": true,
+    "path": "preview/season_release_team_season_roster.csv",
+    "restored_data_rows": 276,
+    "restored_sha256": "6945503fbdb9d6d8b6835089cf05c3e4e7350029d6394200471bf98b572d54d7",
+    "restored_size": 19396,
+    "sha256": "6945503fbdb9d6d8b6835089cf05c3e4e7350029d6394200471bf98b572d54d7",
+    "size": 19396
+   },
+   {
+    "data_rows": 88192,
+    "match": true,
+    "path": "preview/season_release_team_season_stats.csv",
+    "restored_data_rows": 88192,
+    "restored_sha256": "812e7a6fb27c07f37e6484adffd2d26a3c9efdbb924f6218546ad05e793c5e13",
+    "restored_size": 49684811,
+    "sha256": "812e7a6fb27c07f37e6484adffd2d26a3c9efdbb924f6218546ad05e793c5e13",
+    "size": 49684811
+   },
+   {
+    "data_rows": 7728,
+    "match": true,
+    "path": "preview/season_release_v5_rating_snapshots.csv",
+    "restored_data_rows": 7728,
+    "restored_sha256": "578c8e1b5247f3b7dd1fa9d22bc1a24264589ddc42ae568bd678fee89d9a7fd6",
+    "restored_size": 3177042,
+    "sha256": "578c8e1b5247f3b7dd1fa9d22bc1a24264589ddc42ae568bd678fee89d9a7fd6",
+    "size": 3177042
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "preview/season_releases.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "5fd2691bb8cdae539c3bc26f1c43ba79578b43d7a4b862f1e84ff35d33cf3422",
+    "restored_size": 7351,
+    "sha256": "5fd2691bb8cdae539c3bc26f1c43ba79578b43d7a4b862f1e84ff35d33cf3422",
+    "size": 7351
+   },
+   {
+    "match": true,
+    "path": "production/after.json",
+    "restored_sha256": "1d4942715a86313e89ec55e76fa1f4173a5d1c63ddfca7df3e49794319e2b49a",
+    "restored_size": 1190,
+    "sha256": "1d4942715a86313e89ec55e76fa1f4173a5d1c63ddfca7df3e49794319e2b49a",
+    "size": 1190
+   },
+   {
+    "match": true,
+    "path": "production/preflight.json",
+    "restored_sha256": "e8a95681d58e437d30df279fbbc14574f4163b18706ebda381210a52e4687711",
+    "restored_size": 12719,
+    "sha256": "e8a95681d58e437d30df279fbbc14574f4163b18706ebda381210a52e4687711",
+    "size": 12719
+   },
+   {
+    "data_rows": 1390,
+    "match": true,
+    "path": "production/season_release_game_results.csv",
+    "restored_data_rows": 1390,
+    "restored_sha256": "785dc9f435235e24877c73959ffb92ca2220237546edc304181735e2f17318a7",
+    "restored_size": 190311,
+    "sha256": "785dc9f435235e24877c73959ffb92ca2220237546edc304181735e2f17318a7",
+    "size": 190311
+   },
+   {
+    "data_rows": 1536,
+    "match": true,
+    "path": "production/season_release_game_venues.csv",
+    "restored_data_rows": 1536,
+    "restored_sha256": "47442fc36f25f40ba3ee7e9e49f64424fbebe89253d16553469657bed6472cbd",
+    "restored_size": 234865,
+    "sha256": "47442fc36f25f40ba3ee7e9e49f64424fbebe89253d16553469657bed6472cbd",
+    "size": 234865
+   },
+   {
+    "data_rows": 1536,
+    "match": true,
+    "path": "production/season_release_games.csv",
+    "restored_data_rows": 1536,
+    "restored_sha256": "272e4303d1d73d8185a7786d36be3742f28c75a52ae72685f18764ca24a126f2",
+    "restored_size": 626203,
+    "sha256": "272e4303d1d73d8185a7786d36be3742f28c75a52ae72685f18764ca24a126f2",
+    "size": 626203
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "production/season_release_history.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "ab5bdedc1d7485620df6388335818635f92922675db24f24ef4efea014f838f0",
+    "restored_size": 600,
+    "sha256": "ab5bdedc1d7485620df6388335818635f92922675db24f24ef4efea014f838f0",
+    "size": 600
+   },
+   {
+    "data_rows": 7766,
+    "match": true,
+    "path": "production/season_release_market_quotes.csv",
+    "restored_data_rows": 7766,
+    "restored_sha256": "d4deee85d2271cd7e14b43f04a304c4fa80f94391b5ea78fab3ce72682094aea",
+    "restored_size": 1748073,
+    "sha256": "d4deee85d2271cd7e14b43f04a304c4fa80f94391b5ea78fab3ce72682094aea",
+    "size": 1748073
+   },
+   {
+    "data_rows": 15497,
+    "match": true,
+    "path": "production/season_release_market_snapshot_quotes.csv",
+    "restored_data_rows": 15497,
+    "restored_sha256": "0da5744956699d4cc70f2c91d1362d6e07fc2d201c26fad5f744a9d1e686a7d6",
+    "restored_size": 2363344,
+    "sha256": "0da5744956699d4cc70f2c91d1362d6e07fc2d201c26fad5f744a9d1e686a7d6",
+    "size": 2363344
+   },
+   {
+    "data_rows": 3044,
+    "match": true,
+    "path": "production/season_release_market_snapshots.csv",
+    "restored_data_rows": 3044,
+    "restored_sha256": "14af21fe75dfd6b0eb55eff91a926947a73297ae50d6884a6aae147afa337f96",
+    "restored_size": 1311957,
+    "sha256": "14af21fe75dfd6b0eb55eff91a926947a73297ae50d6884a6aae147afa337f96",
+    "size": 1311957
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "production/season_release_matchup_data_publications.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "0fad3472739c1a699ac85269676c3f6fe63f3eacd7bb7c4a8576a1cc5f1f77c2",
+    "restored_size": 2343,
+    "sha256": "0fad3472739c1a699ac85269676c3f6fe63f3eacd7bb7c4a8576a1cc5f1f77c2",
+    "size": 2343
+   },
+   {
+    "data_rows": 2778,
+    "match": true,
+    "path": "production/season_release_prediction_grades.csv",
+    "restored_data_rows": 2778,
+    "restored_sha256": "a1466cde269005a76758771050472508b135ec778a2c5ae155f68c199f992280",
+    "restored_size": 819449,
+    "sha256": "a1466cde269005a76758771050472508b135ec778a2c5ae155f68c199f992280",
+    "size": 819449
+   },
+   {
+    "data_rows": 3044,
+    "match": true,
+    "path": "production/season_release_prediction_market_selections.csv",
+    "restored_data_rows": 3044,
+    "restored_sha256": "dffca9e630973eecb7979f1a9f0a32a9e3419aef9df6091659b7446bc1274378",
+    "restored_size": 864627,
+    "sha256": "dffca9e630973eecb7979f1a9f0a32a9e3419aef9df6091659b7446bc1274378",
+    "size": 864627
+   },
+   {
+    "data_rows": 1528,
+    "match": true,
+    "path": "production/season_release_predictions.csv",
+    "restored_data_rows": 1528,
+    "restored_sha256": "81eaf25577e37af3f0a65c5b163a43216784c1f335b6aeb254ca6bc1ed3aa58b",
+    "restored_size": 673414,
+    "sha256": "81eaf25577e37af3f0a65c5b163a43216784c1f335b6aeb254ca6bc1ed3aa58b",
+    "size": 673414
+   },
+   {
+    "data_rows": 28,
+    "match": true,
+    "path": "production/season_release_site_week_selections.csv",
+    "restored_data_rows": 28,
+    "restored_sha256": "d1314cfcb3d51997b889b621b1d90d6ca0b2790be0beca4e1de1f30bf349b08a",
+    "restored_size": 4461,
+    "sha256": "d1314cfcb3d51997b889b621b1d90d6ca0b2790be0beca4e1de1f30bf349b08a",
+    "size": 4461
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "production/season_release_system_stats.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "d70a732623bcfbc804c2353bdebfdf1173f51208685e514dc79b714c1840e119",
+    "restored_size": 404,
+    "sha256": "d70a732623bcfbc804c2353bdebfdf1173f51208685e514dc79b714c1840e119",
+    "size": 404
+   },
+   {
+    "data_rows": 6068,
+    "match": true,
+    "path": "production/season_release_team_adjusted_epa.csv",
+    "restored_data_rows": 6068,
+    "restored_sha256": "dc3daae8a85da058705e60de1a52a924b1398023595438cff846fabdd2e52af8",
+    "restored_size": 1439123,
+    "sha256": "dc3daae8a85da058705e60de1a52a924b1398023595438cff846fabdd2e52af8",
+    "size": 1439123
+   },
+   {
+    "data_rows": 44480,
+    "match": true,
+    "path": "production/season_release_team_game_measurements.csv",
+    "restored_data_rows": 44480,
+    "restored_sha256": "fe10226c68e9293701ae50aa9ac29b8dac96beda70fd2cab27f788c7d5f16099",
+    "restored_size": 20388661,
+    "sha256": "fe10226c68e9293701ae50aa9ac29b8dac96beda70fd2cab27f788c7d5f16099",
+    "size": 20388661
+   },
+   {
+    "data_rows": 2780,
+    "match": true,
+    "path": "production/season_release_team_game_stats.csv",
+    "restored_data_rows": 2780,
+    "restored_sha256": "b3406c447833a016c06c1a3e4c224008f01fadc602d6466900ab6ae3bba8e3e8",
+    "restored_size": 458856,
+    "sha256": "b3406c447833a016c06c1a3e4c224008f01fadc602d6466900ab6ae3bba8e3e8",
+    "size": 458856
+   },
+   {
+    "data_rows": 2780,
+    "match": true,
+    "path": "production/season_release_team_game_yardage.csv",
+    "restored_data_rows": 2780,
+    "restored_sha256": "56e92bc16dbb007cb807620b5b3743a6dbdd049273896f064fc5a5eac522aa76",
+    "restored_size": 271355,
+    "sha256": "56e92bc16dbb007cb807620b5b3743a6dbdd049273896f064fc5a5eac522aa76",
+    "size": 271355
+   },
+   {
+    "data_rows": 12758,
+    "match": true,
+    "path": "production/season_release_team_possession_adjusted.csv",
+    "restored_data_rows": 12758,
+    "restored_sha256": "604d51fe5c0adef7c9f5ec650996cb362a9c1daf1be764270e496122f4708c26",
+    "restored_size": 4685787,
+    "sha256": "604d51fe5c0adef7c9f5ec650996cb362a9c1daf1be764270e496122f4708c26",
+    "size": 4685787
+   },
+   {
+    "data_rows": 39048,
+    "match": true,
+    "path": "production/season_release_team_possession_stats.csv",
+    "restored_data_rows": 39048,
+    "restored_sha256": "7e7463c90aa39034c45f590ecc62349596889fa2c3e32de4fe945cdc34879a62",
+    "restored_size": 19948626,
+    "sha256": "7e7463c90aa39034c45f590ecc62349596889fa2c3e32de4fe945cdc34879a62",
+    "size": 19948626
+   },
+   {
+    "data_rows": 14904,
+    "match": true,
+    "path": "production/season_release_team_rating_components.csv",
+    "restored_data_rows": 14904,
+    "restored_sha256": "4712ebf50c440e1a5fb8e41d92318e3da9987295bb6bbe0d1bb978979ab58464",
+    "restored_size": 27758572,
+    "sha256": "4712ebf50c440e1a5fb8e41d92318e3da9987295bb6bbe0d1bb978979ab58464",
+    "size": 27758572
+   },
+   {
+    "data_rows": 3864,
+    "match": true,
+    "path": "production/season_release_team_resume.csv",
+    "restored_data_rows": 3864,
+    "restored_sha256": "3f0ae54241968bb3c35e0bf86f80743947d64a03b1d8ccf98fbe9feb81f72972",
+    "restored_size": 1317462,
+    "sha256": "3f0ae54241968bb3c35e0bf86f80743947d64a03b1d8ccf98fbe9feb81f72972",
+    "size": 1317462
+   },
+   {
+    "data_rows": 276,
+    "match": true,
+    "path": "production/season_release_team_season_roster.csv",
+    "restored_data_rows": 276,
+    "restored_sha256": "87b2d4c6c7b909ee47845ef9c626fc6bed4de456c41fd6788757ec090bd11eb1",
+    "restored_size": 20224,
+    "sha256": "87b2d4c6c7b909ee47845ef9c626fc6bed4de456c41fd6788757ec090bd11eb1",
+    "size": 20224
+   },
+   {
+    "data_rows": 84604,
+    "match": true,
+    "path": "production/season_release_team_season_stats.csv",
+    "restored_data_rows": 84604,
+    "restored_sha256": "c3202f4a8596d8c2a2193a2913b4f56e83467dad3fc797df84cb15cc2194cac7",
+    "restored_size": 47907322,
+    "sha256": "c3202f4a8596d8c2a2193a2913b4f56e83467dad3fc797df84cb15cc2194cac7",
+    "size": 47907322
+   },
+   {
+    "data_rows": 7452,
+    "match": true,
+    "path": "production/season_release_v5_rating_snapshots.csv",
+    "restored_data_rows": 7452,
+    "restored_sha256": "acb606408f6af4950a40013b758f82363327b9b5cd07e387d0a623c77c726258",
+    "restored_size": 3085078,
+    "sha256": "acb606408f6af4950a40013b758f82363327b9b5cd07e387d0a623c77c726258",
+    "size": 3085078
+   },
+   {
+    "data_rows": 2,
+    "match": true,
+    "path": "production/season_releases.csv",
+    "restored_data_rows": 2,
+    "restored_sha256": "b0c24f8e25556bcb8e91c4b48e3425e64bcfa35de6d91f4189179be851e57c56",
+    "restored_size": 7363,
+    "sha256": "b0c24f8e25556bcb8e91c4b48e3425e64bcfa35de6d91f4189179be851e57c56",
+    "size": 7363
+   },
+   {
+    "match": true,
+    "path": "prune.py",
+    "restored_sha256": "ba65f82fcc45fdc7634a3f55abfdf146ebb884d85b801ea1875be6e13cc0826f",
+    "restored_size": 8378,
+    "sha256": "ba65f82fcc45fdc7634a3f55abfdf146ebb884d85b801ea1875be6e13cc0826f",
+    "size": 8378
+   }
+  ],
+  "pin_check": {
+   "auxiliary_checked": 5,
+   "integrity_report_files_checked": 52,
+   "mismatches": 0
+  },
+  "problems": [],
+  "restored_file_count": 57,
+  "source_file_count": 57
+ },
+ "restore_2_after_rerun": {
+  "all_match": true,
+  "compared": 57,
+  "problems": [],
+  "restored_file_count": 57,
+  "source_file_count": 57
+ },
+ "schema": "serving_export_restore_comparison_v1"
+}
