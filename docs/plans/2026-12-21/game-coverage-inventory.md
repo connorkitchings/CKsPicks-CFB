@@ -1,6 +1,6 @@
 # Step 1.4 contract: game-level historical coverage inventory
 
-- **Status:** Approved 2026-12-21 (Codex review, with refinements R1 to R8 below). Phase 0a (preservation tooling and offline tests) is implemented. Phase 0b (the Bucket Lock rule, then the live write) is done on 2026-12-22: the export is preserved in R2. Phase 1 (offline module, CLI and tests) is done on 2026-12-22. No Neon access, pruning, reconstruction, model change, evaluation, scoring, deployment or push has happened.
+- **Status:** Approved 2026-12-21 (Codex review, with refinements R1 to R8 below). Phase 0a (preservation tooling and offline tests) is implemented. Phase 0b (the Bucket Lock rule, then the live write) is done on 2026-12-22: the export is preserved in R2. Phase 1 (offline module, CLI and tests) is done on 2026-12-22. **Amendment A1 approved 2026-12-22** (see the section at the end): Phase 2 is not started, and implementation of A1 happens in a fresh `implement-plan` session that stops at the credential provisioning gate. No Neon access, pruning, reconstruction, model change, evaluation, scoring, deployment or push has happened.
 - **Date:** 2026-12-21
 - **Baseline:** local `dev` at `f85bdcc4` (Step 1.3 accepted)
 - **Roadmap:** [Phase 1, Step 1.4](../../planning/project-roadmap.md). Step 1.5 (the game-level history ledger) depends on the findings.
@@ -114,7 +114,7 @@ Phase 0a (tooling, offline) is implemented. Phase 0b (lock rule, then the live w
 - `NOT_VERIFIED`: the source exists or may exist but could not be inspected or confirmed (E2-held keys, an unmounted `CFB_MODEL_DATA_ROOT`, Actions artifacts not downloaded).
 - `NOT_APPLICABLE`, with a reason. Example: no win-probability column exists in any schema, so it is either derivable from `predicted_spread_std_dev` or marked not applicable. Forecasts for 2015-2025 are not applicable to class A or C.
 
-**Each entry also carries** the source locator, digest, `model_id` or version, `run_id` or `release_id`, creation and cutoff timestamps, and for lines the provider, capture time and a `retained_prekickoff` or `cfbd_retrospective` tag.
+**Each entry also carries** the source locator, digest, `model_id` or version, `run_id` or `release_id`, creation and cutoff timestamps, and for lines the provider, capture time and a `retained_prekickoff`, `cfbd_retrospective` or `provenance_unverified` tag (A1 item 7).
 
 **Separate flags (R3).** None is implied by another.
 
@@ -144,7 +144,7 @@ These reuse the `ALLOWED_COLUMNS` and `ForbiddenReadError` pattern from `phase_f
 ## 7. Conflicts and vulnerabilities to detect
 
 - duplicate `(season, game_id)` records;
-- divergent forecasts for the same game across releases or legacy runs, compared by digest, never by value delta;
+- divergent forecasts for the same game across releases or legacy runs, compared by digest, never by value delta. Digest mismatch alone is never divergence: A1 item 9 classifies each mismatch as `divergent_forecast`, `precision_explained` or `precision_unresolved`;
 - orientation flips between schedule versions;
 - universe games missing from every forecast source;
 - incomplete market coverage per target;
@@ -265,8 +265,9 @@ Each gate is separately authorized.
 1. **Phase 0a (done, offline):** preservation tooling and offline tests. No Cloudflare, R2 or Neon access.
    **Phase 0b (done 2026-12-22):** the owner added the `archives/serving-row-exports/v1/` Bucket Lock rule and authorized the live write. The sentinel probe returned `409`, the write, readback, restore and idempotent rerun all passed.
 2. **Phase 1 (done 2026-12-22):** offline module, CLI and tests (no access), plus the credential-scope prerequisite. Session log `session_logs/2026-12-22/01-step14-phase1-coverage-tooling.md`.
-3. **Phase 2:** read-only live inventory, after owner authorization of the read access in section 10.
-4. **Phase 3:** the report and the Step 1.5 minimum requirements.
+3. **Credential provisioning gate (A1, before Phase 2):** the A1 code is implemented and tested offline, then work stops. The owner issues the read-only lake token and stores it locally (A1.4 item 3). `--preflight` must pass before any live read.
+4. **Phase 2:** read-only live inventory, after owner authorization of the read access in section 10 as amended by A1.
+5. **Phase 3:** the report and the Step 1.5 minimum requirements.
 
 ## 12. Acceptance criteria and validation
 
@@ -290,3 +291,73 @@ The contract lists questions, not answers:
 - Which lines are retained pre-kickoff versus CFBD retrospective?
 - Which records exist in only one place (Neon, local disk, or an expiring Actions artifact)?
 - Which universe games have no forecast in any source?
+
+## Amendment A1 (approved 2026-12-22)
+
+A read-only readiness review of `dev` at `eedfe8f9` found that Phase 2 cannot run as approved in Section 10. The owner approved this amendment with the refinements below. A1 changes a security boundary (a new read-only lake credential in the `inventory-read` scope), so implementation happens in a fresh `implement-plan` session, not in the planning session. Where A1 conflicts with Sections 3 to 11, A1 governs. Season boundaries stay as approved (2015-2019 and 2021-2026; 2020 excluded).
+
+### A1.1 Readiness findings (verified in code and environment)
+
+| # | Finding | Effect |
+|---|---|---|
+| F1 | The `inventory-read` scope (`src/cks_picks_cfb/ops/credential_scope.py`) carries only `CFB_R2_ARCHIVE_READ_*` and the inherited `PREVIEW_DATABASE_URL` and `DATABASE_URL`. No scope carries lake credentials. | No lake read is possible through `run_scoped.py`. |
+| F2 | `scripts/ops/inventory_game_coverage.py` reads lake datasets only from local files named by `--offline-config` (`_LocalLake`). Nothing resolves refs from `catalog.dataset_versions` or reads R2. | The 2015-2025 universe cannot be built, and lake markets and results are unavailable for every season. |
+| F3 | `make_held_key_client()` returns `None`. | The 30 D3 held keys (`docs/plans/2026-12-21/evidence/rebuild-inventory-2026-12-21.json`) are never HEAD-checked. |
+| F4 | `with_preview_env.sh` sets `DATABASE_URL` to the Preview migrator URL, and the CLI treats `DATABASE_URL` as Production. | A Preview migrator connection could be labeled Production. |
+| F5 | Class B (`coverage.py`, near line 526) is claimed from manifest presence without checking the lake objects the manifests pin. | Overclaim against the class B definition in Section 5. |
+| F6 | `neon_prospective_adapter` never fetches the freeze receipt. | Class C is never claimable. |
+| F7 | `LAKE_MARKET_TAGS` tags every `market_quotes` row `retained_prekickoff`, but Silver `market_quotes` holds CFBD and The Odds API rows. | Line provenance is misclassified. |
+| F8 | The `betting_lines` total column is `over_under`. If neither `total` nor `over_under` exists, totals vanish silently. | Silent false gap. |
+| F9 | Prediction digests round to 6 decimals, and archive standard deviations derive from `sqrt(variance)`. | Possible false `divergent_forecast`. |
+| F10 | `CFB_MODEL_DATA_ROOT` (external drive) is unmounted and has no scanner. Actions artifacts are not listed. | Both are `NOT_VERIFIED`. |
+| F11 | Keychain items exist for the Preview pipeline, Preview migrator and Production pipeline URLs. `gh` is authenticated (the token is write-capable and used read-only by command discipline). | Neon and Actions metadata are reachable. |
+| F12 | D3 objects carry scoring. E2 permits HEAD or List only. D5 (`season_release_history` on Production) stays held and no adapter reads it. | Held-key GET refusal must be structural. |
+
+### A1.2 Binding items
+
+1. **Credential scope.** `inventory-read` allowlists exactly `CFB_R2_LAKE_READ_ACCOUNT_ID`, `CFB_R2_LAKE_READ_ACCESS_KEY` and `CFB_R2_LAKE_READ_SECRET_KEY`, plus the bucket-name variables `CFB_R2_BUCKET`, `CFB_R2_PREVIEW_BUCKET` and `CFB_R2_SOURCE_BUCKET` (by exact name, not prefix). Existing read/write lake tokens never enter any scope. `live_forbidden_secrets()` adds the three lake values.
+2. **Lake reader.** No write methods. Operations: HEAD, List, bounded GET, and streamed SHA-256 (never decoded). It refuses any bucket outside the three lake buckets. GET refusal for held objects is enforced in one choke point used by every GET path (dataset reads, pin hashing, receipt retrieval). The deny set loads from the rebuild inventory, re-hashed against its pinned SHA-256 at load. A missing, unreadable or mismatched deny-set file refuses all lake GETs. URIs are parsed strictly: malformed, relative-escape, scheme-ambiguous or bucket-ambiguous URIs are refused with reason codes.
+3. **Catalog resolution.** Lake refs come from an allowlisted read-only query of `catalog.dataset_versions` per branch, mapped to that branch's lake bucket (mapping verified at preflight). Unresolvable refs and HEAD failures are `NOT_VERIFIED` with a reason. `MISSING` needs a complete catalog query and a complete bucket listing that are both empty.
+4. **Neon identity.** Before any query, assert `current_user` is `cks_preview_pipeline` (Preview) or `cks_prod_pipeline` (Production), server read-only is on, and `conn.read_only=True`. Launch order is fixed: Preview wrapper outside, Production pipeline wrapper inside.
+5. **Class B** requires complete digest verification (streamed hash) of every required revision and model artifact, including every lake dataset pinned by the revision manifest, and a valid legal cutoff (the release's registered forecast cutoff, present and not after the forecast's creation). Any held, absent or mismatched pin makes class B false with an explanation.
+6. **Class C** requires a freeze receipt fetched through the reader (not held, allowed bucket), SHA-256 equal to `freeze_receipt_sha256`, and receipt content associated with the same run, game and freeze (run ID, week and game membership, frozen-at) as the forecast entry. Classes A, B and C stay independently derived.
+7. **Market provenance.** Tag per row from source (capture provider: `the_odds_api` or `cfbd`), capture time, kickoff and the applicable snapshot policy. `retained_prekickoff` only with a source capture time before kickoff under a retained-snapshot policy. `cfbd_retrospective` only for CFBD-sourced lines established as retrospective (all `betting_lines`, and CFBD `market_quotes` captured after kickoff). The new tag `provenance_unverified` covers missing or unparseable timestamps, unknown source, and post-kickoff non-CFBD captures. Counts per tag are reported.
+8. **Total column.** A market dataset with neither `total` nor `over_under` raises `market_total_column_missing`.
+9. **Forecast precision.** Original 6-decimal digests are preserved. A digest mismatch alone never establishes substantive divergence. Within a comparison group, a differing digest is classified in this order:
+   - `divergent_forecast`: only when demonstrably different forecasts are established by identity evidence, not by digest. Examples: different `model_id` or run lineage recorded for the same entry, or values that differ by more than any documented serialization effect (the served column's rounding, CSV formatting, the variance-to-SD transformation) can produce.
+   - `precision_explained`: documented evidence from the actual serialization path explains the difference, with the evidence reference recorded.
+   - `precision_unresolved`: neither is established. These are listed separately, never merged into `divergent_forecast` or into legitimate differences, and make no claim of divergence or equivalence.
+   - There is no automatic two-decimal rule.
+10. **Source completeness.** Before live execution, the implementation session produces a committed source-by-source checklist against Sections 3 and 4 (preliminary status in A1.3), each row marked supported, partial, unsupported or uninspected, with the per-game status consequence. The FBS-involved universe rule (`normalize_fbs_involved_games`) is unchanged. The universe is never narrowed because a source is unavailable, and identities are never fabricated. An unreadable universe source makes that season's identities `NOT_VERIFIED`, recorded explicitly with a reason. Each such season is flagged `universe_incomplete` in the inventory and the report, and no claim of complete universe reconciliation (Section 12, "matrices reconcile to the universe totals") is made for it. Games from an unavailable source are never silently excluded from completeness claims: totals state which seasons are verified, which are `NOT_VERIFIED`, and why.
+11. **Evidence storage.** Before the live run, estimate output size with a synthetic universe of realistic scale. If large, emit deterministic partitions (by season) plus a digest manifest. Never commit raw exports, local paths, credentials or unnecessarily large files. No new remote storage writes without separate authorization.
+12. **Validation.** Take before and after snapshots of the archive bucket, every lake key read, and per-branch `pg_database_size` and `pg_stat_user_tables` write counters. Investigate and report discrepancies. Database size and counters are supporting evidence only; server-enforced read-only access is the primary safeguard. Reproducibility compares deterministic inventory content separately from execution-specific timestamps and receipts.
+13. **Actions artifacts.** Metadata only via `gh api` (name, size, created, expires, expired) for `weekly-season-update.yml`. No download. Per-game status stays `NOT_VERIFIED`.
+
+### A1.3 Preliminary source checklist (confirmed in the implementation session)
+
+| Source (Sections 3, 4) | Current support |
+|---|---|
+| Archive bundles (10) and schedule universe for 2026 | supported |
+| CFP population (`web/src/data/cfp-2026.json` and pins) | unsupported |
+| Lake Bronze captures (`raw/games/year=YYYY` and capture digests) | unsupported |
+| Silver `games`, `market_quotes`, `betting_lines` | partial (local files only) |
+| Silver `game_outcomes`, `source_reconciliation`, `byplay`, `drives`, `teams`, `venues` | unsupported |
+| `catalog.dataset_versions` schedule-revision history | unsupported |
+| Neon release tables (excluding `season_release_history`, D5 held) | supported |
+| Neon legacy tables, `ops.activation_history` | partial (coverage of each table to confirm) |
+| `prospective_week_records` and freeze receipts | partial (receipt not fetched) |
+| Committed prune JSON exports | digests only, no per-game rows |
+| CSV export 2026-12-13 | supported (local, archived) |
+| Archived research CSVs, local `artifacts/{preview,production,rebuild,research,backups}` | unsupported |
+| `CFB_MODEL_DATA_ROOT` | uninspected (unmounted; owner chose `NOT_VERIFIED`) |
+| Actions artifacts | unsupported (A1 item 13) |
+| E2 held keys | partial (HEAD client absent) |
+
+### A1.4 Implementation-session scope
+
+1. **Offline.** A1 code changes delegated by file ownership: credential scope, `coverage_sources.py`, `coverage.py`, and the CLI with a `--preflight` mode. Tests cover held-key refusal across all GET paths, malformed and ambiguous URIs, a missing or tampered deny set, digest mismatches, provenance tags, the three precision classes, `universe_incomplete` flagging, and independent class flags. Then focused checks, the coverage and credential suites, and the PostgreSQL suite.
+2. **Committed source checklist** and the synthetic size estimate.
+3. **Stop at the credential provisioning gate** (Section 11, gate 3). The owner creates an Account token in Cloudflare (R2, Manage API tokens) with permission "Object Read only", applied to the specific lake buckets only, then adds the three `CFB_R2_LAKE_READ_*` values to the local `.env`. The owner never pastes credential values into chat; confirmation is by a token-summary screenshot with secrets hidden.
+4. **After the gate:** `--preflight`, before-snapshots, the Phase 2 run, a rerun, after-snapshots, Section 8 and 12 validation, the Phase 3 report answering every Section 13 question with verified and unresolved results separated, docs, `make check`, `uv run mkdocs build --strict`, and a local commit on `dev`.
+
+**Implementation log:** `session_logs/2026-12-22/05-step14-a1-implementation.md`. **Commit policy:** local commits on `dev`, no push. **Planning log:** `session_logs/2026-12-22/04-step14-a1-readiness-and-amendment.md`.

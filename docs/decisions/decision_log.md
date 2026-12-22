@@ -2,6 +2,13 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-22: Step 1.4 Amendment A1, read-only lake token in the `inventory-read` scope
+
+- **Context:** A read-only readiness review of the Step 1.4 contract found Phase 2 could not run as approved: no credential scope carries lake credentials, the inventory CLI reads lake datasets only from local files, held keys are never HEAD-checked, a Preview migrator connection could be labeled Production, class B is claimed from manifest presence without verifying pinned objects, class C never fetches the freeze receipt, and line provenance and forecast-precision handling can misclassify.
+- **Decision:** Owner approved Amendment A1 (13 binding items in the contract). Security boundary: a new owner-issued "Object Read only" R2 token scoped to the lake buckets, exposed only as three `CFB_R2_LAKE_READ_*` values plus exact-name bucket variables in `inventory-read`; existing lake read/write tokens never enter a scope. Held (D3) objects are refused by a single GET choke point backed by a hash-verified deny set. Neon identity is asserted before any query. A digest mismatch alone never establishes divergence (`precision_unresolved` is separate), and an unreadable universe source makes a season `NOT_VERIFIED` and `universe_incomplete`, never silently dropped.
+- **Impact:** Implementation happens in a fresh `implement-plan` session that stops at a credential provisioning gate; no live read before it. D3 and D5 stay held.
+- **Source:** [contract, Amendment A1](../plans/2026-12-21/game-coverage-inventory.md), session log `session_logs/2026-12-22/04-step14-a1-readiness-and-amendment.md`.
+
 ## 2026-12-22: Step 1.4 universe scope and credential isolation for archive and inventory processes
 
 - **Context:** Phase 1 of the Step 1.4 contract needed a game universe and uncovered a credential hazard. `data/base.py` calls `load_dotenv()` at import time, and the archive modules import it transitively, so any archive or inventory process, even from a worktree, silently gains every credential in the main checkout's `.env` (writer keys and `DATABASE_URL` included), whatever its launcher passed.
