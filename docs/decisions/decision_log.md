@@ -2,6 +2,13 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-21: Record dispositions for every 2026 historical release
+
+- **Context:** Step 1.3 of the roadmap requires every retained historical release to be restored or documented as irrecoverable, metadata-only or awaiting an owner decision. All ten eligible bundles are now in the canonical archive and restored. The other runs have no prepared bundle: five live Neon rows, four CSV-export bindings and nineteen metadata-only bindings, plus one unreleased run.
+- **Decision:** Accepted owner direction (N1d decisions D5 to D9): archived bundles are complete; the five Neon-only rows are preserved with no pruning and no reconstruction; the CSV serving-row export is preserved as original evidence and never replaced by reconstructed records; metadata is preserved and bundle loss is not prediction loss; the unreleased bundle keeps its exclusion. The register covers 27 runs and 42 bindings (14 archived, 5 Neon-only, 4 CSV, 19 metadata-only).
+- **Impact:** Documentation and evidence only; no Neon, R2, code or release change. A local re-hash matched 52 of 52 CSV files to their committed digests. **Not decided (needs future approval):** a durable off-machine copy of the CSV export (needs R2 write access), any Neon removal (needs a verifiable serving-data snapshot, N2/1.7), and per-game coverage (Step 1.4).
+- **Source:** [disposition register](../plans/2026-12-20/n1d-release-disposition-register.md), [contract](../plans/2026-12-20/n1d-historical-backfill.md), session log `session_logs/2026-12-21/n1d-05-release-disposition-register.md`.
+
 ## 2026-12-21: Adopt one authoritative project roadmap with the permanent data foundation first
 
 - **Context:** No document claimed to be the strategic roadmap, and authority over direction was split across several planning files. The historical-archive work (N1a to N1d) exists only on the infra branch `infra/n1d-historical-backfill`, not on `dev`. The owner has made three one-off Neon prune exceptions to "season releases are retained" (2026-11-15, 2026-12-07 and 2026-12-13, see the entries below); these are the motive for archiving before pruning.
