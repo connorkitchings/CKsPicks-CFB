@@ -1,0 +1,13 @@
+{
+  "counts_equal": true,
+  "physical_rows": {
+    "games": 1177,
+    "prediction_runs": 272,
+    "predictions": 3632
+  },
+  "tables": {
+    "games": "137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8",
+    "prediction_runs": "638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d",
+    "predictions": "336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "local_copy_stat_and_sha_unchanged": true,
+  "local_mode": "0444 files, read-only",
+  "local_tree_sha256": "06bedba2723803a608871316ecda681140078db54bec20feecd81a98118be75c",
+  "neon_requery_manifest_identical": true,
+  "neon_requery_tree_identical": true,
+  "neon_write_counters_unchanged": true,
+  "restored_equals_local_copy": true
+}

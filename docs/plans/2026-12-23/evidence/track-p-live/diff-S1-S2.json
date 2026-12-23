@@ -1,0 +1,11 @@
+{
+  "added": [],
+  "after_label": "S2",
+  "before_label": "S1",
+  "changed": [],
+  "clean": true,
+  "mode": "snapshot_diff",
+  "removed": [],
+  "schema": "legacy_forecast_bucket_snapshot_diff_v1",
+  "unchanged_count": 460
+}

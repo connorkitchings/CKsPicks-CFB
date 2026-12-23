@@ -1,0 +1,19 @@
+{
+  "added": [
+    "archives/game-history/v1/sources/legacy-neon-forecasts/blobs/sha256/137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8",
+    "archives/game-history/v1/sources/legacy-neon-forecasts/blobs/sha256/336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c",
+    "archives/game-history/v1/sources/legacy-neon-forecasts/blobs/sha256/638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d",
+    "archives/game-history/v1/sources/legacy-neon-forecasts/blobs/sha256/8af0f0f1074a4af46a606ab7605ddbe7f274086bc86e8a96d713cdb4a3bcf1ba",
+    "archives/game-history/v1/sources/legacy-neon-forecasts/exports/legacy-neon-forecasts-d7f291aa5816be0a/_lock_sentinel.json",
+    "archives/game-history/v1/sources/legacy-neon-forecasts/exports/legacy-neon-forecasts-d7f291aa5816be0a/manifest.json",
+    "archives/game-history/v1/sources/legacy-neon-forecasts/exports/legacy-neon-forecasts-d7f291aa5816be0a/manifest.json.sha256"
+  ],
+  "after_label": "S1",
+  "before_label": "S0",
+  "changed": [],
+  "clean": true,
+  "mode": "snapshot_diff",
+  "removed": [],
+  "schema": "legacy_forecast_bucket_snapshot_diff_v1",
+  "unchanged_count": 453
+}

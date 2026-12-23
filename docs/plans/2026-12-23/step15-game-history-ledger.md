@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** In Progress (Track P, P1 to P3, started 2026-12-23; approved revision 3). Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); Tracks L, O and W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -137,6 +137,12 @@ Task split: A = Track P (next session); B = Stages 1 to 6; C = Stages 7 to 9; D 
 - **Restore verification:** restored rows must reproduce the original COPY digests and all four independent counts; matching row counts alone is insufficient.
 - **Session log:** `session_logs/2026-12-23/07-step15-track-p.md`.
 
+### A2 (2026-12-23, owner, G1 and Track P closure)
+
+- G1 granted: Indefinite Bucket Lock confirmed on `archives/game-history/v1/`; P4 and P5 authorized. Export `legacy-neon-forecasts-d7f291aa5816be0a` is preserved, verified, restored and rerun idempotently ([evidence](evidence/track-p-live/README.md)).
+- Documented limits: the `TW-V2-2025` 714 + 32 split was not checked (only the 746 total). The 2025 legacy forecasts and the 2026 `week0-2026-v4-strict-20260818-r2` rows have point forecasts but no standard deviations; missing uncertainty estimates are not missing point forecasts.
+- Local copy: `artifacts/backups/legacy-neon-forecasts/legacy-neon-forecasts-d7f291aa5816be0a/` (gitignored, read-only).
+
 ## Handoff
 
-Next prompt (fresh session): `implement-plan` on `docs/plans/2026-12-23/step15-game-history-ledger.md`, **Track P only** (P1 to P5), stopping at G1 before the live write and at any P1 stop condition.
+Track P is complete. Next prompt (fresh session): `implement-plan` on `docs/plans/2026-12-23/step15-game-history-ledger.md`, Track L (Stages 1 to 6), with its own gates (G2, G3).

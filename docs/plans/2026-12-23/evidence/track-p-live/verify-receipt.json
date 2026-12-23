@@ -1,0 +1,20 @@
+{
+  "blob_count": 4,
+  "export_id": "legacy-neon-forecasts-d7f291aa5816be0a",
+  "mode": "verify",
+  "planned_keys": [
+    "sources/legacy-neon-forecasts/blobs/sha256/137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8",
+    "sources/legacy-neon-forecasts/blobs/sha256/336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c",
+    "sources/legacy-neon-forecasts/blobs/sha256/638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d",
+    "sources/legacy-neon-forecasts/blobs/sha256/8af0f0f1074a4af46a606ab7605ddbe7f274086bc86e8a96d713cdb4a3bcf1ba",
+    "sources/legacy-neon-forecasts/exports/legacy-neon-forecasts-d7f291aa5816be0a/_lock_sentinel.json",
+    "sources/legacy-neon-forecasts/exports/legacy-neon-forecasts-d7f291aa5816be0a/manifest.json",
+    "sources/legacy-neon-forecasts/exports/legacy-neon-forecasts-d7f291aa5816be0a/manifest.json.sha256"
+  ],
+  "readback": {
+    "blobs_verified": 4,
+    "key_count": 7,
+    "manifest_sha256": "d321bd5c0da362909be5992b19e1fce5ac9677cb210cbe5f23b4e87509054c99"
+  },
+  "total_bytes": 1965875
+}

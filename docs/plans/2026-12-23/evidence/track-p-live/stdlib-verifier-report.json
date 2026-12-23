@@ -1,0 +1,155 @@
+{
+  "digests": {
+    "games": "137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8",
+    "metadata": "8af0f0f1074a4af46a606ab7605ddbe7f274086bc86e8a96d713cdb4a3bcf1ba",
+    "prediction_runs": "638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d",
+    "predictions": "336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c"
+  },
+  "export_id": "legacy-neon-forecasts-d7f291aa5816be0a",
+  "forecast_runs": 272,
+  "manifest_sha256": "d321bd5c0da362909be5992b19e1fce5ac9677cb210cbe5f23b4e87509054c99",
+  "ok": true,
+  "physical_rows": {
+    "games": 1177,
+    "prediction_runs": 272,
+    "predictions": 3632
+  },
+  "presence_by_run_group": [
+    {
+      "model_id": "TW-V2-2025",
+      "point_forecast_presence": {
+        "predicted_spread": 746,
+        "predicted_total": 746
+      },
+      "rows": 746,
+      "season": 2025,
+      "uncertainty_presence": {
+        "predicted_spread_std_dev": 0,
+        "predicted_total_std_dev": 0
+      }
+    },
+    {
+      "model_id": "v4-locked-test-replay-20260909b",
+      "point_forecast_presence": {
+        "predicted_spread": 762,
+        "predicted_total": 762
+      },
+      "rows": 762,
+      "season": 2025,
+      "uncertainty_presence": {
+        "predicted_spread_std_dev": 0,
+        "predicted_total_std_dev": 0
+      }
+    },
+    {
+      "model_id": "v5-intended-update-2026-v1",
+      "point_forecast_presence": {
+        "predicted_spread": 383,
+        "predicted_total": 383
+      },
+      "rows": 383,
+      "season": 2026,
+      "uncertainty_presence": {
+        "predicted_spread_std_dev": 383,
+        "predicted_total_std_dev": 383
+      }
+    },
+    {
+      "model_id": "v5-possession-ppp-rho060-exposure",
+      "point_forecast_presence": {
+        "predicted_spread": 757,
+        "predicted_total": 757
+      },
+      "rows": 757,
+      "season": 2026,
+      "uncertainty_presence": {
+        "predicted_spread_std_dev": 757,
+        "predicted_total_std_dev": 757
+      }
+    },
+    {
+      "model_id": "week0-2026-v4-strict-20260818-r2",
+      "point_forecast_presence": {
+        "predicted_spread": 761,
+        "predicted_total": 761
+      },
+      "rows": 761,
+      "season": 2025,
+      "uncertainty_presence": {
+        "predicted_spread_std_dev": 0,
+        "predicted_total_std_dev": 0
+      }
+    },
+    {
+      "model_id": "week0-2026-v4-strict-20260818-r2",
+      "point_forecast_presence": {
+        "predicted_spread": 223,
+        "predicted_total": 223
+      },
+      "rows": 223,
+      "season": 2026,
+      "uncertainty_presence": {
+        "predicted_spread_std_dev": 0,
+        "predicted_total_std_dev": 0
+      }
+    }
+  ],
+  "problems": [],
+  "run_groups": [
+    {
+      "model_id": "TW-V2-2025",
+      "rows": 746,
+      "runs": 15,
+      "season": 2025,
+      "spread_targets": 0,
+      "total_targets": 0,
+      "unique_games": 746
+    },
+    {
+      "model_id": "v4-locked-test-replay-20260909b",
+      "rows": 762,
+      "runs": 16,
+      "season": 2025,
+      "spread_targets": 0,
+      "total_targets": 0,
+      "unique_games": 762
+    },
+    {
+      "model_id": "v5-intended-update-2026-v1",
+      "rows": 383,
+      "runs": 203,
+      "season": 2026,
+      "spread_targets": 383,
+      "total_targets": 383,
+      "unique_games": 383
+    },
+    {
+      "model_id": "v5-possession-ppp-rho060-exposure",
+      "rows": 757,
+      "runs": 17,
+      "season": 2026,
+      "spread_targets": 757,
+      "total_targets": 757,
+      "unique_games": 271
+    },
+    {
+      "model_id": "week0-2026-v4-strict-20260818-r2",
+      "rows": 761,
+      "runs": 15,
+      "season": 2025,
+      "spread_targets": 0,
+      "total_targets": 0,
+      "unique_games": 761
+    },
+    {
+      "model_id": "week0-2026-v4-strict-20260818-r2",
+      "rows": 223,
+      "runs": 6,
+      "season": 2026,
+      "spread_targets": 0,
+      "total_targets": 0,
+      "unique_games": 215
+    }
+  ],
+  "total_distinct_games": 1177
+}
