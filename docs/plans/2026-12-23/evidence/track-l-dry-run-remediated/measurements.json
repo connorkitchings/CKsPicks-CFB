@@ -1,0 +1,82 @@
+{
+ "attestations_per_forecast": 2.028,
+ "canonical_bytes_total": 64500255,
+ "events_by_type": {
+  "activation_snapshot": {
+   "canonical_bytes": 15291,
+   "count": 1
+  },
+  "catalog_snapshot": {
+   "canonical_bytes": 14265,
+   "count": 3
+  },
+  "forecast_recorded": {
+   "canonical_bytes": 21960931,
+   "count": 26492
+  },
+  "market_snapshot_recorded": {
+   "canonical_bytes": 7418473,
+   "count": 9775
+  },
+  "schedule_game": {
+   "canonical_bytes": 935342,
+   "count": 1577
+  },
+  "source_attestation": {
+   "canonical_bytes": 34155953,
+   "count": 53719
+  }
+ },
+ "forecast_games_by_season": {
+  "2025": 794,
+  "2026": 775
+ },
+ "forecasts": 26492,
+ "gzip_ratio": 0.2423,
+ "gzip_total_bytes": 15631050,
+ "ledger_content_sha256": "28beada2ac9598efad50db5abed0b31ddeb58105a2afb025d33068a0ca6012ce",
+ "lineage_snapshots_per_published_forecast": 1.9959,
+ "manifests": 6,
+ "market_lineage_attestations": 24041,
+ "market_snapshots": 9775,
+ "merged_events": 91567,
+ "neon_projection_bytes": {
+  "event": 101523456,
+  "event_manifest_seq_event_index_key": 2908160,
+  "event_pkey": 11223040,
+  "idx_history_event_type_key": 14008320,
+  "manifest_head": 49152,
+  "manifest_head_manifest_sha256_key": 16384,
+  "manifest_head_pkey": 16384
+ },
+ "neon_projection_total_bytes": 101572608,
+ "not_verified_freeze_attestation_games": 56,
+ "original_published_games_by_season": {
+  "2026": 775
+ },
+ "orphan_segments": 0,
+ "published_forecasts": 9252,
+ "r2_ledger_bytes": {
+  "finals": 906,
+  "manifests": 3013,
+  "probe": 37,
+  "segments": 64500255
+ },
+ "r2_ledger_bytes_total": 64504211,
+ "rebuilds": [
+  {
+   "content_hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+   "events": 91567,
+   "manifests": 6
+  },
+  {
+   "content_hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+   "events": 91567,
+   "manifests": 6
+  }
+ ],
+ "rebuilds_equal": true,
+ "reproducibility_games_by_status_season": {
+  "VERIFIED_EQUIVALENT_COPY/2026": 775
+ }
+}

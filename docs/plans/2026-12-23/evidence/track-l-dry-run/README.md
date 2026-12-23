@@ -1,5 +1,15 @@
 # Track L dry run evidence (Stages 1b and 4)
 
+> **Superseded in part (2026-12-23).** The remediated run is in [`../track-l-dry-run-remediated/`](../track-l-dry-run-remediated/README.md). This first run is kept unchanged as audit history; superseded findings are marked below with **[superseded]**:
+>
+> - 2026 population `unresolved` for all 775 games: **[superseded]** by `fbs_fbs` with `population_status` `classification_derived_unverified`, plus 8 CFP games and registered 2025 identities.
+> - 56 reproducibility `ORIGINAL_PUBLISHED` games inferred from the legacy source class: **[superseded]**, the inference was removed; the 56 games carry an unverified freeze attestation.
+> - 764 versus 775 publication games and the 11 games without publication evidence: **[superseded]**, 775 of 775 with verified release provenance.
+> - Market lineage (9,285 links outside the ledger): **[superseded]**, all 24,041 links resolve.
+> - Dispositions (45 `irrecoverable`): **[superseded]**, those pointers are `metadata_only` (runs preserved in the legacy archive).
+> - Storage table and the 128 MiB recommendation: **[superseded]**, the remediated ledger is 64.5 MB and the full plan needs about 154 MB.
+
+
 Outcome-blind, read-only, redacted: counts, digests, sizes and reconciliation only; no row values. Nothing was written to R2, Neon or Production. Events were built in a scratchpad and the ledger was written only to the fake R2 used by the tests.
 
 ## What ran

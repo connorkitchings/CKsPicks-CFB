@@ -1,0 +1,39 @@
+{
+ "across_both_passes_equal": true,
+ "environment": "production",
+ "pass1": {
+  "after": {
+   "db_bytes": 445440000,
+   "n_tup_del": 1094269,
+   "n_tup_ins": 1984167,
+   "n_tup_upd": 27006,
+   "tables": 78
+  },
+  "before": {
+   "db_bytes": 445440000,
+   "n_tup_del": 1094269,
+   "n_tup_ins": 1984167,
+   "n_tup_upd": 27006,
+   "tables": 78
+  },
+  "equal": true
+ },
+ "pass2": {
+  "after": {
+   "db_bytes": 445440000,
+   "n_tup_del": 1094269,
+   "n_tup_ins": 1984167,
+   "n_tup_upd": 27006,
+   "tables": 78
+  },
+  "before": {
+   "db_bytes": 445440000,
+   "n_tup_del": 1094269,
+   "n_tup_ins": 1984167,
+   "n_tup_upd": 27006,
+   "tables": 78
+  },
+  "equal": true
+ },
+ "role": "restricted pipeline role, read-only session"
+}

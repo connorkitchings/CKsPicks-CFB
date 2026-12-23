@@ -1,0 +1,185 @@
+{
+ "dispositions": {
+  "bundled:catalog_row_missing_for_bundle": 9,
+  "bundled:none": 1,
+  "metadata_only:none": 2,
+  "metadata_only:pointer_run_preserved_in_legacy_archive": 45,
+  "not_verified:publication_evidence_absent": 3
+ },
+ "freeze": {
+  "adapter": "freeze",
+  "attestations": 112,
+  "attestations_by_status": {
+   "NOT_VERIFIED": 112
+  },
+  "evidence_type": "neon_freeze_record_receipt_unfetched",
+  "rows": 1,
+  "rows_by_blocker": {
+   "freeze_not_before_kickoff": 0,
+   "legacy_attestation_not_receipt": 1,
+   "receipt_digest_missing_or_malformed": 0,
+   "receipt_uri_missing_or_malformed": 0,
+   "run_not_mapped_to_forecasts": 0
+  },
+  "rows_without_blocker": 0,
+  "run_not_mapped_to_forecasts": [],
+  "scope": "history-read"
+ },
+ "legacy": {
+  "counts_reconcile": true,
+  "forecast_events": 7264,
+  "observed_counts": {
+   "games": 1177,
+   "prediction_runs": 272,
+   "predictions": 3632,
+   "unique_prediction_games": 1177
+  },
+  "recorded_row_counts": {
+   "games": 1177,
+   "prediction_runs": 272,
+   "predictions": 3632
+  }
+ },
+ "live_releases": {
+  "adapter": "live_releases",
+  "predictions_read": 3098,
+  "publication_by_cause": {
+   "environment_not_production": 0,
+   "release_never_activated": 0,
+   "release_row_missing": 0,
+   "verified": 6196
+  },
+  "releases_read": 4,
+  "scope": "history-read",
+  "stats": {
+   "attached_to_existing_forecast": 1546,
+   "forecasts_recorded": 4650,
+   "publication_verified": 6196
+  }
+ },
+ "markets": {
+  "distinct_market_events": 9775,
+  "lineage_attestations": 24041,
+  "lineage_links_total": 24041,
+  "lineage_unresolved_by_cause": {
+   "ambiguous_forecast_identity": 0,
+   "forecast_not_in_ledger": 0,
+   "market_row_missing": 0,
+   "release_pruned_without_export": 0
+  },
+  "lineage_unresolved_by_family_cause": {},
+  "market_events": 38639
+ },
+ "markets_export_rows_added": {
+  "season_release_market_quotes": 7766,
+  "season_release_market_snapshot_quotes": 15497,
+  "season_release_market_snapshots": 3044,
+  "season_release_prediction_market_selections": 3044,
+  "season_release_predictions": 1528
+ },
+ "population_lake": {
+  "adapter": "population",
+  "dataset": "fbs_involved_games",
+  "games": 8936,
+  "games_by_season_population": {
+   "2015/fbs_fbs": 765,
+   "2015/fbs_fcs": 105,
+   "2016/fbs_fbs": 760,
+   "2016/fbs_fcs": 113,
+   "2017/fbs_fbs": 776,
+   "2017/fbs_fcs": 98,
+   "2018/fbs_fbs": 772,
+   "2018/fbs_fcs": 112,
+   "2019/fbs_fbs": 774,
+   "2019/fbs_fcs": 114,
+   "2021/fbs_fbs": 770,
+   "2021/fbs_fcs": 117,
+   "2022/fbs_fbs": 776,
+   "2022/fbs_fcs": 120,
+   "2023/fbs_fbs": 792,
+   "2023/fbs_fcs": 118,
+   "2024/fbs_fbs": 799,
+   "2024/fbs_fcs": 121,
+   "2025/fbs_fbs": 808,
+   "2025/fbs_fcs": 126
+  },
+  "population_conflicts": 0,
+  "refs_total": 10,
+  "refs_unread": {},
+  "refs_unread_by_cause": {},
+  "scope": "lake-read",
+  "unit": "games (not forecast events)"
+ },
+ "preview_dataset_refs_read": {
+  "authorized_by": "owner decision this session (A4 addendum)",
+  "columns": [
+   "dataset",
+   "version_id",
+   "uri",
+   "content_sha",
+   "state",
+   "as_of"
+  ],
+  "dataset": "fbs_involved_games",
+  "no_other_preview_table_read": true,
+  "rows": 10,
+  "states": [
+   "validated"
+  ],
+  "table": "catalog.dataset_versions"
+ },
+ "releases": {
+  "adapter": "releases",
+  "attestations_by_axis_status": {
+   "publication/ORIGINAL_PUBLISHED": 3056,
+   "publication/RECONSTRUCTED": 3074,
+   "reproducibility/VERIFIED_EQUIVALENT_COPY": 9976
+  },
+  "bundles_failed": 0,
+  "bundles_loaded": 10,
+  "forecast_events": 14578,
+  "scope": "archive-read",
+  "serving_export": {
+   "export_date": "2026-12-13",
+   "export_id": "prune-2026-12-13",
+   "unreadable_environments": []
+  },
+  "stats": {
+   "bundle_forecasts": 9976,
+   "csv_only_forecasts": 4602,
+   "csv_publication_original_published": 3056,
+   "csv_publication_reconstructed": 3074,
+   "csv_rows": 3065,
+   "forecasts_in_several_bundles": 0
+  }
+ },
+ "schedule": {
+  "adapter": "schedule",
+  "bundles_failed": 0,
+  "cfp_games_added": 8,
+  "cfp_games_overlapping_existing": 0,
+  "excluded_non_fbs_total": 0,
+  "forecast_games_without_schedule_by_season": {},
+  "games": 1577,
+  "games_by_population_status": {
+   "cfp_2026_pins_not_verified": 8,
+   "classification_derived_unverified": 775,
+   "registered": 794
+  },
+  "games_by_season_population_season_type": {
+   "2025/fbs_fbs/regular": 762,
+   "2025/fbs_fcs/regular": 32,
+   "2026/cfp_2026/postseason": 8,
+   "2026/fbs_fbs/regular": 775
+  },
+  "games_from_bundles": 775,
+  "games_from_forecasts_registered": 794,
+  "games_with_divergent_bundle_schedules": 13,
+  "registered_games_not_emitted": 8142,
+  "scope": "archive-read",
+  "unit": "games (not forecast events)",
+  "universe_incomplete_seasons": [
+   2026
+  ]
+ }
+}

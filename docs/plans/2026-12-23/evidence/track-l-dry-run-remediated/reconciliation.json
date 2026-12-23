@@ -1,0 +1,121 @@
+{
+ "2025.forecast_games": {
+  "equal": true,
+  "inventory_games": 794,
+  "inventory_sha256": "27220d3e5347124ca7726dea529baca1fbe409c89036d10ce133c5a2351bf5ad",
+  "ledger_games": 794,
+  "ledger_sha256": "27220d3e5347124ca7726dea529baca1fbe409c89036d10ce133c5a2351bf5ad",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2025.publication_ORIGINAL_PUBLISHED": {
+  "equal": true,
+  "inventory_games": 0,
+  "inventory_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "ledger_games": 0,
+  "ledger_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2025.reproducibility_ORIGINAL_PUBLISHED": {
+  "equal": true,
+  "inventory_games": 0,
+  "inventory_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "ledger_games": 0,
+  "ledger_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2025.reproducibility_VERIFIED_EQUIVALENT_COPY": {
+  "equal": true,
+  "inventory_games": 0,
+  "inventory_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "ledger_games": 0,
+  "ledger_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2026.forecast_games": {
+  "equal": true,
+  "inventory_games": 775,
+  "inventory_sha256": "1a55b57716d566a235587963bee47cd0b26894ab4d271c22ad566568eaf38871",
+  "ledger_games": 775,
+  "ledger_sha256": "1a55b57716d566a235587963bee47cd0b26894ab4d271c22ad566568eaf38871",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2026.freeze_recorded_attestation_games_vs_inventory_reproducibility_ORIGINAL_PUBLISHED": {
+  "equal": true,
+  "inventory_games": 56,
+  "inventory_sha256": "dacb7e79d2c6d2c1bb571e18da8329d97607fa33994c075a909219b67552b910",
+  "ledger_games": 56,
+  "ledger_sha256": "dacb7e79d2c6d2c1bb571e18da8329d97607fa33994c075a909219b67552b910",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2026.publication_ORIGINAL_PUBLISHED": {
+  "equal": true,
+  "inventory_games": 775,
+  "inventory_sha256": "1a55b57716d566a235587963bee47cd0b26894ab4d271c22ad566568eaf38871",
+  "ledger_games": 775,
+  "ledger_sha256": "1a55b57716d566a235587963bee47cd0b26894ab4d271c22ad566568eaf38871",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "2026.reproducibility_ORIGINAL_PUBLISHED": {
+  "equal": false,
+  "inventory_games": 56,
+  "inventory_sha256": "dacb7e79d2c6d2c1bb571e18da8329d97607fa33994c075a909219b67552b910",
+  "ledger_games": 0,
+  "ledger_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "only_inventory": 56,
+  "only_ledger": 0
+ },
+ "2026.reproducibility_VERIFIED_EQUIVALENT_COPY": {
+  "equal": false,
+  "inventory_games": 719,
+  "inventory_sha256": "3019e40f5f23e06f8791fd7d10f8c161c64994e256ed451b147ddebfc5bfe69f",
+  "ledger_games": 775,
+  "ledger_sha256": "1a55b57716d566a235587963bee47cd0b26894ab4d271c22ad566568eaf38871",
+  "only_inventory": 0,
+  "only_ledger": 56
+ },
+ "inventory_2026_2025_by_pop_type": {
+  "2025/fbs_fbs/postseason": 46,
+  "2025/fbs_fbs/regular": 762,
+  "2025/fbs_fcs/regular": 126,
+  "2026/cfp_2026/postseason": 8,
+  "2026/fbs_fbs/regular": 775
+ },
+ "inventory_forecast_status_2025": {
+  "NOT_APPLICABLE": 140,
+  "RECONSTRUCTED": 794
+ },
+ "inventory_repro_status_2026": {
+  "NOT_VERIFIED": 8,
+  "ORIGINAL_PUBLISHED": 56,
+  "VERIFIED_EQUIVALENT_COPY": 719
+ },
+ "ledger_best_publication_2026": {
+  "ORIGINAL_PUBLISHED": 775
+ },
+ "ledger_best_reproducibility_2026": {
+  "VERIFIED_EQUIVALENT_COPY": 775
+ },
+ "schedule.2026_and_2025_emitted_vs_inventory_same_games": {
+  "equal": true,
+  "inventory_games": 1577,
+  "inventory_sha256": "62da8c098091f1e32cd35698a99737ff85d5425a5c0b359fc48aea0a0b125f99",
+  "ledger_games": 1577,
+  "ledger_sha256": "62da8c098091f1e32cd35698a99737ff85d5425a5c0b359fc48aea0a0b125f99",
+  "only_inventory": 0,
+  "only_ledger": 0
+ },
+ "schedule_attribute_mismatches": {},
+ "schedule_by_population_season_type": {
+  "2025/fbs_fbs/regular": 762,
+  "2025/fbs_fcs/regular": 32,
+  "2026/cfp_2026/postseason": 8,
+  "2026/fbs_fbs/regular": 775
+ }
+}
