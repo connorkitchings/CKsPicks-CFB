@@ -7,7 +7,7 @@ module) read sources and hand this module identity-keyed ``EvidenceEntry`` recor
 Public API
 ----------
 Enums: ``EvidenceStatus``, ``Category``, ``EvidenceKind``, ``StorageDurability``,
-``LineTag``; ``status_for_phase_f_tier(tier)`` maps Phase F tier names to statuses.
+``LineTag``, ``LineSnapshotPolicy`` / ``REGISTERED_CAPTURE_POLICY``; ``status_for_phase_f_tier(tier)`` maps Phase F tier names to statuses.
 
 Universe::
 
@@ -125,9 +125,18 @@ RETROSPECTIVE_SOURCES = frozenset({"betting_lines"})
 
 @dataclass(frozen=True)
 class LineSnapshotPolicy:
-    """Whether the line source retains pre-kickoff snapshots (A1 item 7)."""
+    """Whether the line source retains pre-kickoff snapshots (A1 item 7).
+
+    ``ref`` names the registered policy document the claim rests on.
+    """
 
     retained_snapshots: bool
+    ref: str | None = None
+
+
+REGISTERED_CAPTURE_POLICY = LineSnapshotPolicy(
+    True, ref="docs/modeling/record_methodology.md#market-precedence-and-settlement"
+)
 
 
 def _aware_utc(value: Any) -> pd.Timestamp | None:
@@ -148,11 +157,18 @@ def classify_line_tag(
     captured_at: Any,
     kickoff: Any,
     policy: LineSnapshotPolicy,
+    *,
+    fetched_at: Any = None,
 ) -> LineTag:
     """Tag one market line's provenance (A1 item 7).
 
-    Timestamps may be tz-aware datetimes or ISO strings. A naive timestamp is treated as
-    unparseable (its zone is unknown), which yields ``provenance_unverified``.
+    ``betting_lines`` is always retrospective. ``the_odds_api`` or ``cfbd`` rows are
+    ``retained_prekickoff`` only under a retaining policy when both the row time
+    (``captured_at``) and the registered capture ``fetched_at`` are strictly before kickoff.
+    ``cfbd`` captured at or after kickoff is retrospective. Everything else (missing or
+    naive times, unknown or ``legacy_cfbd_export`` provider, missing ``fetched_at``,
+    post-kickoff fetch) is ``provenance_unverified``. Timestamps may be tz-aware datetimes
+    or ISO strings; a naive timestamp is unparseable.
     """
     source = (provider_source or "").strip().lower()
     if source in RETROSPECTIVE_SOURCES:
@@ -160,11 +176,15 @@ def classify_line_tag(
     captured, start = _aware_utc(captured_at), _aware_utc(kickoff)
     if captured is None or start is None:
         return LineTag.PROVENANCE_UNVERIFIED
-    if source in KNOWN_NON_CFBD_PROVIDERS:
-        if captured < start and policy.retained_snapshots:
-            return LineTag.RETAINED_PREKICKOFF
-    elif source == CFBD_PROVIDER and captured >= start:
+    if source == CFBD_PROVIDER and captured >= start:
         return LineTag.CFBD_RETROSPECTIVE
+    if (
+        source in KNOWN_NON_CFBD_PROVIDERS | {CFBD_PROVIDER}
+        and policy.retained_snapshots
+    ):
+        fetched = _aware_utc(fetched_at)
+        if fetched is not None and captured < start and fetched < start:
+            return LineTag.RETAINED_PREKICKOFF
     return LineTag.PROVENANCE_UNVERIFIED
 
 
@@ -1252,6 +1272,7 @@ def build_inventory_document(
     source_digests: Mapping[str, str] | None = None,
     forbidden_secrets: Sequence[str] = (),
     universe_incomplete_reasons: Mapping[int, str] | None = None,
+    line_policy: LineSnapshotPolicy | None = None,
 ) -> dict[str, Any]:
     incomplete = dict(universe_incomplete_reasons or {})
     derivations = derive_all(attached, applicable_sources, forecast_seasons, incomplete)
@@ -1301,6 +1322,14 @@ def build_inventory_document(
         "reconciliation": reconciliation,
         "class_reasons": class_reasons,
         "line_tag_counts": line_tags,
+        "line_snapshot_policy": (
+            None
+            if line_policy is None
+            else {
+                "retained_snapshots": line_policy.retained_snapshots,
+                "ref": line_policy.ref,
+            }
+        ),
         "games": [
             _game_record(g, attached.entries.get(g.key, ()), derivations[g.key])
             for g in sorted(attached.universe.games.values(), key=lambda g: g.key)
@@ -1344,6 +1373,7 @@ def build_inventory(
     forbidden_secrets: Sequence[str] = (),
     canon: Callable[[object], str | None] = canonical_team,
     universe_incomplete_reasons: Mapping[int, str] | None = None,
+    line_policy: LineSnapshotPolicy | None = None,
 ) -> dict[str, Any]:
     """Universe, attach, derive, reconcile and outcome-blind scan in one call."""
     universe = build_game_universe(schedule_versions, canon=canon)
@@ -1355,6 +1385,7 @@ def build_inventory(
         source_digests=source_digests,
         forbidden_secrets=forbidden_secrets,
         universe_incomplete_reasons=universe_incomplete_reasons,
+        line_policy=line_policy,
     )
 
 
@@ -1381,6 +1412,14 @@ def render_report_markdown(document: Mapping[str, Any]) -> str:
         "- none"
     ]
     lines += ["", "## Line provenance tags", ""]
+    policy = document.get("line_snapshot_policy")
+    if policy is None:
+        lines.append("- line snapshot policy: none registered")
+    else:
+        lines.append(
+            f"- line snapshot policy: retained_snapshots={policy['retained_snapshots']}"
+            f", ref={policy['ref'] or 'none'}"
+        )
     lines += [f"- {t}: {n}" for t, n in document["line_tag_counts"].items()]
     for cls in ("class_b", "class_c"):
         lines += ["", f"## {cls} blocking reasons (games)", ""]

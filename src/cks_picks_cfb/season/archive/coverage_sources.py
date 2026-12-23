@@ -47,6 +47,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from psycopg import sql
 
+from cks_picks_cfb.data.data_first_phase2d import Phase2dError, verify_signed_payload
 from cks_picks_cfb.preseason_features import canonical_team
 from cks_picks_cfb.season import release as season_release
 from cks_picks_cfb.season.archive.codecs import decompress_stream
@@ -181,8 +182,11 @@ _GAMES_COLUMNS = frozenset(
     }
 )  # fmt: skip
 _QUOTE_COLUMNS = frozenset(
-    {"game_id", "provider", "captured_at", "spread", "total", "over_under"}
-)
+    {
+        "game_id", "provider", "captured_at", "spread", "total", "over_under",
+        "source_capture_id", "__capture_id",
+    }
+)  # fmt: skip
 
 #: Identity and metadata columns that may be read as values, per dataset. Outcome-bearing
 #: columns are absent by construction and are refused again by ``assert_projectable``.
@@ -498,6 +502,8 @@ SQL_VALUE_COLUMNS: dict[str, frozenset[str]] = {
             "freeze_receipt_uri",
             "freeze_receipt_sha256",
             "frozen_at",
+            "first_kickoff_utc",
+            "decision_ref",
         }
     ),  # fmt: skip
 }
@@ -1010,47 +1016,218 @@ def neon_legacy_adapter(
 
 
 MAX_RECEIPT_BYTES = 1024 * 1024
+MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
+RECEIPT_SCHEMA = "v5_prospective_freeze_receipt_v1"
+LEGACY_RECEIPT_SCHEMA = "v5_legacy_freeze_attestation_v1"
+LEGACY_KEY_MARK = "/legacy-attestation-v1-"
 
 
-def _fetch_receipt(
-    lake: Any, bucket: str | None, uri: str, expected_sha: str
-) -> tuple[str, Any]:
-    """``(outcome, document)``: ``ok``, ``digest_mismatch`` or a failure reason code."""
+class _Fetched(NamedTuple):
+    outcome: str  # ``ok``, ``digest_mismatch`` or a failure reason code
+    payload: bytes = b""
+
+
+def _fetch_pinned(
+    lake: Any, bucket: str | None, uri: Any, expected_sha: Any, max_bytes: int
+) -> _Fetched:
+    """Bounded GET through the guarded reader, then a SHA-256 comparison."""
+    if not isinstance(expected_sha, str) or not _SHA256.fullmatch(expected_sha):
+        return _Fetched("ref_malformed")
     try:
-        payload = lake.get_bounded(lake_uri_for(bucket, uri), MAX_RECEIPT_BYTES)
+        payload = lake.get_bounded(lake_uri_for(bucket, uri), max_bytes)
     except CoverageSourceError as err:
-        return str(err), None
+        return _Fetched(str(err))
     if hashlib.sha256(payload).hexdigest() != expected_sha:
-        return "digest_mismatch", None
-    try:
-        return "ok", json.loads(payload)
-    except ValueError:
-        return "receipt_unparseable", None
+        return _Fetched("digest_mismatch")
+    return _Fetched("ok", payload)
 
 
-def _receipt_blockers(
-    document: Any, *, run_id: str, week: int, game_id: int, frozen_at: Any
-) -> tuple[str, ...]:
-    """Association of a fetched receipt with the run, week, game and freeze time.
+class ReceiptRow(NamedTuple):
+    """The registered ``prospective_week_records`` row and its run's model identity."""
 
-    Assumed receipt shape (confirm against a real receipt before the live run):
-    ``{"run_id": str, "week": int, "game_ids": [int, ...], "frozen_at": ISO-8601 with zone}``.
-    A missing or malformed field is a mismatch, never a pass.
+    season: int
+    week: int
+    run_id: str
+    sha256: str
+    frozen_at: Any
+    first_kickoff_utc: Any
+    decision_ref: str
+    model_id: str
+    environment: str
+
+
+def _same_int(value: Any, expected: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value == expected
+
+
+def _instant(value: Any) -> pd.Timestamp | None:
+    return _as_utc(value) if isinstance(value, str) else None
+
+
+def _same_instant(value: Any, expected: Any) -> bool:
+    left, right = _instant(value), _instant(_iso(expected))
+    return left is not None and right is not None and left == right
+
+
+def _receipt_blockers(document: Any, *, uri: str, row: ReceiptRow) -> tuple[str, ...]:
+    """Verify a freeze receipt against the registered row (real formats, no assumed shape).
+
+    Ordinary receipts (``v5_prospective_freeze_receipt_v1``) must carry a valid canonical
+    checksum, sit at their canonical key, and agree with the row on season, week, run,
+    decision, environment, ``frozen_at`` and ``first_kickoff_utc``, with the freeze strictly
+    before kickoff. The Week 5 legacy attestation is retrospective and never a receipt.
     """
-    doc = document if isinstance(document, dict) else {}
-    games = doc.get("game_ids")
-    stamp = doc.get("frozen_at")
-    blockers = []
-    if doc.get("run_id") != run_id:
-        blockers.append("run_mismatch")
-    if isinstance(doc.get("week"), bool) or doc.get("week") != week:
-        blockers.append("week_mismatch")
-    if not (isinstance(games, list) and game_id in games):
-        blockers.append("game_mismatch")
-    expected = _as_utc(_iso(frozen_at) or "")
-    if not isinstance(stamp, str) or expected is None or _as_utc(stamp) != expected:
-        blockers.append("frozen_at_mismatch")
+    if not isinstance(document, dict):
+        return ("receipt_schema_unknown",)
+    schema = document.get("schema_version")
+    if schema == LEGACY_RECEIPT_SCHEMA or LEGACY_KEY_MARK in uri:
+        return ("legacy_attestation_not_receipt",)
+    if schema != RECEIPT_SCHEMA:
+        return ("receipt_schema_unknown",)
+    blockers: set[str] = set()
+    try:
+        verify_signed_payload(document, label="receipt")
+    except (Phase2dError, TypeError, ValueError):
+        blockers.add("receipt_checksum_mismatch")
+    key = (
+        f"artifacts/prospective/v5/season={row.season}/week={row.week}/"
+        f"{row.run_id}/freeze-{row.sha256}.json"
+    )
+    for code, ok in (
+        ("receipt_key_mismatch", uri == key),
+        ("state_mismatch", document.get("state") == "frozen"),
+        ("season_mismatch", _same_int(document.get("season"), row.season)),
+        ("week_mismatch", _same_int(document.get("week"), row.week)),
+        ("run_mismatch", document.get("run_id") == row.run_id),
+        ("environment_mismatch", document.get("environment") == row.environment),
+        ("decision_mismatch", document.get("decision_ref") == row.decision_ref),
+        ("frozen_at_mismatch", _same_instant(document.get("frozen_at"), row.frozen_at)),
+        (
+            "kickoff_mismatch",
+            _same_instant(document.get("first_kickoff_utc"), row.first_kickoff_utc),
+        ),
+    ):
+        if not ok:
+            blockers.add(code)
+    frozen, kickoff = (
+        _instant(document.get("frozen_at")),
+        _instant(document.get("first_kickoff_utc")),
+    )
+    if frozen is not None and kickoff is not None and frozen >= kickoff:
+        blockers.add("freeze_not_before_kickoff")
     return tuple(sorted(blockers))
+
+
+def _artifact_game_ids(payload: bytes) -> frozenset[int] | str:
+    """Game ids from the ``game_id`` column of the prediction CSV, or a reason code."""
+    try:
+        reader = csv.reader(io.StringIO(payload.decode("utf-8-sig")))
+        header = next(reader, [])
+        if "game_id" not in header:
+            return "prediction_artifact_game_id_missing"
+        index = header.index("game_id")
+        return frozenset(int(r[index]) for r in reader if r)
+    except (UnicodeDecodeError, csv.Error, ValueError, IndexError):
+        return "prediction_artifact_unreadable"
+
+
+def _manifest_findings(
+    payload: bytes, document: Mapping[str, Any], row: ReceiptRow
+) -> tuple[set[str], str | None]:
+    """Forecast manifest identity: ``(blockers, unresolved_reason)``."""
+    try:
+        manifest = json.loads(payload)
+    except ValueError:
+        manifest = None
+    if not isinstance(manifest, dict):
+        return set(), "forecast_manifest_unreadable"
+    identity = manifest.get("identity")
+    identity = identity if isinstance(identity, dict) else {}
+
+    def pick(name: str) -> Any:
+        return (
+            manifest.get(name) if manifest.get(name) is not None else identity.get(name)
+        )
+
+    blockers: set[str] = set()
+    reason = None
+    run_id, model_id = pick("run_id"), pick("model_id")
+    if run_id is None:
+        reason = "forecast_manifest_run_unresolved"
+    elif run_id != row.run_id:
+        blockers.add("forecast_manifest_run_mismatch")
+    if model_id is None:
+        reason = reason or "forecast_manifest_model_unresolved"
+    elif model_id != row.model_id or model_id != document.get("model_id"):
+        blockers.add("forecast_manifest_model_mismatch")
+    bundle = pick("inference_bundle_sha256")
+    if bundle and bundle != document.get("inference_bundle_sha256"):
+        blockers.add("forecast_manifest_bundle_mismatch")
+    return blockers, reason
+
+
+class _Verdict(NamedTuple):
+    blockers: tuple[str, ...] = ()
+    reason: str | None = None  # unresolved association: NOT_VERIFIED, no blocker claim
+    digest_verified: bool = False
+    game_ids: frozenset[int] | None = None
+
+
+def _verify_run_receipt(
+    lake: Any, bucket: str | None, uri: str, row: ReceiptRow
+) -> _Verdict:
+    """Fetch and verify one run's receipt, prediction artifact and forecast manifest."""
+    receipt = _fetch_pinned(lake, bucket, uri, row.sha256, MAX_RECEIPT_BYTES)
+    if receipt.outcome == "digest_mismatch":
+        return _Verdict(("digest_mismatch",))
+    if receipt.outcome != "ok":
+        return _Verdict(reason=receipt.outcome)
+    try:
+        document = json.loads(receipt.payload)
+    except ValueError:
+        return _Verdict(reason="receipt_unparseable")
+    blockers = _receipt_blockers(document, uri=uri, row=row)
+    if blockers:
+        return _Verdict(blockers, digest_verified=True)
+    found: set[str] = set()
+    reasons: list[str] = []
+    game_ids = None
+    artifact = _fetch_pinned(
+        lake,
+        bucket,
+        document.get("prediction_artifact_uri"),
+        document.get("prediction_artifact_sha256"),
+        MAX_ARTIFACT_BYTES,
+    )
+    if artifact.outcome == "digest_mismatch":
+        found.add("prediction_artifact_digest_mismatch")
+    elif artifact.outcome != "ok":
+        reasons.append(f"prediction_artifact_{artifact.outcome}")
+    else:
+        parsed = _artifact_game_ids(artifact.payload)
+        if isinstance(parsed, str):
+            reasons.append(parsed)
+        else:
+            game_ids = parsed
+    manifest = _fetch_pinned(
+        lake,
+        bucket,
+        document.get("forecast_manifest_uri"),
+        document.get("forecast_manifest_sha256"),
+        MAX_ARTIFACT_BYTES,
+    )
+    if manifest.outcome == "digest_mismatch":
+        found.add("forecast_manifest_digest_mismatch")
+    elif manifest.outcome != "ok":
+        reasons.append(f"forecast_manifest_{manifest.outcome}")
+    else:
+        more, reason = _manifest_findings(manifest.payload, document, row)
+        found |= more
+        if reason:
+            reasons.append(reason)
+    return _Verdict(
+        tuple(sorted(found)), reasons[0] if reasons else None, True, game_ids
+    )
 
 
 def neon_prospective_adapter(
@@ -1063,51 +1240,64 @@ def neon_prospective_adapter(
 ) -> SourceResult:
     """Freeze receipts recorded in ``prospective_week_records``, attached to the run's games.
 
-    With a ``LakeReader`` the receipt is fetched through it (held and unauthorized objects
-    are refused there), its SHA-256 is compared with the recorded digest and its content is
-    associated with the run, week, game and freeze time (class C). A fetch failure leaves
-    the entry ``NOT_VERIFIED`` with the reason code. Without a reader the receipt is not
-    fetched, ``digest_verified`` stays false and class C is not claimed.
+    With a ``LakeReader`` (held and unauthorized objects are refused there) the receipt is
+    fetched, hash-checked and verified against the row (schema, canonical checksum, key and
+    identity fields); the receipt-bound prediction artifact and forecast manifest are then
+    fetched once per run, hash-checked, and the game must appear in the artifact's
+    ``game_id`` column (class C). Any unresolved fetch or association leaves the entry
+    ``NOT_VERIFIED`` with the reason and no blocker claim; a definite mismatch is a blocker.
+    Without a reader nothing is fetched, ``digest_verified`` stays false and class C is not
+    claimed.
     """
     source_id = f"neon_prospective_{environment}"
     seasons = {s for s, _ in universe.games}
-    w, p, g = "prospective_week_records", "predictions", "games"
+    w, p, g, r = "prospective_week_records", "predictions", "games", "prediction_runs"
 
     def collect() -> list[EvidenceEntry]:
         rows = _fetch(
             conn,
             _query(
                 w,
-                [(p, ((f"{w}.run_id", "run_id"),)), (g, ((f"{p}.game_id", "game_id"),))],
+                [(p, ((f"{w}.run_id", "run_id"),)), (g, ((f"{p}.game_id", "game_id"),)),
+                 (r, ((f"{w}.run_id", "run_id"),))],
                 [_col(p, "game_id"), _col(g, "season"), _col(w, "run_id"), _col(w, "week"),
                  _col(w, "freeze_receipt_sha256"), _col(w, "frozen_at"),
-                 _col(w, "freeze_receipt_uri")],
+                 _col(w, "freeze_receipt_uri"), _col(w, "first_kickoff_utc"),
+                 _col(w, "decision_ref"), _col(r, "model_id")],
             ),
         )  # fmt: skip
-        fetched: dict[tuple[str, str], tuple[str, Any]] = {}
+        verdicts: dict[str, _Verdict] = {}
         entries = []
-        for game_id, season, run_id, week, sha, frozen_at, receipt_uri in rows:
+        for (
+            game_id, season, run_id, week, sha, frozen_at, receipt_uri,
+            first_kickoff, decision_ref, model_id,
+        ) in rows:  # fmt: skip
             fields: dict[str, Any] = {}
             if lake is not None:
-                outcome, document = fetched.setdefault(
-                    (receipt_uri, sha),
-                    _fetch_receipt(lake, lake_bucket, receipt_uri, sha),
-                )
-                if outcome == "ok":
-                    fields = {
-                        "digest_verified": True,
-                        "class_c_blockers": _receipt_blockers(
-                            document,
-                            run_id=run_id,
-                            week=int(week),
-                            game_id=int(game_id),
-                            frozen_at=frozen_at,
+                if run_id not in verdicts:
+                    verdicts[run_id] = _verify_run_receipt(
+                        lake,
+                        lake_bucket,
+                        receipt_uri,
+                        ReceiptRow(
+                            int(season), int(week), run_id, sha, frozen_at,
+                            first_kickoff, decision_ref, model_id, environment,
                         ),
-                    }
-                elif outcome == "digest_mismatch":
-                    fields = {"class_c_blockers": ("digest_mismatch",)}
+                    )  # fmt: skip
+                verdict = verdicts[run_id]
+                blockers = set(verdict.blockers)
+                if (
+                    verdict.game_ids is not None
+                    and int(game_id) not in verdict.game_ids
+                ):
+                    blockers.add("game_mismatch")
+                if verdict.reason and not blockers:
+                    fields = {"status": S.NOT_VERIFIED, "reason": verdict.reason}
                 else:
-                    fields = {"status": S.NOT_VERIFIED, "reason": outcome}
+                    fields = {
+                        "digest_verified": verdict.digest_verified,
+                        "class_c_blockers": tuple(sorted(blockers)),
+                    }
             entries.append(
                 EvidenceEntry(
                     **(
@@ -1338,6 +1528,78 @@ def catalog_dataset_refs(conn: psycopg.Connection[Any], branch: str) -> CatalogR
             )
         )
     return CatalogRefs(tuple(refs), True)
+
+
+_CAPTURE_QUERY = (
+    "SELECT capture_id, provider, entity, captured_at, state "
+    "FROM catalog.source_captures WHERE capture_id = ANY(%s)"
+)
+CAPTURE_ID_COLUMNS = ("source_capture_id", "__capture_id")
+REGISTERED_STATE = "registered"
+
+
+class Capture(NamedTuple):
+    """One ``catalog.source_captures`` row: the true provider and fetch time of a line."""
+
+    provider: str
+    entity: str
+    captured_at: datetime
+    state: str
+
+
+class CaptureIndex(NamedTuple):
+    captures: Mapping[str, Capture]
+    complete: bool
+    reason: str | None = None
+
+
+def catalog_source_captures(
+    conn: psycopg.Connection[Any], branch: str, capture_ids: Iterable[str]
+) -> CaptureIndex:
+    """Source captures by id on one read-only branch; identity is asserted first."""
+    assert_neon_identity(conn, branch)
+    ids = sorted({str(c) for c in capture_ids})
+    if not ids:
+        return CaptureIndex({}, True)
+    try:
+        rows = _fetch(conn, sql.SQL(_CAPTURE_QUERY), (ids,))
+    except psycopg.Error:
+        return CaptureIndex({}, False, "source_captures_query_failed")
+    return CaptureIndex(
+        {
+            str(cid): Capture(str(provider), str(entity), captured_at, str(state))
+            for cid, provider, entity, captured_at, state in rows
+        },
+        True,
+    )
+
+
+def market_capture_ids(
+    storage: Any, refs: Mapping[tuple[str, int], Any]
+) -> frozenset[str]:
+    """Capture ids referenced by the ``market_quotes`` rows (identity columns only).
+
+    ``betting_lines`` rows are always retrospective and need no capture. A dataset that
+    cannot be read contributes nothing here; ``lake_markets_adapter`` reports it.
+    """
+    found: set[str] = set()
+    for (dataset, _), ref in refs.items():
+        if dataset != "market_quotes":
+            continue
+        try:
+            frame = read_identity_frame(
+                storage.read_bytes(ref.uri),
+                expected_sha256=ref.content_sha,
+                dataset=dataset,
+                columns=("game_id",),
+                optional=CAPTURE_ID_COLUMNS,
+            )
+        except CoverageSourceError:
+            continue
+        for column in CAPTURE_ID_COLUMNS:
+            if column in frame:
+                found |= {str(v) for v in frame[column].dropna() if str(v)}
+    return frozenset(found)
 
 
 class LakeRef(NamedTuple):
@@ -2064,10 +2326,9 @@ def lake_games_adapter(
     )
 
 
-#: Snapshot policy default (A1 item 7). No document in this repository establishes that
-#: ``market_quotes`` retains pre-kickoff snapshots (only this plan, section A1.2 item 7,
-#: defines the tag), so no row is tagged ``retained_prekickoff`` unless the caller passes a
-#: policy that says so.
+#: Snapshot policy default (A1 item 7): no retained pre-kickoff claim. The registered
+#: capture policy (``REGISTERED_CAPTURE_POLICY``, record methodology) is passed explicitly
+#: together with the ``catalog.source_captures`` index that backs it.
 DEFAULT_LINE_POLICY = LineSnapshotPolicy(retained_snapshots=False)
 BETTING_LINES_SOURCE = (
     "betting_lines"  # a retrospective source regardless of row provider
@@ -2082,20 +2343,35 @@ def market_total_column(frame: pd.DataFrame) -> str:
     raise CoverageSourceError("market_total_column_missing")
 
 
+def _row_capture(row: Mapping[str, Any], captures: Mapping[str, Capture] | None):
+    """The row's registered capture, or ``None`` (missing, unlinked or not registered)."""
+    for column in CAPTURE_ID_COLUMNS:
+        value = row.get(column)
+        if isinstance(value, str) and value:
+            capture = (captures or {}).get(value)
+            if capture is not None and capture.state == REGISTERED_STATE:
+                return capture
+    return None
+
+
 def lake_markets_adapter(
     storage: Any,
     refs: Mapping[tuple[str, int], Any],
     universe: GameUniverse,
     *,
+    captures: Mapping[str, Capture] | None = None,
     policy: LineSnapshotPolicy = DEFAULT_LINE_POLICY,
     unresolved: Mapping[tuple[str, int], str] | None = None,
     absent: Iterable[tuple[str, int]] = (),
 ) -> SourceResult:
     """Line entries per (game, provider, target, tag) from ``market_quotes``/``betting_lines``.
 
-    Each row is tagged by ``classify_line_tag`` from its provider, capture time and the
-    game's kickoff; ``betting_lines`` rows are always the retrospective ``betting_lines``
-    source. ``unresolved``/``absent`` follow ``lake_games_adapter`` per (dataset, season).
+    Each ``market_quotes`` row is tagged by ``classify_line_tag`` from its registered
+    capture's provider and fetch time (joined by ``source_capture_id`` or ``__capture_id``;
+    the row ``provider`` is the bookmaker, not the source), its own capture time and the
+    game's kickoff. A row whose capture is absent from ``captures`` or not ``registered``
+    is ``provenance_unverified``. ``betting_lines`` rows are always the retrospective
+    ``betting_lines`` source. ``unresolved``/``absent`` follow ``lake_games_adapter`` per (dataset, season).
     """
     source_id, entries = "lake_markets", []
     failed: dict[int, str] = {}
@@ -2110,7 +2386,14 @@ def lake_markets_adapter(
                 expected_sha256=ref.content_sha,
                 dataset=dataset,
                 columns=("game_id",),
-                optional=("provider", "captured_at", "spread", "total", "over_under"),
+                optional=(
+                    "provider",
+                    "captured_at",
+                    "spread",
+                    "total",
+                    "over_under",
+                    *CAPTURE_ID_COLUMNS,
+                ),  # fmt: skip
             )
             market_total_column(frame)
         except CoverageSourceError as err:
@@ -2127,11 +2410,15 @@ def lake_markets_adapter(
                 continue
             provider = row.get("provider")
             provider = provider if isinstance(provider, str) and provider else "unknown"
+            capture = _row_capture(row, captures)
             tag = classify_line_tag(
-                BETTING_LINES_SOURCE if dataset == "betting_lines" else provider,
+                BETTING_LINES_SOURCE
+                if dataset == "betting_lines"
+                else capture and capture.provider,
                 row.get("captured_at"),
                 identity.kickoff,
                 policy,
+                fetched_at=capture and capture.captured_at,
             )
             for target, value in (
                 ("spread", row.get("spread")),

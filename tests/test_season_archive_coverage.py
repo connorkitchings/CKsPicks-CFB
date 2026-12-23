@@ -553,30 +553,47 @@ def market_refs(
     return FakeLake(files), refs
 
 
-def test_lake_markets_tag_each_row_by_source_capture_time_and_policy() -> None:
+def capture(provider, captured_at, state="registered") -> src.Capture:
+    return src.Capture(
+        provider, "lines", pd.Timestamp(captured_at).to_pydatetime(), state
+    )
+
+
+CAPTURES = {
+    "odds-early": capture("the_odds_api", "2025-09-10T10:00:00Z"),
+    "odds-late": capture("the_odds_api", "2025-09-12T10:00:00Z"),
+    "cfbd-late": capture("cfbd", "2025-09-12T10:00:00Z"),
+    "cfbd-early": capture("cfbd", "2025-09-10T10:00:00Z"),
+    "odds-staged": capture("the_odds_api", "2025-09-10T10:00:00Z", "staged"),
+    "legacy": capture("legacy_cfbd_export", "2025-09-10T10:00:00Z"),
+}
+
+
+def test_lake_markets_tag_each_row_by_registered_capture_and_policy() -> None:
     quotes = pd.DataFrame(
         {
-            "game_id": [11] * 6,
-            "provider": [
-                "the_odds_api",
-                "cfbd",
-                "cfbd",
-                "the_odds_api",
-                "book-a",
-                "the_odds_api",
-            ],
+            "game_id": [11] * 9,
+            # The row provider is the bookmaker; the capture supplies the source.
+            "provider": [f"book-{i}" for i in range(9)],
             "captured_at": [
-                "2025-09-10T10:00:00Z",  # odds api, before kickoff
-                "2025-09-12T10:00:00Z",  # cfbd after kickoff
-                "2025-09-10T10:00:00Z",  # cfbd before kickoff: not established
-                "2025-09-12T10:00:00Z",  # odds api after kickoff
-                "2025-09-10T10:00:00Z",  # unknown source
-                None,  # no capture time
+                "2025-09-10T10:00:00Z",  # registered odds capture, fetched before kickoff
+                "2025-09-10T10:00:00Z",  # odds capture fetched after kickoff
+                "2025-09-12T10:00:00Z",  # cfbd capture after kickoff
+                "2025-09-10T10:00:00Z",  # cfbd capture before kickoff
+                "2025-09-10T10:00:00Z",  # capture not registered
+                "2025-09-10T10:00:00Z",  # capture id absent from the catalog
+                None,  # no row capture time
+                "2025-09-10T10:00:00Z",  # legacy export capture
+                "2025-09-10T10:00:00Z",  # no capture id at all
             ],
-            "spread": [-3.0, -3.5, -4.0, -4.5, -5.0, -6.0],
-            "total": [None] * 6,
+            "source_capture_id": [
+                "odds-early", "odds-late", "cfbd-late", "cfbd-early",
+                "odds-staged", "missing", "odds-early", "legacy", None,
+            ],
+            "spread": [-3.0, -3.5, -4.0, -4.5, -5.0, -5.5, -6.0, -6.5, -7.0],
+            "total": [None] * 9,
         }
-    )
+    )  # fmt: skip
     lines = pd.DataFrame(
         {
             "game_id": [11],
@@ -588,39 +605,62 @@ def test_lake_markets_tag_each_row_by_source_capture_time_and_policy() -> None:
     )
     lake, refs = market_refs(quotes, lines)
 
-    def tags(policy=None):
+    def tags(policy=None, captures=CAPTURES):
         kwargs = {} if policy is None else {"policy": policy}
         entries, inspections, _ = src.lake_markets_adapter(
-            lake, refs, MARKET_UNIVERSE, **kwargs
+            lake, refs, MARKET_UNIVERSE, captures=captures, **kwargs
         )
         assert inspections[0].complete
-        return {
-            (
-                e.locator[5:11],
-                e.provider,
-                e.captured_at,
-                e.market_target,
-            ): e.line_tag.value
-            for e in entries
-        }
+        return {(e.locator[5:11], e.provider): e.line_tag.value for e in entries}
 
     default = tags()
     assert set(default.values()) == {"provenance_unverified", "cfbd_retrospective"}
     # The default policy never claims retained pre-kickoff snapshots.
     assert "retained_prekickoff" not in default.values()
-    retained = tags(cov.LineSnapshotPolicy(retained_snapshots=True))
-    by_row = {(k[1], k[2]): v for k, v in retained.items() if k[0] == "market"}
-    assert by_row == {
-        ("the_odds_api", "2025-09-10T10:00:00Z"): "retained_prekickoff",
-        ("cfbd", "2025-09-12T10:00:00Z"): "cfbd_retrospective",
-        ("cfbd", "2025-09-10T10:00:00Z"): "provenance_unverified",
-        ("the_odds_api", "2025-09-12T10:00:00Z"): "provenance_unverified",
-        ("book-a", "2025-09-10T10:00:00Z"): "provenance_unverified",
+    retained = tags(cov.REGISTERED_CAPTURE_POLICY)
+    quote_tags = {k[1]: v for k, v in retained.items() if k[0] == "market"}
+    assert quote_tags == {
+        "book-0": "retained_prekickoff",
+        "book-1": "provenance_unverified",
+        "book-2": "cfbd_retrospective",
+        "book-3": "retained_prekickoff",
+        "book-4": "provenance_unverified",
+        "book-5": "provenance_unverified",
+        "book-6": "provenance_unverified",
+        "book-7": "provenance_unverified",
+        "book-8": "provenance_unverified",
     }
     # betting_lines rows are retrospective whatever the row provider says.
     assert {v for k, v in retained.items() if k[0] == "bettin"} == {
         "cfbd_retrospective"
     }
+    # Without any capture index nothing can be retained.
+    assert (
+        "retained_prekickoff" not in tags(cov.REGISTERED_CAPTURE_POLICY, None).values()
+    )
+
+
+def test_lake_markets_joins_captures_by_double_underscore_capture_id() -> None:
+    quotes = pd.DataFrame(
+        {
+            "game_id": [11],
+            "provider": ["book-a"],
+            "captured_at": ["2025-09-10T10:00:00Z"],
+            "__capture_id": ["odds-early"],
+            "spread": [-3.0],
+            "total": [None],
+        }
+    )
+    lake, refs = market_refs(quotes)
+    (entry,) = src.lake_markets_adapter(
+        lake,
+        refs,
+        MARKET_UNIVERSE,
+        captures=CAPTURES,
+        policy=cov.REGISTERED_CAPTURE_POLICY,
+    )[0]
+    assert entry.line_tag is cov.LineTag.RETAINED_PREKICKOFF
+    assert src.market_capture_ids(lake, refs) == {"odds-early"}
 
 
 def test_lake_markets_row_without_capture_time_is_provenance_unverified() -> None:
@@ -629,13 +669,19 @@ def test_lake_markets_row_without_capture_time_is_provenance_unverified() -> Non
             "game_id": [11],
             "provider": ["the_odds_api"],
             "captured_at": [None],
+            "source_capture_id": ["odds-early"],
             "spread": [-3.0],
             "total": [None],
         }
     )
     lake, refs = market_refs(quotes)
-    policy = cov.LineSnapshotPolicy(retained_snapshots=True)
-    (entry,) = src.lake_markets_adapter(lake, refs, MARKET_UNIVERSE, policy=policy)[0]
+    (entry,) = src.lake_markets_adapter(
+        lake,
+        refs,
+        MARKET_UNIVERSE,
+        captures=CAPTURES,
+        policy=cov.REGISTERED_CAPTURE_POLICY,
+    )[0]
     assert entry.line_tag is cov.LineTag.PROVENANCE_UNVERIFIED
     assert entry.captured_at is None
 
@@ -933,51 +979,283 @@ def test_pin_check_failures_other_than_blockers_are_not_verified(
     }
 
 
-RECEIPT = {
-    "run_id": "run-1",
-    "week": 5,
-    "game_ids": [1, 2],
-    "frozen_at": "2026-09-04T09:00:00+00:00",
-}
+RECEIPT_BUCKET = "lake-bucket"
 
 
-def receipt_blockers(document) -> tuple[str, ...]:
-    return src._receipt_blockers(
-        document,
-        run_id="run-1",
-        week=5,
-        game_id=1,
-        frozen_at=pd.Timestamp("2026-09-04T09:00:00+00:00").to_pydatetime(),
+@dataclasses.dataclass
+class ReceiptWorld:
+    """A signed freeze receipt, its prediction artifact and forecast manifest, in a bucket."""
+
+    objects: dict[str, bytes]
+    row: src.ReceiptRow
+    uri: str
+    artifact_key: str
+    manifest_key: str
+
+    def reader(self, deny=()):
+        fake = FakeS3({(RECEIPT_BUCKET, k): v for k, v in self.objects.items()})
+        reader = cl.LakeReader(
+            fake, {"preview": RECEIPT_BUCKET}, cl.DenySet(list(deny))
+        )
+        return fake, reader
+
+    def verify(self, deny=()):
+        fake, reader = self.reader(deny)
+        verdict = src._verify_run_receipt(reader, RECEIPT_BUCKET, self.uri, self.row)
+        return verdict, fake
+
+
+def receipt_world(
+    *,
+    season=2026,
+    week=5,
+    run_id="run-1",
+    environment="preview",
+    frozen_at="2026-09-04T09:00:00+00:00",
+    kickoff="2026-09-05T16:00:00+00:00",
+    decision_ref="decision-1",
+    model_id="v5-test",
+    bundle="b" * 64,
+    game_ids=(1, 2),
+    receipt=None,
+    tamper=None,
+    artifact=None,
+    manifest=None,
+    uri=None,
+) -> ReceiptWorld:
+    from cks_picks_cfb.data.data_first_phase2d import signed_payload
+
+    base = f"artifacts/{environment}/predictions/year={season}/week={week}/run_id={run_id}/"
+    if artifact is None:
+        artifact = (
+            "run_id,game_id,mean\n" + "".join(f"{run_id},{g},1.5\n" for g in game_ids)
+        ).encode()
+    if manifest is None:
+        manifest = {
+            "run_id": run_id,
+            "model_id": model_id,
+            "inference_bundle_sha256": bundle,
+        }
+    if not isinstance(manifest, bytes):
+        manifest = json.dumps(manifest).encode()
+    document = {
+        "schema_version": src.RECEIPT_SCHEMA,
+        "state": "frozen",
+        "environment": environment,
+        "season": season,
+        "week": week,
+        "run_id": run_id,
+        "model_id": model_id,
+        "inference_bundle_sha256": bundle,
+        "prediction_artifact_uri": base + "predictions.csv",
+        "prediction_artifact_sha256": sha(artifact),
+        "forecast_manifest_uri": base + "manifest.json",
+        "forecast_manifest_sha256": sha(manifest),
+        "frozen_at": frozen_at,
+        "first_kickoff_utc": kickoff,
+        "decision_ref": decision_ref,
+        "code_sha": "c" * 40,
+    } | (receipt or {})
+    document = signed_payload(document) | (tamper or {})
+    raw = json.dumps(document).encode()
+    key = uri or (
+        f"artifacts/prospective/v5/season={season}/week={week}/{run_id}/freeze-{sha(raw)}.json"
     )
+    return ReceiptWorld(
+        {key: raw, base + "predictions.csv": artifact, base + "manifest.json": manifest},
+        src.ReceiptRow(
+            season, week, run_id, sha(raw), pd.Timestamp(frozen_at).to_pydatetime(),
+            pd.Timestamp(kickoff).to_pydatetime(), decision_ref, model_id, environment,
+        ),
+        key,
+        base + "predictions.csv",
+        base + "manifest.json",
+    )  # fmt: skip
+
+
+def test_matching_receipt_artifact_and_manifest_verify_with_one_fetch_each() -> None:
+    world = receipt_world()
+    verdict, fake = world.verify()
+    assert verdict == src._Verdict((), None, True, frozenset({1, 2}))
+    assert [c[2] for c in fake.gets()] == [
+        world.uri,
+        world.artifact_key,
+        world.manifest_key,
+    ]
 
 
 @pytest.mark.parametrize(
-    ("change", "blockers"),
+    ("kwargs", "blocker"),
     [
-        ({}, ()),
-        ({"frozen_at": "2026-09-04T05:00:00-04:00"}, ()),  # same instant, other zone
-        ({"run_id": "other"}, ("run_mismatch",)),
-        ({"week": 6}, ("week_mismatch",)),
-        ({"week": True}, ("week_mismatch",)),
-        ({"game_ids": [2, 3]}, ("game_mismatch",)),
-        ({"game_ids": "1"}, ("game_mismatch",)),
-        ({"frozen_at": "2026-09-04T10:00:00+00:00"}, ("frozen_at_mismatch",)),
-        ({"frozen_at": "2026-09-04T09:00:00"}, ("frozen_at_mismatch",)),
-        ({"frozen_at": None}, ("frozen_at_mismatch",)),
+        ({"receipt": {"schema_version": "v9"}}, "receipt_schema_unknown"),
+        ({"receipt": {"state": "draft"}}, "state_mismatch"),
+        ({"receipt": {"season": 2025}}, "season_mismatch"),
+        ({"receipt": {"season": True}}, "season_mismatch"),
+        ({"receipt": {"week": 6}}, "week_mismatch"),
+        ({"receipt": {"run_id": "other"}}, "run_mismatch"),
+        ({"receipt": {"environment": "production"}}, "environment_mismatch"),
+        ({"receipt": {"decision_ref": "other"}}, "decision_mismatch"),
+        ({"receipt": {"frozen_at": "2026-09-04T10:00:00+00:00"}}, "frozen_at_mismatch"),
+        ({"receipt": {"frozen_at": "2026-09-04T09:00:00"}}, "frozen_at_mismatch"),
+        (
+            {"receipt": {"first_kickoff_utc": "2026-09-05T17:00:00+00:00"}},
+            "kickoff_mismatch",
+        ),
+        ({"uri": "artifacts/prospective/v5/elsewhere.json"}, "receipt_key_mismatch"),
+        ({"tamper": {"code_sha": "d" * 40}}, "receipt_checksum_mismatch"),
+        (
+            {"frozen_at": "2026-09-05T16:00:00+00:00"},
+            "freeze_not_before_kickoff",
+        ),
     ],
 )
-def test_receipt_association_is_checked_per_field(change, blockers) -> None:
-    assert receipt_blockers(RECEIPT | change) == blockers
+def test_receipt_field_mismatch_is_a_blocker_and_skips_every_further_fetch(
+    kwargs, blocker
+) -> None:
+    world = receipt_world(**kwargs)
+    verdict, fake = world.verify()
+    assert blocker in verdict.blockers
+    assert verdict.reason is None and verdict.digest_verified
+    assert len(fake.gets()) == 1  # the receipt only
 
 
-def test_receipt_missing_fields_or_wrong_type_never_associates() -> None:
-    assert receipt_blockers({}) == (
-        "frozen_at_mismatch",
-        "game_mismatch",
-        "run_mismatch",
-        "week_mismatch",
+def test_same_instant_in_another_zone_is_not_a_mismatch() -> None:
+    world = receipt_world(frozen_at="2026-09-04T05:00:00-04:00")
+    world.row = world.row._replace(frozen_at=pd.Timestamp("2026-09-04T09:00:00Z"))
+    assert world.verify()[0].blockers == ()
+
+
+def test_row_disagreement_is_caught_even_when_the_receipt_is_self_consistent() -> None:
+    world = receipt_world()
+    for change, blocker in (
+        ({"decision_ref": "else"}, "decision_mismatch"),
+        ({"week": 6}, "week_mismatch"),
+        ({"environment": "production"}, "environment_mismatch"),
+        ({"run_id": "x"}, "run_mismatch"),
+    ):
+        fake, reader = world.reader()
+        verdict = src._verify_run_receipt(
+            reader, RECEIPT_BUCKET, world.uri, world.row._replace(**change)
+        )
+        assert blocker in verdict.blockers or "receipt_key_mismatch" in verdict.blockers
+
+
+def test_legacy_attestation_is_never_a_receipt() -> None:
+    legacy = receipt_world(
+        receipt={"schema_version": src.LEGACY_RECEIPT_SCHEMA},
+        uri="artifacts/prospective/v5/environment=preview/season=2026/week=5/legacy-attestation-v1-abc.json",
     )
-    assert "run_mismatch" in receipt_blockers([RECEIPT])
+    verdict, fake = legacy.verify()
+    assert verdict.blockers == ("legacy_attestation_not_receipt",)
+    assert len(fake.gets()) == 1
+    by_key = receipt_world(uri="x/legacy-attestation-v1-0.json")
+    assert by_key.verify()[0].blockers == ("legacy_attestation_not_receipt",)
+
+
+def test_non_object_receipt_is_schema_unknown() -> None:
+    world = receipt_world()
+    raw = b"[1]"
+    world.objects[world.uri] = raw
+    world.row = world.row._replace(sha256=sha(raw))
+    assert world.verify()[0].blockers == ("receipt_schema_unknown",)
+    world.objects[world.uri] = b"{not json"
+    world.row = world.row._replace(sha256=sha(b"{not json"))
+    assert world.verify()[0].reason == "receipt_unparseable"
+
+
+def test_artifact_digest_mismatch_blocks_and_game_not_in_artifact_is_caught() -> None:
+    world = receipt_world()
+    world.objects[world.artifact_key] += b"3,x\n"  # bytes differ from the signed digest
+    verdict, _ = world.verify()
+    assert verdict.blockers == ("prediction_artifact_digest_mismatch",)
+    assert verdict.game_ids is None
+    only_two = receipt_world(game_ids=(2,))
+    assert only_two.verify()[0].game_ids == frozenset(
+        {2}
+    )  # caller applies game_mismatch
+
+
+def test_artifact_without_game_id_column_or_with_junk_is_unresolved() -> None:
+    for artifact, reason in (
+        (b"run_id,mean\nr,1\n", "prediction_artifact_game_id_missing"),
+        (b"game_id\nabc\n", "prediction_artifact_unreadable"),
+        (b"\xff\xfe", "prediction_artifact_unreadable"),
+    ):
+        verdict, _ = receipt_world(artifact=artifact).verify()
+        assert (verdict.blockers, verdict.reason) == ((), reason)
+
+
+def test_held_or_absent_artifact_or_manifest_is_unresolved_and_never_fetched() -> None:
+    world = receipt_world()
+    verdict, fake = world.verify(deny=[world.artifact_key])
+    assert (verdict.blockers, verdict.reason) == (
+        (),
+        "prediction_artifact_lake_object_held",
+    )
+    assert world.artifact_key not in [c[2] for c in fake.gets()]
+    verdict, fake = world.verify(deny=[world.manifest_key])
+    assert verdict.reason == "forecast_manifest_lake_object_held"
+    assert world.manifest_key not in [c[2] for c in fake.gets()]
+    del world.objects[world.artifact_key]
+    assert world.verify()[0].reason == "prediction_artifact_lake_object_absent"
+
+
+@pytest.mark.parametrize(
+    ("manifest", "blockers", "reason"),
+    [
+        ({"run_id": "run-1", "model_id": "v5-test"}, (), None),
+        ({"identity": {"run_id": "run-1"}, "model_id": "v5-test"}, (), None),
+        (
+            {"run_id": "other", "model_id": "v5-test"},
+            ("forecast_manifest_run_mismatch",),
+            None,
+        ),
+        (
+            {"run_id": "run-1", "model_id": "v5-other"},
+            ("forecast_manifest_model_mismatch",),
+            None,
+        ),
+        (
+            {
+                "run_id": "run-1",
+                "model_id": "v5-test",
+                "inference_bundle_sha256": "e" * 64,
+            },
+            ("forecast_manifest_bundle_mismatch",),
+            None,
+        ),
+        ({"run_id": "run-1"}, (), "forecast_manifest_model_unresolved"),
+        ({"model_id": "v5-test"}, (), "forecast_manifest_run_unresolved"),
+        (b"[1]", (), "forecast_manifest_unreadable"),
+    ],
+)
+def test_forecast_manifest_association_blocks_only_on_definite_mismatch(
+    manifest, blockers, reason
+) -> None:
+    verdict, _ = receipt_world(manifest=manifest).verify()
+    assert (verdict.blockers, verdict.reason) == (blockers, reason)
+
+
+def test_manifest_model_must_also_equal_the_registered_run_model() -> None:
+    world = receipt_world()
+    fake, reader = world.reader()
+    row = world.row._replace(model_id="v5-registered-other")
+    verdict = src._verify_run_receipt(reader, RECEIPT_BUCKET, world.uri, row)
+    assert verdict.blockers == ("forecast_manifest_model_mismatch",)
+
+
+def test_manifest_digest_mismatch_blocks() -> None:
+    world = receipt_world()
+    world.objects[world.manifest_key] = b'{"run_id": "run-1"} '
+    assert world.verify()[0].blockers == ("forecast_manifest_digest_mismatch",)
+
+
+def test_receipt_raw_digest_mismatch_is_a_blocker_without_digest_verification() -> None:
+    world = receipt_world()
+    world.objects[world.uri] += b" "
+    verdict, fake = world.verify()
+    assert verdict == src._Verdict(("digest_mismatch",))
+    assert len(fake.gets()) == 1
 
 
 # ------------------------------------------------------------------ inaccessible sources

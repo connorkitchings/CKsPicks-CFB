@@ -533,13 +533,14 @@ def test_leaked_score_in_an_entry_fails_the_whole_build(world):
 # ------------------------------------------------------------------- document
 
 
-def build_doc(world):
+def build_doc(world, **kw):
     return cov.build_inventory(
         world.schedule_versions,
         world.entries,
         world.inspections,
         world.applicable,
         source_digests={"export_manifest": digest("manifest")},
+        **kw,
     )
 
 
@@ -696,6 +697,27 @@ def test_class_c_absent_receipt_and_out_of_scope_reasons(world):
     assert derive(world)[G_HIST_FBS].class_c_reasons == ("class_c_out_of_scope",)
 
 
+@pytest.mark.parametrize(
+    "blocker",
+    [
+        "prediction_artifact_digest_mismatch",
+        "forecast_manifest_digest_mismatch",
+        "forecast_manifest_run_mismatch",
+        "forecast_manifest_model_mismatch",
+    ],
+)
+def test_class_c_new_blocker_codes_render_generically(world, blocker):
+    broken = replace_where(
+        world, is_moved("freeze_receipt"), class_c_blockers=(blocker,)
+    )
+    d = derive(broken)[G_MOVED]
+    assert not d.prospective_freeze
+    assert d.class_c_reasons == (f"class_c_receipt_blocked:{blocker}",)
+    assert f"class_c_receipt_blocked:{blocker}" in cov.render_report_markdown(
+        build_doc(broken)
+    )
+
+
 def test_classes_a_b_c_are_derived_independently(world):
     flags = {
         key: (
@@ -782,29 +804,82 @@ LT = cov.LineTag
         ("betting_lines", "2026-09-13T12:00:00+00:00", RETAINED, LT.CFBD_RETROSPECTIVE),
         ("cfbd", KICK, RETAINED, LT.CFBD_RETROSPECTIVE),
         ("cfbd", "2026-09-14T00:00:00+00:00", NOT_RETAINED, LT.CFBD_RETROSPECTIVE),
-        ("cfbd", "2026-09-13T12:00:00+00:00", RETAINED, LT.PROVENANCE_UNVERIFIED),
+        ("cfbd", "2026-09-13T12:00:00+00:00", RETAINED, LT.RETAINED_PREKICKOFF),
+        ("cfbd", "2026-09-13T12:00:00+00:00", NOT_RETAINED, LT.PROVENANCE_UNVERIFIED),
         ("cfbd", None, RETAINED, LT.PROVENANCE_UNVERIFIED),
     ],
 )
 def test_classify_line_tag(provider, captured, policy, expected):
-    assert cov.classify_line_tag(provider, captured, KICK, policy) is expected
+    fetched = "2026-09-13T12:30:00+00:00"
+    assert (
+        cov.classify_line_tag(provider, captured, KICK, policy, fetched_at=fetched)
+        is expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider", "fetched", "expected"),
+    [
+        ("the_odds_api", "2026-09-13T12:30:00+00:00", LT.RETAINED_PREKICKOFF),
+        ("cfbd", "2026-09-13T12:30:00+00:00", LT.RETAINED_PREKICKOFF),
+        ("the_odds_api", None, LT.PROVENANCE_UNVERIFIED),
+        ("the_odds_api", "2026-09-13T12:30:00", LT.PROVENANCE_UNVERIFIED),  # naive
+        ("the_odds_api", KICK, LT.PROVENANCE_UNVERIFIED),  # fetched at kickoff
+        # pre-kickoff row time but fetched after kickoff
+        ("the_odds_api", "2026-09-14T01:00:00+00:00", LT.PROVENANCE_UNVERIFIED),
+        ("cfbd", "2026-09-14T01:00:00+00:00", LT.PROVENANCE_UNVERIFIED),
+        ("legacy_cfbd_export", "2026-09-13T12:30:00+00:00", LT.PROVENANCE_UNVERIFIED),
+        ("betting_lines", "2026-09-13T12:30:00+00:00", LT.CFBD_RETROSPECTIVE),
+    ],
+)
+def test_classify_line_tag_requires_prekickoff_fetch_time(provider, fetched, expected):
+    row_time = "2026-09-13T12:00:00+00:00"
+    tag = cov.classify_line_tag(
+        provider, row_time, KICK, cov.REGISTERED_CAPTURE_POLICY, fetched_at=fetched
+    )
+    assert tag is expected
+
+
+def test_classify_line_tag_without_fetched_at_never_retains():
+    row_time = "2026-09-13T12:00:00+00:00"
+    assert (
+        cov.classify_line_tag("the_odds_api", row_time, KICK, RETAINED)
+        is LT.PROVENANCE_UNVERIFIED
+    )
+
+
+def test_registered_policy_retains_and_cites_methodology():
+    p = cov.REGISTERED_CAPTURE_POLICY
+    assert p.retained_snapshots is True
+    assert p.ref == (
+        "docs/modeling/record_methodology.md#market-precedence-and-settlement"
+    )
+    assert cov.LineSnapshotPolicy(True).ref is None
+
+
+def test_report_shows_policy_ref_and_tag_counts(world):
+    doc = build_doc(world, line_policy=cov.REGISTERED_CAPTURE_POLICY)
+    assert doc["line_snapshot_policy"]["ref"] == cov.REGISTERED_CAPTURE_POLICY.ref
+    text = cov.render_report_markdown(doc)
+    assert "retained_snapshots=True" in text and "market-precedence" in text
+    assert "- retained_prekickoff:" in text
 
 
 def test_classify_line_tag_accepts_datetimes_and_rejects_naive_and_missing_kickoff():
     early = datetime(2026, 9, 13, 12, tzinfo=timezone.utc)
     kick = datetime(2026, 9, 13, 23, tzinfo=timezone.utc)
     assert (
-        cov.classify_line_tag("the_odds_api", early, kick, RETAINED)
+        cov.classify_line_tag("the_odds_api", early, kick, RETAINED, fetched_at=early)
         is LT.RETAINED_PREKICKOFF
     )
     assert (
         cov.classify_line_tag(
-            "the_odds_api", early.replace(tzinfo=None), kick, RETAINED
+            "the_odds_api", early.replace(tzinfo=None), kick, RETAINED, fetched_at=early
         )
         is LT.PROVENANCE_UNVERIFIED
     )
     assert (
-        cov.classify_line_tag("the_odds_api", early, None, RETAINED)
+        cov.classify_line_tag("the_odds_api", early, None, RETAINED, fetched_at=early)
         is LT.PROVENANCE_UNVERIFIED
     )
 

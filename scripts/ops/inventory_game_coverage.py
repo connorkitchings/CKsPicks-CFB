@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import hashlib
 import json
 import os
@@ -70,6 +71,7 @@ from cks_picks_cfb.season.archive.inventory import (
 )
 from cks_picks_cfb.season.archive.r2_store import (
     CANONICAL_ARCHIVE_PREFIX,
+    SERVING_EXPORTS_ARCHIVE_PREFIX,
     R2ArchiveConfig,
     R2ArchiveStoreReader,
     create_hermetic_r2_client,
@@ -80,6 +82,7 @@ INVENTORY_NAME = "game-coverage-inventory.json"
 INVENTORY_MANIFEST_NAME = "game-coverage-inventory.manifest.json"
 INVENTORY_CORE_NAME = "game-coverage-inventory.core.json"
 SNAPSHOT_DIFF_NAME = "lake-snapshot-diff.json"
+ARCHIVE_SNAPSHOT_DIFF_NAME = "archive-snapshot-diff.json"
 EXECUTION_METADATA_NAME = "execution-metadata.json"
 REPORT_NAME = "game-coverage-report.md"
 LIVE_SCOPE = "inventory-read"
@@ -344,6 +347,9 @@ class Gathered(NamedTuple):
     results: list[src.SourceResult]
     seasons: set[int]
     incomplete: dict[int, str]  # season -> reason: universe not verifiable (A1 item 10)
+    # Registered pre-kickoff policy; None keeps the default so every market row stays
+    # ``provenance_unverified`` (no complete capture index on every connected branch).
+    line_policy: cov.LineSnapshotPolicy | None = None
 
 
 def _merge_resolutions(
@@ -372,6 +378,31 @@ def _merge_resolutions(
     return src.LakeRefResolution(refs, unresolved, frozenset(absent))
 
 
+def _capture_index(
+    neon: Mapping[str, Any],
+    resolutions: Mapping[str, src.LakeRefResolution],
+    lake_reader: Any,
+) -> src.CaptureIndex | None:
+    """Registered captures of the market rows, or ``None`` when not fully verifiable.
+
+    Per connected branch: the capture ids its ``market_quotes`` refs reference are looked
+    up in that branch's ``catalog.source_captures``. Any incomplete lookup (or no connected
+    branch) returns ``None`` so the default policy keeps every row ``provenance_unverified``.
+    Production's capture wins over Preview's for the same id.
+    """
+    captures: dict[str, src.Capture] = {}
+    connected = [e for e in ("preview", "production") if neon.get(e) is not None]
+    if not connected:
+        return None
+    for env in connected:  # Production last so it wins
+        ids = src.market_capture_ids(lake_reader, resolutions[env].refs)
+        index = src.catalog_source_captures(neon[env], env, ids)
+        if not index.complete:
+            return None
+        captures.update(index.captures)
+    return src.CaptureIndex(captures, True)
+
+
 def gather(
     config: Mapping[str, Any],
     base: Path,
@@ -392,6 +423,7 @@ def gather(
     incomplete: dict[int, str] = {}
     games_unresolved: dict[int, str] = {}
     games_absent: set[int] = set()
+    capture_index: src.CaptureIndex | None = None
     market_unresolved: dict[tuple[str, int], str] = {}
     market_absent: set[tuple[str, int]] = set()
     if lake_reader is None:
@@ -407,16 +439,15 @@ def gather(
         versions += src.lake_schedule_versions(lake, games_refs)
     else:
         lake = lake_reader
-        merged = _merge_resolutions(
-            {
-                env: src.resolve_lake_refs(
-                    conn, env, lake_reader, buckets.get(env), LIVE_SEASONS
-                )
-                for env, conn in (neon or {}).items()
-                if conn is not None
-            },
-            LIVE_SEASONS,
-        )
+        resolutions = {
+            env: src.resolve_lake_refs(
+                conn, env, lake_reader, buckets.get(env), LIVE_SEASONS
+            )
+            for env, conn in (neon or {}).items()
+            if conn is not None
+        }
+        merged = _merge_resolutions(resolutions, LIVE_SEASONS)
+        capture_index = _capture_index(neon or {}, resolutions, lake_reader)
         games_refs = {s: r for (d, s), r in merged.refs.items() if d == "games"}
         market_refs = {k: r for k, r in merged.refs.items() if k[0] != "games"}
         games_unresolved = {
@@ -499,6 +530,14 @@ def gather(
                 universe,
                 unresolved=market_unresolved,
                 absent=market_absent,
+                **(
+                    {
+                        "captures": capture_index.captures,
+                        "policy": cov.REGISTERED_CAPTURE_POLICY,
+                    }
+                    if capture_index is not None
+                    else {}
+                ),
             )
         )
     export = config.get("serving_export")
@@ -552,7 +591,13 @@ def gather(
         repo_root, config.get("prune_json", list(DEFAULT_COMMITTED_PRUNE_JSON_EXPORTS))
     )
     results.append(src.SourceResult([], (), digests))
-    return Gathered(versions, results, seasons, incomplete)
+    return Gathered(
+        versions,
+        results,
+        seasons,
+        incomplete,
+        cov.REGISTERED_CAPTURE_POLICY if capture_index is not None else None,
+    )
 
 
 def build_document(gathered: Gathered, forbidden_secrets: list[str]) -> dict[str, Any]:
@@ -567,6 +612,7 @@ def build_document(gathered: Gathered, forbidden_secrets: list[str]) -> dict[str
         source_digests=digests,
         forbidden_secrets=forbidden_secrets,
         universe_incomplete_reasons=gathered.incomplete,
+        line_policy=gathered.line_policy,
     )
 
 
@@ -662,6 +708,112 @@ def _held_uris(config: Mapping[str, Any], buckets: Mapping[str, str]) -> list[st
 
 def _json_text(value: Any) -> str:
     return cov.canonical_json(value)
+
+
+# ------------------------------------------------------------------- archive snapshots
+
+
+class _RecordingClient:
+    """Pass-through S3 client that records the key of every HEAD/GET (not listings)."""
+
+    def __init__(self, inner: Any, keys: set[str]) -> None:
+        self._inner, self._keys = inner, keys
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def get_object(self, **kwargs: Any) -> Any:
+        self._keys.add(str(kwargs["Key"]))
+        return self._inner.get_object(**kwargs)
+
+    def head_object(self, **kwargs: Any) -> Any:
+        self._keys.add(str(kwargs["Key"]))
+        return self._inner.head_object(**kwargs)
+
+
+class ArchiveWatch:
+    """Before/after snapshots of both archive prefixes plus every archive key accessed.
+
+    Covers ``season-releases/v1`` (the reader's own prefix) and ``serving-row-exports/v1``
+    in the same bucket; a read-only reader per prefix shares one recording client.
+    """
+
+    def __init__(self, reader: R2ArchiveStoreReader) -> None:
+        self.keys: set[str] = set()
+        client = _RecordingClient(reader._client, self.keys)  # noqa: SLF001
+        reader._client = client  # noqa: SLF001 - record every archive HEAD/GET
+        self.bucket = reader.config.bucket
+        serving = dataclasses.replace(
+            reader.config, mode="serving_exports", prefix=SERVING_EXPORTS_ARCHIVE_PREFIX
+        )
+        self.readers = [reader, R2ArchiveStoreReader(serving, client=client)]
+        self.prefixes = sorted(
+            f"s3://{self.bucket}/{r.config.prefix}/" for r in self.readers
+        )
+
+    def snapshot(self) -> cl.LakeSnapshot:
+        objects: dict[str, cl.ObjectMeta | None] = {}
+        complete: dict[str, bool] = {}
+        for r in self.readers:
+            prefix = f"s3://{self.bucket}/{r.config.prefix}/"
+            try:
+                listed = r.list_object_metadata_under_rel_prefix("")
+            except Exception:  # noqa: BLE001 - reduces to an incomplete listing
+                complete[prefix] = False
+                continue
+            complete[prefix] = True
+            for item in listed:
+                uri = cl.canonical_uri(self.bucket, item["key"])
+                objects[uri] = cl.ObjectMeta(
+                    uri, self.bucket, item["key"], item["size"],
+                    item["etag"], item["last_modified"],
+                )  # fmt: skip
+        return cl.LakeSnapshot(objects, complete)
+
+    def diff(
+        self, before: cl.LakeSnapshot, after: cl.LakeSnapshot
+    ) -> tuple[bool, dict[str, Any]]:
+        """``(clean, document)``; unclean on any change, incomplete listing or uncovered access."""
+        diff = cl.diff_snapshots(before, after)
+        accessed = sorted(cl.canonical_uri(self.bucket, k) for k in self.keys)
+        uncovered = [
+            u
+            for u in accessed
+            if not any(
+                snap.prefixes_complete.get(p) and u.startswith(p)
+                for snap in (before, after)
+                for p in self.prefixes
+            )
+        ]
+        clean = diff.clean and not uncovered
+        document = diff.to_json() | {
+            "accessed_objects": accessed,
+            "accessed_not_snapshotted": uncovered,
+            "prefixes": self.prefixes,
+            "clean": clean,
+        }
+        return clean, document
+
+
+def unsuccessful_reasons(
+    lake_diff: cl.SnapshotDiff,
+    lake_reader: cl.LakeReader,
+    archive_clean: bool,
+) -> list[str]:
+    """Reasons the run cannot count as a successful validation (empty when successful)."""
+    reasons: list[str] = []
+    if lake_diff.added or lake_diff.removed or lake_diff.changed:
+        reasons.append("lake_changed_during_run")
+    if lake_diff.incomplete:
+        reasons.append("lake_snapshot_incomplete")
+    if lake_reader.changed_during_read_uris():
+        reasons.append("lake_object_changed_during_read")
+    read = {r.uri for r in lake_reader.accessed_objects() if r.op == "get" and r.ok}
+    if read & set(lake_diff.not_in_before):
+        reasons.append("lake_read_without_pre_read_metadata")
+    if not archive_clean:
+        reasons.append("archive_changed_during_run")
+    return reasons
 
 
 # --------------------------------------------------------------------------- preflight
@@ -788,6 +940,7 @@ def main(
             args.offline_config.resolve().parent if args.offline_config else Path.cwd()
         )
         extras: dict[str, str] = {}
+        reasons: list[str] = []
         with contextlib.ExitStack() as stack:
             reader = stack.enter_context(make_archive_reader()) if live else None
             lake_reader = make_held_key_client() if live else None
@@ -808,6 +961,8 @@ def main(
                 prefixes = _snapshot_prefixes(lake_reader)
                 held_uris = _held_uris(config, buckets)
                 before = cl.snapshot_for_run(lake_reader, prefixes, held_uris)
+                archive_watch = ArchiveWatch(reader)
+                archive_before = archive_watch.snapshot()
             gathered = gather(
                 config, base, reader=reader, neon=neon,
                 lake_reader=lake_reader, buckets=buckets,
@@ -817,7 +972,12 @@ def main(
             if live:
                 after = cl.snapshot_for_run(lake_reader, prefixes, held_uris)
                 diff = cl.diff_snapshots(before, after)
+                archive_clean, archive_doc = archive_watch.diff(
+                    archive_before, archive_watch.snapshot()
+                )
+                reasons = unsuccessful_reasons(diff, lake_reader, archive_clean)
                 extras[SNAPSHOT_DIFF_NAME] = _json_text(diff.to_json())
+                extras[ARCHIVE_SNAPSHOT_DIFF_NAME] = _json_text(archive_doc)
                 extras[EXECUTION_METADATA_NAME] = _json_text(
                     {
                         "started_at": started,
@@ -832,6 +992,15 @@ def main(
                         },
                         "lake_objects_accessed": len(
                             lake_reader.accessed_object_uris()
+                        ),
+                        "lake_objects_read_verified": lake_reader.read_verified_count(),
+                        "archive_objects_accessed": len(archive_watch.keys),
+                        "successful": not reasons,
+                        "unsuccessful_reasons": reasons,
+                        "validation": (
+                            "complete"
+                            if not reasons
+                            else "not_claimed_run_unsuccessful"
                         ),
                         "actions_artifacts": fetch_actions_metadata(gh_runner),
                     }
@@ -854,6 +1023,12 @@ def main(
         return 1
     except Exception as err:  # noqa: BLE001 - other messages may carry paths or identifiers
         print(f"error: {type(err).__name__}", file=sys.stderr)
+        return 1
+    if reasons:
+        print(
+            "error: unsuccessful_run: " + ",".join(reasons) + " (diagnostics written)",
+            file=sys.stderr,
+        )
         return 1
     print(json.dumps(summarize(document), sort_keys=True))
     return 0

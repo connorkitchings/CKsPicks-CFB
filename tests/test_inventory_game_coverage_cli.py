@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -541,3 +542,283 @@ def test_offline_mode_still_uses_local_files_and_no_lake_reader(
     assert cli.main(["--offline-config", str(config), "--out-dir", str(out)]) == 0
     assert not (out / cli.SNAPSHOT_DIFF_NAME).exists()
     assert not (out / cli.EXECUTION_METADATA_NAME).exists()
+
+
+# ------------------------------------------------- archive snapshots and unsuccessful runs
+
+
+def _live_argv(config: Path, out: Path) -> list[str]:
+    return [
+        "--confirm-read-only-live", "--offline-config", str(config),
+        "--out-dir", str(out),
+    ]  # fmt: skip
+
+
+SERVING_KEY = "archives/serving-row-exports/v1/export-1/manifest.json"
+
+
+def test_archive_snapshot_covers_both_prefixes_and_every_accessed_key(
+    tmp_path, monkeypatch
+) -> None:
+    config, _ = live_world(tmp_path, monkeypatch)
+    out = tmp_path / "out"
+    assert cli.main(_live_argv(config, out), gh_runner=lambda a: "{}") == 0
+    doc = json.loads((out / cli.ARCHIVE_SNAPSHOT_DIFF_NAME).read_text())
+    assert doc["clean"] is True and doc["incomplete"] == []
+    assert doc["prefixes"] == [
+        "s3://" + doc["prefixes"][0].split("/")[2] + "/archives/season-releases/v1/",
+        "s3://"
+        + doc["prefixes"][0].split("/")[2]
+        + "/archives/serving-row-exports/v1/",
+    ]
+    assert doc["accessed_objects"] and doc["accessed_not_snapshotted"] == []
+    meta = json.loads((out / cli.EXECUTION_METADATA_NAME).read_text())
+    assert meta["successful"] is True and meta["unsuccessful_reasons"] == []
+    assert meta["archive_objects_accessed"] == len(doc["accessed_objects"])
+    assert "lake_objects_read_verified" in meta
+    assert "verified_at_read" in json.loads((out / cli.SNAPSHOT_DIFF_NAME).read_text())
+
+
+def _mutating_gather(monkeypatch, mutate):
+    real = cli.gather
+
+    def gather_and_mutate(*args, **kw):
+        result = real(*args, **kw)
+        mutate(kw)
+        return result
+
+    monkeypatch.setattr(cli, "gather", gather_and_mutate)
+
+
+@pytest.mark.parametrize("which", ["release_added", "serving_added", "release_resized"])
+def test_archive_change_during_the_run_fails_after_writing_all_outputs(
+    tmp_path, monkeypatch, capsys, which
+) -> None:
+    config, _ = live_world(tmp_path, monkeypatch)
+    store = cli.make_archive_reader()._client.store
+
+    def mutate(kw):
+        if which == "release_added":
+            store.objects["archives/season-releases/v1/zz/new"] = b"n"
+        elif which == "serving_added":
+            store.objects[SERVING_KEY] = b"n"
+        else:
+            key = sorted(k for k in store.objects if "season-releases/v1/" in k)[0]
+            store.objects[key] = store.objects[key] + b"!"
+
+    _mutating_gather(monkeypatch, mutate)
+    out = tmp_path / "out"
+    assert cli.main(_live_argv(config, out), gh_runner=lambda a: "{}") == 1
+    assert "archive_changed_during_run" in capsys.readouterr().err
+    for name in (
+        cli.INVENTORY_NAME, cli.REPORT_NAME, cli.SNAPSHOT_DIFF_NAME,
+        cli.ARCHIVE_SNAPSHOT_DIFF_NAME, cli.EXECUTION_METADATA_NAME,
+    ):  # fmt: skip
+        assert (out / name).exists()
+    doc = json.loads((out / cli.ARCHIVE_SNAPSHOT_DIFF_NAME).read_text())
+    assert doc["clean"] is False and (doc["added"] or doc["changed"] or doc["removed"])
+    meta = json.loads((out / cli.EXECUTION_METADATA_NAME).read_text())
+    assert meta["successful"] is False
+    assert "archive_changed_during_run" in meta["unsuccessful_reasons"]
+    assert meta["validation"] == "not_claimed_run_unsuccessful"
+
+
+def test_archive_access_outside_the_snapshotted_prefixes_is_unverified(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    config, _ = live_world(tmp_path, monkeypatch)
+
+    def touch(kw):
+        with contextlib.suppress(Exception):  # the HEAD is recorded even when absent
+            kw["reader"]._client.head_object(
+                Bucket=kw["reader"].config.bucket, Key="elsewhere/object"
+            )
+
+    _mutating_gather(monkeypatch, touch)
+    out = tmp_path / "out"
+    assert cli.main(_live_argv(config, out), gh_runner=lambda a: "{}") == 1
+    doc = json.loads((out / cli.ARCHIVE_SNAPSHOT_DIFF_NAME).read_text())
+    assert doc["accessed_not_snapshotted"] and doc["clean"] is False
+    assert "archive_changed_during_run" in capsys.readouterr().err
+
+
+def test_incomplete_archive_listing_is_unsuccessful(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    config, _ = live_world(tmp_path, monkeypatch)
+    original = cli.ArchiveWatch.snapshot
+    calls = {"n": 0}
+
+    def flaky(self):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            return cl.LakeSnapshot({}, {p: False for p in self.prefixes})
+        return original(self)
+
+    monkeypatch.setattr(cli.ArchiveWatch, "snapshot", flaky)
+    out = tmp_path / "out"
+    assert cli.main(_live_argv(config, out), gh_runner=lambda a: "{}") == 1
+    doc = json.loads((out / cli.ARCHIVE_SNAPSHOT_DIFF_NAME).read_text())
+    assert doc["incomplete"] and doc["clean"] is False
+
+
+def test_lake_change_during_the_run_fails_after_writing_diagnostics(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    config, lake = live_world(tmp_path, monkeypatch)
+    _mutating_gather(
+        monkeypatch,
+        lambda kw: lake.objects.__setitem__(("lake-prod", "held/week9"), b"changed!"),
+    )
+    out = tmp_path / "out"
+    assert cli.main(_live_argv(config, out), gh_runner=lambda a: "{}") == 1
+    assert "lake_changed_during_run" in capsys.readouterr().err
+    meta = json.loads((out / cli.EXECUTION_METADATA_NAME).read_text())
+    assert meta["successful"] is False
+    assert "lake_changed_during_run" in meta["unsuccessful_reasons"]
+    assert json.loads((out / cli.SNAPSHOT_DIFF_NAME).read_text())["clean"] is False
+    assert (out / cli.INVENTORY_NAME).exists()
+
+
+def test_a_read_changed_during_the_read_is_unsuccessful(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    config, _ = live_world(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        cl.LakeReader,
+        "changed_during_read_uris",
+        lambda self: ["s3://lake-prod/lake/x"],
+    )
+    out = tmp_path / "out"
+    assert cli.main(_live_argv(config, out), gh_runner=lambda a: "{}") == 1
+    meta = json.loads((out / cli.EXECUTION_METADATA_NAME).read_text())
+    assert "lake_object_changed_during_read" in meta["unsuccessful_reasons"]
+
+
+def _diff(**kw) -> cl.SnapshotDiff:
+    base = dict(added=(), removed=(), changed=(), not_in_before=(), incomplete=())
+    return cl.SnapshotDiff(**(base | kw))
+
+
+class _ReaderStub:
+    def __init__(self, changed=(), gets=()):
+        self._changed = list(changed)
+        self._gets = [SimpleNamespace(uri=u, op="get", ok=True) for u in gets]
+
+    def changed_during_read_uris(self):
+        return self._changed
+
+    def accessed_objects(self):
+        return self._gets
+
+
+@pytest.mark.parametrize(
+    ("diff", "reader", "archive_clean", "expected"),
+    [
+        (_diff(), _ReaderStub(), True, []),
+        (_diff(not_in_before=("u",)), _ReaderStub(gets=()), True, []),  # HEAD only
+        (_diff(added=("u",)), _ReaderStub(), True, ["lake_changed_during_run"]),
+        (_diff(removed=("u",)), _ReaderStub(), True, ["lake_changed_during_run"]),
+        (_diff(incomplete=("p",)), _ReaderStub(), True, ["lake_snapshot_incomplete"]),
+        (
+            _diff(not_in_before=("u",)),
+            _ReaderStub(gets=("u",)),
+            True,
+            ["lake_read_without_pre_read_metadata"],
+        ),
+        (
+            _diff(),
+            _ReaderStub(changed=("u",)),
+            True,
+            ["lake_object_changed_during_read"],
+        ),
+        (_diff(), _ReaderStub(), False, ["archive_changed_during_run"]),
+    ],
+)
+def test_unsuccessful_reasons_follow_the_rule(diff, reader, archive_clean, expected):
+    assert cli.unsuccessful_reasons(diff, reader, archive_clean) == expected
+
+
+# ------------------------------------------------------------------ capture wiring
+
+
+def _resolution(ids: tuple[str, ...]):
+    ref = SimpleNamespace(uri="s3://b/k", content_sha="0" * 64)
+    return src.LakeRefResolution({("market_quotes", 2026): ref}, {}, frozenset())
+
+
+def test_capture_index_unions_branches_and_production_wins(monkeypatch) -> None:
+    monkeypatch.setattr(src, "market_capture_ids", lambda lake, refs: frozenset({"c"}))
+
+    def catalog(conn, branch, ids):
+        cap = src.Capture("the_odds_api", "odds", "2026-09-01T00:00:00Z", branch)
+        return src.CaptureIndex({"c": cap}, True)
+
+    monkeypatch.setattr(src, "catalog_source_captures", catalog)
+    res = {"preview": _resolution(("c",)), "production": _resolution(("c",))}
+    index = cli._capture_index({"preview": object(), "production": object()}, res, None)
+    assert index.complete and index.captures["c"].state == "production"
+
+
+def test_capture_index_is_none_when_any_branch_lookup_is_incomplete(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(src, "market_capture_ids", lambda lake, refs: frozenset({"c"}))
+    monkeypatch.setattr(
+        src,
+        "catalog_source_captures",
+        lambda conn, branch, ids: src.CaptureIndex(
+            {}, branch != "preview", "source_captures_query_failed"
+        ),
+    )
+    res = {"preview": _resolution(()), "production": _resolution(())}
+    assert (
+        cli._capture_index({"preview": object(), "production": object()}, res, None)
+        is None
+    )
+    assert cli._capture_index({"preview": None, "production": None}, {}, None) is None
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_gather_passes_registered_policy_only_with_a_complete_index(
+    tmp_path, monkeypatch, complete
+) -> None:
+    config = write_offline_world(tmp_path)
+    seen: dict[str, Any] = {}
+    empty = src.SourceResult([], (), {})
+    monkeypatch.setattr(src, "resolve_lake_refs", lambda *a, **k: _resolution(("c",)))
+    monkeypatch.setattr(
+        src,
+        "lake_schedule_universe",
+        lambda *a, **k: SimpleNamespace(versions=[], incomplete_reasons={}),
+    )
+    monkeypatch.setattr(src, "lake_games_adapter", lambda *a, **k: empty)
+    for name in (
+        "neon_release_adapter",
+        "neon_legacy_adapter",
+        "neon_prospective_adapter",
+    ):
+        monkeypatch.setattr(src, name, lambda *a, **k: empty)
+    monkeypatch.setattr(src, "market_capture_ids", lambda lake, refs: frozenset({"c"}))
+    monkeypatch.setattr(
+        src,
+        "catalog_source_captures",
+        lambda conn, branch, ids: src.CaptureIndex({"c": "cap"}, complete),
+    )
+
+    def markets(storage, refs, universe, **kw):
+        seen.update(kw)
+        return empty
+
+    monkeypatch.setattr(src, "lake_markets_adapter", markets)
+    gathered = cli.gather(
+        json.loads(config.read_text()), config.parent, neon={"production": object()},
+        lake_reader=object(), buckets={"production": "lake-prod"},
+    )  # fmt: skip
+    if complete:
+        assert seen["captures"] == {"c": "cap"}
+        assert seen["policy"] is cli.cov.REGISTERED_CAPTURE_POLICY
+        assert gathered.line_policy is cli.cov.REGISTERED_CAPTURE_POLICY
+    else:
+        assert "captures" not in seen and "policy" not in seen
+        assert gathered.line_policy is None

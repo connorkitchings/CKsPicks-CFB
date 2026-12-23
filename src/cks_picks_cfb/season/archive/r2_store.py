@@ -1130,6 +1130,59 @@ class R2ArchiveStoreReader:
                 break
         return results
 
+    def list_object_metadata_under_rel_prefix(
+        self, rel_prefix: str
+    ) -> list[dict[str, Any]]:
+        """Read-only listing of full object keys with size, etag and last-modified.
+
+        Lists ``<store_prefix>/<rel_prefix>/`` (the whole store prefix for an empty
+        ``rel_prefix``). Each entry is ``{key, size, etag, last_modified}`` where ``key`` is
+        the full bucket key; ``etag``/``last_modified`` are ``None`` when the listing omits
+        them. Sorted by key. Raises on out-of-prefix keys or a broken pagination token.
+        """
+        if rel_prefix:
+            validate_relative_posix_path(rel_prefix.rstrip("/"))
+            full_prefix = f"{self._config.prefix}/{rel_prefix.rstrip('/')}/"
+        else:
+            full_prefix = f"{self._config.prefix}/"
+        results: list[dict[str, Any]] = []
+        token: str | None = None
+        while True:
+            resp = self._list_objects_page(
+                prefix=full_prefix, delimiter=None, continuation_token=token
+            )
+            for item in resp.get("Contents", []):
+                key = str(item["Key"])
+                if not key.startswith(full_prefix):
+                    raise ArchiveTransportError(
+                        f"ListObjectsV2 returned out-of-prefix key {key!r}",
+                        operation="ListObjectsV2",
+                        key=key,
+                    )
+                etag, modified = item.get("ETag"), item.get("LastModified")
+                results.append(
+                    {
+                        "key": key,
+                        "size": int(item.get("Size", 0)),
+                        "etag": str(etag) if etag is not None else None,
+                        "last_modified": (
+                            modified.isoformat()
+                            if hasattr(modified, "isoformat")
+                            else (str(modified) if modified is not None else None)
+                        ),
+                    }
+                )
+            if not resp.get("IsTruncated"):
+                break
+            token = str(resp.get("NextContinuationToken") or "")
+            if not token:
+                raise ArchiveTransportError(
+                    "ListObjectsV2 truncated without NextContinuationToken",
+                    operation="ListObjectsV2",
+                    key=full_prefix,
+                )
+        return sorted(results, key=lambda r: r["key"])
+
     def is_namespace_empty(self) -> bool:
         """True iff zero objects exist under <config.prefix>/."""
         full_prefix = f"{self._config.prefix}/"

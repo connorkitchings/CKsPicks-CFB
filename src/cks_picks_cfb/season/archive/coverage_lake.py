@@ -31,7 +31,14 @@ Snapshots (item 12)
 -------------------
 ``snapshot_for_run`` covers prefixes plus every object touched so far. Keys in the after
 snapshot that the before snapshot never covered (not listed by a complete before prefix and
-not HEADed) are reported as ``not_in_before`` instead of being hidden or called "added".
+not HEADed) are compared with the HEAD taken immediately before the read (``read_before``):
+a match is ``verified_at_read``, a difference is ``changed``. ``not_in_before`` is only for
+keys HEADed or listed but never read, so they are reported instead of hidden or "added".
+
+Read verification: every GET is preceded by a HEAD (absent => ``lake_object_absent``, no GET)
+and followed by a second HEAD. Any ETag/size/last-modified difference raises
+``lake_object_changed_during_read`` and the data is discarded; ``AccessRecord`` carries the
+``before``/``after`` metadata.
 Snapshot and diff output is JSON-serialisable, sorted, and carries no local paths or secrets.
 """
 
@@ -41,8 +48,8 @@ import contextlib
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -229,9 +236,21 @@ class AccessRecord:
     op: str  # head | list | get
     ok: bool
     reason: str = ""
+    before: ObjectMeta | None = None  # HEAD taken immediately before a GET
+    after: ObjectMeta | None = None  # HEAD taken immediately after the read
 
     def to_json(self) -> dict[str, Any]:
-        return {"uri": self.uri, "op": self.op, "ok": self.ok, "reason": self.reason}
+        out: dict[str, Any] = {
+            "uri": self.uri,
+            "op": self.op,
+            "ok": self.ok,
+            "reason": self.reason,
+        }
+        if self.before is not None:
+            out["before"] = self.before.to_json()
+        if self.after is not None:
+            out["after"] = self.after.to_json()
+        return out
 
 
 class _ReadOnlyClient:
@@ -339,9 +358,63 @@ class LakeReader:
         finally:
             self._suspended = previous
 
-    def _record(self, uri: str, op: str, ok: bool, reason: str = "") -> None:
+    def read_verified_uris(self) -> list[str]:
+        """Sorted URIs read with matching HEAD-before, GET and HEAD-after metadata."""
+        return sorted(
+            {
+                r.uri
+                for r in self._log
+                if r.op == "get"
+                and r.ok
+                and r.before is not None
+                and r.after is not None
+            }
+        )
+
+    def read_verified_count(self) -> int:
+        return len(self.read_verified_uris())
+
+    def changed_during_read_uris(self) -> list[str]:
+        """Sorted URIs whose read was refused as ``lake_object_changed_during_read``."""
+        return sorted(
+            {r.uri for r in self._log if r.reason == "lake_object_changed_during_read"}
+        )
+
+    def first_read_metadata(self) -> dict[str, ObjectMeta]:
+        """Pre-read (HEAD-before) metadata of each successfully read object."""
+        found: dict[str, ObjectMeta] = {}
+        for r in self._log:
+            if r.op == "get" and r.ok and r.before is not None:
+                found.setdefault(r.uri, r.before)
+        return found
+
+    def _record(
+        self,
+        uri: str,
+        op: str,
+        ok: bool,
+        reason: str = "",
+        before: ObjectMeta | None = None,
+        after: ObjectMeta | None = None,
+    ) -> None:
         if not self._suspended:
-            self._log.append(AccessRecord(uri, op, ok, reason))
+            self._log.append(AccessRecord(uri, op, ok, reason, before, after))
+
+    def _head_meta(self, bucket: str, key: str) -> ObjectMeta | None:
+        """Raw HEAD for read verification; ``None`` means absent (not logged)."""
+        try:
+            resp = self._client.head_object(Bucket=bucket, Key=key)
+        except Exception as exc:  # noqa: BLE001
+            if _error_code(exc) in _NOT_FOUND_CODES:
+                return None
+            raise _fail("lake_head_failed") from None
+        return _meta(
+            bucket,
+            key,
+            resp.get("ContentLength"),
+            resp.get("ETag"),
+            resp.get("LastModified"),
+        )
 
     def _resolve(
         self, uri: str, op: str, *, prefix: bool = False
@@ -418,7 +491,14 @@ class LakeReader:
         return found, complete
 
     # -- the single GET choke point
-    def _guarded_get(self, uri: str) -> Any:
+    def _guarded_get(self, uri: str, consume: Callable[[Any], Any]) -> Any:
+        """HEAD, GET, ``consume(response)``, HEAD again; return only unchanged data.
+
+        The held-object check precedes every HEAD. A missing object is never GET.
+        The GET response ETag/size must match the HEAD before it, and a second HEAD after
+        the read must match too; otherwise ``lake_object_changed_during_read`` is raised
+        and the data is discarded.
+        """
         bucket, key, canon = self._resolve(uri, "get")
         reason = self._deny.unavailable_reason
         if reason is not None:
@@ -428,12 +508,46 @@ class LakeReader:
             self._record(canon, "get", False, "lake_object_held")
             raise _fail("lake_object_held")
         try:
+            before = self._head_meta(bucket, key)
+        except CoverageSourceError as err:
+            self._record(canon, "get", False, str(err))
+            raise
+        if before is None:
+            self._record(canon, "get", False, "lake_object_absent")
+            raise _fail("lake_object_absent")
+        try:
             response = self._client.get_object(Bucket=bucket, Key=key)
         except Exception:  # noqa: BLE001
-            self._record(canon, "get", False, "lake_get_failed")
+            self._record(canon, "get", False, "lake_get_failed", before)
             raise _fail("lake_get_failed") from None
-        self._record(canon, "get", True)
-        return response
+        etag, length = response.get("ETag"), response.get("ContentLength")
+        if (
+            etag is not None and before.etag is not None and str(etag) != before.etag
+        ) or (length is not None and int(length) != before.size):
+            self._close(response.get("Body"))
+            self._record(canon, "get", False, "lake_object_changed_during_read", before)
+            raise _fail("lake_object_changed_during_read")
+        try:
+            result = consume(response)
+        except BaseException:
+            self._record(canon, "get", True, "", before)
+            raise
+        try:
+            after = self._head_meta(bucket, key)
+        except CoverageSourceError as err:
+            self._record(canon, "get", False, str(err), before)
+            raise
+        if after is None or (after.size, after.etag, after.last_modified) != (
+            before.size,
+            before.etag,
+            before.last_modified,
+        ):
+            self._record(
+                canon, "get", False, "lake_object_changed_during_read", before, after
+            )
+            raise _fail("lake_object_changed_during_read")
+        self._record(canon, "get", True, "", before, after)
+        return result
 
     @staticmethod
     def _close(body: Any) -> None:
@@ -442,18 +556,20 @@ class LakeReader:
             close()
 
     def get_bounded(self, uri: str, max_bytes: int) -> bytes:
-        response = self._guarded_get(uri)
-        body = response["Body"]
-        try:
-            length = response.get("ContentLength")
-            if length is not None and int(length) > max_bytes:
-                raise _fail("lake_get_too_large")
-            data = body.read(max_bytes + 1)
-            if len(data) > max_bytes:
-                raise _fail("lake_get_too_large")
-            return bytes(data)
-        finally:
-            self._close(body)
+        def consume(response: Any) -> bytes:
+            body = response["Body"]
+            try:
+                length = response.get("ContentLength")
+                if length is not None and int(length) > max_bytes:
+                    raise _fail("lake_get_too_large")
+                data = body.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise _fail("lake_get_too_large")
+                return bytes(data)
+            finally:
+                self._close(body)
+
+        return self._guarded_get(uri, consume)
 
     def read_bytes(self, uri: str) -> bytes:
         """Duck-typed adapter entry point (lake adapters call ``read_bytes(uri)``)."""
@@ -461,17 +577,20 @@ class LakeReader:
 
     def stream_sha256(self, uri: str) -> tuple[str, int]:
         """Chunked SHA-256 of the raw bytes (never decoded) and byte count."""
-        response = self._guarded_get(uri)
-        body = response["Body"]
-        digest = hashlib.sha256()
-        total = 0
-        try:
-            while chunk := body.read(_CHUNK):
-                digest.update(chunk)
-                total += len(chunk)
-        finally:
-            self._close(body)
-        return digest.hexdigest(), total
+
+        def consume(response: Any) -> tuple[str, int]:
+            body = response["Body"]
+            digest = hashlib.sha256()
+            total = 0
+            try:
+                while chunk := body.read(_CHUNK):
+                    digest.update(chunk)
+                    total += len(chunk)
+            finally:
+                self._close(body)
+            return digest.hexdigest(), total
+
+        return self._guarded_get(uri, consume)
 
 
 # ------------------------------------------------------------------------------ snapshots
@@ -481,14 +600,20 @@ class LakeReader:
 class LakeSnapshot:
     objects: Mapping[str, ObjectMeta | None]  # uri -> meta; None = HEAD said absent
     prefixes_complete: Mapping[str, bool]  # prefix uri -> listing was complete
+    read_before: Mapping[str, ObjectMeta] = field(default_factory=dict)  # HEAD at read
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "objects": {
                 u: (m.to_json() if m else None) for u, m in sorted(self.objects.items())
             },
             "prefixes_complete": dict(sorted(self.prefixes_complete.items())),
         }
+        if self.read_before:
+            out["read_before"] = {
+                u: m.to_json() for u, m in sorted(self.read_before.items())
+            }
+        return out
 
 
 @dataclass(frozen=True)
@@ -498,6 +623,7 @@ class SnapshotDiff:
     changed: tuple[tuple[str, tuple[str, ...]], ...]  # (uri, changed fields)
     not_in_before: tuple[str, ...]
     incomplete: tuple[str, ...]
+    verified_at_read: tuple[str, ...] = ()
 
     @property
     def clean(self) -> bool:
@@ -509,6 +635,7 @@ class SnapshotDiff:
             "removed": list(self.removed),
             "changed": [{"uri": u, "fields": list(f)} for u, f in self.changed],
             "not_in_before": list(self.not_in_before),
+            "verified_at_read": list(self.verified_at_read),
             "incomplete": list(self.incomplete),
             "clean": self.clean,
         }
@@ -537,7 +664,7 @@ def _build(
         for uri in sorted({_canon(u) for u in uris}):
             if uri not in objects:
                 objects[uri] = reader.head(uri)
-    return LakeSnapshot(objects, complete)
+    return LakeSnapshot(objects, complete, reader.first_read_metadata())
 
 
 def snapshot_prefixes(reader: LakeReader, prefixes: Iterable[str]) -> LakeSnapshot:
@@ -559,26 +686,40 @@ def _covered(uri: str, snap: LakeSnapshot) -> bool:
     return any(ok and uri.startswith(p) for p, ok in snap.prefixes_complete.items())
 
 
+def _changed_fields(prev: ObjectMeta, now: ObjectMeta) -> tuple[str, ...]:
+    return tuple(
+        f
+        for f in ("size", "etag", "last_modified")
+        if getattr(prev, f) != getattr(now, f)
+    )
+
+
 def diff_snapshots(before: LakeSnapshot, after: LakeSnapshot) -> SnapshotDiff:
     added: list[str] = []
     removed: list[str] = []
     changed: list[tuple[str, tuple[str, ...]]] = []
     not_in_before: list[str] = []
+    verified: list[str] = []
     for uri, meta in sorted(after.objects.items()):
         if meta is None:
             continue
         if uri not in before.objects:
-            (added if _covered(uri, before) else not_in_before).append(uri)
+            if _covered(uri, before):
+                added.append(uri)
+            elif (read := after.read_before.get(uri)) is not None:
+                fields = _changed_fields(read, meta)
+                if fields:
+                    changed.append((uri, fields))
+                else:
+                    verified.append(uri)
+            else:
+                not_in_before.append(uri)
             continue
         prev = before.objects[uri]
         if prev is None:
             added.append(uri)
             continue
-        fields = tuple(
-            f
-            for f in ("size", "etag", "last_modified")
-            if getattr(prev, f) != getattr(meta, f)
-        )
+        fields = _changed_fields(prev, meta)
         if fields:
             changed.append((uri, fields))
     for uri, meta in sorted(before.objects.items()):
@@ -599,6 +740,7 @@ def diff_snapshots(before: LakeSnapshot, after: LakeSnapshot) -> SnapshotDiff:
         tuple(changed),
         tuple(not_in_before),
         tuple(incomplete),
+        tuple(verified),
     )
 
 

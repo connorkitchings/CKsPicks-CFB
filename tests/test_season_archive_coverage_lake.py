@@ -358,7 +358,8 @@ def test_snapshot_diff_added_removed_changed_and_not_in_before(fake):
     diff = cl.diff_snapshots(before, after)
     assert diff.added == (uri("x/b"), uri("y/known"))
     assert diff.removed == (uri("x/a"),)
-    assert diff.not_in_before == (uri(OPEN_KEY),)
+    assert diff.not_in_before == ()
+    assert diff.verified_at_read == (uri(OPEN_KEY),)
     assert diff.changed == () and not diff.clean
     json.dumps(diff.to_json())
     json.dumps(after.to_json())
@@ -386,3 +387,113 @@ def test_build_lake_client_requires_all_three_credentials():
         with pytest.raises(CoverageSourceError) as e:
             cl.build_lake_client(env)
         assert _reason(e) == "lake_credentials_missing"
+
+
+# ---- read verification (HEAD before and after every GET)
+
+
+class ShiftingS3(FakeS3):
+    """FakeS3 whose object changes at a chosen call number."""
+
+    def __init__(self, objects, *, change_on: str, key: str):
+        super().__init__(objects)
+        self.change_on, self.key, self.heads = change_on, key, 0
+
+    def _mutate(self):
+        self.objects[(BUCKET, self.key)] = b"mutated-content"
+
+    def head_object(self, Bucket, Key):  # noqa: N803
+        self.heads += 1
+        if self.change_on == "second_head" and self.heads == 2:
+            self._mutate()
+        return super().head_object(Bucket, Key)
+
+    def get_object(self, Bucket, Key):  # noqa: N803
+        resp = super().get_object(Bucket, Key)
+        if self.change_on == "get":
+            self._mutate()
+            resp = {**resp, "ETag": '"other"', "ContentLength": len(b"mutated-content")}
+        return resp
+
+
+def _shifting(change_on):
+    return ShiftingS3(
+        {(BUCKET, OPEN_KEY): b"hello world"}, change_on=change_on, key=OPEN_KEY
+    )
+
+
+def test_read_heads_before_and_after_get_and_logs_metadata(fake, reader):
+    assert reader.read_bytes(uri(OPEN_KEY)) == b"hello world"
+    assert [c[0] for c in fake.calls] == ["head", "get", "head"]
+    (rec,) = reader.accessed_objects()
+    assert rec.before is not None and rec.after == rec.before
+    assert rec.before.size == len(b"hello world")
+    assert rec.to_json()["before"]["etag"] == rec.before.etag
+    assert reader.read_verified_uris() == [uri(OPEN_KEY)]
+    assert reader.read_verified_count() == 1
+    assert reader.changed_during_read_uris() == []
+
+
+def test_stream_sha256_is_also_verified(fake, reader):
+    digest, total = reader.stream_sha256(uri(OPEN_KEY))
+    assert total == 11 and len(digest) == 64
+    assert [c[0] for c in fake.calls] == ["head", "get", "head"]
+
+
+def test_absent_object_is_not_fetched(fake, reader):
+    with pytest.raises(CoverageSourceError) as e:
+        reader.read_bytes(uri("lake/missing"))
+    assert _reason(e) == "lake_object_absent"
+    assert fake.gets() == []
+    assert reader.accessed_objects()[0].reason == "lake_object_absent"
+
+
+def test_held_key_refused_before_any_head(fake, reader):
+    with pytest.raises(CoverageSourceError) as e:
+        reader.read_bytes(uri(HELD_KEY))
+    assert _reason(e) == "lake_object_held"
+    assert fake.calls == []
+
+
+def test_change_between_head_and_get_raises_and_returns_no_data():
+    fake = _shifting("get")
+    r = cl.LakeReader(fake, {"p": BUCKET}, cl.DenySet())
+    for call in (r.read_bytes, r.stream_sha256):
+        with pytest.raises(CoverageSourceError) as e:
+            call(uri(OPEN_KEY))
+        assert _reason(e) == "lake_object_changed_during_read"
+    assert r.changed_during_read_uris() == [uri(OPEN_KEY)]
+    assert r.read_verified_count() == 0
+
+
+@pytest.mark.parametrize("method", ["read_bytes", "stream_sha256"])
+def test_change_after_read_raises_and_returns_no_data(method):
+    fake = _shifting("second_head")
+    r = cl.LakeReader(fake, {"p": BUCKET}, cl.DenySet())
+    with pytest.raises(CoverageSourceError) as e:
+        getattr(r, method)(uri(OPEN_KEY))
+    assert _reason(e) == "lake_object_changed_during_read"
+    (rec,) = r.accessed_objects()
+    assert not rec.ok and rec.before != rec.after
+    assert r.changed_during_read_uris() == [uri(OPEN_KEY)]
+
+
+def test_snapshot_diff_marks_object_changed_after_read_as_changed(fake):
+    r = cl.LakeReader(fake, {"p": BUCKET}, cl.DenySet())
+    before = cl.snapshot_for_run(r, [uri("x/")])
+    fake.objects[(BUCKET, OPEN_KEY)] = b"v1"
+    r.read_bytes(uri(OPEN_KEY))
+    fake.objects[(BUCKET, OPEN_KEY)] = b"v2-longer"
+    after = cl.snapshot_for_run(r, [uri("x/")])
+    diff = cl.diff_snapshots(before, after)
+    assert diff.verified_at_read == ()
+    assert diff.changed and diff.changed[0][0] == uri(OPEN_KEY)
+    assert "size" in diff.changed[0][1] and not diff.clean
+
+
+def test_not_in_before_only_for_keys_never_read(fake):
+    r = cl.LakeReader(fake, {"p": BUCKET}, cl.DenySet())
+    before = cl.snapshot_for_run(r, [uri("x/")])
+    after = cl.snapshot_for_run(r, [uri("x/")], [uri(OPEN_KEY)])  # HEADed, not read
+    diff = cl.diff_snapshots(before, after)
+    assert diff.not_in_before == (uri(OPEN_KEY),) and diff.verified_at_read == ()

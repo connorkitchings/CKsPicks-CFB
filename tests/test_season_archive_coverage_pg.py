@@ -13,6 +13,7 @@ import contextlib
 import dataclasses
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
@@ -28,7 +29,11 @@ from cks_picks_cfb.season.archive import coverage_lake as cl
 from cks_picks_cfb.season.archive import coverage_sources as src
 from cks_picks_cfb.season.archive.inventory import open_readonly_postgres_connection
 from scripts.ops import inventory_game_coverage as cli
-from tests.test_season_archive_coverage import publish_bundle, r2_reader
+from tests.test_season_archive_coverage import (
+    publish_bundle,
+    r2_reader,
+    receipt_world,
+)
 from tests.test_season_archive_coverage_lake import FakeS3
 from tests.test_season_archive_r2 import FakeR2Bucket
 
@@ -62,15 +67,14 @@ def cluster():
 
 ROLE = {"preview": "cks_preview_pipeline", "production": "cks_prod_pipeline"}
 LAKE_BUCKET = "lake-bucket"
-RECEIPT_KEY = "artifacts/prospective/receipt.json"
-RECEIPT_DOC = {
-    "run_id": "run-freeze",
-    "week": 5,
-    "game_ids": [1],
-    "frozen_at": "2026-09-04T09:00:00+00:00",
-}
-RECEIPT_BYTES = json.dumps(RECEIPT_DOC).encode()
-RECEIPT_SHA = hashlib.sha256(RECEIPT_BYTES).hexdigest()
+WORLD = receipt_world(
+    season=2026, week=5, run_id="run-freeze", environment="preview",
+    frozen_at="2026-09-04T09:00:00+00:00", kickoff="2026-09-05T16:00:00+00:00",
+    decision_ref="decision-1", model_id="v5-synthetic", game_ids=(1,),
+)  # fmt: skip
+RECEIPT_KEY = WORLD.uri
+RECEIPT_BYTES = WORLD.objects[RECEIPT_KEY]
+RECEIPT_SHA = WORLD.row.sha256
 
 
 def url(cluster: DisposablePgCluster, dbname: str, user: str = OWNER) -> str:
@@ -341,37 +345,127 @@ def receipt_entries(cluster, seeded, objects, deny=()):
     return entries, fake
 
 
-def test_receipt_matching_digest_and_association_verifies_class_c(
+def test_receipt_artifact_and_manifest_verify_class_c_with_one_fetch_each(
     cluster, seeded
 ) -> None:
-    (receipt,), fake = receipt_entries(cluster, seeded, {RECEIPT_KEY: RECEIPT_BYTES})
+    (receipt,), fake = receipt_entries(cluster, seeded, WORLD.objects)
     assert receipt.digest_verified and receipt.class_c_blockers == ()
     assert receipt.status is cov.EvidenceStatus.ORIGINAL_PUBLISHED
-    assert [c[:3] for c in fake.gets()] == [("get", LAKE_BUCKET, RECEIPT_KEY)]
+    assert [c[2] for c in fake.gets()] == [
+        RECEIPT_KEY,
+        WORLD.artifact_key,
+        WORLD.manifest_key,
+    ]
 
 
 def test_receipt_digest_mismatch_blocks_class_c_without_verifying(
     cluster, seeded
 ) -> None:
     (receipt,), _ = receipt_entries(
-        cluster, seeded, {RECEIPT_KEY: RECEIPT_BYTES + b" "}
+        cluster, seeded, WORLD.objects | {RECEIPT_KEY: RECEIPT_BYTES + b" "}
     )
     assert not receipt.digest_verified
     assert receipt.class_c_blockers == ("digest_mismatch",)
+
+
+def test_game_missing_from_the_artifact_is_a_game_mismatch(cluster, seeded) -> None:
+    with cluster.connect(seeded["preview"], user=OWNER, autocommit=True) as owner:
+        owner.execute(
+            "INSERT INTO predictions (run_id, game_id, predicted_spread, predicted_total,"
+            " predicted_spread_std_dev, predicted_total_std_dev, regime) VALUES"
+            " ('run-freeze', 2, 2.0, 47.0, 17.8, 17.4, 'preseason')"
+        )
+    entries, _ = receipt_entries(cluster, seeded, WORLD.objects)
+    assert {e.game_id: e.class_c_blockers for e in entries} == {
+        1: (),
+        2: ("game_mismatch",),
+    }
+
+
+def test_registered_model_identity_is_compared_with_the_forecast_manifest(
+    cluster, seeded
+) -> None:
+    manifest = json.dumps({"run_id": "run-freeze", "model_id": "v5-synthetic"}).encode()
+    # A manifest whose bytes differ from the receipt-pinned digest is a definite blocker.
+    (receipt,), _ = receipt_entries(
+        cluster, seeded, WORLD.objects | {WORLD.manifest_key: manifest}
+    )
+    assert receipt.class_c_blockers == ("forecast_manifest_digest_mismatch",)
+
+
+def test_held_artifact_leaves_the_receipt_not_verified_and_is_never_read(
+    cluster, seeded
+) -> None:
+    (receipt,), fake = receipt_entries(
+        cluster, seeded, WORLD.objects, deny=[WORLD.artifact_key]
+    )
+    assert receipt.status is cov.EvidenceStatus.NOT_VERIFIED
+    assert receipt.reason == "prediction_artifact_lake_object_held"
+    assert not receipt.digest_verified and receipt.class_c_blockers == ()
+    assert WORLD.artifact_key not in [c[2] for c in fake.gets()]
 
 
 def test_held_or_unreachable_receipt_is_not_verified_and_never_read(
     cluster, seeded
 ) -> None:
     (receipt,), fake = receipt_entries(
-        cluster, seeded, {RECEIPT_KEY: RECEIPT_BYTES}, deny=[RECEIPT_KEY]
+        cluster, seeded, WORLD.objects, deny=[RECEIPT_KEY]
     )
     assert receipt.status is cov.EvidenceStatus.NOT_VERIFIED
     assert receipt.reason == "lake_object_held" and not receipt.digest_verified
     assert receipt.class_c_blockers == () and fake.gets() == []
     (receipt,), _ = receipt_entries(cluster, seeded, {})  # object not in the bucket
     assert receipt.status is cov.EvidenceStatus.NOT_VERIFIED
-    assert receipt.reason == "lake_get_failed"
+    assert receipt.reason == "lake_object_absent"
+
+
+def test_source_captures_come_from_an_allowlisted_query_after_identity(
+    cluster, seeded
+) -> None:
+    db = seeded["preview"]
+    with cluster.connect(db, user=OWNER, autocommit=True) as owner:
+        for cid, provider, state in (
+            ("c-reg", "the_odds_api", "registered"),
+            ("c-staged", "cfbd", "staged"),
+            ("c-other", "cfbd", "registered"),
+        ):
+            owner.execute(
+                "INSERT INTO catalog.source_captures (capture_id, provider, entity,"
+                " captured_at, request, content_sha, uri, row_count, state, object_sha)"
+                " VALUES (%s, %s, 'lines', '2026-09-04T10:00:00+00', '{}'::jsonb, %s,"
+                " 'u', 1, %s, %s)",
+                (cid, provider, "a" * 64, state, "a" * 64),
+            )
+    with neon(cluster, db, "preview") as conn:
+        index = src.catalog_source_captures(
+            conn, "preview", ["c-reg", "c-staged", "nope"]
+        )
+        empty = src.catalog_source_captures(conn, "preview", [])
+        with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
+            src.catalog_source_captures(conn, "production", ["c-reg"])
+    assert index.complete and index.reason is None
+    assert {k: (v.provider, v.entity, v.state) for k, v in index.captures.items()} == {
+        "c-reg": ("the_odds_api", "lines", "registered"),
+        "c-staged": ("cfbd", "lines", "staged"),
+    }
+    assert index.captures["c-reg"].captured_at == datetime(
+        2026, 9, 4, 10, tzinfo=timezone.utc
+    )
+    assert empty == src.CaptureIndex({}, True)
+
+
+def test_source_capture_query_failure_is_incomplete_not_empty(cluster) -> None:
+    name = cluster.create_database("coverage")
+    try:
+        seed_roles_only = cluster.connect(name, user=OWNER, autocommit=True)
+        with seed_roles_only as owner:
+            owner.execute("ALTER TABLE catalog.source_captures RENAME TO sc_gone")
+        with neon(cluster, name, "preview") as conn:
+            index = src.catalog_source_captures(conn, "preview", ["c-1"])
+    finally:
+        cluster.drop_database(name)
+    assert not index.complete and index.reason == "source_captures_query_failed"
+    assert index.captures == {}
 
 
 def test_release_pins_and_cutoff_come_from_the_bundle_with_the_same_manifest_digest(
