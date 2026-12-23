@@ -29,7 +29,8 @@ counts: never scores, results, secrets or local paths.
 
 Config keys (unknown keys are rejected; relative paths resolve against the config file's
 directory and may not contain ``..``): ``schedule_versions`` [{version, path, sha256}],
-``archive_store_dir`` + ``bundle_ids``, ``lake_games`` [{season, path, sha256}],
+``archive_store_dir`` + ``bundle_ids``, ``lake_games`` [{season, path, sha256}] (offline universe only; live uses Silver
+``fbs_involved_games``),
 ``lake_markets`` [{dataset, season, path, sha256}], ``serving_export`` {dir, manifest},
 ``prune_json`` [paths relative to ``repo_root``], ``repo_root``, ``e2_held_keys``
 {object key: [[season, game_id], ...]} (live only; HEAD requests, never a download).
@@ -86,6 +87,8 @@ ARCHIVE_SNAPSHOT_DIFF_NAME = "archive-snapshot-diff.json"
 EXECUTION_METADATA_NAME = "execution-metadata.json"
 REPORT_NAME = "game-coverage-report.md"
 LIVE_SCOPE = "inventory-read"
+FBS_INVOLVED_DATASET = "fbs_involved_games"
+MARKET_DATASETS = ("market_quotes", "betting_lines")
 DEFAULT_PARTITION_BYTES = 8 * 1024 * 1024
 # Season boundaries of the approved contract (2020 excluded).
 LIVE_SEASONS = (*range(2015, 2020), *range(2021, 2027))
@@ -219,10 +222,18 @@ def open_verified_neon(environment: str) -> Iterator[Any | None]:
 
 _GH_ENDPOINT = re.compile(
     r"^repos/\{owner\}/\{repo\}/actions/"
-    rf"(artifacts|workflows/{re.escape(ACTIONS_WORKFLOW)}/runs)\?per_page=100&page=\d+$"
+    rf"(workflows/{re.escape(ACTIONS_WORKFLOW)}/runs|runs/\d+/artifacts)"
+    r"\?per_page=100&page=\d+$"
 )
-_GH_MAX_PAGES = 5
-_ARTIFACT_FIELDS = ("name", "size_in_bytes", "created_at", "expires_at", "expired")
+_GH_PAGE = 100
+_GH_MAX_PAGES = 100  # safety cap per listing; reaching it marks the listing incomplete
+_ARTIFACT_FIELDS = (
+    "name", "size_in_bytes", "created_at", "expires_at", "expired", "digest",
+)  # fmt: skip
+# Populations the contract names that no source of this inventory ingests (Section 3).
+UNVERIFIED_POPULATIONS = (
+    {"population": "cfp_2026", "reason": "cfp_population_not_ingested"},
+)
 
 
 def default_gh_runner(args: Sequence[str]) -> str:
@@ -238,43 +249,45 @@ def _gh_get(gh_runner: Callable[[Sequence[str]], str], endpoint: str) -> dict[st
     return json.loads(gh_runner(["api", endpoint]))
 
 
+def _gh_list(
+    gh_runner: Callable[[Sequence[str]], str], base: str, key: str
+) -> tuple[list[dict[str, Any]], bool]:
+    """Every item of a paginated listing and whether it ended on a short page."""
+    items: list[dict[str, Any]] = []
+    for page in range(1, _GH_MAX_PAGES + 1):
+        got = _gh_get(gh_runner, f"{base}?per_page={_GH_PAGE}&page={page}").get(key, [])
+        items += got
+        if len(got) < _GH_PAGE:
+            return items, True
+    return items, False
+
+
 def fetch_actions_metadata(
     gh_runner: Callable[[Sequence[str]], str] = default_gh_runner,
 ) -> dict[str, Any]:
-    """Artifact metadata (never content) of ``weekly-season-update.yml`` runs.
+    """Artifact metadata (never content) of every ``weekly-season-update.yml`` run.
 
-    Only name, size, created, expires and expired are kept; the per-game status stays
-    ``NOT_VERIFIED`` because no artifact is downloaded.
+    All runs are listed, then each run's artifacts. Only name, size, created, expires,
+    expired and the sha256 digest are kept; the per-game status stays ``NOT_VERIFIED``
+    because no artifact is downloaded. ``complete`` is true only if every listing ended.
     """
     try:
-        run_ids: set[int] = set()
-        complete = True
-        for page in range(1, _GH_MAX_PAGES + 1):
-            runs = _gh_get(
-                gh_runner,
-                "repos/{owner}/{repo}/actions/workflows/"
-                f"{ACTIONS_WORKFLOW}/runs?per_page=100&page={page}",
-            ).get("workflow_runs", [])
-            run_ids |= {int(r["id"]) for r in runs}
-            if len(runs) < 100:
-                break
-        else:
-            complete = False
+        runs, complete = _gh_list(
+            gh_runner,
+            f"repos/{{owner}}/{{repo}}/actions/workflows/{ACTIONS_WORKFLOW}/runs",
+            "workflow_runs",
+        )
         artifacts: list[dict[str, Any]] = []
-        for page in range(1, _GH_MAX_PAGES + 1):
-            items = _gh_get(
+        without = 0
+        for run_id in sorted({int(r["id"]) for r in runs}):
+            items, done = _gh_list(
                 gh_runner,
-                f"repos/{{owner}}/{{repo}}/actions/artifacts?per_page=100&page={page}",
-            ).get("artifacts", [])
-            artifacts += [
-                {k: a.get(k) for k in _ARTIFACT_FIELDS}
-                for a in items
-                if int((a.get("workflow_run") or {}).get("id", -1)) in run_ids
-            ]
-            if len(items) < 100:
-                break
-        else:
-            complete = False
+                f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/artifacts",
+                "artifacts",
+            )
+            complete = complete and done
+            without += not items
+            artifacts += [{k: a.get(k) for k in _ARTIFACT_FIELDS} for a in items]
     except src.CoverageSourceError as err:
         return {"workflow": ACTIONS_WORKFLOW, "artifacts": [], "error": str(err)}
     except Exception:  # noqa: BLE001 - gh/JSON failures reduce to a reason code
@@ -284,7 +297,13 @@ def fetch_actions_metadata(
             "error": "gh_unavailable",
         }
     artifacts.sort(key=lambda a: (str(a["created_at"]), str(a["name"])))
-    return {"workflow": ACTIONS_WORKFLOW, "artifacts": artifacts, "complete": complete}
+    return {
+        "workflow": ACTIONS_WORKFLOW,
+        "artifacts": artifacts,
+        "complete": complete,
+        "runs_scanned": len(runs),
+        "runs_without_artifacts": without,
+    }
 
 
 # --------------------------------------------------------------------------------- config
@@ -350,6 +369,8 @@ class Gathered(NamedTuple):
     # Registered pre-kickoff policy; None keeps the default so every market row stays
     # ``provenance_unverified`` (no complete capture index on every connected branch).
     line_policy: cov.LineSnapshotPolicy | None = None
+    # Games without a confirmed population (reported as ``unresolved``), per season.
+    population_unconfirmed: Mapping[int, int] = {}
 
 
 def _merge_resolutions(
@@ -449,16 +470,28 @@ def gather(
         merged = _merge_resolutions(resolutions, LIVE_SEASONS)
         capture_index = _capture_index(neon or {}, resolutions, lake_reader)
         games_refs = {s: r for (d, s), r in merged.refs.items() if d == "games"}
-        market_refs = {k: r for k, r in merged.refs.items() if k[0] != "games"}
+        fbs_refs = {
+            s: r for (d, s), r in merged.refs.items() if d == FBS_INVOLVED_DATASET
+        }
+        market_refs = {k: r for k, r in merged.refs.items() if k[0] in MARKET_DATASETS}
         games_unresolved = {
             s: r for (d, s), r in merged.unresolved.items() if d == "games"
         }
         games_absent = {s for d, s in merged.absent if d == "games"}
         market_unresolved = {
-            k: r for k, r in merged.unresolved.items() if k[0] != "games"
+            k: r for k, r in merged.unresolved.items() if k[0] in MARKET_DATASETS
         }
-        market_absent = {k for k in merged.absent if k[0] != "games"}
-        load = src.lake_schedule_universe(lake, games_refs, games_unresolved)
+        market_absent = {k for k in merged.absent if k[0] in MARKET_DATASETS}
+        # The universe is every FBS-involved game; ``games`` (FBS-vs-FBS only) is used
+        # solely for results. No fallback: a missing ref makes the season incomplete.
+        fbs_missing = {
+            s: r for (d, s), r in merged.unresolved.items() if d == FBS_INVOLVED_DATASET
+        } | {
+            s: "fbs_involved_games_absent"
+            for d, s in merged.absent
+            if d == FBS_INVOLVED_DATASET
+        }
+        load = src.lake_fbs_involved_universe(lake, fbs_refs, fbs_missing)
         versions += load.versions
         incomplete = load.incomplete_reasons
     for item in config.get("schedule_versions", []):
@@ -477,7 +510,12 @@ def gather(
             optional=("population", "neutral_site", "home_id", "away_id"),
         )
         if "population" not in frame:
-            frame["population"] = "fbs_fbs"
+            # Never defaulted to fbs_fbs: the confirmed map, else ``unresolved``.
+            known = src.population_map(versions)
+            frame["population"] = [
+                known.get((int(s), int(g)), "unresolved")
+                for s, g in zip(frame["season"], frame["game_id"], strict=True)
+            ]
         versions.append(cov.schedule_version_from_frame(str(item["version"]), frame))
 
     bundles = None
@@ -496,11 +534,15 @@ def gather(
             else tuple(config.get("bundle_ids", []))
         )
         bundles = src.load_bundles(store, ids)
-        versions += src.bundle_schedule_versions(bundles)
+        versions += src.bundle_schedule_versions(bundles, src.population_map(versions))
     _require(bool(versions), "no_schedule_source")
 
     universe = cov.build_game_universe(versions)
     seasons = {s for s, _ in universe.games}
+    unconfirmed: dict[int, int] = defaultdict(int)
+    for game in universe.games.values():
+        if game.population == "unresolved":
+            unconfirmed[game.season] += 1
     results: list[src.SourceResult] = []
     if bundles is not None:
         results.append(
@@ -597,6 +639,7 @@ def gather(
         seasons,
         incomplete,
         cov.REGISTERED_CAPTURE_POLICY if capture_index is not None else None,
+        dict(sorted(unconfirmed.items())),
     )
 
 
@@ -678,8 +721,20 @@ def _atomic_write(directory: Path, name: str, text: str) -> None:
         raise
 
 
-def summarize(document: Mapping[str, Any]) -> dict[str, Any]:
+def population_unconfirmed_counts(gathered: Gathered) -> dict[str, Any]:
+    """Counts only: games reported as ``unresolved`` population, total and per season."""
+    by_season = {str(s): n for s, n in sorted(gathered.population_unconfirmed.items())}
+    return {"total": sum(by_season.values()), "by_season": by_season}
+
+
+def summarize(
+    document: Mapping[str, Any], gathered: Gathered | None = None
+) -> dict[str, Any]:
     return {
+        "population_unconfirmed": (
+            population_unconfirmed_counts(gathered) if gathered is not None else None
+        ),
+        "unverified_populations": list(UNVERIFIED_POPULATIONS),
         "universe_totals": document["universe_totals"],
         "conflicts": len(document["conflicts"]),
         "incomplete_inspections": sum(
@@ -1003,6 +1058,10 @@ def main(
                             else "not_claimed_run_unsuccessful"
                         ),
                         "actions_artifacts": fetch_actions_metadata(gh_runner),
+                        "population_unconfirmed": population_unconfirmed_counts(
+                            gathered
+                        ),
+                        "unverified_populations": list(UNVERIFIED_POPULATIONS),
                     }
                 )
         files = inventory_files(document, args.partition_bytes)
@@ -1030,7 +1089,7 @@ def main(
             file=sys.stderr,
         )
         return 1
-    print(json.dumps(summarize(document), sort_keys=True))
+    print(json.dumps(summarize(document, gathered), sort_keys=True))
     return 0
 
 

@@ -871,6 +871,112 @@ def test_unreadable_games_season_is_reported_as_universe_incomplete() -> None:
         src.lake_schedule_versions(lake, refs)
 
 
+def involved_frame(populations: list[str]) -> pd.DataFrame:
+    n = len(populations)
+    return pd.DataFrame(
+        {
+            "season": [2025] * n,
+            "game_id": list(range(21, 21 + n)),
+            "week": [1] * n,
+            "kickoff_utc": ["2025-09-01T23:00:00+00:00"] * n,
+            "home_team": ["Alpha"] * n,
+            "away_team": ["Bravo"] * n,
+            "population": populations,
+        }
+    )
+
+
+def test_fbs_involved_universe_keeps_stored_populations_including_fcs() -> None:
+    payload = parquet(involved_frame(["fbs_fbs", "fbs_fcs", "unresolved"]))
+    load = src.lake_fbs_involved_universe(
+        FakeLake({"u": payload}), {2025: ref("u", payload)}
+    )
+    assert load.incomplete_reasons == {}
+    (version,) = load.versions
+    assert version.version == f"fbs_involved_games@{sha(payload)[:12]}"
+    assert src.population_map(load.versions) == {
+        (2025, 21): "fbs_fbs",
+        (2025, 22): "fbs_fcs",
+        (2025, 23): "unresolved",
+    }
+
+
+def test_fbs_involved_universe_unresolved_ref_is_incomplete_without_games_fallback() -> (
+    None
+):
+    games = parquet(cfbd_games_frame())
+    lake = FakeLake({"g": games})
+    load = src.lake_fbs_involved_universe(
+        lake, {}, unresolved={2025: "catalog_ref_unresolvable"}
+    )
+    assert load.versions == []
+    assert load.incomplete_reasons == {2025: "catalog_ref_unresolvable"}
+
+
+def test_fbs_involved_universe_hash_mismatch_is_incomplete() -> None:
+    payload = parquet(involved_frame(["fbs_fbs"]))
+    load = src.lake_fbs_involved_universe(
+        FakeLake({"u": payload}), {2025: SimpleNamespace(uri="u", content_sha="1" * 64)}
+    )
+    assert load.versions == []
+    assert load.incomplete_reasons == {2025: "digest_mismatch"}
+
+
+def test_fbs_involved_universe_missing_object_is_incomplete() -> None:
+    load = src.lake_fbs_involved_universe(
+        FakeLake({}), {2025: SimpleNamespace(uri="u", content_sha="1" * 64)}
+    )
+    assert load.versions == [] and set(load.incomplete_reasons) == {2025}
+
+
+def test_fbs_involved_universe_disallowed_population_is_incomplete() -> None:
+    payload = parquet(involved_frame(["fbs_fbs", "fcs_fcs"]))
+    load = src.lake_fbs_involved_universe(
+        FakeLake({"u": payload}), {2025: ref("u", payload)}
+    )
+    assert load.versions == []
+    assert load.incomplete_reasons == {2025: "population_not_allowed"}
+
+
+def test_fbs_involved_universe_missing_required_column_is_incomplete() -> None:
+    payload = parquet(involved_frame(["fbs_fbs"]).drop(columns=["population"]))
+    load = src.lake_fbs_involved_universe(
+        FakeLake({"u": payload}), {2025: ref("u", payload)}
+    )
+    assert load.incomplete_reasons == {2025: "column_missing"}
+
+
+def test_bundle_population_defaults_to_unresolved_and_is_listed(
+    tmp_path: Path,
+) -> None:
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    reader = r2_reader(bucket)
+    bundles = src.load_bundles(reader, src.list_bundle_ids(reader))
+    plain = src.bundle_schedule_versions(bundles)
+    assert {r["population"] for r in plain[0].rows} <= {"unresolved"}
+    assert src.unconfirmed_population_games(bundles, {}) == tuple(
+        (2026, g) for g in (1, 2, 3, 4)
+    )
+
+
+def test_bundle_population_comes_from_confirmed_map(tmp_path: Path) -> None:
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    reader = r2_reader(bucket)
+    bundles = src.load_bundles(reader, src.list_bundle_ids(reader))
+    populations = {(2026, 1): "fbs_fcs", (2026, 2): "fbs_fbs"}
+    rows = {
+        r["game_id"]: r["population"]
+        for r in src.bundle_schedule_versions(bundles, populations)[0].rows
+    }
+    assert rows == {1: "fbs_fcs", 2: "fbs_fbs", 3: "unresolved", 4: "unresolved"}
+    assert src.unconfirmed_population_games(bundles, populations) == (
+        (2026, 3),
+        (2026, 4),
+    )
+
+
 # ------------------------------------------------------------------ class B pin hashing
 
 OK_KEY, HELD_PIN_KEY, ABSENT_KEY, BAD_KEY = (
@@ -1393,7 +1499,12 @@ def test_cli_offline_end_to_end_writes_blind_inventory_and_report(
     out = tmp_path / "out"
     assert cli.main(["--offline-config", str(config), "--out-dir", str(out)]) == 0
     summary = json.loads(capsys.readouterr().out)
-    assert summary["universe_totals"] == {"all": 5, "fbs_fbs": 4, "fbs_fcs": 1}
+    assert summary["universe_totals"] == {
+        "all": 5,
+        "fbs_fbs": 2,
+        "fbs_fcs": 1,
+        "unresolved": 2,
+    }
     text = (out / cli.INVENTORY_NAME).read_text()
     report = (out / cli.REPORT_NAME).read_text()
     cov.assert_outcome_blind_json(text, forbidden_secrets=[str(tmp_path)])
@@ -1424,6 +1535,8 @@ def test_cli_without_out_dir_prints_counts_and_writes_nothing(tmp_path, capsys) 
         "conflicts",
         "incomplete_inspections",
         "orphan_evidence",
+        "population_unconfirmed",
+        "unverified_populations",
     }
     assert sorted(p.name for p in tmp_path.rglob("*")) == before
 

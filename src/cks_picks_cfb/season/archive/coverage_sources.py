@@ -188,6 +188,17 @@ _QUOTE_COLUMNS = frozenset(
     }
 )  # fmt: skip
 
+#: Identity/classification columns of the registered ``fbs_involved_games`` dataset.
+_FBS_INVOLVED_COLUMNS = frozenset(
+    {
+        "season", "game_id", "week", "provider_week", "kickoff_utc", "home_team",
+        "away_team", "season_type", "population", "classification_unresolved",
+        "home_classification", "away_classification", "neutral_site", "home_id",
+        "away_id",
+    }
+)  # fmt: skip
+POPULATIONS = frozenset({"fbs_fbs", "fbs_fcs", "unresolved"})
+
 #: Identity and metadata columns that may be read as values, per dataset. Outcome-bearing
 #: columns are absent by construction and are refused again by ``assert_projectable``.
 IDENTITY_ALLOWLIST: dict[str, frozenset[str]] = {
@@ -211,6 +222,7 @@ IDENTITY_ALLOWLIST: dict[str, frozenset[str]] = {
     "finals": frozenset({"season", "game_id"}),
     "grades": frozenset({"season", "week", "game_id", "target", "benchmark_type"}),
     "games": _GAMES_COLUMNS,
+    "fbs_involved_games": _FBS_INVOLVED_COLUMNS,
     "game_outcomes": frozenset({"season", "game_id", "completed"}),
     "market_quotes": _QUOTE_COLUMNS,
     "betting_lines": _QUOTE_COLUMNS,
@@ -1478,7 +1490,7 @@ def _values(
 
 # Catalog resolution (A1 item 3). Allowlisted, read-only; never selects row payloads.
 CATALOG_COLUMNS = ("dataset", "version_id", "content_sha", "uri", "as_of", "partitions")
-CATALOG_DATASETS = ("games", "market_quotes", "betting_lines")
+CATALOG_DATASETS = ("games", "fbs_involved_games", "market_quotes", "betting_lines")
 _CATALOG_QUERY = (
     "SELECT dataset, version_id, content_sha, uri, as_of, partitions "
     "FROM catalog.dataset_versions "
@@ -1800,17 +1812,66 @@ def load_bundles(reader: ArchiveStoreReader, bundle_ids: Sequence[str]) -> Bundl
     return BundleSet(tuple(loaded), failed)
 
 
-def bundle_schedule_versions(bundles: BundleSet) -> list[ScheduleVersion]:
-    """One schedule version per bundle, oldest first; population defaults to ``fbs_fbs``."""
+def bundle_schedule_versions(
+    bundles: BundleSet,
+    populations: Mapping[tuple[int, int], str] | None = None,
+) -> list[ScheduleVersion]:
+    """One schedule version per bundle, oldest first.
+
+    Population comes from ``populations[(season, game_id)]`` (the registered
+    ``fbs_involved_games`` universe). A game with no confirmed population is
+    ``unresolved``; it is never assumed to be ``fbs_fbs``.
+    """
+    known = populations or {}
     versions = []
     for b in bundles.bundles:
         frame = b.schedule.copy()
-        if "population" not in frame:
-            frame["population"] = "fbs_fbs"
+        own = frame["population"] if "population" in frame else None
+        frame["population"] = [
+            _confirmed_population(
+                known, int(s), int(g), None if own is None else own.iloc[i]
+            )
+            for i, (s, g) in enumerate(zip(frame["season"], frame["game_id"]))
+        ]
         versions.append(
             schedule_version_from_frame(f"schedule@{b.manifest.bundle_id}", frame)
         )
     return versions
+
+
+def _confirmed_population(
+    known: Mapping[tuple[int, int], str], season: int, game_id: int, own: Any
+) -> str:
+    if (season, game_id) in known:
+        return known[(season, game_id)]
+    return own if isinstance(own, str) and own in POPULATIONS else "unresolved"
+
+
+def population_map(
+    versions: Iterable[ScheduleVersion],
+) -> dict[tuple[int, int], str]:
+    """``(season, game_id) -> population`` over schedule versions (later wins)."""
+    return {
+        (int(r["season"]), int(r["game_id"])): str(r["population"])
+        for v in versions
+        for r in v.rows
+    }
+
+
+def unconfirmed_population_games(
+    bundles: BundleSet, populations: Mapping[tuple[int, int], str]
+) -> tuple[tuple[int, int], ...]:
+    """Sorted bundle schedule games that have no confirmed population in the map."""
+    return tuple(
+        sorted(
+            {
+                (int(s), int(g))
+                for b in bundles.bundles
+                for s, g in zip(b.schedule["season"], b.schedule["game_id"])
+            }
+            - set(populations)
+        )
+    )
 
 
 def archive_adapter(
@@ -2214,6 +2275,47 @@ def lake_schedule_universe(
         versions.append(
             schedule_version_from_records(
                 f"games@{ref.content_sha[:12]}", frame.to_dict("records")
+            )
+        )
+    return ScheduleLoad(versions, incomplete)
+
+
+def lake_fbs_involved_universe(
+    storage: Any,
+    refs: Mapping[int, Any],
+    unresolved: Mapping[int, str] | None = None,
+) -> ScheduleLoad:
+    """FBS-involved universe per season from the registered ``fbs_involved_games`` dataset.
+
+    The stored ``population`` is kept as-is (no re-filter, no re-derivation). A season
+    whose ref is unresolved/unreadable, or that stores a population outside
+    ``POPULATIONS``, is reported in ``incomplete_reasons`` and contributes no version;
+    Silver ``games`` is never used as a fallback.
+    """
+    versions: list[ScheduleVersion] = []
+    incomplete = dict(unresolved or {})
+    for season, ref in sorted(refs.items()):
+        try:
+            frame = read_identity_frame(
+                storage.read_bytes(ref.uri),
+                expected_sha256=ref.content_sha,
+                dataset="fbs_involved_games",
+                columns=(
+                    "season", "game_id", "week", "kickoff_utc", "home_team",
+                    "away_team", "population",
+                ),
+                optional=_FBS_INVOLVED_COLUMNS,
+            )  # fmt: skip
+            if not set(frame["population"].dropna()) <= POPULATIONS or (
+                frame["population"].isna().any()
+            ):
+                raise CoverageSourceError("population_not_allowed")
+        except (CoverageSourceError, KeyError, OSError) as err:
+            incomplete[season] = str(err)
+            continue
+        versions.append(
+            schedule_version_from_frame(
+                f"fbs_involved_games@{ref.content_sha[:12]}", frame
             )
         )
     return ScheduleLoad(versions, incomplete)

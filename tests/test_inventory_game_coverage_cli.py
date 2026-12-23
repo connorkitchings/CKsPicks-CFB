@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pandas as pd
 import pytest
 
 from cks_picks_cfb.ops.credential_scope import SCOPES
@@ -18,8 +19,10 @@ from tests.test_season_archive_coverage import (
     LAKE_BUCKET,
     AllPinsOk,
     FakeR2Bucket,
+    parquet,
     publish_bundle,
     r2_reader,
+    sha,
     src,
     write_offline_world,
 )
@@ -411,40 +414,78 @@ def test_dynamically_read_keys_missing_from_the_before_snapshot_are_reported(
 # ------------------------------------------------------------------------ actions metadata
 
 
+def _artifact(name: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "name": name,
+        "size_in_bytes": 5,
+        "created_at": "2026-12-02",
+        "expires_at": "2027-03-02",
+        "expired": False,
+        "digest": "sha256:" + "a" * 64,
+        "archive_download_url": "https://x/zip",
+        **extra,
+    }
+
+
 def test_actions_metadata_is_listing_only_and_never_requests_a_download() -> None:
     requested: list[list[str]] = []
 
     def gh(args):
         requested.append(list(args))
         endpoint = args[1]
-        if "/runs" in endpoint:
-            return json.dumps({"workflow_runs": [{"id": 7}]})
-        return json.dumps(
-            {
-                "artifacts": [
-                    {
-                        "name": "b",
-                        "size_in_bytes": 5,
-                        "created_at": "2026-12-02",
-                        "expires_at": "2027-03-02",
-                        "expired": False,
-                        "archive_download_url": "https://x/zip",
-                        "workflow_run": {"id": 7},
-                    },
-                    {"name": "other-workflow", "workflow_run": {"id": 9}},
-                ]
-            }
-        )
+        if endpoint.startswith("repos/{owner}/{repo}/actions/workflows/"):
+            return json.dumps({"workflow_runs": [{"id": 7}, {"id": 8}]})
+        if "/runs/7/artifacts" in endpoint:
+            return json.dumps({"artifacts": [_artifact("b")]})
+        return json.dumps({"artifacts": []})
 
     meta = cli.fetch_actions_metadata(gh)
     assert [a["name"] for a in meta["artifacts"]] == ["b"]
     assert set(meta["artifacts"][0]) == {
-        "name", "size_in_bytes", "created_at", "expires_at", "expired",
+        "name", "size_in_bytes", "created_at", "expires_at", "expired", "digest",
     }  # fmt: skip
+    assert meta["complete"] is True
+    assert meta["runs_scanned"] == 2 and meta["runs_without_artifacts"] == 1
     flat = json.dumps(requested) + json.dumps(meta)
     assert "/zip" not in flat and "archive_download_url" not in flat
     assert all(a[0] == "api" and len(a) == 2 for a in requested)
     assert any("weekly-season-update.yml" in a[1] for a in requested)
+    assert all(cli._GH_ENDPOINT.fullmatch(a[1]) for a in requested)
+
+
+def test_actions_listing_completes_beyond_five_pages_of_runs_and_artifacts() -> None:
+    n_runs, per_run = 650, 130  # 7 pages of runs; 2 pages of artifacts on run 1
+
+    def page(items: list[Any], endpoint: str) -> list[Any]:
+        n = int(endpoint.rsplit("page=", 1)[1])
+        return items[(n - 1) * 100 : n * 100]
+
+    def gh(args):
+        endpoint = args[1]
+        if endpoint.startswith("repos/{owner}/{repo}/actions/workflows/"):
+            runs = [{"id": i} for i in range(1, n_runs + 1)]
+            return json.dumps({"workflow_runs": page(runs, endpoint)})
+        if "/runs/1/artifacts" in endpoint:
+            arts = [_artifact(f"a{i:03d}") for i in range(per_run)]
+            return json.dumps({"artifacts": page(arts, endpoint)})
+        return json.dumps({"artifacts": []})
+
+    meta = cli.fetch_actions_metadata(gh)
+    assert meta["complete"] is True
+    assert meta["runs_scanned"] == n_runs
+    assert len(meta["artifacts"]) == per_run
+    assert meta["runs_without_artifacts"] == n_runs - 1
+
+
+def test_actions_listing_hitting_the_page_cap_is_incomplete(monkeypatch) -> None:
+    monkeypatch.setattr(cli, "_GH_MAX_PAGES", 2)
+
+    def gh(args):
+        if args[1].startswith("repos/{owner}/{repo}/actions/workflows/"):
+            return json.dumps({"workflow_runs": [{"id": i} for i in range(100)]})
+        return json.dumps({"artifacts": []})
+
+    assert cli.fetch_actions_metadata(gh)["complete"] is False
 
 
 @pytest.mark.parametrize(
@@ -452,7 +493,11 @@ def test_actions_metadata_is_listing_only_and_never_requests_a_download() -> Non
     [
         "repos/{owner}/{repo}/actions/artifacts/5/zip",
         "repos/{owner}/{repo}/actions/artifacts/5/zip?per_page=100&page=1",
+        "repos/{owner}/{repo}/actions/artifacts?per_page=100&page=1",
         "repos/{owner}/{repo}/actions/runs/1/logs",
+        "repos/{owner}/{repo}/actions/runs/1/logs?per_page=100&page=1",
+        "repos/{owner}/{repo}/actions/runs/x/artifacts?per_page=100&page=1",
+        "repos/{owner}/{repo}/actions/runs/1/artifacts/zip?per_page=100&page=1",
         "https://api.github.com/repos/o/r/actions/artifacts?per_page=100&page=1",
     ],
 )
@@ -789,7 +834,7 @@ def test_gather_passes_registered_policy_only_with_a_complete_index(
     monkeypatch.setattr(src, "resolve_lake_refs", lambda *a, **k: _resolution(("c",)))
     monkeypatch.setattr(
         src,
-        "lake_schedule_universe",
+        "lake_fbs_involved_universe",
         lambda *a, **k: SimpleNamespace(versions=[], incomplete_reasons={}),
     )
     monkeypatch.setattr(src, "lake_games_adapter", lambda *a, **k: empty)
@@ -822,3 +867,192 @@ def test_gather_passes_registered_policy_only_with_a_complete_index(
     else:
         assert "captures" not in seen and "policy" not in seen
         assert gathered.line_policy is None
+
+
+# ------------------------------------------------- live universe from fbs_involved_games
+
+FBS = "fbs_involved_games"
+
+
+def _fbs_frame(season: int, populations: dict[int, str]) -> pd.DataFrame:
+    ids = sorted(populations)
+    return pd.DataFrame(
+        {
+            "season": season,
+            "week": 3,
+            "game_id": ids,
+            "home_team": [f"Home{i}" for i in ids],
+            "away_team": [f"Away{i}" for i in ids],
+            "kickoff_utc": "2026-09-12T23:00:00Z",
+            "population": [populations[i] for i in ids],
+        }
+    )
+
+
+class _FakeLake:
+    def __init__(self, files: dict[str, bytes]) -> None:
+        self.files = files
+
+    def read_bytes(self, uri: str) -> bytes:
+        return self.files[uri]
+
+
+def _live_gather(
+    monkeypatch,
+    tmp_path: Path,
+    frames: dict[int, pd.DataFrame],
+    *,
+    unresolved: dict[int, str] | None = None,
+    reader: Any = None,
+):
+    """Live-mode ``gather`` over fakes: fbs_involved refs for ``frames``, others absent."""
+    files: dict[str, bytes] = {}
+    refs: dict[tuple[str, int], Any] = {}
+    for season, frame in frames.items():
+        data = parquet(frame)
+        files[f"s3://b/{FBS}/{season}"] = data
+        refs[(FBS, season)] = SimpleNamespace(
+            uri=f"s3://b/{FBS}/{season}", content_sha=sha(data)
+        )
+        refs[("games", season)] = SimpleNamespace(
+            uri="s3://b/games", content_sha="0" * 64
+        )
+    unresolved = unresolved or {}
+    absent = {
+        (FBS, s) for s in cli.LIVE_SEASONS if s not in frames and s not in unresolved
+    }
+    resolution = src.LakeRefResolution(
+        refs, {(FBS, s): r for s, r in unresolved.items()}, frozenset(absent)
+    )
+    monkeypatch.setattr(src, "resolve_lake_refs", lambda *a, **k: resolution)
+    spy: dict[str, Any] = {}
+    empty = src.SourceResult([], (), {})
+
+    def games_adapter(lake, refs_arg, universe, **kw):
+        spy["games_refs"] = dict(refs_arg)
+        return empty
+
+    monkeypatch.setattr(src, "lake_games_adapter", games_adapter)
+    monkeypatch.setattr(src, "lake_markets_adapter", lambda *a, **k: empty)
+    monkeypatch.setattr(src, "archive_adapter", lambda *a, **k: empty)
+    for name in (
+        "neon_release_adapter",
+        "neon_legacy_adapter",
+        "neon_prospective_adapter",
+    ):
+        monkeypatch.setattr(src, name, lambda *a, **k: empty)
+    monkeypatch.setattr(src, "market_capture_ids", lambda lake, refs: frozenset())
+    monkeypatch.setattr(
+        src,
+        "catalog_source_captures",
+        lambda conn, branch, ids: src.CaptureIndex({}, False),
+    )
+    config = {"prune_json": []}
+    gathered = cli.gather(
+        config, tmp_path, reader=reader, neon={"production": object()},
+        lake_reader=_FakeLake(files), buckets={"production": "b"},
+    )  # fmt: skip
+    return gathered, spy
+
+
+def test_live_universe_includes_fbs_fcs_games_and_games_refs_serve_results_only(
+    monkeypatch, tmp_path
+) -> None:
+    frame = _fbs_frame(2026, {1: "fbs_fbs", 2: "fbs_fcs", 3: "unresolved"})
+    gathered, spy = _live_gather(monkeypatch, tmp_path, {2026: frame})
+    universe = cli.cov.build_game_universe(gathered.versions)
+    assert {k: g.population for k, g in universe.games.items()} == {
+        (2026, 1): "fbs_fbs",
+        (2026, 2): "fbs_fcs",
+        (2026, 3): "unresolved",
+    }
+    assert set(spy["games_refs"]) == {2026}  # the games refs reach only the adapter
+    assert gathered.population_unconfirmed == {2026: 1}
+
+
+def test_unresolved_population_stays_in_its_own_scope_and_all_reconciles(
+    monkeypatch, tmp_path
+) -> None:
+    frame = _fbs_frame(2026, {1: "fbs_fbs", 2: "fbs_fcs", 3: "unresolved"})
+    gathered, _ = _live_gather(monkeypatch, tmp_path, {2026: frame})
+    document = cli.build_document(gathered, [])
+    totals = document["universe_totals"]
+    assert totals["fbs_fbs"] == totals["fbs_fcs"] == totals["unresolved"] == 1
+    assert totals["all"] == totals["fbs_fbs"] + totals["fbs_fcs"] + totals["unresolved"]
+    summary = cli.summarize(document, gathered)
+    assert summary["population_unconfirmed"] == {
+        "total": 1,
+        "by_season": {"2026": 1},
+    }
+    assert summary["unverified_populations"] == [
+        {"population": "cfp_2026", "reason": "cfp_population_not_ingested"}
+    ]
+    assert_text = json.dumps(summary)
+    cli.assert_sanitized_inventory_json(assert_text, forbidden_secrets=[])
+
+
+@pytest.mark.parametrize(
+    ("unresolved", "reason"),
+    [
+        ({}, "fbs_involved_games_absent"),
+        ({2026: "lake_ref_held"}, "lake_ref_held"),
+    ],
+)
+def test_missing_fbs_involved_ref_makes_the_season_incomplete_without_fallback(
+    monkeypatch, tmp_path, unresolved, reason
+) -> None:
+    frames = {2025: _fbs_frame(2025, {1: "fbs_fbs"})}
+    gathered, spy = _live_gather(monkeypatch, tmp_path, frames, unresolved=unresolved)
+    assert gathered.incomplete[2026] == reason
+    assert {s for s, _ in cli.cov.build_game_universe(gathered.versions).games} == {
+        2025
+    }  # nothing fabricated for 2026 from games
+    assert gathered.seasons == {2025}
+
+
+def test_bundle_game_missing_from_the_fbs_involved_map_is_unresolved_and_counted(
+    monkeypatch, tmp_path
+) -> None:
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    reader = r2_reader(bucket)
+    bundles = src.load_bundles(reader, src.list_bundle_ids(reader))
+    keys = {
+        (int(s), int(g))
+        for b in bundles.bundles
+        for s, g in zip(b.schedule["season"], b.schedule["game_id"])
+    }
+    frame = _fbs_frame(2026, {999_999: "fbs_fbs"})
+    gathered, _ = _live_gather(monkeypatch, tmp_path, {2026: frame}, reader=reader)
+    universe = cli.cov.build_game_universe(gathered.versions)
+    assert {universe.games[k].population for k in keys} == {"unresolved"}
+    assert universe.games[(2026, 999_999)].population == "fbs_fbs"
+    assert sum(gathered.population_unconfirmed.values()) == len(keys)
+
+
+def test_local_schedule_without_population_is_unresolved_never_fbs_fbs(
+    tmp_path,
+) -> None:
+    config = write_offline_world(tmp_path)
+    gathered = cli.gather(json.loads(config.read_text()), config.parent)
+    universe = cli.cov.build_game_universe(gathered.versions)
+    assert universe.games[(2026, 1)].population == "unresolved"
+    assert gathered.population_unconfirmed[2026] == 2
+    assert "unverified_populations" in cli.summarize(
+        {
+            "universe_totals": {},
+            "conflicts": [],
+            "inspections": [],
+            "orphan_evidence": {"count": 0},
+        },
+        gathered,
+    )
+
+
+def test_snapshot_prefixes_cover_the_fbs_involved_dataset() -> None:
+    reader = cl.LakeReader(
+        FakeS3({}),
+        {"production": "lake-prod", "preview": "lake-preview"},
+        cl.DenySet(()),
+    )
+    assert any(f"dataset={FBS}/" in p for p in cli._snapshot_prefixes(reader))

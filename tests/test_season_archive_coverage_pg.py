@@ -624,6 +624,7 @@ def test_catalog_refs_come_from_an_allowlisted_validated_silver_query(
     with cluster.connect(db, user=OWNER, autocommit=True) as owner:
         for version, dataset, state, seasons in (
             ("v-games", "games", "validated", [2024, 2025]),
+            ("v-fbs", "fbs_involved_games", "validated", [2025]),
             ("v-staged", "games", "staged", [2025]),
             ("v-other", "teams", "validated", [2025]),
         ):
@@ -646,10 +647,13 @@ def test_catalog_refs_come_from_an_allowlisted_validated_silver_query(
         with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
             src.catalog_dataset_refs(conn, "production")
     assert complete and reason is None
-    assert [(r.dataset, r.version_id, r.seasons) for r in refs] == [
-        ("games", "v-games", (2024, 2025))
+    assert sorted((r.dataset, r.version_id, r.seasons) for r in refs) == [
+        ("fbs_involved_games", "v-fbs", (2025,)),
+        ("games", "v-games", (2024, 2025)),
     ]
-    fake = FakeS3({(LAKE_BUCKET, refs[0].uri): b"x"})
+    fake = FakeS3(
+        {(LAKE_BUCKET, next(r.uri for r in refs if r.dataset == "games")): b"x"}
+    )
     reader = cl.LakeReader(fake, {"preview": LAKE_BUCKET}, cl.DenySet())
     with neon(cluster, db, "preview") as conn:
         resolved = src.resolve_lake_refs(
