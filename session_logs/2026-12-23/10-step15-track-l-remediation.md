@@ -24,4 +24,7 @@
 ## Handoff Notes
 
 - **Resume at:** G2, then Stage 5.
-- Scratch outputs (restored serving export with outcome CSVs, never read) live in the session scratchpad and should be deleted.
+- The restored serving export (it held outcome CSVs, never opened) was deleted from the session scratchpad. The two dry-run passes remain in the scratchpad and hold counts, event streams and receipts only; the durable record is the evidence directory.
+- Remaining G2 gates (owner): (1) size budget, since 128 MiB no longer covers the plan (about 154 MB needed, 160 MiB suggested); (2) verified conditional create, proven against the fake R2 only; (3) authorization of the real R2 conditional-create probe on a scratch key of the locked prefix. Open, not gating: 2015-2024 quote ingestion, the 3 `publication_evidence_absent` catalog rows, Preview-only evidence still `NOT_VERIFIED`.
+- Local `dev` was fast-forwarded to `c1da1742` (outside this session); nothing was pushed.
+- Next session resumes at Stage 5 only after G2 approval.
