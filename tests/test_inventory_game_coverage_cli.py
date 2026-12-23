@@ -1,0 +1,543 @@
+"""CLI tests for the A1 additions: preflight, Neon role labeling, snapshots, partitions."""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from cks_picks_cfb.ops.credential_scope import SCOPES
+from cks_picks_cfb.season.archive import coverage_lake as cl
+from scripts.ops import inventory_game_coverage as cli
+from tests.test_season_archive_coverage import (
+    LAKE_BUCKET,
+    AllPinsOk,
+    FakeR2Bucket,
+    publish_bundle,
+    r2_reader,
+    src,
+    write_offline_world,
+)
+from tests.test_season_archive_coverage_lake import FakeS3
+
+REPO = Path(__file__).resolve().parents[1]
+FIXTURE_WORLD = (
+    REPO
+    / "session_logs/2026-12-22/01-step14-phase1-synthetic-coverage-fixture-world.json"
+)
+LAKE_SECRETS = {
+    "CFB_R2_LAKE_READ_ACCOUNT_ID": "acct1234567890",
+    "CFB_R2_LAKE_READ_ACCESS_KEY": "access-key-value-xyz",
+    "CFB_R2_LAKE_READ_SECRET_KEY": "secret-key-value-xyz",
+}
+BUCKETS = {
+    "CFB_R2_BUCKET": "lake-prod",
+    "CFB_R2_PREVIEW_BUCKET": "lake-preview",
+    "CFB_R2_SOURCE_BUCKET": "lake-source",
+}
+ROLES = {"preview": "cks_preview_pipeline", "production": "cks_prod_pipeline"}
+
+
+class FakeCursor:
+    def __init__(self, role: str) -> None:
+        self.role, self.sql, self.statements = role, "", []
+
+    def __enter__(self) -> FakeCursor:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def execute(self, sql: str, params: Any = None) -> None:
+        self.sql = sql
+        self.statements.append(sql)
+
+    def fetchone(self) -> tuple[Any, ...]:
+        if "session_user" in self.sql:
+            return (self.role, self.role)
+        if "default_transaction_read_only" in self.sql:
+            return ("on", "on")
+        return (123456,)
+
+    def fetchall(self) -> list[tuple[Any, ...]]:
+        return [("public", "b_table", 1, 2, 3), ("public", "a_table", 4, 5, 6)]
+
+
+class FakeConn:
+    read_only = True
+
+    def __init__(self, role: str) -> None:
+        self.role, self.cursors = role, []
+
+    def cursor(self) -> FakeCursor:
+        self.cursors.append(FakeCursor(self.role))
+        return self.cursors[-1]
+
+    def rollback(self) -> None:
+        return None
+
+
+def patch_neon(monkeypatch, roles: dict[str, str | None]) -> None:
+    @contextlib.contextmanager
+    def opener(environment: str):
+        role = roles[environment]
+        yield FakeConn(role) if role else None
+
+    monkeypatch.setattr(cli, "open_neon_connection", opener)
+
+
+@pytest.fixture
+def live_env(monkeypatch):
+    monkeypatch.setenv(cli.SCOPE_ENV_VAR, cli.LIVE_SCOPE)
+    for name, value in (LAKE_SECRETS | BUCKETS).items():
+        monkeypatch.setenv(name, value)
+    patch_neon(monkeypatch, dict(ROLES))
+    deny_key = min(cl.load_deny_set().keys)
+    fake = FakeS3({("lake-prod", deny_key): b"held"})
+    monkeypatch.setattr(
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(
+            fake,
+            {r: BUCKETS[v] for r, v in cli.LAKE_BUCKET_ENV.items()},
+            cl.load_deny_set(),
+        ),
+    )
+    return fake
+
+
+def run_preflight(capsys) -> tuple[int, dict[str, str]]:
+    code = cli.main(["--preflight"])
+    return code, json.loads(capsys.readouterr().out)
+
+
+# ------------------------------------------------------------------------------ preflight
+
+
+def test_preflight_passes_with_every_check_ok_and_prints_no_values(
+    live_env, capsys
+) -> None:
+    code, checks = run_preflight(capsys)
+    assert code == 0
+    assert set(checks) == {
+        "scope", "deny_set", "lake_credentials", "bucket_variables",
+        "bucket_mapping", "neon_preview", "neon_production", "lake_head_probe",
+    }  # fmt: skip
+    assert set(checks.values()) == {"ok"}
+    assert {c[0] for c in live_env.calls} == {"head"}  # HEAD only, never a GET
+
+
+def test_preflight_accepts_one_shared_bucket_for_every_role(
+    live_env, monkeypatch, capsys
+) -> None:
+    for name in BUCKETS:
+        monkeypatch.setenv(name, "shared-lake")
+    monkeypatch.setattr(
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(
+            live_env, {"production": "shared-lake"}, cl.load_deny_set()
+        ),
+    )
+    code, checks = run_preflight(capsys)
+    assert code == 0 and checks["bucket_mapping"] == "ok"
+
+
+def test_preflight_output_contains_no_secret_values(
+    live_env, capsys, monkeypatch
+) -> None:
+    monkeypatch.delenv(cli.SCOPE_ENV_VAR)
+    code, checks = run_preflight(capsys)
+    assert code == 1
+    assert checks["scope"] == "scope_not_inventory_read"
+    out = json.dumps(checks)
+    assert all(v not in out for v in LAKE_SECRETS.values())
+
+
+def break_scope(mp):
+    mp.delenv(cli.SCOPE_ENV_VAR)
+
+
+def break_deny(mp):
+    mp.setattr(
+        cli.cl, "load_deny_set", lambda: cl.UnavailableDenySet("lake_deny_set_mismatch")
+    )
+
+
+def break_credentials(mp):
+    mp.delenv("CFB_R2_LAKE_READ_SECRET_KEY")
+
+
+def break_bucket(mp):
+    mp.delenv("CFB_R2_SOURCE_BUCKET")
+
+
+def break_url(mp):
+    patch_neon(mp, {"preview": "cks_preview_pipeline", "production": None})
+
+
+def break_role(mp):
+    patch_neon(
+        mp, {"preview": "cks_preview_migrator", "production": "cks_prod_pipeline"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("breaker", "check", "code"),
+    [
+        (break_scope, "scope", "scope_not_inventory_read"),
+        (break_deny, "deny_set", "lake_deny_set_mismatch"),
+        (break_credentials, "lake_credentials", "lake_credentials_missing"),
+        (break_bucket, "bucket_variables", "missing:CFB_R2_SOURCE_BUCKET"),
+        (break_url, "neon_production", "neon_url_missing"),
+        (break_role, "neon_preview", "neon_identity_wrong_role"),
+    ],
+)
+def test_preflight_failure_reports_a_reason_code_and_exits_nonzero(
+    live_env, monkeypatch, capsys, breaker, check, code
+) -> None:
+    breaker(monkeypatch)
+    status, checks = run_preflight(capsys)
+    assert status == 1
+    assert checks[check] == code
+
+
+def test_preflight_head_probe_failure_is_a_reason_code(
+    live_env, monkeypatch, capsys
+) -> None:
+    class Failing(FakeS3):
+        def head_object(self, Bucket, Key):  # noqa: N803
+            raise Exception("boom")  # noqa: TRY002
+
+    failing = Failing({})
+    monkeypatch.setattr(
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(failing, {"production": "lake-prod"}, cl.load_deny_set()),
+    )
+    status, checks = run_preflight(capsys)
+    assert status == 1 and checks["lake_head_probe"] == "lake_head_failed"
+
+
+def test_preflight_never_runs_without_the_required_env(monkeypatch, capsys) -> None:
+    for name in (*LAKE_SECRETS, *BUCKETS, cli.SCOPE_ENV_VAR):
+        monkeypatch.delenv(name, raising=False)
+    patch_neon(monkeypatch, {"preview": None, "production": None})
+    status, checks = run_preflight(capsys)
+    assert status == 1
+    assert checks["bucket_mapping"] == "lake_bucket_config_invalid"
+    assert checks["lake_head_probe"] == "probe_prerequisites_failed"
+
+
+# ------------------------------------------------------------- scope and forbidden secrets
+
+
+def test_inventory_read_scope_allowlists_lake_read_and_bucket_names_by_exact_name() -> (
+    None
+):
+    scope = SCOPES["inventory-read"]
+    for name in (*LAKE_SECRETS, *BUCKETS):
+        assert scope.allows(name)
+    for name in (
+        "CFB_R2_LAKE_READ_EXTRA", "CFB_R2_LAKE_WRITE_SECRET_KEY",
+        "CFB_R2_BUCKET_EXTRA", "CFB_R2_ACCESS_KEY",
+    ):  # fmt: skip
+        assert not scope.allows(name)
+
+
+def test_live_forbidden_secrets_include_the_lake_read_values(monkeypatch) -> None:
+    for name, value in LAKE_SECRETS.items():
+        monkeypatch.setenv(name, value)
+    secrets = cli.live_forbidden_secrets()
+    assert set(LAKE_SECRETS.values()) <= set(secrets)
+
+
+def test_make_held_key_client_builds_a_reader_from_lake_read_credentials_only(
+    monkeypatch,
+) -> None:
+    for name in LAKE_SECRETS:
+        monkeypatch.delenv(name, raising=False)
+    for name, value in BUCKETS.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(src.CoverageSourceError, match="^lake_credentials_missing$"):
+        cli.make_held_key_client()
+    monkeypatch.setattr(cli.cl, "build_lake_client", lambda env: FakeS3({}))
+    reader = cli.make_held_key_client()
+    assert reader.authorized_buckets == set(BUCKETS.values())
+
+
+# --------------------------------------------------------------------------------- F4
+
+
+def test_a_migrator_like_database_url_is_never_labeled_production(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    monkeypatch.setenv(cli.SCOPE_ENV_VAR, cli.LIVE_SCOPE)
+    for name, value in BUCKETS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(cli, "make_archive_reader", lambda: r2_reader(bucket))
+    monkeypatch.setattr(
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(FakeS3({}), {"production": "lake-prod"}, cl.DenySet()),
+    )
+    patch_neon(monkeypatch, {"preview": None, "production": "cks_preview_migrator"})
+    out = tmp_path / "out"
+    assert cli.main(["--confirm-read-only-live", "--out-dir", str(out)]) == 1
+    assert "neon_identity_wrong_role" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_neon_write_counters_use_read_only_views_and_are_sorted() -> None:
+    conn = FakeConn("cks_prod_pipeline")
+    counters = cli.neon_write_counters(conn)
+    assert counters["database_size_bytes"] == 123456
+    assert counters["tables"]["public.a_table"] == {
+        "n_tup_ins": 4, "n_tup_upd": 5, "n_tup_del": 6,
+    }  # fmt: skip
+    statements = " ".join(conn.cursors[0].statements)
+    assert "pg_database_size" in statements and "pg_stat_user_tables" in statements
+    assert not any(
+        w in statements.upper() for w in ("INSERT ", "UPDATE ", "DELETE ", "SET ")
+    )
+
+
+# ------------------------------------------------------------ live outputs and snapshots
+
+
+def live_world(tmp_path: Path, monkeypatch, roles=None):
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    monkeypatch.setenv(cli.SCOPE_ENV_VAR, cli.LIVE_SCOPE)
+    for name, value in BUCKETS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(cli, "make_archive_reader", lambda: r2_reader(bucket))
+    lake = FakeS3({("lake-prod", "held/week9"): b"x"})
+    monkeypatch.setattr(
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(
+            lake,
+            {"production": "lake-prod", "preview": "lake-preview"},
+            cl.DenySet(("deny/me",)),
+        ),
+    )
+    patch_neon(monkeypatch, roles or {"preview": None, "production": None})
+    original = src.archive_adapter
+    monkeypatch.setattr(
+        src,
+        "archive_adapter",
+        lambda bundles, universe, **kw: original(
+            bundles,
+            universe,
+            **{**kw, "lake": AllPinsOk(bundles), "lake_bucket": LAKE_BUCKET},
+        ),
+    )
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"e2_held_keys": {"held/week9": [[2026, 1]]}}))
+    return config, lake
+
+
+def test_live_run_writes_snapshot_diff_and_separate_execution_metadata(
+    tmp_path, monkeypatch
+) -> None:
+    config, _ = live_world(tmp_path, monkeypatch)
+    calls: list[list[str]] = []
+
+    def gh(args):
+        calls.append(list(args))
+        return json.dumps({"workflow_runs": [], "artifacts": []})
+
+    outs = []
+    for name in ("o1", "o2"):
+        out = tmp_path / name
+        argv = [
+            "--confirm-read-only-live",
+            "--offline-config",
+            str(config),
+            "--out-dir",
+            str(out),
+        ]
+        assert cli.main(argv, gh_runner=gh) == 0
+        outs.append(out)
+    diff = json.loads((outs[0] / cli.SNAPSHOT_DIFF_NAME).read_text())
+    assert diff["clean"] is True and diff["incomplete"] == []
+    meta = json.loads((outs[0] / cli.EXECUTION_METADATA_NAME).read_text())
+    assert {
+        "started_at",
+        "finished_at",
+        "neon_write_counters",
+        "actions_artifacts",
+    } <= set(meta)
+    assert meta["lake_objects_accessed"] >= 1  # the HEAD of the held key
+    # Deterministic content is identical across reruns; only execution metadata differs.
+    for name in (cli.INVENTORY_NAME, cli.SNAPSHOT_DIFF_NAME, cli.REPORT_NAME):
+        assert (outs[0] / name).read_bytes() == (outs[1] / name).read_bytes()
+    assert calls and all(c[0] == "api" for c in calls)
+
+
+def test_dynamically_read_keys_missing_from_the_before_snapshot_are_reported(
+    tmp_path, monkeypatch
+) -> None:
+    config, lake = live_world(tmp_path, monkeypatch)
+    lake.objects[("lake-prod", "lake/silver/extra.parquet")] = b"x"
+    real = cli.gather
+
+    def gather_and_read(*args, **kw):
+        kw["lake_reader"].head("s3://lake-prod/lake/silver/extra.parquet")
+        return real(*args, **kw)
+
+    monkeypatch.setattr(cli, "gather", gather_and_read)
+    out = tmp_path / "out"
+    argv = [
+        "--confirm-read-only-live",
+        "--offline-config",
+        str(config),
+        "--out-dir",
+        str(out),
+    ]
+    assert cli.main(argv, gh_runner=lambda a: "{}") == 0
+    diff = json.loads((out / cli.SNAPSHOT_DIFF_NAME).read_text())
+    assert diff["not_in_before"] == ["s3://lake-prod/lake/silver/extra.parquet"]
+
+
+# ------------------------------------------------------------------------ actions metadata
+
+
+def test_actions_metadata_is_listing_only_and_never_requests_a_download() -> None:
+    requested: list[list[str]] = []
+
+    def gh(args):
+        requested.append(list(args))
+        endpoint = args[1]
+        if "/runs" in endpoint:
+            return json.dumps({"workflow_runs": [{"id": 7}]})
+        return json.dumps(
+            {
+                "artifacts": [
+                    {
+                        "name": "b",
+                        "size_in_bytes": 5,
+                        "created_at": "2026-12-02",
+                        "expires_at": "2027-03-02",
+                        "expired": False,
+                        "archive_download_url": "https://x/zip",
+                        "workflow_run": {"id": 7},
+                    },
+                    {"name": "other-workflow", "workflow_run": {"id": 9}},
+                ]
+            }
+        )
+
+    meta = cli.fetch_actions_metadata(gh)
+    assert [a["name"] for a in meta["artifacts"]] == ["b"]
+    assert set(meta["artifacts"][0]) == {
+        "name", "size_in_bytes", "created_at", "expires_at", "expired",
+    }  # fmt: skip
+    flat = json.dumps(requested) + json.dumps(meta)
+    assert "/zip" not in flat and "archive_download_url" not in flat
+    assert all(a[0] == "api" and len(a) == 2 for a in requested)
+    assert any("weekly-season-update.yml" in a[1] for a in requested)
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "repos/{owner}/{repo}/actions/artifacts/5/zip",
+        "repos/{owner}/{repo}/actions/artifacts/5/zip?per_page=100&page=1",
+        "repos/{owner}/{repo}/actions/runs/1/logs",
+        "https://api.github.com/repos/o/r/actions/artifacts?per_page=100&page=1",
+    ],
+)
+def test_non_listing_endpoints_are_refused_before_any_request(endpoint) -> None:
+    def gh(args):
+        raise AssertionError("must not be called")
+
+    with pytest.raises(src.CoverageSourceError, match="^gh_endpoint_not_metadata$"):
+        cli._gh_get(gh, endpoint)
+
+
+def test_actions_metadata_failure_is_a_reason_code() -> None:
+    def gh(args):
+        raise OSError("/Users/someone/secret path")
+
+    meta = cli.fetch_actions_metadata(gh)
+    assert meta["error"] == "gh_unavailable" and meta["artifacts"] == []
+
+
+# --------------------------------------------------------------------------- partitions
+
+
+def fixture_document() -> dict[str, Any]:
+    return json.loads(FIXTURE_WORLD.read_text())
+
+
+def test_inventory_below_the_threshold_is_one_file() -> None:
+    document = fixture_document()
+    files = cli.inventory_files(document, 10**9)
+    assert set(files) == {cli.INVENTORY_NAME}
+
+
+def test_inventory_above_the_threshold_is_partitioned_per_season_with_digests() -> None:
+    document = fixture_document()
+    files = cli.inventory_files(document, 100)
+    assert cli.INVENTORY_NAME not in files
+    manifest = json.loads(files[cli.INVENTORY_MANIFEST_NAME])
+    assert {p["season"] for p in manifest["partitions"]} == {None, 2025, 2026}
+    assert "game-coverage-inventory.season-2025.json" in files
+    for part in manifest["partitions"]:
+        body = files[part["name"]]
+        assert part["sha256"] == hashlib.sha256(body.encode()).hexdigest()
+        assert part["bytes"] == len(body.encode())
+    # Reassembly reproduces the logical document byte for byte.
+    core = json.loads(files[cli.INVENTORY_CORE_NAME])
+    games = [
+        g
+        for p in manifest["partitions"]
+        if p["season"] is not None
+        for g in json.loads(files[p["name"]])["games"]
+    ]
+    rebuilt = cli.cov.canonical_json(core | {"games": games})
+    assert (
+        hashlib.sha256(rebuilt.encode()).hexdigest()
+        == manifest["logical_document_sha256"]
+    )
+    assert files == cli.inventory_files(document, 100)  # deterministic
+
+
+def test_cli_partitions_with_a_flag_and_replaces_stale_files(tmp_path, capsys) -> None:
+    config = write_offline_world(tmp_path)
+    out = tmp_path / "out"
+    base = ["--offline-config", str(config), "--out-dir", str(out)]
+    assert cli.main([*base, "--partition-bytes", "1"]) == 0
+    names = {p.name for p in out.glob("game-coverage-inventory*.json")}
+    assert cli.INVENTORY_MANIFEST_NAME in names and cli.INVENTORY_NAME not in names
+    assert cli.main(base) == 0
+    names = {p.name for p in out.glob("game-coverage-inventory*.json")}
+    assert names == {cli.INVENTORY_NAME}
+    assert cli.main([*base, "--partition-bytes", "0"]) == 2
+    assert not list(out.glob(".*"))  # atomic writes leave no temporary files
+
+
+# ---------------------------------------------------------------------------- offline
+
+
+def test_offline_mode_still_uses_local_files_and_no_lake_reader(
+    tmp_path, monkeypatch
+) -> None:
+    config = write_offline_world(tmp_path)
+
+    def boom():
+        raise AssertionError("offline must not build a lake reader")
+
+    monkeypatch.setattr(cli, "make_held_key_client", boom)
+    out = tmp_path / "out"
+    assert cli.main(["--offline-config", str(config), "--out-dir", str(out)]) == 0
+    assert not (out / cli.SNAPSHOT_DIFF_NAME).exists()
+    assert not (out / cli.EXECUTION_METADATA_NAME).exists()

@@ -12,8 +12,18 @@ serving-row export, committed prune exports). No network, no database.
 connections (``PREVIEW_DATABASE_URL``, ``DATABASE_URL``). Refused unless
 ``CKS_CREDENTIAL_SCOPE`` is ``inventory-read`` (see ``scripts/ops/run_scoped.py``).
 
+``--preflight``: no data GET. Prints a deterministic JSON map of check name to ``ok`` or a
+reason code (scope, deny set, lake credentials and bucket variables, branch-to-bucket
+mapping, Neon identity per branch, one HEAD probe of a held key) and exits nonzero on any
+failure. Live mode additionally reads the lake through ``LakeReader`` (``CFB_R2_LAKE_READ_*``
+only), resolves refs from ``catalog.dataset_versions`` per branch, and writes
+``lake-snapshot-diff.json`` and ``execution-metadata.json`` (timestamps, Neon write counters,
+GitHub Actions artifact metadata) next to the inventory. Neon connections must be the
+pipeline roles (``cks_preview_pipeline``, ``cks_prod_pipeline``), verified before labeling.
+
 ``--out-dir DIR``: writes ``game-coverage-inventory.json`` and ``game-coverage-report.md``
-atomically, only after the document passed reconciliation and the outcome-blind scanner.
+atomically (partitioned per season behind a digest manifest above ``--partition-bytes``),
+only after the document passed reconciliation and the outcome-blind scanner.
 Without it the run prints counts only. Outputs hold identities, statuses, digests and
 counts: never scores, results, secrets or local paths.
 
@@ -29,14 +39,19 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections import defaultdict
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NamedTuple
 
 from cks_picks_cfb.ops.credential_scope import SCOPE_ENV_VAR, enforce_credential_scope
 
@@ -44,6 +59,7 @@ from cks_picks_cfb.ops.credential_scope import SCOPE_ENV_VAR, enforce_credential
 enforce_credential_scope()
 
 from cks_picks_cfb.season.archive import coverage as cov
+from cks_picks_cfb.season.archive import coverage_lake as cl
 from cks_picks_cfb.season.archive import coverage_sources as src
 from cks_picks_cfb.season.archive.errors import ArchiveValidationError
 from cks_picks_cfb.season.archive.fs_safety import validate_relative_posix_path
@@ -61,9 +77,33 @@ from cks_picks_cfb.season.archive.r2_store import (
 from cks_picks_cfb.season.archive.store import LocalArchiveStore, ReadOnlyArchiveStore
 
 INVENTORY_NAME = "game-coverage-inventory.json"
+INVENTORY_MANIFEST_NAME = "game-coverage-inventory.manifest.json"
+INVENTORY_CORE_NAME = "game-coverage-inventory.core.json"
+SNAPSHOT_DIFF_NAME = "lake-snapshot-diff.json"
+EXECUTION_METADATA_NAME = "execution-metadata.json"
 REPORT_NAME = "game-coverage-report.md"
 LIVE_SCOPE = "inventory-read"
+DEFAULT_PARTITION_BYTES = 8 * 1024 * 1024
+# Season boundaries of the approved contract (2020 excluded).
+LIVE_SEASONS = (*range(2015, 2020), *range(2021, 2027))
+# The variable name only labels the Neon branch; the label is trusted only after
+# ``assert_neon_identity`` verified the pipeline role (A1 F4). Under the launch order the
+# Preview wrapper is outside and the Production pipeline wrapper inside, so ``DATABASE_URL``
+# is the Production pipeline URL only in the inner wrapper.
 NEON_URL_ENV = {"preview": "PREVIEW_DATABASE_URL", "production": "DATABASE_URL"}
+# Branch -> lake bucket. Both variables resolve to one shared bucket in this repo today
+# (session_logs/2026-10-07/03-pre-week6-audit.md: environments are separated by key prefix),
+# so the authorized set is the set of values, never required to be distinct.
+# ``CFB_R2_SOURCE_BUCKET`` (the raw source store) is the third authorized bucket.
+LAKE_BUCKET_ENV = {
+    "preview": "CFB_R2_PREVIEW_BUCKET",
+    "production": "CFB_R2_BUCKET",
+    "source": "CFB_R2_SOURCE_BUCKET",
+}
+LAKE_READ_ENV = tuple(
+    f"CFB_R2_LAKE_READ_{part}" for part in ("ACCOUNT_ID", "ACCESS_KEY", "SECRET_KEY")
+)
+ACTIONS_WORKFLOW = "weekly-season-update.yml"
 _ENTRY_KEYS = {
     "schedule_versions": {"version", "path", "sha256"},
     "lake_games": {"season", "path", "sha256"},
@@ -111,17 +151,137 @@ def open_neon_connection(environment: str) -> Iterator[Any | None]:
         yield conn
 
 
-def make_held_key_client() -> tuple[Any, str] | None:
-    """HEAD-capable client and bucket for E2-held keys; none is authorized in Phase 1."""
-    return None
+def lake_buckets(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Configured lake bucket names by role (``preview``/``production``/``source``)."""
+    env = os.environ if env is None else env
+    found = {role: env.get(var, "").strip() for role, var in LAKE_BUCKET_ENV.items()}
+    return {role: name for role, name in found.items() if name}
+
+
+def make_held_key_client() -> cl.LakeReader:
+    """The one read-only lake reader (HEAD, List, guarded GET) used by the whole run."""
+    buckets = lake_buckets()
+    if not {"preview", "production"} <= set(buckets):
+        raise src.CoverageSourceError("lake_bucket_missing")
+    return cl.LakeReader(cl.build_lake_client(os.environ), buckets, cl.load_deny_set())
 
 
 def live_forbidden_secrets() -> list[str]:
-    names = [*NEON_URL_ENV.values()] + [
+    names = [*NEON_URL_ENV.values(), *LAKE_READ_ENV] + [
         f"CFB_R2_ARCHIVE_READ_{part}"
         for part in ("ACCOUNT_ID", "ACCESS_KEY", "SECRET_KEY")
     ]
     return [v for v in (os.environ.get(n, "").strip() for n in names) if v]
+
+
+def neon_write_counters(conn: Any) -> dict[str, Any]:
+    """Read-only supporting evidence: database size and per-table write counters."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_database_size(current_database())")
+            size = cur.fetchone()[0]
+            cur.execute(
+                "SELECT schemaname, relname, n_tup_ins, n_tup_upd, n_tup_del "
+                "FROM pg_stat_user_tables ORDER BY schemaname, relname"
+            )
+            rows = cur.fetchall()
+    finally:
+        conn.rollback()
+    return {
+        "database_size_bytes": int(size),
+        "tables": {
+            f"{schema}.{rel}": {"n_tup_ins": ins, "n_tup_upd": upd, "n_tup_del": dele}
+            for schema, rel, ins, upd, dele in rows
+        },
+    }
+
+
+def _counters_or_error(conn: Any) -> dict[str, Any]:
+    try:
+        return neon_write_counters(conn)
+    except Exception:  # noqa: BLE001 - supporting evidence only; reason code
+        return {"error": "neon_counters_unavailable"}
+
+
+@contextlib.contextmanager
+def open_verified_neon(environment: str) -> Iterator[Any | None]:
+    """A branch connection whose label is proven by its role (A1 item 4, finding F4)."""
+    with open_neon_connection(environment) as conn:
+        if conn is not None:
+            src.assert_neon_identity(conn, environment)
+        yield conn
+
+
+# ---------------------------------------------------------------- GitHub Actions metadata
+
+_GH_ENDPOINT = re.compile(
+    r"^repos/\{owner\}/\{repo\}/actions/"
+    rf"(artifacts|workflows/{re.escape(ACTIONS_WORKFLOW)}/runs)\?per_page=100&page=\d+$"
+)
+_GH_MAX_PAGES = 5
+_ARTIFACT_FIELDS = ("name", "size_in_bytes", "created_at", "expires_at", "expired")
+
+
+def default_gh_runner(args: Sequence[str]) -> str:
+    return subprocess.run(  # noqa: S603 - fixed argv, never a shell
+        ["gh", *args], capture_output=True, text=True, check=True, timeout=60
+    ).stdout
+
+
+def _gh_get(gh_runner: Callable[[Sequence[str]], str], endpoint: str) -> dict[str, Any]:
+    """GET one metadata endpoint; anything but the two listing endpoints is refused."""
+    if not _GH_ENDPOINT.fullmatch(endpoint):
+        raise src.CoverageSourceError("gh_endpoint_not_metadata")
+    return json.loads(gh_runner(["api", endpoint]))
+
+
+def fetch_actions_metadata(
+    gh_runner: Callable[[Sequence[str]], str] = default_gh_runner,
+) -> dict[str, Any]:
+    """Artifact metadata (never content) of ``weekly-season-update.yml`` runs.
+
+    Only name, size, created, expires and expired are kept; the per-game status stays
+    ``NOT_VERIFIED`` because no artifact is downloaded.
+    """
+    try:
+        run_ids: set[int] = set()
+        complete = True
+        for page in range(1, _GH_MAX_PAGES + 1):
+            runs = _gh_get(
+                gh_runner,
+                "repos/{owner}/{repo}/actions/workflows/"
+                f"{ACTIONS_WORKFLOW}/runs?per_page=100&page={page}",
+            ).get("workflow_runs", [])
+            run_ids |= {int(r["id"]) for r in runs}
+            if len(runs) < 100:
+                break
+        else:
+            complete = False
+        artifacts: list[dict[str, Any]] = []
+        for page in range(1, _GH_MAX_PAGES + 1):
+            items = _gh_get(
+                gh_runner,
+                f"repos/{{owner}}/{{repo}}/actions/artifacts?per_page=100&page={page}",
+            ).get("artifacts", [])
+            artifacts += [
+                {k: a.get(k) for k in _ARTIFACT_FIELDS}
+                for a in items
+                if int((a.get("workflow_run") or {}).get("id", -1)) in run_ids
+            ]
+            if len(items) < 100:
+                break
+        else:
+            complete = False
+    except src.CoverageSourceError as err:
+        return {"workflow": ACTIONS_WORKFLOW, "artifacts": [], "error": str(err)}
+    except Exception:  # noqa: BLE001 - gh/JSON failures reduce to a reason code
+        return {
+            "workflow": ACTIONS_WORKFLOW,
+            "artifacts": [],
+            "error": "gh_unavailable",
+        }
+    artifacts.sort(key=lambda a: (str(a["created_at"]), str(a["name"])))
+    return {"workflow": ACTIONS_WORKFLOW, "artifacts": artifacts, "complete": complete}
 
 
 # --------------------------------------------------------------------------------- config
@@ -179,21 +339,97 @@ def _lake_refs(base: Path, items: list[dict[str, Any]], key: Any) -> dict[Any, A
 # --------------------------------------------------------------------------- orchestration
 
 
+class Gathered(NamedTuple):
+    versions: list[cov.ScheduleVersion]
+    results: list[src.SourceResult]
+    seasons: set[int]
+    incomplete: dict[int, str]  # season -> reason: universe not verifiable (A1 item 10)
+
+
+def _merge_resolutions(
+    resolutions: Mapping[str, src.LakeRefResolution],
+    seasons: Sequence[int],
+    datasets: Sequence[str] = src.CATALOG_DATASETS,
+) -> src.LakeRefResolution:
+    """One ref per slot: Production's wins, then Preview's. Absent only if absent everywhere."""
+    branches = [resolutions[e] for e in ("production", "preview") if e in resolutions]
+    refs: dict[tuple[str, int], src.LakeRef] = {}
+    unresolved: dict[tuple[str, int], str] = {}
+    absent: set[tuple[str, int]] = set()
+    for dataset in datasets:
+        for season in seasons:
+            slot = (dataset, season)
+            found = next((b.refs[slot] for b in branches if slot in b.refs), None)
+            if found is not None:
+                refs[slot] = found
+            elif branches and all(slot in b.absent for b in branches):
+                absent.add(slot)
+            else:
+                unresolved[slot] = next(
+                    (b.unresolved[slot] for b in branches if slot in b.unresolved),
+                    "neon_url_missing",
+                )
+    return src.LakeRefResolution(refs, unresolved, frozenset(absent))
+
+
 def gather(
     config: Mapping[str, Any],
     base: Path,
     *,
     reader: Any = None,
     neon: Mapping[str, Any] | None = None,
-    held_client: tuple[Any, str] | None = None,
-) -> tuple[list[cov.ScheduleVersion], list[src.SourceResult], set[int]]:
-    """Read every configured source once: schedule versions first, then evidence."""
-    lake = _LocalLake()
+    lake_reader: Any = None,
+    buckets: Mapping[str, str] | None = None,
+) -> Gathered:
+    """Read every configured source once: schedule versions first, then evidence.
+
+    Offline (no ``lake_reader``) the lake datasets are the local files of the config. Live,
+    lake refs are resolved per Neon branch from ``catalog.dataset_versions`` and read only
+    through ``lake_reader``.
+    """
+    buckets = buckets or {}
     versions: list[cov.ScheduleVersion] = []
-    games_refs = _lake_refs(
-        base, config.get("lake_games", []), lambda i: int(i["season"])
-    )
-    versions += src.lake_schedule_versions(lake, games_refs)
+    incomplete: dict[int, str] = {}
+    games_unresolved: dict[int, str] = {}
+    games_absent: set[int] = set()
+    market_unresolved: dict[tuple[str, int], str] = {}
+    market_absent: set[tuple[str, int]] = set()
+    if lake_reader is None:
+        lake: Any = _LocalLake()
+        games_refs = _lake_refs(
+            base, config.get("lake_games", []), lambda i: int(i["season"])
+        )
+        market_refs = _lake_refs(
+            base,
+            config.get("lake_markets", []),
+            lambda i: (i["dataset"], int(i["season"])),
+        )
+        versions += src.lake_schedule_versions(lake, games_refs)
+    else:
+        lake = lake_reader
+        merged = _merge_resolutions(
+            {
+                env: src.resolve_lake_refs(
+                    conn, env, lake_reader, buckets.get(env), LIVE_SEASONS
+                )
+                for env, conn in (neon or {}).items()
+                if conn is not None
+            },
+            LIVE_SEASONS,
+        )
+        games_refs = {s: r for (d, s), r in merged.refs.items() if d == "games"}
+        market_refs = {k: r for k, r in merged.refs.items() if k[0] != "games"}
+        games_unresolved = {
+            s: r for (d, s), r in merged.unresolved.items() if d == "games"
+        }
+        games_absent = {s for d, s in merged.absent if d == "games"}
+        market_unresolved = {
+            k: r for k, r in merged.unresolved.items() if k[0] != "games"
+        }
+        market_absent = {k for k in merged.absent if k[0] != "games"}
+        load = src.lake_schedule_universe(lake, games_refs, games_unresolved)
+        versions += load.versions
+        incomplete = load.incomplete_reasons
     for item in config.get("schedule_versions", []):
         frame = src.read_identity_frame(
             src.read_local_file(_resolve(base, item["path"])),
@@ -237,15 +473,34 @@ def gather(
     results: list[src.SourceResult] = []
     if bundles is not None:
         results.append(
-            src.archive_adapter(bundles, universe, listing_complete=listing_complete)
+            src.archive_adapter(
+                bundles,
+                universe,
+                listing_complete=listing_complete,
+                lake=lake_reader,
+                lake_bucket=buckets.get("production"),
+            )
         )
-    if games_refs:
-        results.append(src.lake_games_adapter(lake, games_refs, universe))
-    market_refs = _lake_refs(
-        base, config.get("lake_markets", []), lambda i: (i["dataset"], int(i["season"]))
-    )
-    if market_refs:
-        results.append(src.lake_markets_adapter(lake, market_refs, universe))
+    if games_refs or games_unresolved or games_absent:
+        results.append(
+            src.lake_games_adapter(
+                lake,
+                games_refs,
+                universe,
+                unresolved=games_unresolved,
+                absent=games_absent,
+            )
+        )
+    if market_refs or market_unresolved or market_absent:
+        results.append(
+            src.lake_markets_adapter(
+                lake,
+                market_refs,
+                universe,
+                unresolved=market_unresolved,
+                absent=market_absent,
+            )
+        )
     export = config.get("serving_export")
     if export:
         results.append(
@@ -269,20 +524,20 @@ def gather(
                     )
                 )  # fmt: skip
             continue
-        for adapter in (
-            src.neon_release_adapter,
-            src.neon_legacy_adapter,
-            src.neon_prospective_adapter,
-        ):
-            results.append(adapter(conn, env, universe))
+        lake_kw = {"lake": lake_reader, "lake_bucket": buckets.get(env)}
+        results.append(
+            src.neon_release_adapter(conn, env, universe, bundles=bundles, **lake_kw)
+        )
+        results.append(src.neon_legacy_adapter(conn, env, universe))
+        results.append(src.neon_prospective_adapter(conn, env, universe, **lake_kw))
     held = {
         key: [(int(s), int(g)) for s, g in games]
         for key, games in config.get("e2_held_keys", {}).items()
     }
     if held and neon is not None:
         results.append(
-            src.e2_held_keys_adapter(*held_client, held)
-            if held_client
+            src.e2_held_keys_adapter(lake_reader.head, buckets["production"], held)
+            if lake_reader is not None and "production" in buckets
             else src.unverifiable_source(
                 "e2_held_keys",
                 (cov.Category.FORECAST,),
@@ -297,26 +552,70 @@ def gather(
         repo_root, config.get("prune_json", list(DEFAULT_COMMITTED_PRUNE_JSON_EXPORTS))
     )
     results.append(src.SourceResult([], (), digests))
-    return versions, results, seasons
+    return Gathered(versions, results, seasons, incomplete)
 
 
-def build_document(
-    versions: list[cov.ScheduleVersion],
-    results: list[src.SourceResult],
-    seasons: set[int],
-    forbidden_secrets: list[str],
-) -> dict[str, Any]:
+def build_document(gathered: Gathered, forbidden_secrets: list[str]) -> dict[str, Any]:
     digests: dict[str, str] = {}
-    for r in results:
+    for r in gathered.results:
         digests.update(r.digests)
     return cov.build_inventory(
-        versions,
-        [e for r in results for e in r.entries],
-        [i for r in results for i in r.inspections],
-        src.build_applicable_sources(seasons, results),
+        gathered.versions,
+        [e for r in gathered.results for e in r.entries],
+        [i for r in gathered.results for i in r.inspections],
+        src.build_applicable_sources(gathered.seasons, gathered.results),
         source_digests=digests,
         forbidden_secrets=forbidden_secrets,
+        universe_incomplete_reasons=gathered.incomplete,
     )
+
+
+# ------------------------------------------------------------------------- partitioning
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def season_partition_name(season: int) -> str:
+    return f"game-coverage-inventory.season-{season:04d}.json"
+
+
+def inventory_files(document: Mapping[str, Any], threshold: int) -> dict[str, str]:
+    """File name -> text: the single inventory, or per-season partitions plus a manifest."""
+    text = cov.canonical_json(document)
+    size = len(text.encode("utf-8"))
+    if size <= threshold:
+        return {INVENTORY_NAME: text}
+    by_season: dict[int, list[Any]] = defaultdict(list)
+    for game in document["games"]:
+        by_season[int(game["identity"]["season"])].append(game)
+    if [g for s in sorted(by_season) for g in by_season[s]] != list(document["games"]):
+        raise ConfigError("config_invalid:partition_game_order")
+    core = cov.canonical_json({k: v for k, v in document.items() if k != "games"})
+    parts = {INVENTORY_CORE_NAME: (None, core)} | {
+        season_partition_name(s): (s, cov.canonical_json({"season": s, "games": g}))
+        for s, g in sorted(by_season.items())
+    }
+    manifest = {
+        "logical_document_bytes": size,
+        "logical_document_sha256": _sha(text),
+        "partition_bytes_threshold": threshold,
+        "partitions": [
+            {
+                "name": name,
+                "season": season,
+                "bytes": len(body.encode("utf-8")),
+                "sha256": _sha(body),
+            }
+            for name, (season, body) in parts.items()
+        ],
+        "reassembly": "core document plus each season's games, seasons ascending",
+        "schema": "game_coverage_inventory_partitions_v1",
+    }
+    return {n: body for n, (_, body) in parts.items()} | {
+        INVENTORY_MANIFEST_NAME: cov.canonical_json(manifest)
+    }
 
 
 def _atomic_write(directory: Path, name: str, text: str) -> None:
@@ -344,6 +643,93 @@ def summarize(document: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _snapshot_prefixes(reader: cl.LakeReader) -> list[str]:
+    return [
+        cl.canonical_uri(bucket, src.LAKE_DATASET_PREFIX.format(dataset=dataset))
+        for bucket in sorted(reader.authorized_buckets)
+        for dataset in src.CATALOG_DATASETS
+    ]
+
+
+def _held_uris(config: Mapping[str, Any], buckets: Mapping[str, str]) -> list[str]:
+    if "production" not in buckets:
+        return []
+    return [
+        cl.canonical_uri(buckets["production"], k)
+        for k in config.get("e2_held_keys", {})
+    ]
+
+
+def _json_text(value: Any) -> str:
+    return cov.canonical_json(value)
+
+
+# --------------------------------------------------------------------------- preflight
+
+
+def _reason(err: Exception) -> str:
+    return str(err) if isinstance(err, REASON_ERRORS) else "check_failed"
+
+
+def run_preflight() -> dict[str, str]:
+    """Checks with no data GET: reason codes only, never values or paths."""
+    checks: dict[str, str] = {}
+    checks["scope"] = (
+        "ok"
+        if os.environ.get(SCOPE_ENV_VAR) == LIVE_SCOPE
+        else "scope_not_inventory_read"
+    )
+    deny = cl.load_deny_set()
+    checks["deny_set"] = deny.unavailable_reason or "ok"
+    checks["lake_credentials"] = (
+        "ok"
+        if all(os.environ.get(n, "").strip() for n in LAKE_READ_ENV)
+        else "lake_credentials_missing"
+    )
+    buckets = lake_buckets()
+    missing = sorted(v for r, v in LAKE_BUCKET_ENV.items() if r not in buckets)
+    checks["bucket_variables"] = "ok" if not missing else "missing:" + ",".join(missing)
+    try:
+        authorized = cl.LakeReader(None, buckets, cl.DenySet()).authorized_buckets
+        mapped = all(buckets.get(r) in authorized for r in ("preview", "production"))
+        checks["bucket_mapping"] = "ok" if mapped else "branch_bucket_unmapped"
+    except src.CoverageSourceError as err:
+        checks["bucket_mapping"] = str(err)
+    for env in NEON_URL_ENV:
+        try:
+            with open_neon_connection(env) as conn:
+                if conn is None:
+                    checks[f"neon_{env}"] = "neon_url_missing"
+                else:
+                    src.assert_neon_identity(conn, env)
+                    checks[f"neon_{env}"] = "ok"
+        except Exception as err:  # noqa: BLE001
+            checks[f"neon_{env}"] = (
+                str(err) if isinstance(err, REASON_ERRORS) else "neon_connect_failed"
+            )
+    if deny.unavailable_reason or "production" not in buckets:
+        checks["lake_head_probe"] = "probe_prerequisites_failed"
+    else:
+        try:
+            probe = cl.canonical_uri(buckets["production"], min(deny.keys))
+            make_held_key_client().head(
+                probe
+            )  # HEAD only; absent or present both prove access
+            checks["lake_head_probe"] = "ok"
+        except Exception as err:  # noqa: BLE001
+            checks["lake_head_probe"] = _reason(err)
+    return checks
+
+
+# ------------------------------------------------------------------------------- output
+
+
+def _clear_stale(directory: Path, keep: set[str]) -> None:
+    for path in directory.glob("game-coverage-inventory*.json"):
+        if path.name not in keep:
+            path.unlink()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -355,13 +741,32 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Also read R2 and Neon read-only; requires {SCOPE_ENV_VAR}={LIVE_SCOPE}.",
     )
     parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help="Check scope, deny set, buckets and Neon identity without any data GET.",
+    )
+    parser.add_argument(
         "--out-dir", type=Path, help="Write inventory JSON and report here."
+    )
+    parser.add_argument(
+        "--partition-bytes",
+        type=int,
+        default=DEFAULT_PARTITION_BYTES,
+        help="Partition the inventory per season above this serialized size.",
     )
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    gh_runner: Callable[[Sequence[str]], str] = default_gh_runner,
+) -> int:
     args = build_parser().parse_args(argv)
+    if args.preflight:
+        checks = run_preflight()
+        print(json.dumps(checks, sort_keys=True))
+        return 0 if all(v == "ok" for v in checks.values()) else 1
     live = args.confirm_read_only_live
     if live and os.environ.get(SCOPE_ENV_VAR) != LIVE_SCOPE:
         print(
@@ -374,33 +779,75 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.partition_bytes <= 0:
+        print("refused: --partition-bytes must be positive", file=sys.stderr)
+        return 2
     try:
         config = load_config(args.offline_config) if args.offline_config else {}
         base = (
             args.offline_config.resolve().parent if args.offline_config else Path.cwd()
         )
+        extras: dict[str, str] = {}
         with contextlib.ExitStack() as stack:
             reader = stack.enter_context(make_archive_reader()) if live else None
+            lake_reader = make_held_key_client() if live else None
+            buckets = lake_buckets() if live else {}
             neon = (
                 {
-                    env: stack.enter_context(open_neon_connection(env))
+                    env: stack.enter_context(open_verified_neon(env))
                     for env in NEON_URL_ENV
                 }
                 if live
                 else None
             )
-            versions, results, seasons = gather(
+            if live:
+                started = datetime.now(UTC).isoformat()
+                counters_before = {
+                    env: _counters_or_error(c) for env, c in neon.items() if c
+                }
+                prefixes = _snapshot_prefixes(lake_reader)
+                held_uris = _held_uris(config, buckets)
+                before = cl.snapshot_for_run(lake_reader, prefixes, held_uris)
+            gathered = gather(
                 config, base, reader=reader, neon=neon,
-                held_client=make_held_key_client() if live else None,
+                lake_reader=lake_reader, buckets=buckets,
             )  # fmt: skip
             secrets = live_forbidden_secrets() if live else []
-            document = build_document(versions, results, seasons, secrets)
-        text = cov.canonical_json(document)
+            document = build_document(gathered, secrets)
+            if live:
+                after = cl.snapshot_for_run(lake_reader, prefixes, held_uris)
+                diff = cl.diff_snapshots(before, after)
+                extras[SNAPSHOT_DIFF_NAME] = _json_text(diff.to_json())
+                extras[EXECUTION_METADATA_NAME] = _json_text(
+                    {
+                        "started_at": started,
+                        "finished_at": datetime.now(UTC).isoformat(),
+                        "neon_write_counters": {
+                            env: {
+                                "before": counters_before[env],
+                                "after": _counters_or_error(c),
+                            }
+                            for env, c in neon.items()
+                            if c
+                        },
+                        "lake_objects_accessed": len(
+                            lake_reader.accessed_object_uris()
+                        ),
+                        "actions_artifacts": fetch_actions_metadata(gh_runner),
+                    }
+                )
+        files = inventory_files(document, args.partition_bytes)
         report = cov.render_report_markdown(document)
-        assert_sanitized_inventory_json(report, forbidden_secrets=secrets)
+        for body in (report, *files.values(), *extras.values()):
+            assert_sanitized_inventory_json(body, forbidden_secrets=secrets)
         if args.out_dir is not None:
             args.out_dir.mkdir(parents=True, exist_ok=True)
-            _atomic_write(args.out_dir, INVENTORY_NAME, text)
+            _clear_stale(args.out_dir, set(files))
+            # Manifest last: it is the commit marker of a partitioned inventory.
+            for name in sorted(files, key=lambda n: n == INVENTORY_MANIFEST_NAME):
+                _atomic_write(args.out_dir, name, files[name])
+            for name, body in extras.items():
+                _atomic_write(args.out_dir, name, body)
             _atomic_write(args.out_dir, REPORT_NAME, report)
     except REASON_ERRORS as err:
         print(f"error: {type(err).__name__}: {err}", file=sys.stderr)

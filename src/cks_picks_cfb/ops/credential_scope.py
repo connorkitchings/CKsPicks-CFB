@@ -49,11 +49,18 @@ class CredentialScope:
 
 
 _READ = CredentialScope(dotenv_prefixes=("CFB_R2_ARCHIVE_READ_",))
+_LAKE_BUCKET_NAMES = ("CFB_R2_BUCKET", "CFB_R2_PREVIEW_BUCKET", "CFB_R2_SOURCE_BUCKET")
+# Exact names, never a prefix: a lookalike such as CFB_R2_LAKE_READ_EXTRA is refused.
+_LAKE_READ_CREDENTIALS = (
+    "CFB_R2_LAKE_READ_ACCOUNT_ID",
+    "CFB_R2_LAKE_READ_ACCESS_KEY",
+    "CFB_R2_LAKE_READ_SECRET_KEY",
+)
 # Lake bucket names are loaded only so the archive writer can refuse them
-# (r2_store.LAKE_ENV_PREFIXES); no lake credentials are ever in scope.
+# (r2_store.LAKE_ENV_PREFIXES). Lake credentials are never in scope for the writer.
 _WRITE = CredentialScope(
     dotenv_prefixes=("CFB_R2_ARCHIVE_READ_", "CFB_R2_ARCHIVE_WRITE_"),
-    dotenv_names=("CFB_R2_BUCKET", "CFB_R2_PREVIEW_BUCKET", "CFB_R2_SOURCE_BUCKET"),
+    dotenv_names=_LAKE_BUCKET_NAMES,
 )
 
 SCOPES: dict[str, CredentialScope] = {
@@ -63,9 +70,13 @@ SCOPES: dict[str, CredentialScope] = {
     # The rehearsal CLI loads reader and writer configs under --confirm-rehearsal.
     "restore-rehearsal": _WRITE,
     # Database URLs come from the Preview/Production Keychain wrappers (parent env),
-    # never from .env. Lake read credentials are added by a later authorization.
+    # never from .env. Only the read-only lake token (CFB_R2_LAKE_READ_*) and the
+    # lake bucket names are in scope; the existing lake read/write credentials
+    # (CFB_R2_ACCESS_KEY/SECRET_KEY/ACCOUNT_ID and the PREVIEW/SOURCE variants)
+    # never enter any scope.
     "inventory-read": CredentialScope(
         dotenv_prefixes=_READ.dotenv_prefixes,
+        dotenv_names=_LAKE_READ_CREDENTIALS + _LAKE_BUCKET_NAMES,
         inherited_names=("PREVIEW_DATABASE_URL", "DATABASE_URL"),
     ),
 }

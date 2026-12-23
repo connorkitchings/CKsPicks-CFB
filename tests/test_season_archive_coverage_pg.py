@@ -10,6 +10,8 @@ the dedicated database job with a zero-skip assertion.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
+import hashlib
 import json
 from pathlib import Path
 
@@ -22,10 +24,12 @@ from cks_picks_cfb.season.archive import (
     find_postgres_binaries,
 )
 from cks_picks_cfb.season.archive import coverage as cov
+from cks_picks_cfb.season.archive import coverage_lake as cl
 from cks_picks_cfb.season.archive import coverage_sources as src
 from cks_picks_cfb.season.archive.inventory import open_readonly_postgres_connection
 from scripts.ops import inventory_game_coverage as cli
 from tests.test_season_archive_coverage import publish_bundle, r2_reader
+from tests.test_season_archive_coverage_lake import FakeS3
 from tests.test_season_archive_r2 import FakeR2Bucket
 
 try:
@@ -56,8 +60,26 @@ def cluster():
         yield running
 
 
-def url(cluster: DisposablePgCluster, dbname: str) -> str:
-    return cluster._make_conninfo(dbname, user=OWNER)
+ROLE = {"preview": "cks_preview_pipeline", "production": "cks_prod_pipeline"}
+LAKE_BUCKET = "lake-bucket"
+RECEIPT_KEY = "artifacts/prospective/receipt.json"
+RECEIPT_DOC = {
+    "run_id": "run-freeze",
+    "week": 5,
+    "game_ids": [1],
+    "frozen_at": "2026-09-04T09:00:00+00:00",
+}
+RECEIPT_BYTES = json.dumps(RECEIPT_DOC).encode()
+RECEIPT_SHA = hashlib.sha256(RECEIPT_BYTES).hexdigest()
+
+
+def url(cluster: DisposablePgCluster, dbname: str, user: str = OWNER) -> str:
+    return cluster._make_conninfo(dbname, user=user)
+
+
+def neon(cluster: DisposablePgCluster, dbname: str, environment: str):
+    """Server-enforced read-only connection as the branch's restricted pipeline login."""
+    return open_readonly_postgres_connection(url(cluster, dbname, ROLE[environment]))
 
 
 def seed(cluster: DisposablePgCluster, dbname: str) -> None:
@@ -168,9 +190,9 @@ def seed(cluster: DisposablePgCluster, dbname: str) -> None:
         db.execute(
             "INSERT INTO prospective_week_records (season, week, run_id, freeze_receipt_uri,"
             " freeze_receipt_sha256, frozen_at, first_kickoff_utc, decision_ref) VALUES"
-            " (2026, 5, 'run-freeze', 'logical://receipt', %s, '2026-09-04T09:00:00+00',"
+            " (2026, 5, 'run-freeze', %s, %s, '2026-09-04T09:00:00+00',"
             " %s, 'decision-1')",
-            ("9" * 64, KICKOFF[1]),
+            (RECEIPT_KEY, RECEIPT_SHA, KICKOFF[1]),
         )
 
 
@@ -211,7 +233,7 @@ def test_legacy_presence_equals_aggregate_counts_and_never_returns_values(
     cluster, seeded
 ) -> None:
     universe = synthetic_universe()
-    with open_readonly_postgres_connection(url(cluster, seeded["preview"])) as conn:
+    with neon(cluster, seeded["production"], "production") as conn:
         entries, inspections, _ = src.neon_legacy_adapter(conn, "production", universe)
     assert all(i.complete for i in inspections)
     results = by_kind(entries, cov.EvidenceKind.RESULT)
@@ -236,8 +258,9 @@ def test_legacy_presence_equals_aggregate_counts_and_never_returns_values(
 
 def test_legacy_forecasts_map_status_orientation_and_digest(cluster, seeded) -> None:
     universe = synthetic_universe()
-    with open_readonly_postgres_connection(url(cluster, seeded["preview"])) as conn:
+    with neon(cluster, seeded["production"], "production") as conn:
         production, _, _ = src.neon_legacy_adapter(conn, "production", universe)
+    with neon(cluster, seeded["preview"], "preview") as conn:
         preview, _, _ = src.neon_legacy_adapter(conn, "preview", universe)
     forecasts = {
         (e.run_id, e.game_id): e for e in by_kind(production, cov.EvidenceKind.FORECAST)
@@ -258,7 +281,7 @@ def test_legacy_forecasts_map_status_orientation_and_digest(cluster, seeded) -> 
 
 
 def test_legacy_markets_split_prekickoff_from_retrospective(cluster, seeded) -> None:
-    with open_readonly_postgres_connection(url(cluster, seeded["preview"])) as conn:
+    with neon(cluster, seeded["preview"], "preview") as conn:
         entries, _, _ = src.neon_legacy_adapter(conn, "preview", synthetic_universe())
     markets = {
         (e.game_id, e.market_target): e.line_tag.value
@@ -272,8 +295,9 @@ def test_legacy_markets_split_prekickoff_from_retrospective(cluster, seeded) -> 
 
 def test_release_adapter_filters_by_environment_and_reconciles(cluster, seeded) -> None:
     universe = synthetic_universe()
-    with open_readonly_postgres_connection(url(cluster, seeded["preview"])) as conn:
+    with neon(cluster, seeded["preview"], "preview") as conn:
         entries, inspections, _ = src.neon_release_adapter(conn, "preview", universe)
+    with neon(cluster, seeded["preview"], "production") as conn:
         other, other_inspections, _ = src.neon_release_adapter(
             conn, "production", universe
         )
@@ -295,18 +319,124 @@ def test_release_adapter_filters_by_environment_and_reconciles(cluster, seeded) 
 def test_prospective_receipts_attach_to_the_runs_games_unverified(
     cluster, seeded
 ) -> None:
-    with open_readonly_postgres_connection(url(cluster, seeded["preview"])) as conn:
+    with neon(cluster, seeded["preview"], "preview") as conn:
         entries, inspections, _ = src.neon_prospective_adapter(
             conn, "preview", synthetic_universe()
         )
     assert inspections[0].complete
     (receipt,) = entries
     assert receipt.game_id == 1 and receipt.artifact_role == cov.ROLE_FREEZE_RECEIPT
-    assert receipt.sha256 == "9" * 64 and receipt.digest_verified is False
+    # Without a lake reader the receipt is never fetched: nothing is verified or claimed.
+    assert receipt.sha256 == RECEIPT_SHA and receipt.digest_verified is False
+    assert receipt.class_c_blockers == ()
+
+
+def receipt_entries(cluster, seeded, objects, deny=()):
+    fake = FakeS3({(LAKE_BUCKET, k): v for k, v in objects.items()})
+    reader = cl.LakeReader(fake, {"preview": LAKE_BUCKET}, cl.DenySet(deny))
+    with neon(cluster, seeded["preview"], "preview") as conn:
+        entries, _, _ = src.neon_prospective_adapter(
+            conn, "preview", synthetic_universe(), lake=reader, lake_bucket=LAKE_BUCKET
+        )
+    return entries, fake
+
+
+def test_receipt_matching_digest_and_association_verifies_class_c(
+    cluster, seeded
+) -> None:
+    (receipt,), fake = receipt_entries(cluster, seeded, {RECEIPT_KEY: RECEIPT_BYTES})
+    assert receipt.digest_verified and receipt.class_c_blockers == ()
+    assert receipt.status is cov.EvidenceStatus.ORIGINAL_PUBLISHED
+    assert [c[:3] for c in fake.gets()] == [("get", LAKE_BUCKET, RECEIPT_KEY)]
+
+
+def test_receipt_digest_mismatch_blocks_class_c_without_verifying(
+    cluster, seeded
+) -> None:
+    (receipt,), _ = receipt_entries(
+        cluster, seeded, {RECEIPT_KEY: RECEIPT_BYTES + b" "}
+    )
+    assert not receipt.digest_verified
+    assert receipt.class_c_blockers == ("digest_mismatch",)
+
+
+def test_held_or_unreachable_receipt_is_not_verified_and_never_read(
+    cluster, seeded
+) -> None:
+    (receipt,), fake = receipt_entries(
+        cluster, seeded, {RECEIPT_KEY: RECEIPT_BYTES}, deny=[RECEIPT_KEY]
+    )
+    assert receipt.status is cov.EvidenceStatus.NOT_VERIFIED
+    assert receipt.reason == "lake_object_held" and not receipt.digest_verified
+    assert receipt.class_c_blockers == () and fake.gets() == []
+    (receipt,), _ = receipt_entries(cluster, seeded, {})  # object not in the bucket
+    assert receipt.status is cov.EvidenceStatus.NOT_VERIFIED
+    assert receipt.reason == "lake_get_failed"
+
+
+def test_release_pins_and_cutoff_come_from_the_bundle_with_the_same_manifest_digest(
+    cluster, seeded, tmp_path: Path
+) -> None:
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    reader = r2_reader(bucket)
+    loaded = src.load_bundles(reader, src.list_bundle_ids(reader)).bundles[0]
+    matching = dataclasses.replace(
+        loaded,
+        manifest=dataclasses.replace(
+            loaded.manifest,
+            revision_manifest_sha256="c" * 64,
+            model_manifest_sha256=HASH,
+        ),
+        revision_pins=(src.PinRef("a", "lake/a", hashlib.sha256(b"a").hexdigest()),),
+        model_pins=(),
+        pre_week_cutoffs={"1": "2026-09-12T10:00:00Z"},
+    )
+    unrelated = dataclasses.replace(
+        matching,
+        manifest=dataclasses.replace(
+            matching.manifest, revision_manifest_sha256="d" * 64
+        ),
+    )
+    fake = FakeS3({(LAKE_BUCKET, "lake/a"): b"a"})
+    lake = cl.LakeReader(fake, {"preview": LAKE_BUCKET}, cl.DenySet())
+
+    def run(bundle):
+        with neon(cluster, seeded["preview"], "preview") as conn:
+            return src.neon_release_adapter(
+                conn,
+                "preview",
+                synthetic_universe(),
+                bundles=src.BundleSet((bundle,), 0),
+                lake=lake,
+                lake_bucket=LAKE_BUCKET,
+            ).entries
+
+    entries = run(matching)
+    forecasts = by_kind(entries, cov.EvidenceKind.FORECAST)
+    assert {e.cutoff_at for e in forecasts} == {"2026-09-12T10:00:00Z"}
+    assert all(e.created_at for e in forecasts)
+    pins = by_kind(entries, cov.EvidenceKind.SOURCE)
+    assert {(e.artifact_role, e.release_id) for e in pins} == {
+        (cov.ROLE_REVISION_PIN, RELEASE),
+        (cov.ROLE_MODEL_DIGEST, RELEASE),
+    }
+    assert all(e.digest_verified and e.class_b_blockers == () for e in pins)
+    # A release whose manifest digests match no bundle claims neither cutoff nor pins.
+    entries = run(
+        dataclasses.replace(
+            unrelated,
+            manifest=dataclasses.replace(
+                unrelated.manifest, model_manifest_sha256="e" * 64
+            ),
+        )
+    )
+    assert {e.cutoff_at for e in by_kind(entries, cov.EvidenceKind.FORECAST)} == {None}
+    assert by_kind(entries, cov.EvidenceKind.SOURCE) == []
 
 
 def test_read_only_connection_refuses_writes(cluster, seeded) -> None:
-    with open_readonly_postgres_connection(url(cluster, seeded["preview"])) as conn:
+    with neon(cluster, seeded["preview"], "preview") as conn:
         with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
             conn.execute("DELETE FROM game_results")
         conn.rollback()
@@ -314,9 +444,132 @@ def test_read_only_connection_refuses_writes(cluster, seeded) -> None:
         assert owner.execute("SELECT count(*) FROM game_results").fetchone()[0] == 3
 
 
+def test_identity_accepts_only_the_branch_pipeline_role_read_only(
+    cluster, seeded
+) -> None:
+    for environment in ("preview", "production"):
+        with neon(cluster, seeded[environment], environment) as conn:
+            src.assert_neon_identity(conn, environment)
+
+
+def test_identity_refuses_the_wrong_current_user(cluster, seeded) -> None:
+    db = seeded["preview"]
+    with open_readonly_postgres_connection(url(cluster, db, OWNER)) as owner:
+        with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
+            src.assert_neon_identity(owner, "preview")
+    # Production branch role on a Preview label (and the reverse) is also refused.
+    with neon(cluster, db, "production") as conn:
+        with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
+            src.assert_neon_identity(conn, "preview")
+        with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
+            src.assert_neon_identity(conn, "nonexistent")
+    # A role switched in the session is not the login role either.
+    with neon(cluster, db, "production") as conn:
+        conn.execute("SET ROLE cks_pipeline")
+        with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
+            src.assert_neon_identity(conn, "production")
+
+
+def test_identity_refuses_sessions_that_are_not_read_only(cluster, seeded) -> None:
+    db = seeded["preview"]
+    with cluster.connect(db, user=ROLE["preview"]) as writable:
+        with pytest.raises(src.CoverageSourceError, match="^neon_not_read_only$"):
+            src.assert_neon_identity(writable, "preview")
+    with cluster.connect(db, user=ROLE["preview"], read_only=True) as conn:
+        conn.read_only = None  # server says read-only, the client never asked for it
+        with pytest.raises(
+            src.CoverageSourceError, match="^neon_connection_not_read_only$"
+        ):
+            src.assert_neon_identity(conn, "preview")
+
+
+def test_identity_failure_is_the_first_statement_and_the_inspection_reason(
+    cluster, seeded
+) -> None:
+    universe = synthetic_universe()
+    statements: list[str] = []
+    with cluster.connect(seeded["preview"], user=OWNER) as writable:
+        original = writable.cursor
+
+        class Spy:
+            def __init__(self, cur) -> None:
+                self.cur = cur
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return self.cur.__exit__(*exc)
+
+            def execute(self, query, *args, **kws):
+                statements.append(str(query))
+                return self.cur.execute(query, *args, **kws)
+
+            def __getattr__(self, name):
+                return getattr(self.cur, name)
+
+        writable.cursor = lambda *a, **kw: Spy(original(*a, **kw))
+        for adapter in (
+            src.neon_legacy_adapter,
+            src.neon_release_adapter,
+            src.neon_prospective_adapter,
+        ):
+            entries, inspections, _ = adapter(writable, "preview", universe)
+            assert entries == []
+            assert {i.reason for i in inspections} == {"neon_identity_wrong_role"}
+    # Nothing but the identity probe (and its read-only check) ever ran.
+    assert all("session_user" in q or "current_setting" in q for q in statements), (
+        statements
+    )
+
+
+def test_catalog_refs_come_from_an_allowlisted_validated_silver_query(
+    cluster, seeded
+) -> None:
+    db = seeded["preview"]
+    with cluster.connect(db, user=OWNER, autocommit=True) as owner:
+        for version, dataset, state, seasons in (
+            ("v-games", "games", "validated", [2024, 2025]),
+            ("v-staged", "games", "staged", [2025]),
+            ("v-other", "teams", "validated", [2025]),
+        ):
+            owner.execute(
+                "INSERT INTO catalog.dataset_versions (version_id, dataset, tier,"
+                " schema_version, content_sha, uri, manifest_uri, row_count, partitions,"
+                " as_of, state) VALUES (%s, %s, 'silver', 's1', %s, %s, 'm', 1,"
+                " %s::jsonb, '2026-01-01T00:00:00+00', %s)",
+                (
+                    version,
+                    dataset,
+                    "a" * 64,
+                    f"lake/silver/dataset={dataset}/version={version}/data.parquet",
+                    json.dumps({"seasons": seasons}),
+                    state,
+                ),
+            )
+    with neon(cluster, db, "preview") as conn:
+        refs, complete, reason = src.catalog_dataset_refs(conn, "preview")
+        with pytest.raises(src.CoverageSourceError, match="^neon_identity_wrong_role$"):
+            src.catalog_dataset_refs(conn, "production")
+    assert complete and reason is None
+    assert [(r.dataset, r.version_id, r.seasons) for r in refs] == [
+        ("games", "v-games", (2024, 2025))
+    ]
+    fake = FakeS3({(LAKE_BUCKET, refs[0].uri): b"x"})
+    reader = cl.LakeReader(fake, {"preview": LAKE_BUCKET}, cl.DenySet())
+    with neon(cluster, db, "preview") as conn:
+        resolved = src.resolve_lake_refs(
+            conn, "preview", reader, LAKE_BUCKET, [2025, 2023], datasets=("games",)
+        )
+    assert set(resolved.refs) == {("games", 2025)}
+    # 2023 is in no catalog ref but the bucket holds the dataset: not absent.
+    assert resolved.unresolved == {("games", 2023): "catalog_ref_unresolvable"}
+    assert not resolved.absent
+
+
 def test_writable_connection_is_refused_by_every_adapter(cluster, seeded) -> None:
     universe = synthetic_universe()
-    with cluster.connect(seeded["preview"], user=OWNER) as writable:
+    with cluster.connect(seeded["preview"], user=ROLE["preview"]) as writable:
         for adapter in (
             src.neon_legacy_adapter,
             src.neon_release_adapter,
@@ -325,7 +578,7 @@ def test_writable_connection_is_refused_by_every_adapter(cluster, seeded) -> Non
             entries, inspections, _ = adapter(writable, "preview", universe)
             assert entries == []
             assert all(
-                not i.complete and i.reason == "neon_query_failed" for i in inspections
+                not i.complete and i.reason == "neon_not_read_only" for i in inspections
             )
 
 
@@ -334,7 +587,7 @@ def test_missing_table_is_not_verified_and_connection_stays_usable(cluster) -> N
     try:
         with cluster.connect(dbname, user=OWNER, autocommit=True) as owner:
             owner.execute("DROP TABLE prospective_week_records")
-        with open_readonly_postgres_connection(url(cluster, dbname)) as conn:
+        with neon(cluster, dbname, "preview") as conn:
             _, inspections, _ = src.neon_prospective_adapter(
                 conn, "preview", synthetic_universe()
             )
@@ -354,12 +607,17 @@ def test_cli_live_path_with_disposable_branches_and_fake_r2(
 
     @contextlib.contextmanager
     def disposable(environment: str):
-        with open_readonly_postgres_connection(
-            url(cluster, seeded[environment])
-        ) as conn:
+        with neon(cluster, seeded[environment], environment) as conn:
             yield conn
 
     monkeypatch.setattr(cli, "open_neon_connection", disposable)
+    for name in ("CFB_R2_BUCKET", "CFB_R2_PREVIEW_BUCKET", "CFB_R2_SOURCE_BUCKET"):
+        monkeypatch.setenv(name, "lake-bucket")
+    monkeypatch.setattr(
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(FakeS3({}), {"production": "lake-bucket"}, cl.DenySet()),
+    )
     out = tmp_path / "out"
     assert cli.main(["--confirm-read-only-live", "--out-dir", str(out)]) == 0
     text = (out / cli.INVENTORY_NAME).read_text()

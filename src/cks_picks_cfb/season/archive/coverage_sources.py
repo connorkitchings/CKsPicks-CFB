@@ -36,6 +36,7 @@ import stat
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -61,11 +62,13 @@ from cks_picks_cfb.season.archive.coverage import (
     EvidenceStatus,
     ForbiddenReadError,
     GameUniverse,
+    LineSnapshotPolicy,
     LineTag,
     ScheduleVersion,
     SourceInspection,
     StorageDurability,
     assert_projectable,
+    classify_line_tag,
     schedule_version_from_frame,
     schedule_version_from_records,
 )
@@ -79,6 +82,7 @@ from cks_picks_cfb.season.archive.verifier import (
     inspect_archive_bundle,
     verify_archive_bundle,
 )
+from cks_picks_cfb.season.database_role import V5_PIPELINE_ROLE_BY_ENVIRONMENT
 
 S = EvidenceStatus
 K = EvidenceKind
@@ -417,7 +421,14 @@ def _published_status(
 #: Columns that may be selected as values, per table. Outcome columns are absent.
 SQL_VALUE_COLUMNS: dict[str, frozenset[str]] = {
     "season_releases": frozenset(
-        {"release_id", "environment", "season", "model_manifest_sha256", "created_at"}
+        {
+            "release_id",
+            "environment",
+            "season",
+            "model_manifest_sha256",
+            "revision_manifest_sha256",
+            "created_at",
+        }
     ),
     "season_release_games": frozenset(
         {
@@ -480,8 +491,15 @@ SQL_VALUE_COLUMNS: dict[str, frozenset[str]] = {
         {"snapshot_id", "game_id", "captured_at", "policy_version"}
     ),
     "prospective_week_records": frozenset(
-        {"season", "week", "run_id", "freeze_receipt_sha256", "frozen_at"}
-    ),
+        {
+            "season",
+            "week",
+            "run_id",
+            "freeze_receipt_uri",
+            "freeze_receipt_sha256",
+            "frozen_at",
+        }
+    ),  # fmt: skip
 }
 #: Columns whose NULL-ness (never value) may be tested, per table.
 SQL_PRESENCE_COLUMNS: dict[str, frozenset[str]] = {
@@ -547,11 +565,30 @@ def _query(
     return query
 
 
-def _assert_read_only(conn: psycopg.Connection[Any]) -> None:
-    with conn.cursor() as cur:
-        if not season_release._server_read_only(cur):
-            raise CoverageSourceError("connection_not_read_only")
-    conn.rollback()
+def assert_neon_identity(conn: psycopg.Connection[Any], env_label: str) -> None:
+    """Refuse any connection that is not the branch's restricted, read-only pipeline login.
+
+    This is the first statement on a Neon connection (A1 item 4). ``session_user`` and
+    ``current_user`` must both be the pipeline role of ``env_label`` (Preview:
+    ``cks_preview_pipeline``, Production: ``cks_prod_pipeline``), the server must report
+    read-only defaults and transaction, and the client must have ``conn.read_only`` set.
+    """
+    expected = V5_PIPELINE_ROLE_BY_ENVIRONMENT.get(env_label)
+    if expected is None:
+        raise CoverageSourceError("neon_identity_wrong_role")
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT session_user, current_user")
+            roles = cur.fetchone()
+            server_read_only = season_release._server_read_only(cur)
+    finally:
+        conn.rollback()
+    if roles != (expected, expected):
+        raise CoverageSourceError("neon_identity_wrong_role")
+    if not server_read_only:
+        raise CoverageSourceError("neon_not_read_only")
+    if conn.read_only is not True:
+        raise CoverageSourceError("neon_connection_not_read_only")
 
 
 def _fetch(
@@ -577,21 +614,26 @@ def _reconciled(
     return flags
 
 
+_NEON_IDENTITY_REASONS = frozenset(
+    {"neon_identity_wrong_role", "neon_not_read_only", "neon_connection_not_read_only"}
+)
+
+
 def _neon_run(
     source_id: str,
     categories: Sequence[Category],
     seasons: Iterable[int],
     conn: psycopg.Connection[Any],
     collect: Callable[[], list[EvidenceEntry]],
+    environment: str,
 ) -> SourceResult:
     seasons = frozenset(seasons)
     try:
-        _assert_read_only(conn)
+        assert_neon_identity(conn, environment)  # before any other query
         entries = collect()
-    except (psycopg.Error, CoverageSourceError):
-        return unverifiable_source(
-            source_id, categories, seasons, D.NEON_ONLY, "neon_query_failed"
-        )
+    except (psycopg.Error, CoverageSourceError) as err:
+        reason = str(err) if str(err) in _NEON_IDENTITY_REASONS else "neon_query_failed"
+        return unverifiable_source(source_id, categories, seasons, D.NEON_ONLY, reason)
     return SourceResult(
         entries,
         _inspections(source_id, categories, seasons, D.NEON_ONLY, complete=True),
@@ -637,9 +679,22 @@ def _snapshot_entries(
 
 
 def neon_release_adapter(
-    conn: psycopg.Connection[Any], environment: str, universe: GameUniverse
+    conn: psycopg.Connection[Any],
+    environment: str,
+    universe: GameUniverse,
+    *,
+    bundles: BundleSet | None = None,
+    lake: Any = None,
+    lake_bucket: str | None = None,
 ) -> SourceResult:
-    """``season_release_*`` rows on one read-only branch: forecasts, result/grade presence, lines."""
+    """``season_release_*`` rows on one read-only branch: forecasts, result/grade presence, lines.
+
+    A release pins its revision and model manifests by SHA-256 only. When ``bundles`` holds
+    a verified bundle with the same manifest SHA-256, that bundle's copy supplies the
+    registered ``pre_week_cutoffs`` (forecast cutoff) and the pinned lake inputs, which are
+    stream-hashed through ``lake`` (class B). Without a matching bundle ``cutoff_at`` stays
+    ``None`` and no pin entries are emitted, so class B stays false with a reason.
+    """
     source_id = f"neon_release_{environment}"
     seasons = {s for s, _ in universe.games}
     rel, games = "season_releases", "season_release_games"
@@ -680,14 +735,28 @@ def neon_release_adapter(
                     )
                 ]
                 + [_col(games, c) for c in ("season", "home_team", "away_team")]
-                + [_col(rel, c) for c in ("model_manifest_sha256", "created_at")],
+                + [_col(rel, c) for c in ("model_manifest_sha256", "created_at")]
+                + [_col(rel, "revision_manifest_sha256"), _col(games, "week")],
                 where=env_filter,
             ),
             (environment,),
         )
+        by_revision = {
+            b.manifest.revision_manifest_sha256: b
+            for b in (bundles.bundles if bundles else ())
+        }
+        by_model = {
+            b.manifest.model_manifest_sha256: b
+            for b in (bundles.bundles if bundles else ())
+        }
+        release_games: dict[str, tuple[str, str, list[tuple[int, int]]]] = {}
         for (release_id, run_id, game_id, snapshot, sp, tot, sp_sd, tot_sd, season,
-             home, away, model_sha, created) in rows:  # fmt: skip
+             home, away, model_sha, created, revision_sha, week) in rows:  # fmt: skip
             flipped = is_flipped(universe, season, game_id, home, away)
+            registered = by_revision.get(revision_sha)
+            release_games.setdefault(release_id, (revision_sha, model_sha, []))[
+                2
+            ].append((int(season), int(game_id)))
             entries.append(
                 EvidenceEntry(
                     season=int(season),
@@ -701,6 +770,9 @@ def neon_release_adapter(
                     run_id=run_id,
                     release_id=release_id,
                     created_at=_iso(created),
+                    cutoff_at=registered.pre_week_cutoffs.get(str(week))
+                    if registered
+                    else None,
                     market_snapshot_id=snapshot,
                     orientation="flipped" if flipped else "as_identity",
                     prediction_digest=prediction_digest(
@@ -710,8 +782,40 @@ def neon_release_adapter(
                         total_sd=_num(tot_sd),
                         flipped=flipped,
                     ),  # fmt: skip
+                    prediction_values=_values(
+                        _num(sp), _num(tot), _num(sp_sd), _num(tot_sd), flipped
+                    ),
+                    precision_ref=SERVING_PRECISION_REF,
+                    precision_tolerance=SERVING_PRECISION_TOLERANCE,
                 )
             )
+        pin_cache: dict[tuple[str, str], str] = {}
+        for release_id, (revision_sha, model_sha, games_) in sorted(
+            release_games.items()
+        ):
+            for role, sha_, bundle, key, pins in (
+                (ROLE_REVISION_PIN, revision_sha, by_revision.get(revision_sha),
+                 "revision_manifest", "revision_pins"),
+                (ROLE_MODEL_DIGEST, model_sha, by_model.get(model_sha),
+                 "model_manifest", "model_pins"),
+            ):  # fmt: skip
+                if bundle is None:
+                    continue
+                check = verify_pins(lake, lake_bucket, getattr(bundle, pins), pin_cache)
+                entries += [
+                    _pin_entry(
+                        check,
+                        role=role,
+                        sha256=sha_,
+                        season=season,
+                        game_id=game_id,
+                        locator=f"archive:{bundle.manifest.bundle_id}/{key}",
+                        source_id=source_id,
+                        storage=D.LOCKED_ARCHIVE,
+                        release_id=release_id,
+                    )
+                    for season, game_id in sorted(set(games_))
+                ]
         for table, kind, presence, extra in (
             (
                 "season_release_game_results",
@@ -779,7 +883,12 @@ def neon_release_adapter(
         )
 
     return _neon_run(
-        source_id, (C.FORECAST, C.MARKET, C.RESULT_AND_GRADING), seasons, conn, collect
+        source_id,
+        (C.FORECAST, C.MARKET, C.RESULT_AND_GRADING),
+        seasons,
+        conn,
+        collect,
+        environment,
     )
 
 
@@ -833,6 +942,11 @@ def neon_legacy_adapter(
                         total_sd=_num(tot_sd),
                         flipped=flipped,
                     ),  # fmt: skip
+                    # No documented serialization path for legacy rows: values only,
+                    # so a digest mismatch against them stays ``precision_unresolved``.
+                    prediction_values=_values(
+                        _num(sp), _num(tot), _num(sp_sd), _num(tot_sd), flipped
+                    ),
                 )
             )
         for table, kind, presence, extra in (
@@ -886,17 +1000,74 @@ def neon_legacy_adapter(
         )
 
     return _neon_run(
-        source_id, (C.FORECAST, C.MARKET, C.RESULT_AND_GRADING), seasons, conn, collect
+        source_id,
+        (C.FORECAST, C.MARKET, C.RESULT_AND_GRADING),
+        seasons,
+        conn,
+        collect,
+        environment,
     )
 
 
+MAX_RECEIPT_BYTES = 1024 * 1024
+
+
+def _fetch_receipt(
+    lake: Any, bucket: str | None, uri: str, expected_sha: str
+) -> tuple[str, Any]:
+    """``(outcome, document)``: ``ok``, ``digest_mismatch`` or a failure reason code."""
+    try:
+        payload = lake.get_bounded(lake_uri_for(bucket, uri), MAX_RECEIPT_BYTES)
+    except CoverageSourceError as err:
+        return str(err), None
+    if hashlib.sha256(payload).hexdigest() != expected_sha:
+        return "digest_mismatch", None
+    try:
+        return "ok", json.loads(payload)
+    except ValueError:
+        return "receipt_unparseable", None
+
+
+def _receipt_blockers(
+    document: Any, *, run_id: str, week: int, game_id: int, frozen_at: Any
+) -> tuple[str, ...]:
+    """Association of a fetched receipt with the run, week, game and freeze time.
+
+    Assumed receipt shape (confirm against a real receipt before the live run):
+    ``{"run_id": str, "week": int, "game_ids": [int, ...], "frozen_at": ISO-8601 with zone}``.
+    A missing or malformed field is a mismatch, never a pass.
+    """
+    doc = document if isinstance(document, dict) else {}
+    games = doc.get("game_ids")
+    stamp = doc.get("frozen_at")
+    blockers = []
+    if doc.get("run_id") != run_id:
+        blockers.append("run_mismatch")
+    if isinstance(doc.get("week"), bool) or doc.get("week") != week:
+        blockers.append("week_mismatch")
+    if not (isinstance(games, list) and game_id in games):
+        blockers.append("game_mismatch")
+    expected = _as_utc(_iso(frozen_at) or "")
+    if not isinstance(stamp, str) or expected is None or _as_utc(stamp) != expected:
+        blockers.append("frozen_at_mismatch")
+    return tuple(sorted(blockers))
+
+
 def neon_prospective_adapter(
-    conn: psycopg.Connection[Any], environment: str, universe: GameUniverse
+    conn: psycopg.Connection[Any],
+    environment: str,
+    universe: GameUniverse,
+    *,
+    lake: Any = None,
+    lake_bucket: str | None = None,
 ) -> SourceResult:
     """Freeze receipts recorded in ``prospective_week_records``, attached to the run's games.
 
-    Only the recorded receipt digest and its presence are read; the receipt object is not
-    fetched, so ``digest_verified`` stays false and class C remains unclaimed.
+    With a ``LakeReader`` the receipt is fetched through it (held and unauthorized objects
+    are refused there), its SHA-256 is compared with the recorded digest and its content is
+    associated with the run, week, game and freeze time (class C). A fetch failure leaves
+    the entry ``NOT_VERIFIED`` with the reason code. Without a reader the receipt is not
+    fetched, ``digest_verified`` stays false and class C is not claimed.
     """
     source_id = f"neon_prospective_{environment}"
     seasons = {s for s, _ in universe.games}
@@ -909,27 +1080,346 @@ def neon_prospective_adapter(
                 w,
                 [(p, ((f"{w}.run_id", "run_id"),)), (g, ((f"{p}.game_id", "game_id"),))],
                 [_col(p, "game_id"), _col(g, "season"), _col(w, "run_id"), _col(w, "week"),
-                 _col(w, "freeze_receipt_sha256"), _col(w, "frozen_at")],
+                 _col(w, "freeze_receipt_sha256"), _col(w, "frozen_at"),
+                 _col(w, "freeze_receipt_uri")],
             ),
         )  # fmt: skip
-        return [
-            EvidenceEntry(
-                season=int(season),
-                game_id=int(game_id),
-                status=S.ORIGINAL_PUBLISHED,
-                kind=K.SOURCE,
-                locator=f"neon:{environment}/{w}/{season}/{week}",
-                source_id=source_id,
-                storage=D.NEON_ONLY,
-                sha256=sha,
-                run_id=run_id,
-                cutoff_at=_iso(frozen_at),
-                artifact_role=ROLE_FREEZE_RECEIPT,
+        fetched: dict[tuple[str, str], tuple[str, Any]] = {}
+        entries = []
+        for game_id, season, run_id, week, sha, frozen_at, receipt_uri in rows:
+            fields: dict[str, Any] = {}
+            if lake is not None:
+                outcome, document = fetched.setdefault(
+                    (receipt_uri, sha),
+                    _fetch_receipt(lake, lake_bucket, receipt_uri, sha),
+                )
+                if outcome == "ok":
+                    fields = {
+                        "digest_verified": True,
+                        "class_c_blockers": _receipt_blockers(
+                            document,
+                            run_id=run_id,
+                            week=int(week),
+                            game_id=int(game_id),
+                            frozen_at=frozen_at,
+                        ),
+                    }
+                elif outcome == "digest_mismatch":
+                    fields = {"class_c_blockers": ("digest_mismatch",)}
+                else:
+                    fields = {"status": S.NOT_VERIFIED, "reason": outcome}
+            entries.append(
+                EvidenceEntry(
+                    **(
+                        {
+                            "season": int(season),
+                            "game_id": int(game_id),
+                            "status": S.ORIGINAL_PUBLISHED,
+                            "kind": K.SOURCE,
+                            "locator": f"neon:{environment}/{w}/{season}/{week}",
+                            "source_id": source_id,
+                            "storage": D.NEON_ONLY,
+                            "sha256": sha,
+                            "run_id": run_id,
+                            "cutoff_at": _iso(frozen_at),
+                            "artifact_role": ROLE_FREEZE_RECEIPT,
+                        }
+                        | fields
+                    )
+                )
             )
-            for game_id, season, run_id, week, sha, frozen_at in rows
-        ]
+        return entries
 
-    return _neon_run(source_id, (C.REPRODUCIBILITY,), seasons, conn, collect)
+    return _neon_run(
+        source_id, (C.REPRODUCIBILITY,), seasons, conn, collect, environment
+    )
+
+
+# ------------------------------------------------------------- lake pins and catalog refs
+
+
+def _lake() -> Any:
+    """``coverage_lake`` imports this module (for ``CoverageSourceError``); import lazily."""
+    from cks_picks_cfb.season.archive import coverage_lake
+
+    return coverage_lake
+
+
+def lake_uri_for(bucket: str | None, value: str, *, prefix: bool = False) -> str:
+    """Canonical lake URI for a schemed URI (strictly parsed) or a bucket-relative key."""
+    lake = _lake()
+    if not isinstance(value, str) or not value:
+        raise CoverageSourceError("lake_uri_malformed")
+    if "://" in value:
+        parsed_bucket, key = lake.parse_lake_uri(value, prefix=prefix)
+        return lake.canonical_uri(parsed_bucket, key)
+    if bucket is None:
+        raise CoverageSourceError("lake_bucket_unmapped")
+    uri = lake.canonical_uri(bucket, value)
+    lake.parse_lake_uri(uri, prefix=prefix)  # rejects escapes and ambiguous keys
+    return uri
+
+
+class PinRef(NamedTuple):
+    """One ``{uri, sha256}`` input pinned by a revision or model manifest."""
+
+    name: str
+    uri: str
+    sha256: str
+
+
+class PinCheck(NamedTuple):
+    """``blockers``: held/absent/digest_mismatch claims; ``failure``: why we could not tell."""
+
+    blockers: tuple[str, ...]
+    failure: str | None
+
+
+def _check_pin(reader: Any, bucket: str | None, pin: PinRef) -> str:
+    """HEAD, then stream-hash. Held objects are only ever HEADed, never read."""
+    if not _SHA256.fullmatch(pin.sha256):
+        return "pin_digest_invalid"
+    try:
+        uri = lake_uri_for(bucket, pin.uri)
+        if reader.head(uri) is None:
+            return "absent"
+        digest, _ = reader.stream_sha256(uri)
+    except CoverageSourceError as err:
+        return "held" if str(err) == "lake_object_held" else str(err)
+    return "ok" if digest == pin.sha256 else "digest_mismatch"
+
+
+def verify_pins(
+    reader: Any,
+    bucket: str | None,
+    pins: Sequence[PinRef] | None,
+    cache: dict[tuple[str, str], str] | None = None,
+) -> PinCheck:
+    """Streamed-hash every pin against its recorded digest (class B, A1 item 5)."""
+    if reader is None:
+        return PinCheck((), "lake_reader_unavailable")
+    if pins is None:
+        return PinCheck((), "pin_manifest_unreadable")
+    cache = {} if cache is None else cache
+    blockers: set[str] = set()
+    failure: str | None = None
+    for pin in pins:
+        outcome = cache.setdefault(
+            (pin.uri, pin.sha256), _check_pin(reader, bucket, pin)
+        )
+        if outcome in ("held", "absent", "digest_mismatch"):
+            blockers.add(outcome)
+        elif outcome != "ok":
+            failure = failure or outcome
+    return PinCheck(tuple(sorted(blockers)), failure)
+
+
+def _manifest_pins(payload: bytes) -> tuple[PinRef, ...] | None:
+    """Pins of a revision or model manifest (``inputs: {name: {uri, sha256}}``)."""
+    try:
+        inputs = json.loads(payload)["inputs"]
+        pins = tuple(
+            PinRef(str(name), item["uri"], item["sha256"])
+            for name, item in sorted(inputs.items())
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return pins if all(isinstance(p.uri, str) for p in pins) else None
+
+
+def _pre_week_cutoffs(payload: bytes) -> dict[str, str]:
+    try:
+        raw = json.loads(payload)["pre_week_cutoffs"]
+        return {str(k): v for k, v in raw.items() if isinstance(v, str)}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _pin_entry(
+    check: PinCheck, *, role: str, sha256: str, **fields: Any
+) -> EvidenceEntry:
+    """A pin SOURCE entry: NOT_VERIFIED when the pins could not be checked."""
+    if check.failure is not None:
+        return EvidenceEntry(
+            kind=K.SOURCE,
+            status=S.NOT_VERIFIED,
+            sha256=sha256,
+            artifact_role=role,
+            reason=check.failure,
+            class_b_blockers=check.blockers,
+            **fields,
+        )
+    return EvidenceEntry(
+        kind=K.SOURCE,
+        status=S.VERIFIED_EQUIVALENT_COPY,
+        sha256=sha256,
+        digest_verified=True,
+        artifact_role=role,
+        class_b_blockers=check.blockers,
+        **fields,
+    )
+
+
+#: Documented serialization path for archive and served forecast values (A1 item 9):
+#: ``projection_serving._forecasts`` stores ``(mean, math.sqrt(variance))`` unrounded in
+#: DOUBLE PRECISION columns, and ``prediction_digest`` rounds every field to
+#: ``PREDICTION_DIGEST_DECIMALS``; a rounding-boundary flip can move a value by at most one
+#: unit in the last digest decimal.
+SERVING_PRECISION_REF = (
+    "projection_serving._forecasts:sqrt(variance)+double_precision;"
+    f"digest_round_{PREDICTION_DIGEST_DECIMALS}dp"
+)
+SERVING_PRECISION_TOLERANCE = 10.0**-PREDICTION_DIGEST_DECIMALS
+
+
+def _values(
+    spread_mean: float | None,
+    total_mean: float | None,
+    spread_sd: float | None,
+    total_sd: float | None,
+    flipped: bool,
+) -> tuple[float, float, float, float] | None:
+    fields = (spread_mean, total_mean, spread_sd, total_sd)
+    if any(v is None or not math.isfinite(float(v)) for v in fields):
+        return None
+    margin = -float(spread_mean) if flipped else float(spread_mean)
+    return (margin + 0.0, float(total_mean), float(spread_sd), float(total_sd))
+
+
+# Catalog resolution (A1 item 3). Allowlisted, read-only; never selects row payloads.
+CATALOG_COLUMNS = ("dataset", "version_id", "content_sha", "uri", "as_of", "partitions")
+CATALOG_DATASETS = ("games", "market_quotes", "betting_lines")
+_CATALOG_QUERY = (
+    "SELECT dataset, version_id, content_sha, uri, as_of, partitions "
+    "FROM catalog.dataset_versions "
+    "WHERE tier = 'silver' AND state = 'validated' AND dataset = ANY(%s)"
+)
+#: Bucket prefix whose complete, empty listing (with an empty catalog) allows MISSING.
+LAKE_DATASET_PREFIX = "lake/silver/dataset={dataset}/"
+
+
+class CatalogRef(NamedTuple):
+    dataset: str
+    version_id: str
+    content_sha: str
+    uri: str
+    as_of: str
+    seasons: tuple[int, ...]
+
+
+class CatalogRefs(NamedTuple):
+    refs: tuple[CatalogRef, ...]
+    complete: bool
+    reason: str | None = None
+
+
+def catalog_dataset_refs(conn: psycopg.Connection[Any], branch: str) -> CatalogRefs:
+    """Validated Silver dataset refs of one branch; identity is asserted first."""
+    assert_neon_identity(conn, branch)
+    try:
+        rows = _fetch(conn, sql.SQL(_CATALOG_QUERY), (list(CATALOG_DATASETS),))
+    except psycopg.Error:
+        return CatalogRefs((), False, "catalog_query_failed")
+    refs = []
+    for dataset, version_id, content_sha, uri, as_of, partitions in rows:
+        raw = (
+            (partitions or {}).get("seasons", [])
+            if isinstance(partitions, dict)
+            else []
+        )
+        refs.append(
+            CatalogRef(
+                str(dataset),
+                str(version_id),
+                str(content_sha),
+                str(uri),
+                _iso(as_of) or "",
+                tuple(sorted(int(s) for s in raw if isinstance(s, int))),
+            )
+        )
+    return CatalogRefs(tuple(refs), True)
+
+
+class LakeRef(NamedTuple):
+    uri: str
+    content_sha: str
+
+
+@dataclass(frozen=True)
+class LakeRefResolution:
+    """Per ``(dataset, season)``: a usable ref, an unresolved reason, or established absence."""
+
+    refs: Mapping[tuple[str, int], LakeRef]
+    unresolved: Mapping[tuple[str, int], str]  # NOT_VERIFIED, never MISSING
+    absent: frozenset[tuple[str, int]]  # catalog and bucket listing complete and empty
+
+
+def resolve_lake_refs(
+    conn: psycopg.Connection[Any],
+    branch: str,
+    reader: Any,
+    bucket: str | None,
+    seasons: Iterable[int],
+    datasets: Sequence[str] = CATALOG_DATASETS,
+) -> LakeRefResolution:
+    """Resolve each ``(dataset, season)`` to a HEAD-verified object in the branch bucket."""
+    catalog = catalog_dataset_refs(conn, branch)
+    seasons, datasets = sorted(set(seasons)), tuple(datasets)
+    refs: dict[tuple[str, int], LakeRef] = {}
+    unresolved: dict[tuple[str, int], str] = {}
+    absent: set[tuple[str, int]] = set()
+    listings: dict[str, tuple[list[Any], bool]] = {}
+    for dataset in datasets:
+        for season in seasons:
+            slot = (dataset, season)
+            if not catalog.complete:
+                unresolved[slot] = catalog.reason or "catalog_query_failed"
+                continue
+            found = [
+                r for r in catalog.refs if r.dataset == dataset and season in r.seasons
+            ]
+            if not found:
+                if dataset not in listings:
+                    listings[dataset] = _list_dataset(reader, bucket, dataset)
+                objects, complete = listings[dataset]
+                if complete and not objects:
+                    absent.add(slot)
+                else:
+                    unresolved[slot] = (
+                        "lake_list_incomplete"
+                        if not complete
+                        else "catalog_ref_unresolvable"
+                    )
+                continue
+            newest = max(r.as_of for r in found)
+            top = [r for r in found if r.as_of == newest]
+            if len(top) != 1:
+                unresolved[slot] = "catalog_ref_ambiguous"
+                continue
+            ref = top[0]
+            try:
+                uri = lake_uri_for(bucket, ref.uri)
+                if not _SHA256.fullmatch(ref.content_sha):
+                    raise CoverageSourceError("catalog_content_sha_invalid")
+                if reader.head(uri) is None:
+                    raise CoverageSourceError("lake_object_absent")
+            except CoverageSourceError as err:
+                unresolved[slot] = str(err)
+                continue
+            refs[slot] = LakeRef(uri, ref.content_sha)
+    return LakeRefResolution(refs, unresolved, frozenset(absent))
+
+
+def _list_dataset(
+    reader: Any, bucket: str | None, dataset: str
+) -> tuple[list[Any], bool]:
+    try:
+        prefix = lake_uri_for(
+            bucket, LAKE_DATASET_PREFIX.format(dataset=dataset), prefix=True
+        )
+        return reader.list(prefix)
+    except CoverageSourceError:
+        return [], False
 
 
 # ---------------------------------------------------------------------------- archive bundles
@@ -942,6 +1432,11 @@ class LoadedBundle:
     predictions: pd.DataFrame
     results: dict[int, bool]
     grades: dict[int, bool]
+    # Lake inputs pinned by the bundle's revision and model manifests (``None``: the
+    # manifest could not be parsed) and the revision's registered per-week cutoffs.
+    revision_pins: tuple[PinRef, ...] | None = None
+    model_pins: tuple[PinRef, ...] | None = None
+    pre_week_cutoffs: Mapping[str, str] = dataclass_field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -1006,6 +1501,7 @@ def _load_bundle(reader: ArchiveStoreReader, bundle_id: str) -> LoadedBundle:
         payload, digest = raw(key)
         return outcome_presence(payload, expected_sha256=digest, dataset=dataset)
 
+    revision_raw = raw("revision_manifest")[0]
     return LoadedBundle(
         manifest=manifest,
         schedule=identity(
@@ -1018,9 +1514,13 @@ def _load_bundle(reader: ArchiveStoreReader, bundle_id: str) -> LoadedBundle:
             "predictions",
             "predictions",
             ("season", "game_id", "target", "mean", "variance"),
+            ("week",),
         ),
         results=presence("finals", "finals"),
         grades=presence("grades", "grades"),
+        revision_pins=_manifest_pins(revision_raw),
+        model_pins=_manifest_pins(raw("model_manifest")[0]),
+        pre_week_cutoffs=_pre_week_cutoffs(revision_raw),
     )
 
 
@@ -1052,11 +1552,26 @@ def bundle_schedule_versions(bundles: BundleSet) -> list[ScheduleVersion]:
 
 
 def archive_adapter(
-    bundles: BundleSet, universe: GameUniverse, *, listing_complete: bool = True
+    bundles: BundleSet,
+    universe: GameUniverse,
+    *,
+    listing_complete: bool = True,
+    lake: Any = None,
+    lake_bucket: str | None = None,
 ) -> SourceResult:
-    """Forecast, result/grade presence and reproducibility pins from verified bundles."""
+    """Forecast, result/grade presence and reproducibility pins from verified bundles.
+
+    ``lake`` (a ``LakeReader``) stream-hashes every lake input the revision and model
+    manifests pin (class B). ``lake_bucket`` resolves bucket-relative pin keys. Without a
+    reader the pin entries are ``NOT_VERIFIED`` (``lake_reader_unavailable``).
+
+    ``created_at`` is the run's registered ``as_of`` (the bundle records no separate
+    creation time); ``cutoff_at`` is the revision manifest's registered ``pre_week_cutoffs``
+    entry for the game's forecast week, ``None`` when the manifest registers none.
+    """
     source_id = "release_archive"
     entries: list[EvidenceEntry] = []
+    pin_cache: dict[tuple[str, str], str] = {}
     seasons = {b.manifest.season for b in bundles.bundles} | {
         s for s, _ in universe.games
     }
@@ -1066,6 +1581,12 @@ def archive_adapter(
         homes = {
             int(r.game_id): (r.home_team, r.away_team) for r in b.schedule.itertuples()
         }
+        schedule_weeks = {int(r.game_id): int(r.week) for r in b.schedule.itertuples()}
+        weeks = (
+            {int(r.game_id): int(r.week) for r in b.predictions.itertuples()}
+            if "week" in b.predictions
+            else {}
+        )
         common = {
             "source_id": source_id,
             "storage": D.LOCKED_ARCHIVE,
@@ -1091,7 +1612,10 @@ def archive_adapter(
                     sha256=m.artifacts["predictions"].raw_sha256,
                     digest_verified=True,
                     model_id=_model_id(m.model_manifest_sha256),
-                    cutoff_at=as_of,
+                    created_at=as_of,
+                    cutoff_at=b.pre_week_cutoffs.get(
+                        str(weeks.get(game_id, schedule_weeks.get(game_id)))
+                    ),
                     orientation="flipped" if flipped else "as_identity",
                     prediction_digest=prediction_digest(
                         spread_mean=margin and margin[0],
@@ -1100,6 +1624,15 @@ def archive_adapter(
                         total_sd=total and math.sqrt(total[1]),
                         flipped=flipped,
                     ),
+                    prediction_values=_values(
+                        margin and margin[0],
+                        total and total[0],
+                        margin and math.sqrt(margin[1]),
+                        total and math.sqrt(total[1]),
+                        flipped,
+                    ),
+                    precision_ref=SERVING_PRECISION_REF,
+                    precision_tolerance=SERVING_PRECISION_TOLERANCE,
                     **common,
                 )
             )
@@ -1122,25 +1655,24 @@ def archive_adapter(
                 for game_id, present in sorted(flags.items())
                 if present
             ]
-        for game_id in sorted(homes):
-            for role, key in (
-                (ROLE_REVISION_PIN, "revision_manifest"),
-                (ROLE_MODEL_DIGEST, "model_manifest"),
-            ):
-                entries.append(
-                    EvidenceEntry(
-                        season=m.season,
-                        game_id=game_id,
-                        status=S.VERIFIED_EQUIVALENT_COPY,
-                        kind=K.SOURCE,
-                        locator=f"archive:{m.bundle_id}/{key}",
-                        sha256=m.artifacts[key].raw_sha256,
-                        digest_verified=True,
-                        cutoff_at=as_of,
-                        artifact_role=role,
-                        **common,
-                    )
+        for role, key, pins in (
+            (ROLE_REVISION_PIN, "revision_manifest", b.revision_pins),
+            (ROLE_MODEL_DIGEST, "model_manifest", b.model_pins),
+        ):
+            check = verify_pins(lake, lake_bucket, pins, pin_cache)
+            entries += [
+                _pin_entry(
+                    check,
+                    role=role,
+                    sha256=m.artifacts[key].raw_sha256,
+                    season=m.season,
+                    game_id=game_id,
+                    locator=f"archive:{m.bundle_id}/{key}",
+                    cutoff_at=as_of,
+                    **common,
                 )
+                for game_id in sorted(homes)
+            ]
     complete = listing_complete and not bundles.failed and bool(bundles.bundles)
     reason = (
         None
@@ -1386,80 +1918,193 @@ def prune_json_digests(repo_root: Path, rel_paths: Sequence[str]) -> dict[str, s
 # ------------------------------------------------------------------------------------- lake
 
 
-def lake_schedule_versions(
-    storage: Any, refs: Mapping[int, Any]
-) -> list[ScheduleVersion]:
-    """FBS-involved universe per season via the existing ``normalize_fbs_involved_games`` rule."""
-    versions = []
+class ScheduleLoad(NamedTuple):
+    """Lake schedule versions plus the seasons whose ``games`` could not be read."""
+
+    versions: list[ScheduleVersion]
+    incomplete_reasons: dict[int, str]  # season -> reason; pass to ``build_inventory``
+
+
+def lake_schedule_universe(
+    storage: Any,
+    refs: Mapping[int, Any],
+    unresolved: Mapping[int, str] | None = None,
+) -> ScheduleLoad:
+    """FBS-involved universe per season via ``normalize_fbs_involved_games``.
+
+    A season whose ``games`` ref is unresolved (``unresolved``) or unreadable is never
+    narrowed or fabricated: it is reported in ``incomplete_reasons`` (``universe_incomplete``,
+    A1 item 10) and contributes no schedule version.
+    """
+    versions: list[ScheduleVersion] = []
+    incomplete = dict(unresolved or {})
     for season, ref in sorted(refs.items()):
-        frame = read_identity_frame(
-            storage.read_bytes(ref.uri),
-            expected_sha256=ref.content_sha,
-            dataset="games",
-            optional=IDENTITY_ALLOWLIST["games"],
-        )
+        try:
+            frame = read_identity_frame(
+                storage.read_bytes(ref.uri),
+                expected_sha256=ref.content_sha,
+                dataset="games",
+                optional=IDENTITY_ALLOWLIST["games"],
+            )
+        except CoverageSourceError as err:
+            incomplete[season] = str(err)
+            continue
         versions.append(
             schedule_version_from_records(
                 f"games@{ref.content_sha[:12]}", frame.to_dict("records")
             )
         )
-    return versions
+    return ScheduleLoad(versions, incomplete)
+
+
+def lake_schedule_versions(
+    storage: Any, refs: Mapping[int, Any]
+) -> list[ScheduleVersion]:
+    """Strict variant of ``lake_schedule_universe``: an unreadable season raises."""
+    load = lake_schedule_universe(storage, refs)
+    if load.incomplete_reasons:
+        raise CoverageSourceError(next(iter(load.incomplete_reasons.values())))
+    return load.versions
+
+
+def _unverified_entries(
+    universe: GameUniverse,
+    season: int,
+    kind: EvidenceKind,
+    source_id: str,
+    reason: str,
+) -> list[EvidenceEntry]:
+    return [
+        EvidenceEntry(
+            season=season,
+            game_id=game_id,
+            status=S.NOT_VERIFIED,
+            kind=kind,
+            locator=f"lake-unresolved:{source_id}/{season}",
+            source_id=source_id,
+            storage=D.LAKE,
+            reason=reason,
+        )
+        for (s, game_id) in sorted(universe.games)
+        if s == season
+    ]
+
+
+def _lake_result(
+    source_id: str,
+    category: Category,
+    entries: list[EvidenceEntry],
+    complete_seasons: Iterable[int],
+    failed: Mapping[int, str],
+) -> SourceResult:
+    """Complete inspection for the seasons read; one incomplete inspection per failure."""
+    inspections = list(
+        _inspections(source_id, (category,), complete_seasons, D.LAKE, complete=True)
+        if complete_seasons
+        else ()
+    )
+    for season, reason in sorted(failed.items()):
+        inspections += _inspections(
+            source_id, (category,), (season,), D.LAKE, complete=False, reason=reason
+        )
+    return SourceResult(entries, tuple(inspections), {})
 
 
 def lake_games_adapter(
-    storage: Any, refs: Mapping[int, Any], universe: GameUniverse
+    storage: Any,
+    refs: Mapping[int, Any],
+    universe: GameUniverse,
+    *,
+    unresolved: Mapping[int, str] | None = None,
+    absent: Iterable[int] = (),
 ) -> SourceResult:
-    """Result presence per game from lake ``games`` through the null-mask path only."""
+    """Result presence per game from lake ``games`` through the null-mask path only.
+
+    ``unresolved`` (season -> reason, from ``resolve_lake_refs``) and any read failure leave
+    that season ``NOT_VERIFIED``; ``absent`` seasons (catalog and bucket listing complete and
+    empty) are complete inspections with no entries, the only way a lake MISSING can arise.
+    """
     source_id, entries = "lake_games", []
-    try:
-        for season, ref in sorted(refs.items()):
+    failed = dict(unresolved or {})
+    for season, reason in failed.items():
+        entries += _unverified_entries(universe, season, K.RESULT, source_id, reason)
+    done = set(absent)
+    for season, ref in sorted(refs.items()):
+        try:
             flags = outcome_presence(
                 storage.read_bytes(ref.uri),
                 expected_sha256=ref.content_sha,
                 dataset="games",
             )
-            entries += [
-                EvidenceEntry(
-                    season=season,
-                    game_id=game_id,
-                    status=S.RAW_INPUTS_ONLY,
-                    kind=K.RESULT,
-                    locator=f"lake:games@{ref.content_sha[:12]}",
-                    source_id=source_id,
-                    storage=D.LAKE,
-                    sha256=ref.content_sha,
-                    digest_verified=True,
-                    result_present=True,
-                )
-                for game_id, present in sorted(flags.items())
-                if present and (season, game_id) in universe.games
-            ]
-    except CoverageSourceError as err:
-        return unverifiable_source(
-            source_id, (C.RESULT_AND_GRADING,), refs, D.LAKE, str(err)
-        )
-    return SourceResult(
-        entries,
-        _inspections(source_id, (C.RESULT_AND_GRADING,), refs, D.LAKE, complete=True),
-        {},
+        except CoverageSourceError as err:
+            failed[season] = str(err)
+            entries += _unverified_entries(
+                universe, season, K.RESULT, source_id, str(err)
+            )
+            continue
+        done.add(season)
+        entries += [
+            EvidenceEntry(
+                season=season,
+                game_id=game_id,
+                status=S.RAW_INPUTS_ONLY,
+                kind=K.RESULT,
+                locator=f"lake:games@{ref.content_sha[:12]}",
+                source_id=source_id,
+                storage=D.LAKE,
+                sha256=ref.content_sha,
+                digest_verified=True,
+                result_present=True,
+            )
+            for game_id, present in sorted(flags.items())
+            if present and (season, game_id) in universe.games
+        ]
+    return _lake_result(
+        source_id, C.RESULT_AND_GRADING, entries, done - set(failed), failed
     )
 
 
-#: Lake line datasets and the tag their lines carry.
-LAKE_MARKET_TAGS = {
-    "market_quotes": LineTag.RETAINED_PREKICKOFF,
-    "betting_lines": LineTag.CFBD_RETROSPECTIVE,
-}
+#: Snapshot policy default (A1 item 7). No document in this repository establishes that
+#: ``market_quotes`` retains pre-kickoff snapshots (only this plan, section A1.2 item 7,
+#: defines the tag), so no row is tagged ``retained_prekickoff`` unless the caller passes a
+#: policy that says so.
+DEFAULT_LINE_POLICY = LineSnapshotPolicy(retained_snapshots=False)
+BETTING_LINES_SOURCE = (
+    "betting_lines"  # a retrospective source regardless of row provider
+)
+
+
+def market_total_column(frame: pd.DataFrame) -> str:
+    """Name of the total column; neither ``total`` nor ``over_under`` is an error."""
+    for name in ("total", "over_under"):
+        if name in frame.columns:
+            return name
+    raise CoverageSourceError("market_total_column_missing")
 
 
 def lake_markets_adapter(
-    storage: Any, refs: Mapping[tuple[str, int], Any], universe: GameUniverse
+    storage: Any,
+    refs: Mapping[tuple[str, int], Any],
+    universe: GameUniverse,
+    *,
+    policy: LineSnapshotPolicy = DEFAULT_LINE_POLICY,
+    unresolved: Mapping[tuple[str, int], str] | None = None,
+    absent: Iterable[tuple[str, int]] = (),
 ) -> SourceResult:
-    """Line entries per (game, provider, target) from ``market_quotes`` and ``betting_lines``."""
+    """Line entries per (game, provider, target, tag) from ``market_quotes``/``betting_lines``.
+
+    Each row is tagged by ``classify_line_tag`` from its provider, capture time and the
+    game's kickoff; ``betting_lines`` rows are always the retrospective ``betting_lines``
+    source. ``unresolved``/``absent`` follow ``lake_games_adapter`` per (dataset, season).
+    """
     source_id, entries = "lake_markets", []
-    seasons = {season for _, season in refs}
-    try:
-        for (dataset, season), ref in sorted(refs.items()):
+    failed: dict[int, str] = {}
+    for (dataset, season), reason in sorted((unresolved or {}).items()):
+        failed.setdefault(season, reason)
+        entries += _unverified_entries(universe, season, K.MARKET, source_id, reason)
+    seasons = {season for _, season in refs} | {s for _, s in absent} | set(failed)
+    for (dataset, season), ref in sorted(refs.items()):
+        try:
             frame = read_identity_frame(
                 storage.read_bytes(ref.uri),
                 expected_sha256=ref.content_sha,
@@ -1467,68 +2112,100 @@ def lake_markets_adapter(
                 columns=("game_id",),
                 optional=("provider", "captured_at", "spread", "total", "over_under"),
             )
-            latest: dict[tuple[int, str, str], Any] = {}
-            for row in frame.to_dict("records"):
-                game_id = int(row["game_id"])
-                if (season, game_id) not in universe.games:
-                    continue
-                provider = row.get("provider")
-                provider = (
-                    provider if isinstance(provider, str) and provider else "unknown"
-                )
-                for target, value in (
-                    ("spread", row.get("spread")),
-                    ("total", row.get("total", row.get("over_under"))),
-                ):
-                    if _num(value) is not None:
-                        key = (game_id, provider, target)
-                        stamp = _iso(row.get("captured_at"))
-                        latest[key] = max(latest.get(key) or "", stamp or "") or None
-            entries += [
-                EvidenceEntry(
-                    season=season,
-                    game_id=game_id,
-                    status=S.RAW_INPUTS_ONLY,
-                    kind=K.MARKET,
-                    locator=f"lake:{dataset}@{ref.content_sha[:12]}",
-                    source_id=source_id,
-                    storage=D.LAKE,
-                    sha256=ref.content_sha,
-                    digest_verified=True,
-                    provider=provider,
-                    captured_at=stamp,
-                    line_tag=LAKE_MARKET_TAGS[dataset],
-                    market_target=target,
-                )
-                for (game_id, provider, target), stamp in sorted(latest.items())
-            ]
-    except CoverageSourceError as err:
-        return unverifiable_source(source_id, (C.MARKET,), seasons, D.LAKE, str(err))
-    return SourceResult(
-        entries,
-        _inspections(source_id, (C.MARKET,), seasons, D.LAKE, complete=True),
-        {},
-    )
+            market_total_column(frame)
+        except CoverageSourceError as err:
+            failed.setdefault(season, str(err))
+            entries += _unverified_entries(
+                universe, season, K.MARKET, source_id, str(err)
+            )
+            continue
+        latest: dict[tuple[int, str, str, LineTag], Any] = {}
+        for row in frame.to_dict("records"):
+            game_id = int(row["game_id"])
+            identity = universe.games.get((season, game_id))
+            if identity is None:
+                continue
+            provider = row.get("provider")
+            provider = provider if isinstance(provider, str) and provider else "unknown"
+            tag = classify_line_tag(
+                BETTING_LINES_SOURCE if dataset == "betting_lines" else provider,
+                row.get("captured_at"),
+                identity.kickoff,
+                policy,
+            )
+            for target, value in (
+                ("spread", row.get("spread")),
+                # Existing per-row rule kept: ``total`` wins whenever that column exists.
+                ("total", row.get("total", row.get("over_under"))),
+            ):
+                if _num(value) is not None:
+                    key = (game_id, provider, target, tag)
+                    stamp = _iso(row.get("captured_at"))
+                    latest[key] = max(latest.get(key) or "", stamp or "") or None
+        entries += [
+            EvidenceEntry(
+                season=season,
+                game_id=game_id,
+                status=S.RAW_INPUTS_ONLY,
+                kind=K.MARKET,
+                locator=f"lake:{dataset}@{ref.content_sha[:12]}",
+                source_id=source_id,
+                storage=D.LAKE,
+                sha256=ref.content_sha,
+                digest_verified=True,
+                provider=provider,
+                captured_at=stamp,
+                line_tag=tag,
+                market_target=target,
+            )
+            for (game_id, provider, target, tag), stamp in sorted(
+                latest.items(), key=lambda kv: (*kv[0][:3], kv[0][3].value)
+            )
+        ]
+    return _lake_result(source_id, C.MARKET, entries, seasons - set(failed), failed)
 
 
 # ------------------------------------------------------------------------------ E2-held keys
 
 
+def _client_head(client: Any, bucket: str) -> Callable[[str], Any]:
+    """Compatibility shim for a raw S3 client (exposes ``head_object`` only)."""
+
+    def head(uri: str) -> Any:
+        key = uri.split("/", 3)[3]
+        try:
+            return client.head_object(Bucket=bucket, Key=key)
+        except Exception as err:  # noqa: BLE001 - reduced to a reason code
+            response = getattr(err, "response", {}) or {}
+            status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status == 404:
+                return None
+            raise CoverageSourceError("lake_head_failed") from None
+
+    return head
+
+
 def e2_held_keys_adapter(
-    client: Any, bucket: str, held: Mapping[str, Sequence[tuple[int, int]]]
+    head: Any, bucket: str, held: Mapping[str, Sequence[tuple[int, int]]]
 ) -> SourceResult:
-    """Existence checks only (E2): HEAD each held key, never GET, always NOT_VERIFIED."""
+    """Existence checks only (E2): HEAD each held key, never GET, always NOT_VERIFIED.
+
+    ``head`` is ``LakeReader.head`` (``uri -> ObjectMeta | None``); no other reader method is
+    touched. A raw S3 client is accepted for the existing CLI wiring and reduced to HEAD.
+    """
+    if hasattr(head, "head_object"):
+        head = _client_head(head, bucket)
     entries = []
     for key, games in sorted(held.items()):
         try:
-            client.head_object(Bucket=bucket, Key=key)
-            reason = "e2_held_exists_not_downloaded"
-        except Exception as err:  # noqa: BLE001 - transport errors reduce to a reason code
-            response = getattr(err, "response", {}) or {}
-            status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            found = head(_lake().canonical_uri(bucket, key))
             reason = (
-                "e2_held_absent_on_head" if status == 404 else "e2_held_head_failed"
+                "e2_held_absent_on_head"
+                if found is None
+                else "e2_held_exists_not_downloaded"
             )
+        except CoverageSourceError:
+            reason = "e2_held_head_failed"
         entries += [
             EvidenceEntry(
                 season=season,

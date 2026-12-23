@@ -343,6 +343,86 @@ def test_every_scope_forbids_lake_credentials() -> None:
         assert not spec.allows("CFB_R2_SECRET_ACCESS_KEY"), name
 
 
+LAKE_READ_KEYS = {
+    "CFB_R2_LAKE_READ_ACCOUNT_ID": "fake-lake-read-account",
+    "CFB_R2_LAKE_READ_ACCESS_KEY": "fake-lake-read-access",
+    "CFB_R2_LAKE_READ_SECRET_KEY": "fake-lake-read-secret",
+}
+LAKE_BUCKETS = {
+    "CFB_R2_BUCKET": "lake-bucket-fake",
+    "CFB_R2_PREVIEW_BUCKET": "preview-bucket-fake",
+    "CFB_R2_SOURCE_BUCKET": "source-bucket-fake",
+}
+LAKE_WRITE_TOKENS = {
+    f"CFB_R2_{prefix}{suffix}": f"{SENTINEL}-{prefix}{suffix}"
+    for prefix in ("", "PREVIEW_", "SOURCE_")
+    for suffix in ("ACCESS_KEY", "SECRET_KEY", "ACCOUNT_ID")
+}
+
+
+def _enforce_scoped(scope: str, env_extra: dict[str, str]):
+    return _enforce(
+        {"CKS_CREDENTIAL_SCOPE": scope, "PYTHON_DOTENV_DISABLED": "1", **env_extra}
+    )
+
+
+def test_inventory_read_loads_lake_read_credentials_and_bucket_names(
+    tmp_path: Path,
+) -> None:
+    dotenv = _write_dotenv(tmp_path / ".env", {**LAKE_READ_KEYS, **LAKE_BUCKETS})
+    env = build_scoped_env("inventory-read", dotenv, {})
+    assert {k: env[k] for k in {**LAKE_READ_KEYS, **LAKE_BUCKETS}} == {
+        **LAKE_READ_KEYS,
+        **LAKE_BUCKETS,
+    }
+
+
+@pytest.mark.parametrize("scope", sorted(SCOPES))
+def test_lake_read_write_tokens_are_excluded_from_every_scope(
+    scope: str, tmp_path: Path
+) -> None:
+    dotenv = _write_dotenv(tmp_path / ".env", LAKE_WRITE_TOKENS)
+    env = build_scoped_env(scope, dotenv, {})
+    assert not set(LAKE_WRITE_TOKENS) & set(env)
+    assert not any(SCOPES[scope].allows(k) for k in LAKE_WRITE_TOKENS)
+
+
+def test_lake_read_prefix_lookalike_is_refused(tmp_path: Path) -> None:
+    extra = {"CFB_R2_LAKE_READ_EXTRA": SENTINEL + "-extra"}
+    dotenv = _write_dotenv(tmp_path / ".env", {**LAKE_READ_KEYS, **extra})
+    env = build_scoped_env("inventory-read", dotenv, {})
+    assert "CFB_R2_LAKE_READ_EXTRA" not in env
+    proc = _enforce_scoped("inventory-read", {**LAKE_READ_KEYS, **extra})
+    assert proc.returncode == 2
+    assert "CFB_R2_LAKE_READ_EXTRA" in proc.stderr
+    assert SENTINEL not in proc.stdout + proc.stderr
+
+
+def test_enforce_exits_2_when_lake_write_token_leaks_into_inventory_read() -> None:
+    proc = _enforce_scoped(
+        "inventory-read", {**LAKE_READ_KEYS, **LAKE_BUCKETS, **LAKE_WRITE_TOKENS}
+    )
+    assert proc.returncode == 2
+    assert "CFB_R2_ACCESS_KEY" in proc.stderr
+    assert SENTINEL not in proc.stdout + proc.stderr
+
+
+def test_enforce_passes_for_correct_inventory_read_env(tmp_path: Path) -> None:
+    dotenv = _write_dotenv(tmp_path / ".env", {**LAKE_READ_KEYS, **LAKE_BUCKETS})
+    env = build_scoped_env("inventory-read", dotenv, {"DATABASE_URL": "x"})
+    proc = _enforce(env)
+    assert proc.returncode == 0, proc.stderr
+
+
+@pytest.mark.parametrize(
+    "scope", ["archive-read", "archive-write", "restore-rehearsal", "offline"]
+)
+def test_lake_read_credentials_are_not_allowed_outside_inventory_read(
+    scope: str,
+) -> None:
+    assert not any(SCOPES[scope].allows(k) for k in LAKE_READ_KEYS)
+
+
 def test_runner_reports_names_only(full_dotenv: Path) -> None:
     proc = _scoped_run("archive-read", full_dotenv, [sys.executable, "-c", "pass"])
     assert proc.returncode == 0

@@ -5,8 +5,11 @@ numbers in outcome columns: no returned object, exception, document or report ma
 contain a sentinel.
 """
 
+# ruff: noqa: N803
 from __future__ import annotations
 
+import contextlib
+import dataclasses
 import hashlib
 import io
 import json
@@ -27,11 +30,13 @@ from cks_picks_cfb.season.archive import (
     create_prepared_archive,
 )
 from cks_picks_cfb.season.archive import coverage as cov
+from cks_picks_cfb.season.archive import coverage_lake as cl
 from cks_picks_cfb.season.archive import coverage_sources as src
 from cks_picks_cfb.season.archive.serving_exports import MANIFEST_SCHEMA
 from scripts.ops import inventory_game_coverage as cli
 from tests.coverage_fixtures import schedule_row
 from tests.season_archive_fixtures import write_synthetic_prepared_run
+from tests.test_season_archive_coverage_lake import FakeS3
 from tests.test_season_archive_r2 import (
     FakeR2Bucket,
     FakeR2Client,
@@ -248,6 +253,32 @@ def r2_reader(bucket: FakeR2Bucket) -> R2ArchiveStoreReader:
     return R2ArchiveStoreReader(reader_cfg, client=FakeR2Client(bucket, read_only=True))
 
 
+LAKE_BUCKET = "lake-bucket"
+
+
+class AllPinsOk:
+    """Stand-in reader that vouches for every pin of the loaded bundles (HEAD and hash)."""
+
+    def __init__(self, bundles: src.BundleSet) -> None:
+        self.digests = {
+            src.lake_uri_for(LAKE_BUCKET, pin.uri): pin.sha256
+            for b in bundles.bundles
+            for pin in (*(b.revision_pins or ()), *(b.model_pins or ()))
+        }
+
+    def head(self, uri: str):
+        return SimpleNamespace(uri=uri) if uri in self.digests else None
+
+    def stream_sha256(self, uri: str) -> tuple[str, int]:
+        return self.digests[uri], 1
+
+
+def archive_with_pins(adapter_lake, bundles, universe):
+    return src.archive_adapter(
+        bundles, universe, lake=adapter_lake, lake_bucket=LAKE_BUCKET
+    )
+
+
 def test_archive_adapter_reads_a_verified_bundle_outcome_blind(tmp_path: Path) -> None:
     bucket = FakeR2Bucket()
     bundle_id = publish_bundle(tmp_path, bucket)
@@ -261,7 +292,7 @@ def test_archive_adapter_reads_a_verified_bundle_outcome_blind(tmp_path: Path) -
     universe = cov.build_game_universe(versions)
     assert sorted(universe.games) == [(2026, g) for g in (1, 2, 3, 4)]
 
-    entries, inspections, _ = src.archive_adapter(bundles, universe)
+    entries, inspections, _ = archive_with_pins(AllPinsOk(bundles), bundles, universe)
     assert all(
         i.complete and i.storage is cov.StorageDurability.LOCKED_ARCHIVE
         for i in inspections
@@ -283,6 +314,11 @@ def test_archive_adapter_reads_a_verified_bundle_outcome_blind(tmp_path: Path) -
         and forecast.digest_verified
     )
     assert forecast.status is Status.VERIFIED_EQUIVALENT_COPY
+    # Cutoff is the revision's registered pre-week cutoff for the forecast week (0);
+    # creation is the run's as_of, which is after it.
+    assert forecast.cutoff_at == "2026-09-05T10:00:00Z"
+    assert forecast.created_at == "2026-09-13T12:00:00Z"
+    assert forecast.prediction_values is not None and forecast.precision_ref
     roles = {e.artifact_role for e in by_kind[cov.EvidenceKind.SOURCE]}
     assert roles == {cov.ROLE_REVISION_PIN, cov.ROLE_MODEL_DIGEST}
     document = cov.build_inventory(
@@ -502,57 +538,485 @@ def test_lake_games_hash_mismatch_is_not_verified_not_missing() -> None:
     assert inspections[0].reason == "digest_mismatch"
 
 
-def test_lake_markets_tag_retained_versus_retrospective_lines() -> None:
+MARKET_UNIVERSE = universe_of(schedule_row((2025, 11), 1, "Alpha", "Bravo"))
+# schedule_row kickoff for week 1 is 2025-09-11T23:00:00+00:00.
+
+
+def market_refs(
+    quotes: pd.DataFrame, lines: pd.DataFrame | None = None
+) -> tuple[FakeLake, dict]:
+    files = {"q": parquet(quotes)}
+    refs = {("market_quotes", 2025): ref("q", files["q"])}
+    if lines is not None:
+        files["l"] = parquet(lines)
+        refs[("betting_lines", 2025)] = ref("l", files["l"])
+    return FakeLake(files), refs
+
+
+def test_lake_markets_tag_each_row_by_source_capture_time_and_policy() -> None:
     quotes = pd.DataFrame(
         {
-            "game_id": [11, 11, 12],
-            "provider": ["book-a", "book-a", "book-b"],
-            "captured_at": ["2025-08-30T10:00:00Z", "2025-08-31T10:00:00Z", None],
-            "spread": [-3.0, -3.5, None],
-            "total": [None, 50.0, None],
+            "game_id": [11] * 6,
+            "provider": [
+                "the_odds_api",
+                "cfbd",
+                "cfbd",
+                "the_odds_api",
+                "book-a",
+                "the_odds_api",
+            ],
+            "captured_at": [
+                "2025-09-10T10:00:00Z",  # odds api, before kickoff
+                "2025-09-12T10:00:00Z",  # cfbd after kickoff
+                "2025-09-10T10:00:00Z",  # cfbd before kickoff: not established
+                "2025-09-12T10:00:00Z",  # odds api after kickoff
+                "2025-09-10T10:00:00Z",  # unknown source
+                None,  # no capture time
+            ],
+            "spread": [-3.0, -3.5, -4.0, -4.5, -5.0, -6.0],
+            "total": [None] * 6,
         }
     )
     lines = pd.DataFrame(
-        {"game_id": [11], "provider": ["cfbd"], "spread": [-4.0], "over_under": [49.0]}
+        {
+            "game_id": [11],
+            "provider": ["the_odds_api"],
+            "captured_at": ["2025-09-01T10:00:00Z"],
+            "spread": [-4.0],
+            "over_under": [49.0],
+        }
     )
-    files = {"q": parquet(quotes), "l": parquet(lines)}
-    refs = {
-        ("market_quotes", 2025): ref("q", files["q"]),
-        ("betting_lines", 2025): ref("l", files["l"]),
+    lake, refs = market_refs(quotes, lines)
+
+    def tags(policy=None):
+        kwargs = {} if policy is None else {"policy": policy}
+        entries, inspections, _ = src.lake_markets_adapter(
+            lake, refs, MARKET_UNIVERSE, **kwargs
+        )
+        assert inspections[0].complete
+        return {
+            (
+                e.locator[5:11],
+                e.provider,
+                e.captured_at,
+                e.market_target,
+            ): e.line_tag.value
+            for e in entries
+        }
+
+    default = tags()
+    assert set(default.values()) == {"provenance_unverified", "cfbd_retrospective"}
+    # The default policy never claims retained pre-kickoff snapshots.
+    assert "retained_prekickoff" not in default.values()
+    retained = tags(cov.LineSnapshotPolicy(retained_snapshots=True))
+    by_row = {(k[1], k[2]): v for k, v in retained.items() if k[0] == "market"}
+    assert by_row == {
+        ("the_odds_api", "2025-09-10T10:00:00Z"): "retained_prekickoff",
+        ("cfbd", "2025-09-12T10:00:00Z"): "cfbd_retrospective",
+        ("cfbd", "2025-09-10T10:00:00Z"): "provenance_unverified",
+        ("the_odds_api", "2025-09-12T10:00:00Z"): "provenance_unverified",
+        ("book-a", "2025-09-10T10:00:00Z"): "provenance_unverified",
     }
-    universe = universe_of(schedule_row((2025, 11), 1, "Alpha", "Bravo"))
-    entries, inspections, _ = src.lake_markets_adapter(FakeLake(files), refs, universe)
-    got = {
-        (e.provider, e.market_target): (e.line_tag.value, e.captured_at)
-        for e in entries
+    # betting_lines rows are retrospective whatever the row provider says.
+    assert {v for k, v in retained.items() if k[0] == "bettin"} == {
+        "cfbd_retrospective"
     }
-    assert got == {
-        ("book-a", "spread"): ("retained_prekickoff", "2025-08-31T10:00:00Z"),
-        ("book-a", "total"): ("retained_prekickoff", "2025-08-31T10:00:00Z"),
-        ("cfbd", "spread"): ("cfbd_retrospective", None),
-        ("cfbd", "total"): ("cfbd_retrospective", None),
-    }
+
+
+def test_lake_markets_row_without_capture_time_is_provenance_unverified() -> None:
+    quotes = pd.DataFrame(
+        {
+            "game_id": [11],
+            "provider": ["the_odds_api"],
+            "captured_at": [None],
+            "spread": [-3.0],
+            "total": [None],
+        }
+    )
+    lake, refs = market_refs(quotes)
+    policy = cov.LineSnapshotPolicy(retained_snapshots=True)
+    (entry,) = src.lake_markets_adapter(lake, refs, MARKET_UNIVERSE, policy=policy)[0]
+    assert entry.line_tag is cov.LineTag.PROVENANCE_UNVERIFIED
+    assert entry.captured_at is None
+
+
+def test_lake_markets_total_prefers_total_over_over_under_per_row() -> None:
+    both = pd.DataFrame(
+        {
+            "game_id": [11, 11],
+            "provider": ["cfbd", "cfbd"],
+            "spread": [None, None],
+            "total": [50.0, None],
+            "over_under": [99.0, 48.0],
+        }
+    )
+    lake, refs = market_refs(both)
+    entries, inspections, _ = src.lake_markets_adapter(lake, refs, MARKET_UNIVERSE)
+    # Existing rule kept: a present ``total`` column wins over ``over_under`` on every row,
+    # so conflicting non-null values never leak from ``over_under``.
     assert inspections[0].complete
+    assert [(e.market_target, e.provider) for e in entries] == [("total", "cfbd")]
+
+    only_over_under = pd.DataFrame(
+        {"game_id": [11], "provider": ["cfbd"], "spread": [None], "over_under": [49.0]}
+    )
+    lake, refs = market_refs(only_over_under)
+    entries, _, _ = src.lake_markets_adapter(lake, refs, MARKET_UNIVERSE)
+    assert [e.market_target for e in entries] == ["total"]
+
+
+def test_market_dataset_without_a_total_column_is_not_verified_with_reason() -> None:
+    spreads_only = pd.DataFrame(
+        {"game_id": [11], "provider": ["cfbd"], "spread": [-3.0]}
+    )
+    with pytest.raises(src.CoverageSourceError, match="^market_total_column_missing$"):
+        src.market_total_column(spreads_only)
+    lake, refs = market_refs(spreads_only)
+    entries, inspections, _ = src.lake_markets_adapter(lake, refs, MARKET_UNIVERSE)
+    assert not inspections[0].complete
+    assert inspections[0].reason == "market_total_column_missing"
+    assert {e.status for e in entries} == {Status.NOT_VERIFIED}
+    assert {e.reason for e in entries} == {"market_total_column_missing"}
+
+
+# --------------------------------------------------------------- catalog and lake refs
+
+CATALOG_SHA = sha(b"games-2025")
+GAMES_KEY = "lake/silver/dataset=games/version=v1/data.parquet"
+
+
+class FailingHead(FakeS3):
+    def head_object(self, Bucket, Key):
+        raise Exception("boom")  # noqa: TRY002 - no response: a non-404 failure
+
+
+class FailingList(FakeS3):
+    def list_objects_v2(self, **kw):
+        raise Exception("boom")  # noqa: TRY002
+
+
+def catalog_ref(**overrides) -> src.CatalogRef:
+    fields = {
+        "dataset": "games",
+        "version_id": "v1",
+        "content_sha": CATALOG_SHA,
+        "uri": GAMES_KEY,
+        "as_of": "2026-01-01T00:00:00+00:00",
+        "seasons": (2025,),
+    } | overrides
+    return src.CatalogRef(**fields)
+
+
+def resolve(monkeypatch, catalog: src.CatalogRefs, fake: FakeS3, dataset="games"):
+    monkeypatch.setattr(src, "catalog_dataset_refs", lambda conn, branch: catalog)
+    reader = cl.LakeReader(fake, {"preview": LAKE_BUCKET}, cl.DenySet())
+    return src.resolve_lake_refs(
+        None, "preview", reader, LAKE_BUCKET, [2025], datasets=(dataset,)
+    )
+
+
+def test_catalog_ref_resolves_to_a_head_verified_object_in_the_branch_bucket(
+    monkeypatch,
+) -> None:
+    fake = FakeS3({(LAKE_BUCKET, GAMES_KEY): b"x"})
+    got = resolve(monkeypatch, src.CatalogRefs((catalog_ref(),), True), fake)
+    assert got.refs == {
+        ("games", 2025): src.LakeRef(f"s3://{LAKE_BUCKET}/{GAMES_KEY}", CATALOG_SHA)
+    }
+    assert not got.unresolved and not got.absent
+
+
+@pytest.mark.parametrize(
+    ("ref", "objects", "client", "reason"),
+    [
+        (catalog_ref(uri="logical://games"), {}, FakeS3, "lake_uri_scheme_ambiguous"),
+        (catalog_ref(uri="a/../b"), {}, FakeS3, "lake_uri_relative_escape"),
+        (
+            catalog_ref(uri="s3://other-bucket/k"),
+            {},
+            FakeS3,
+            "lake_bucket_not_allowed",
+        ),
+        (
+            catalog_ref(content_sha="zz"),
+            {GAMES_KEY: b"x"},
+            FakeS3,
+            "catalog_content_sha_invalid",
+        ),
+        (catalog_ref(), {}, FakeS3, "lake_object_absent"),
+        (catalog_ref(), {GAMES_KEY: b"x"}, FailingHead, "lake_head_failed"),
+    ],
+)
+def test_unresolvable_catalog_ref_or_head_failure_is_never_missing(
+    monkeypatch, ref, objects, client, reason
+) -> None:
+    fake = client({(LAKE_BUCKET, k): v for k, v in objects.items()})
+    got = resolve(monkeypatch, src.CatalogRefs((ref,), True), fake)
+    assert got.unresolved == {("games", 2025): reason}
+    assert not got.refs and not got.absent
+
+
+def test_two_newest_refs_with_the_same_as_of_are_ambiguous(monkeypatch) -> None:
+    fake = FakeS3({(LAKE_BUCKET, GAMES_KEY): b"x"})
+    refs = (catalog_ref(), catalog_ref(version_id="v2"))
+    got = resolve(monkeypatch, src.CatalogRefs(refs, True), fake)
+    assert got.unresolved == {("games", 2025): "catalog_ref_ambiguous"}
+
+
+def test_missing_needs_a_complete_empty_catalog_and_a_complete_empty_listing(
+    monkeypatch,
+) -> None:
+    empty = src.CatalogRefs((), True)
+    got = resolve(monkeypatch, empty, FakeS3({}))
+    assert got.absent == {("games", 2025)} and not got.unresolved
+    # Catalog empty but the bucket holds the dataset: unresolvable, not absent.
+    listed = FakeS3({(LAKE_BUCKET, GAMES_KEY): b"x"})
+    got = resolve(monkeypatch, empty, listed)
+    assert got.unresolved == {("games", 2025): "catalog_ref_unresolvable"}
+    # Catalog empty but the listing failed.
+    got = resolve(monkeypatch, empty, FailingList({}))
+    assert got.unresolved == {("games", 2025): "lake_list_incomplete"}
+    # Listing empty but the catalog query did not complete.
+    broken = src.CatalogRefs((), False, "catalog_query_failed")
+    got = resolve(monkeypatch, broken, FakeS3({}))
+    assert got.unresolved == {("games", 2025): "catalog_query_failed"}
+    assert not got.absent
+
+
+def test_lake_games_adapter_reports_unresolved_not_verified_and_absent_complete() -> (
+    None
+):
+    universe = universe_of(
+        schedule_row((2024, 1), 1, "Alpha", "Bravo"),
+        schedule_row((2025, 11), 1, "Alpha", "Bravo"),
+    )
+    entries, inspections, _ = src.lake_games_adapter(
+        FakeLake({}),
+        {},
+        universe,
+        unresolved={2024: "lake_object_absent"},
+        absent={2025},
+    )
+    complete = {i.reason or "ok": i.seasons for i in inspections if i.complete}
+    assert complete == {"ok": {2025}}
+    (incomplete,) = [i for i in inspections if not i.complete]
+    assert incomplete.seasons == {2024} and incomplete.reason == "lake_object_absent"
+    assert [(e.season, e.status, e.reason) for e in entries] == [
+        (2024, Status.NOT_VERIFIED, "lake_object_absent")
+    ]
+
+
+def test_unreadable_games_season_is_reported_as_universe_incomplete() -> None:
+    payload = parquet(cfbd_games_frame())
+    lake = FakeLake({"good": payload, "bad": payload})
+    refs = {
+        2025: ref("good", payload),
+        2024: SimpleNamespace(uri="bad", content_sha="1" * 64),
+    }
+    load = src.lake_schedule_universe(
+        lake, refs, unresolved={2023: "lake_object_absent"}
+    )
+    assert len(load.versions) == 1
+    assert load.incomplete_reasons == {
+        2023: "lake_object_absent",
+        2024: "digest_mismatch",
+    }
+    with pytest.raises(src.CoverageSourceError, match="digest_mismatch"):
+        src.lake_schedule_versions(lake, refs)
+
+
+# ------------------------------------------------------------------ class B pin hashing
+
+OK_KEY, HELD_PIN_KEY, ABSENT_KEY, BAD_KEY = (
+    "lake/pins/ok",
+    "lake/pins/held",
+    "lake/pins/absent",
+    "lake/pins/bad",
+)
+
+
+def pin_reader(client_cls=FakeS3) -> tuple[Any, cl.LakeReader]:
+    fake = client_cls(
+        {
+            (LAKE_BUCKET, OK_KEY): b"ok",
+            (LAKE_BUCKET, HELD_PIN_KEY): b"held",
+            (LAKE_BUCKET, BAD_KEY): b"changed",
+        }
+    )
+    return fake, cl.LakeReader(
+        fake, {"production": LAKE_BUCKET}, cl.DenySet([HELD_PIN_KEY])
+    )
+
+
+def pin(key: str, content: bytes) -> src.PinRef:
+    return src.PinRef(key, key, sha(content))
+
+
+def loaded_bundle(tmp_path: Path):
+    bucket = FakeR2Bucket()
+    publish_bundle(tmp_path, bucket)
+    reader = r2_reader(bucket)
+    bundles = src.load_bundles(reader, src.list_bundle_ids(reader))
+    universe = cov.build_game_universe(src.bundle_schedule_versions(bundles))
+    return bundles, universe
+
+
+def role_entries(entries, role):
+    return [e for e in entries if e.artifact_role == role]
+
+
+def test_pin_hashing_flags_held_absent_and_mismatched_objects(tmp_path: Path) -> None:
+    bundles, universe = loaded_bundle(tmp_path)
+    fake, reader = pin_reader()
+    swapped = dataclasses.replace(
+        bundles.bundles[0],
+        revision_pins=(
+            pin(OK_KEY, b"ok"),
+            pin(HELD_PIN_KEY, b"held"),
+            pin(ABSENT_KEY, b"absent"),
+            pin(BAD_KEY, b"original"),
+        ),
+        model_pins=(pin(OK_KEY, b"ok"),),
+    )
+    entries, _, _ = src.archive_adapter(
+        src.BundleSet((swapped,), 0), universe, lake=reader, lake_bucket=LAKE_BUCKET
+    )
+    revision = role_entries(entries, cov.ROLE_REVISION_PIN)
+    model = role_entries(entries, cov.ROLE_MODEL_DIGEST)
+    assert {e.class_b_blockers for e in revision} == {
+        ("absent", "digest_mismatch", "held")
+    }
+    assert {e.class_b_blockers for e in model} == {()}
+    assert all(e.status is Status.VERIFIED_EQUIVALENT_COPY for e in revision + model)
+    # The held object was HEADed for existence and never read (no get_object).
+    assert (LAKE_BUCKET, HELD_PIN_KEY) not in [(b, k) for _, b, k in fake.gets()]
+    assert ("head", LAKE_BUCKET, HELD_PIN_KEY) in fake.calls
+    # The blockers surface in the inventory as class B reasons.
+    document = cov.build_inventory(
+        src.bundle_schedule_versions(bundles),
+        entries,
+        [],
+        src.build_applicable_sources({2026}, []),
+    )
+    game = next(g for g in document["games"] if g["identity"]["game_id"] == 1)
+    assert game["pit_reconstruction_capability"] is False
+    assert {
+        "class_b_pin_blocked:held",
+        "class_b_pin_blocked:absent",
+        "class_b_pin_blocked:digest_mismatch",
+    } <= set(game["class_b_reasons"])
+
+
+def test_pin_check_failures_other_than_blockers_are_not_verified(
+    tmp_path: Path,
+) -> None:
+    class BrokenGet(FakeS3):
+        def get_object(self, Bucket, Key):
+            raise Exception("boom")  # noqa: TRY002
+
+    bundles, universe = loaded_bundle(tmp_path)
+    _, reader = pin_reader(BrokenGet)
+    swapped = dataclasses.replace(
+        bundles.bundles[0], revision_pins=(pin(OK_KEY, b"ok"),), model_pins=()
+    )
+    entries, _, _ = src.archive_adapter(
+        src.BundleSet((swapped,), 0), universe, lake=reader, lake_bucket=LAKE_BUCKET
+    )
+    revision = role_entries(entries, cov.ROLE_REVISION_PIN)
+    assert {(e.status, e.reason, e.class_b_blockers) for e in revision} == {
+        (Status.NOT_VERIFIED, "lake_get_failed", ())
+    }
+    # Without any reader the pins are not checked, never assumed good.
+    entries, _, _ = src.archive_adapter(src.BundleSet((swapped,), 0), universe)
+    assert {e.reason for e in role_entries(entries, cov.ROLE_MODEL_DIGEST)} == {
+        "lake_reader_unavailable"
+    }
+
+
+RECEIPT = {
+    "run_id": "run-1",
+    "week": 5,
+    "game_ids": [1, 2],
+    "frozen_at": "2026-09-04T09:00:00+00:00",
+}
+
+
+def receipt_blockers(document) -> tuple[str, ...]:
+    return src._receipt_blockers(
+        document,
+        run_id="run-1",
+        week=5,
+        game_id=1,
+        frozen_at=pd.Timestamp("2026-09-04T09:00:00+00:00").to_pydatetime(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("change", "blockers"),
+    [
+        ({}, ()),
+        ({"frozen_at": "2026-09-04T05:00:00-04:00"}, ()),  # same instant, other zone
+        ({"run_id": "other"}, ("run_mismatch",)),
+        ({"week": 6}, ("week_mismatch",)),
+        ({"week": True}, ("week_mismatch",)),
+        ({"game_ids": [2, 3]}, ("game_mismatch",)),
+        ({"game_ids": "1"}, ("game_mismatch",)),
+        ({"frozen_at": "2026-09-04T10:00:00+00:00"}, ("frozen_at_mismatch",)),
+        ({"frozen_at": "2026-09-04T09:00:00"}, ("frozen_at_mismatch",)),
+        ({"frozen_at": None}, ("frozen_at_mismatch",)),
+    ],
+)
+def test_receipt_association_is_checked_per_field(change, blockers) -> None:
+    assert receipt_blockers(RECEIPT | change) == blockers
+
+
+def test_receipt_missing_fields_or_wrong_type_never_associates() -> None:
+    assert receipt_blockers({}) == (
+        "frozen_at_mismatch",
+        "game_mismatch",
+        "run_mismatch",
+        "week_mismatch",
+    )
+    assert "run_mismatch" in receipt_blockers([RECEIPT])
 
 
 # ------------------------------------------------------------------ inaccessible sources
 
 
 def test_e2_held_keys_use_head_only_and_stay_not_verified() -> None:
-    bucket = FakeR2Bucket(bucket="lake-bucket")
-    bucket.objects["held/week9"] = b"payload"
-    operations: list[str] = []
-    client = FakeR2Client(bucket, hook=lambda op, kw: operations.append(op))
+    fake = FakeS3({("lake-bucket", "held/week9"): b"payload"})
+    reader = cl.LakeReader(
+        fake, {"production": "lake-bucket"}, cl.DenySet(["held/week9"])
+    )
     held = {"held/week9": [(2026, 1)], "held/week10": [(2026, 2)]}
-    entries, inspections, _ = src.e2_held_keys_adapter(client, "lake-bucket", held)
-    assert set(operations) == {"HeadObject"}
-    assert bucket.open_bodies == []
+    entries, inspections, _ = src.e2_held_keys_adapter(reader.head, "lake-bucket", held)
+    assert {op for op, _, _ in fake.calls} == {"head"}
     assert {(e.game_id, e.reason) for e in entries} == {
         (1, "e2_held_exists_not_downloaded"),
         (2, "e2_held_absent_on_head"),
     }
     assert all(e.status is Status.NOT_VERIFIED and e.sha256 is None for e in entries)
     assert not inspections[0].complete
+    failing = cl.LakeReader(
+        FailingHead({}), {"production": "lake-bucket"}, cl.DenySet()
+    )
+    entries, _, _ = src.e2_held_keys_adapter(failing.head, "lake-bucket", held)
+    assert {e.reason for e in entries} == {"e2_held_head_failed"}
+
+
+def test_e2_held_keys_still_accept_a_raw_client_for_head_only() -> None:
+    bucket = FakeR2Bucket(bucket="lake-bucket")
+    bucket.objects["held/week9"] = b"payload"
+    operations: list[str] = []
+    client = FakeR2Client(bucket, hook=lambda op, kw: operations.append(op))
+    entries, _, _ = src.e2_held_keys_adapter(
+        client, "lake-bucket", {"held/week9": [(2026, 1)]}
+    )
+    assert set(operations) == {"HeadObject"} and bucket.open_bodies == []
+    assert entries[0].reason == "e2_held_exists_not_downloaded"
+
+
+# ------------------------------------------------------------------ inaccessible sources
 
 
 def test_inaccessible_sources_leave_games_not_verified_never_missing() -> None:
@@ -771,21 +1235,35 @@ def test_cli_live_mode_runs_against_patched_factories(
 ) -> None:
     bucket = FakeR2Bucket()
     publish_bundle(tmp_path, bucket)
-    held_bucket = FakeR2Bucket(bucket="lake-bucket")
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"e2_held_keys": {"held/week9": [[2026, 1]]}}))
     monkeypatch.setenv(cli.SCOPE_ENV_VAR, cli.LIVE_SCOPE)
     monkeypatch.setattr(cli, "make_archive_reader", lambda: r2_reader(bucket))
+    for var in ("CFB_R2_BUCKET", "CFB_R2_PREVIEW_BUCKET", "CFB_R2_SOURCE_BUCKET"):
+        monkeypatch.setenv(var, "lake-bucket")
+    lake_client = FakeS3({})
     monkeypatch.setattr(
-        cli, "make_held_key_client", lambda: (FakeR2Client(held_bucket), "lake-bucket")
+        cli,
+        "make_held_key_client",
+        lambda: cl.LakeReader(lake_client, {"production": "lake-bucket"}, cl.DenySet()),
     )
-    import contextlib
 
     @contextlib.contextmanager
     def no_database(environment: str):
         yield None
 
     monkeypatch.setattr(cli, "open_neon_connection", no_database)
+    # Stand-in pin reader that vouches for every pin of the loaded bundles.
+    original = src.archive_adapter
+    monkeypatch.setattr(
+        src,
+        "archive_adapter",
+        lambda bundles, universe, **kw: original(
+            bundles,
+            universe,
+            **{**kw, "lake": AllPinsOk(bundles), "lake_bucket": LAKE_BUCKET},
+        ),
+    )
     out = tmp_path / "out"
     args = [
         "--confirm-read-only-live",

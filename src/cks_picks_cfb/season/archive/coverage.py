@@ -52,7 +52,7 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from itertools import combinations
 from typing import Any
@@ -112,6 +112,60 @@ class StorageDurability(StrEnum):
 class LineTag(StrEnum):
     RETAINED_PREKICKOFF = "retained_prekickoff"
     CFBD_RETROSPECTIVE = "cfbd_retrospective"
+    PROVENANCE_UNVERIFIED = "provenance_unverified"
+
+
+DIVERGENT_FORECAST = "divergent_forecast"
+PRECISION_EXPLAINED = "precision_explained"
+PRECISION_UNRESOLVED = "precision_unresolved"
+KNOWN_NON_CFBD_PROVIDERS = frozenset({"the_odds_api"})
+CFBD_PROVIDER = "cfbd"
+RETROSPECTIVE_SOURCES = frozenset({"betting_lines"})
+
+
+@dataclass(frozen=True)
+class LineSnapshotPolicy:
+    """Whether the line source retains pre-kickoff snapshots (A1 item 7)."""
+
+    retained_snapshots: bool
+
+
+def _aware_utc(value: Any) -> pd.Timestamp | None:
+    """Parse a datetime or ISO string; naive or unparseable values yield ``None``."""
+    if value is None or value == "":
+        return None
+    try:
+        ts = pd.Timestamp(value)
+    except (ValueError, TypeError):
+        return None
+    if pd.isna(ts) or ts.tzinfo is None:
+        return None
+    return ts.tz_convert("UTC")
+
+
+def classify_line_tag(
+    provider_source: str | None,
+    captured_at: Any,
+    kickoff: Any,
+    policy: LineSnapshotPolicy,
+) -> LineTag:
+    """Tag one market line's provenance (A1 item 7).
+
+    Timestamps may be tz-aware datetimes or ISO strings. A naive timestamp is treated as
+    unparseable (its zone is unknown), which yields ``provenance_unverified``.
+    """
+    source = (provider_source or "").strip().lower()
+    if source in RETROSPECTIVE_SOURCES:
+        return LineTag.CFBD_RETROSPECTIVE
+    captured, start = _aware_utc(captured_at), _aware_utc(kickoff)
+    if captured is None or start is None:
+        return LineTag.PROVENANCE_UNVERIFIED
+    if source in KNOWN_NON_CFBD_PROVIDERS:
+        if captured < start and policy.retained_snapshots:
+            return LineTag.RETAINED_PREKICKOFF
+    elif source == CFBD_PROVIDER and captured >= start:
+        return LineTag.CFBD_RETROSPECTIVE
+    return LineTag.PROVENANCE_UNVERIFIED
 
 
 FRAGILE_STORAGE = frozenset(
@@ -342,6 +396,19 @@ class EvidenceEntry:
     reason: str | None = None
     absence_evidence: str | None = None
     artifact_role: str | None = None  # revision_pin | model_digest | freeze_receipt
+    # In-memory only (never serialized, printed or compared): the four football
+    # prediction values the digest covers, for the A1 item 9 precision comparison.
+    prediction_values: tuple[float, float, float, float] | None = field(
+        default=None, repr=False, compare=False
+    )
+    # Evidence from the actual transformation or serialization path (a round() call,
+    # a CSV format string, sqrt(variance)); a column type declaration alone is not
+    # evidence. Both must be set for ``precision_explained``.
+    precision_ref: str | None = None
+    precision_tolerance: float | None = None  # max absolute error that path can add
+    # Reason codes set by adapters when class B / class C cannot be claimed.
+    class_b_blockers: tuple[str, ...] = ()
+    class_c_blockers: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         def put(name: str, value: Any) -> None:
@@ -381,8 +448,16 @@ class EvidenceEntry:
         out: dict[str, Any] = {}
         for f in fields(self):
             value = getattr(self, f.name)
-            if value is not None and f.name not in ("season", "game_id"):
-                out[f.name] = value.value if isinstance(value, StrEnum) else value
+            if f.name == "prediction_values" or value in (None, ()):
+                continue
+            if f.name not in ("season", "game_id"):
+                out[f.name] = (
+                    value.value
+                    if isinstance(value, StrEnum)
+                    else list(value)
+                    if isinstance(value, tuple)
+                    else value
+                )
         return out
 
 
@@ -425,6 +500,8 @@ class GameDerivation:
     publication_evidence: bool  # class A
     pit_reconstruction_capability: bool  # class B
     prospective_freeze: bool  # class C
+    class_b_reasons: tuple[str, ...] = ()  # why class B is false (empty when true)
+    class_c_reasons: tuple[str, ...] = ()  # why class C is false (empty when true)
 
 
 def _category_entries(
@@ -485,6 +562,7 @@ def derive_game(
     complete: Mapping[tuple[Category, int], set[str]],
     applicable: ApplicableSources,
     forecast_seasons: frozenset[int] = DEFAULT_FORECAST_SEASONS,
+    universe_incomplete: Mapping[int, str] | None = None,
 ) -> GameDerivation:
     summary, explanations, absent = {}, {}, {}
     for category in Category:
@@ -499,16 +577,15 @@ def derive_game(
             explanations[category] = why
         if gone:
             absent[category] = gone
+    if universe_incomplete and identity.season in universe_incomplete:
+        summary[Category.IDENTITY] = EvidenceStatus.NOT_VERIFIED
+        explanations[Category.IDENTITY] = (
+            f"universe_incomplete:{universe_incomplete[identity.season]}"
+        )
     in_scope = identity.season in forecast_seasons
     sources = [e for e in entries if e.kind is EvidenceKind.SOURCE]
-
-    def solid(role: str) -> list[EvidenceEntry]:
-        return [e for e in sources if e.artifact_role == role]
-
-    def sound(e: EvidenceEntry) -> bool:
-        return e.status in POSITIVE_STATUSES and e.digest_verified
-
-    pins, models = solid(ROLE_REVISION_PIN), solid(ROLE_MODEL_DIGEST)
+    class_b = _derive_class_b(entries, sources)
+    class_c = _derive_class_c(sources, in_scope)
     return GameDerivation(
         summary,
         explanations,
@@ -523,18 +600,117 @@ def derive_game(
             )
             for e in entries
         ),
-        pit_reconstruction_capability=bool(pins and models)
-        and all(sound(e) for e in pins + models)
-        and any(e.cutoff_at for e in pins + models),
-        prospective_freeze=in_scope
-        and any(sound(e) for e in solid(ROLE_FREEZE_RECEIPT)),
+        pit_reconstruction_capability=not class_b,
+        prospective_freeze=not class_c,
+        class_b_reasons=class_b,
+        class_c_reasons=class_c,
     )
+
+
+def _sound(e: EvidenceEntry) -> bool:
+    return e.status in POSITIVE_STATUSES and e.digest_verified
+
+
+def _utc(value: str | None) -> pd.Timestamp | None:
+    if not value:
+        return None
+    try:
+        ts = pd.Timestamp(value)
+    except (ValueError, TypeError):
+        return None
+    if pd.isna(ts):
+        return None
+    return ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+
+
+def _cutoff_reason(forecast: EvidenceEntry | None) -> str | None:
+    cutoff = _utc(forecast.cutoff_at) if forecast else None
+    if cutoff is None:
+        return "class_b_cutoff_missing"
+    created = _utc(forecast.created_at)
+    if created is None:
+        return "class_b_creation_time_missing"
+    return "class_b_cutoff_after_creation" if cutoff > created else None
+
+
+def _artifact_reasons(
+    pins: Sequence[EvidenceEntry], models: Sequence[EvidenceEntry]
+) -> set[str]:
+    reasons: set[str] = set()
+    if not pins:
+        reasons.add("class_b_no_pins")
+    if not models:
+        reasons.add("class_b_no_models")
+    for label, group in (("pin", pins), ("model", models)):
+        for e in group:
+            if not _sound(e):
+                reasons.add(f"class_b_{label}_not_digest_verified")
+            reasons.update(f"class_b_{label}_blocked:{b}" for b in e.class_b_blockers)
+    return reasons
+
+
+def _derive_class_b(
+    entries: Sequence[EvidenceEntry], sources: Sequence[EvidenceEntry]
+) -> tuple[str, ...]:
+    """Reason codes keeping class B false; empty means class B holds.
+
+    Class B holds for a game when some positive forecast has a registered cutoff not after
+    its creation and every revision pin and model artifact tied to that forecast's
+    run/release (artifacts without a run/release apply to all) is streamed-hash verified
+    and unblocked. Reasons are the union over all candidate forecasts when none passes.
+    """
+    forecasts: list[EvidenceEntry | None] = [
+        e
+        for e in entries
+        if e.kind is EvidenceKind.FORECAST and e.status in POSITIVE_STATUSES
+    ] or [None]
+    all_reasons: set[str] = set()
+    for f in forecasts:
+
+        def tied(e: EvidenceEntry, f: EvidenceEntry | None = f) -> bool:
+            return f is None or all(
+                getattr(e, a) in (None, getattr(f, a)) for a in ("run_id", "release_id")
+            )
+
+        pins = [e for e in sources if e.artifact_role == ROLE_REVISION_PIN and tied(e)]
+        models = [
+            e for e in sources if e.artifact_role == ROLE_MODEL_DIGEST and tied(e)
+        ]
+        reasons = _artifact_reasons(pins, models)
+        if (why := _cutoff_reason(f)) is not None:
+            reasons.add(why)
+        if not reasons:
+            return ()
+        all_reasons |= reasons
+    return tuple(sorted(all_reasons))
+
+
+def _derive_class_c(
+    sources: Sequence[EvidenceEntry], in_scope: bool
+) -> tuple[str, ...]:
+    """Reason codes keeping class C false; empty means a verified, unblocked receipt."""
+    if not in_scope:
+        return ("class_c_out_of_scope",)
+    receipts = [e for e in sources if e.artifact_role == ROLE_FREEZE_RECEIPT]
+    if not receipts:
+        return ("class_c_no_receipt",)
+    reasons: set[str] = set()
+    for e in receipts:
+        found = set()
+        if not _sound(e):
+            found.add("class_c_receipt_not_digest_verified")
+        found.update(f"class_c_receipt_blocked:{b}" for b in e.class_c_blockers)
+        if not found:
+            return ()
+        reasons |= found
+    return tuple(sorted(reasons))
 
 
 def derive_all(
     attached: AttachedEvidence,
     applicable_sources: ApplicableSources,
     forecast_seasons: frozenset[int] = DEFAULT_FORECAST_SEASONS,
+    universe_incomplete: Mapping[int, str] | None = None,
 ) -> dict[tuple[int, int], GameDerivation]:
     complete: dict[tuple[Category, int], set[str]] = defaultdict(set)
     for ins in attached.inspections:
@@ -548,6 +724,7 @@ def derive_all(
             complete,
             applicable_sources,
             forecast_seasons,
+            universe_incomplete,
         )
         for key, identity in attached.universe.games.items()
     }
@@ -572,6 +749,49 @@ def _duplicate_key(e: EvidenceEntry) -> tuple:
 
 def _forecast_key(e: EvidenceEntry) -> tuple:
     return (e.model_id, e.cutoff_at, e.market_snapshot_id, e.orientation)
+
+
+def _identity_differs(a: EvidenceEntry, b: EvidenceEntry) -> bool:
+    return any(
+        x is not None and y is not None and x != y
+        for x, y in ((a.model_id, b.model_id), (a.run_id, b.run_id))
+    )
+
+
+def _max_abs_difference(a: EvidenceEntry, b: EvidenceEntry) -> float | None:
+    if a.prediction_values is None or b.prediction_values is None:
+        return None
+    return max(
+        (abs(x - y) for x, y in zip(a.prediction_values, b.prediction_values)),
+        default=0.0,
+    )
+
+
+def _tolerance(a: EvidenceEntry, b: EvidenceEntry) -> float | None:
+    found = [t for t in (a.precision_tolerance, b.precision_tolerance) if t is not None]
+    return max(found) if found else None
+
+
+def precision_refs(a: EvidenceEntry, b: EvidenceEntry) -> list[str]:
+    return sorted({r for r in (a.precision_ref, b.precision_ref) if r})
+
+
+def classify_digest_mismatch(a: EvidenceEntry, b: EvidenceEntry) -> str:
+    """Classify two entries whose prediction digests differ (A1 item 9).
+
+    ``divergent_forecast``: recorded model or run identity differs, or values differ by
+    more than a documented tolerance. ``precision_explained``: a documented evidence ref
+    and tolerance exist and all values are within it. Otherwise ``precision_unresolved``.
+    There is no default rounding rule: without documented tolerance nothing is explained.
+    """
+    tolerance, spread = _tolerance(a, b), _max_abs_difference(a, b)
+    if _identity_differs(a, b):
+        return DIVERGENT_FORECAST
+    if tolerance is None or spread is None:
+        return PRECISION_UNRESOLVED
+    if spread > tolerance:
+        return DIVERGENT_FORECAST
+    return PRECISION_EXPLAINED if precision_refs(a, b) else PRECISION_UNRESOLVED
 
 
 _KEY_REASONS = (
@@ -614,11 +834,22 @@ def find_conflicts(
             and e.status in POSITIVE_STATUSES
             and e.prediction_digest
         ]
-        groups: dict[tuple, set[str]] = defaultdict(set)
+        members: dict[tuple, list[EvidenceEntry]] = defaultdict(list)
         for e in forecasts:
-            groups[_forecast_key(e)].add(e.prediction_digest)
-        if any(len(d) > 1 for d in groups.values()):
-            add("divergent_forecast", key, "prediction_digest_differs_within_key")
+            members[_forecast_key(e)].append(e)
+        for group in members.values():
+            for a, b in combinations(group, 2):
+                if a.prediction_digest == b.prediction_digest:
+                    continue
+                verdict = classify_digest_mismatch(a, b)
+                add(verdict, key, f"prediction_digest_differs_{verdict}")
+                if verdict == PRECISION_EXPLAINED:
+                    add(
+                        verdict,
+                        key,
+                        *(f"precision_ref:{r}" for r in precision_refs(a, b)),
+                    )
+        groups = {k: {e.prediction_digest for e in v} for k, v in members.items()}
         reasons: set[str] = set()
         for (ka, da), (kb, db) in combinations(sorted(groups.items(), key=repr), 2):
             if da != db:
@@ -691,7 +922,9 @@ def _scopes(universe: GameUniverse) -> dict[str, list[GameIdentity]]:
 
 
 def _season_week(
-    games: Sequence[GameIdentity], derivations: Mapping[tuple[int, int], GameDerivation]
+    games: Sequence[GameIdentity],
+    derivations: Mapping[tuple[int, int], GameDerivation],
+    incomplete: Mapping[int, str],
 ) -> dict[str, Any]:
     cells: dict[tuple[int, int, str], dict[str, Any]] = {}
     for g in games:
@@ -704,6 +937,7 @@ def _season_week(
                     "category": category.value,
                     "counts": _zero_counts(),
                     "universe_total": 0,
+                    "universe_incomplete": g.season in incomplete,
                 },
             )
             cell["counts"][derivations[g.key].summary[category].value] += 1
@@ -723,6 +957,7 @@ def _overlapping(
     attached: AttachedEvidence,
     derivations: Mapping[tuple[int, int], GameDerivation],
     group_of: Callable[[EvidenceEntry], str],
+    incomplete: Mapping[int, str],
 ) -> dict[str, Any]:
     cells, overlap = [], {}
     for category in Category:
@@ -761,6 +996,9 @@ def _overlapping(
         "counting": "overlapping_groups",
         "axes": ["group", "category"],
         "unique_games": len(games),
+        "universe_incomplete_seasons": sorted(
+            {g.season for g in games} & set(incomplete)
+        ),
         "overlap": overlap,
         "cells": cells,
     }
@@ -769,18 +1007,21 @@ def _overlapping(
 def build_matrices(
     attached: AttachedEvidence,
     derivations: Mapping[tuple[int, int], GameDerivation],
+    universe_incomplete: Mapping[int, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Matrices for ``all`` and each population, each built from its own games."""
+    incomplete = universe_incomplete or {}
     out = {}
     for scope, games in _scopes(attached.universe).items():
         out[scope] = {
-            "season_week_category": _season_week(games, derivations),
+            "season_week_category": _season_week(games, derivations, incomplete),
             "model_version_category": _overlapping(
                 "model_version_category",
                 games,
                 attached,
                 derivations,
                 lambda e: e.model_id or "no_model_id",
+                incomplete,
             ),
             "storage_category": _overlapping(
                 "storage_category",
@@ -788,6 +1029,7 @@ def build_matrices(
                 attached,
                 derivations,
                 lambda e: e.storage.value,
+                incomplete,
             ),
         }
     return out
@@ -796,8 +1038,15 @@ def build_matrices(
 def reconcile_matrices(
     matrices: Mapping[str, Mapping[str, Mapping[str, Any]]],
     universe_totals: Mapping[str, int],
-) -> None:
-    """Raise ``CoverageReconciliationError`` (reason code only) on any mismatch."""
+    universe_incomplete: Mapping[int, str] | None = None,
+) -> dict[str, str]:
+    """Raise ``CoverageReconciliationError`` (reason code only) on any mismatch.
+
+    Returns each season's claim: ``reconciled`` or ``not_claimed`` for a season whose
+    universe source was unreadable (``universe_incomplete``). The arithmetic checks run on
+    the games that exist; no reconciliation claim is made for a flagged season.
+    """
+    incomplete = universe_incomplete or {}
 
     def need(ok: bool, code: str) -> None:
         if not ok:
@@ -848,6 +1097,11 @@ def reconcile_matrices(
                     and o["multi_group_games"] <= o["extra_memberships"],
                     "overlap_accounting_mismatch",
                 )
+    seasons = {c["season"] for c in matrices["all"]["season_week_category"]["cells"]}
+    return {
+        str(y): "not_claimed" if y in incomplete else "reconciled"
+        for y in sorted(seasons | set(incomplete))
+    }
 
 
 # ----------------------------------------------------------------- outcome-blind guards
@@ -982,6 +1236,8 @@ def _game_record(
         "publication_evidence": derived.publication_evidence,
         "pit_reconstruction_capability": derived.pit_reconstruction_capability,
         "prospective_freeze": derived.prospective_freeze,
+        "class_b_reasons": list(derived.class_b_reasons),
+        "class_c_reasons": list(derived.class_c_reasons),
     }
     for name, kind in by_kind.items():
         record[name] = _sorted_dicts(e.to_dict() for e in entries if e.kind is kind)
@@ -995,12 +1251,30 @@ def build_inventory_document(
     forecast_seasons: frozenset[int] = DEFAULT_FORECAST_SEASONS,
     source_digests: Mapping[str, str] | None = None,
     forbidden_secrets: Sequence[str] = (),
+    universe_incomplete_reasons: Mapping[int, str] | None = None,
 ) -> dict[str, Any]:
-    derivations = derive_all(attached, applicable_sources, forecast_seasons)
+    incomplete = dict(universe_incomplete_reasons or {})
+    derivations = derive_all(attached, applicable_sources, forecast_seasons, incomplete)
     conflicts, legit = find_conflicts(attached, forecast_seasons, derivations)
-    matrices = build_matrices(attached, derivations)
+    matrices = build_matrices(attached, derivations, incomplete)
     scopes = _scopes(attached.universe)
-    reconcile_matrices(matrices, {s: len(g) for s, g in scopes.items()})
+    reconciliation = reconcile_matrices(
+        matrices, {s: len(g) for s, g in scopes.items()}, incomplete
+    )
+    universe_seasons = {g.season for g in attached.universe.games.values()}
+    class_reasons: dict[str, dict[str, int]] = {"class_b": {}, "class_c": {}}
+    line_tags = {t.value: 0 for t in LineTag} | {"untagged": 0}
+    for key, d in derivations.items():
+        for name, reasons in (
+            ("class_b", d.class_b_reasons),
+            ("class_c", d.class_c_reasons),
+        ):
+            for r in reasons:
+                class_reasons[name][r] = class_reasons[name].get(r, 0) + 1
+        for e in attached.entries.get(key, ()):
+            if e.kind is EvidenceKind.MARKET:
+                line_tags[e.line_tag.value if e.line_tag else "untagged"] += 1
+    class_reasons = {k: dict(sorted(v.items())) for k, v in class_reasons.items()}
     digests = dict(sorted((source_digests or {}).items()))
     if any(not _SHA256.fullmatch(v) for v in digests.values()):
         raise ArchiveValidationError("invalid_source_digest")
@@ -1017,6 +1291,16 @@ def build_inventory_document(
         "counting_note": "season_week_category counts unique games; group matrices overlap",
         "forecast_seasons": sorted(forecast_seasons),
         "universe_totals": {s: len(g) for s, g in scopes.items()},
+        "universe_status": {
+            "verified_seasons": sorted(universe_seasons - set(incomplete)),
+            "not_verified_seasons": [
+                {"season": y, "identity_status": "NOT_VERIFIED", "reason": r}
+                for y, r in sorted(incomplete.items())
+            ],
+        },
+        "reconciliation": reconciliation,
+        "class_reasons": class_reasons,
+        "line_tag_counts": line_tags,
         "games": [
             _game_record(g, attached.entries.get(g.key, ()), derivations[g.key])
             for g in sorted(attached.universe.games.values(), key=lambda g: g.key)
@@ -1059,6 +1343,7 @@ def build_inventory(
     source_digests: Mapping[str, str] | None = None,
     forbidden_secrets: Sequence[str] = (),
     canon: Callable[[object], str | None] = canonical_team,
+    universe_incomplete_reasons: Mapping[int, str] | None = None,
 ) -> dict[str, Any]:
     """Universe, attach, derive, reconcile and outcome-blind scan in one call."""
     universe = build_game_universe(schedule_versions, canon=canon)
@@ -1069,6 +1354,7 @@ def build_inventory(
         forecast_seasons=forecast_seasons,
         source_digests=source_digests,
         forbidden_secrets=forbidden_secrets,
+        universe_incomplete_reasons=universe_incomplete_reasons,
     )
 
 
@@ -1079,6 +1365,28 @@ def document_digest(document: Mapping[str, Any]) -> str:
 def render_report_markdown(document: Mapping[str, Any]) -> str:
     """Count-only report: matrices, conflict counts and orphan counts."""
     lines = ["# Game coverage inventory", ""]
+    status = document["universe_status"]
+    lines += ["## Universe verification", ""]
+    lines.append(
+        "- verified seasons: "
+        + (", ".join(str(y) for y in status["verified_seasons"]) or "none")
+    )
+    lines += [
+        f"- season {n['season']}: {n['identity_status']} (universe_incomplete), "
+        f"reason {n['reason']}"
+        for n in status["not_verified_seasons"]
+    ]
+    lines += ["", "## Reconciliation by season", ""]
+    lines += [f"- {y}: {v}" for y, v in document["reconciliation"].items()] or [
+        "- none"
+    ]
+    lines += ["", "## Line provenance tags", ""]
+    lines += [f"- {t}: {n}" for t, n in document["line_tag_counts"].items()]
+    for cls in ("class_b", "class_c"):
+        lines += ["", f"## {cls} blocking reasons (games)", ""]
+        reasons = document["class_reasons"][cls]
+        lines += [f"- {r}: {n}" for r, n in reasons.items()] or ["- none"]
+    lines.append("")
     for scope, total in document["universe_totals"].items():
         lines += [f"## Scope {scope}: {total} games", ""]
         for name, matrix in document["matrices"][scope].items():
@@ -1092,6 +1400,7 @@ def render_report_markdown(document: Mapping[str, Any]) -> str:
             for cell in matrix["cells"]:
                 axis = (
                     f"{cell['season']} week {cell['week']}"
+                    + (" (universe_incomplete)" if cell["universe_incomplete"] else "")
                     if "season" in cell
                     else cell["group"]
                 )
