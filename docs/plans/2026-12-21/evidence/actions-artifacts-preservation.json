@@ -1,0 +1,243 @@
+{
+ "repo": "connorkitchings/CKsPicks-CFB",
+ "workflow": "weekly-season-update.yml",
+ "runs_total": 67,
+ "artifacts_total": 23,
+ "runs_with_artifacts": 22,
+ "all_digests_match": true,
+ "earliest_expires_at": "2026-12-23T17:16:11Z",
+ "artifacts": [
+  {
+   "id": 16705404640,
+   "name": "weekly-season-update-49186030830",
+   "run_id": 49186030830,
+   "size_in_bytes": 931,
+   "expires_at": "2027-01-13T00:36:00Z",
+   "digest": "sha256:b3a1e6080454f70911adb85f2e23e7795f479b61133bbddc81f18e746314bdb1"
+  },
+  {
+   "id": 16703758321,
+   "name": "weekly-season-update-49180987306",
+   "run_id": 49180987306,
+   "size_in_bytes": 926,
+   "expires_at": "2027-01-12T23:49:08Z",
+   "digest": "sha256:011dfd4fa46be5fca4c47bd8f19dd021e8aecbdeeb0781bb112ecb07f0d6d08a"
+  },
+  {
+   "id": 16681397734,
+   "name": "weekly-season-update-49127455086",
+   "run_id": 49127455086,
+   "size_in_bytes": 926,
+   "expires_at": "2027-01-12T15:24:46Z",
+   "digest": "sha256:168f2df91ecae98645927e4cf28862064e89a8639d802645b2bbf6a59e799f66"
+  },
+  {
+   "id": 16656904328,
+   "name": "weekly-season-update-49069526796",
+   "run_id": 49069526796,
+   "size_in_bytes": 926,
+   "expires_at": "2027-01-12T05:01:51Z",
+   "digest": "sha256:bba4f05d749aeb07e7d8e1b12a626c36616d1aeaecaa56cf4f58c4d3da93983e"
+  },
+  {
+   "id": 16657235931,
+   "name": "weekly-season-update-49066684524",
+   "run_id": 49066684524,
+   "size_in_bytes": 4155,
+   "expires_at": "2027-01-12T04:43:05Z",
+   "digest": "sha256:49ebb92c9f9c5b59a503e938b19e302404eb801c483427eec64b23b79414783b"
+  },
+  {
+   "id": 16655830543,
+   "name": "weekly-season-update-49064739151",
+   "run_id": 49064739151,
+   "size_in_bytes": 960,
+   "expires_at": "2027-01-12T04:05:27Z",
+   "digest": "sha256:a8f23cc682502f70c2b8e8629ffe782dcf0f2682e176781838f19ea03e05593f"
+  },
+  {
+   "id": 16145644018,
+   "name": "weekly-season-update-48014280961",
+   "run_id": 48014280961,
+   "size_in_bytes": 855,
+   "expires_at": "2027-01-07T07:52:08Z",
+   "digest": "sha256:fe9e0688b54bc892bbbd1b3b06010fc8caa4577b66aa447ad3b500a44560e50c"
+  },
+  {
+   "id": 16138667418,
+   "name": "weekly-season-update-47995640660",
+   "run_id": 47995640660,
+   "size_in_bytes": 856,
+   "expires_at": "2027-01-07T05:37:21Z",
+   "digest": "sha256:37df926f1689a0c740d8765e85e6311a42e95c53484c3c5257120713b8e84e78"
+  },
+  {
+   "id": 16084451240,
+   "name": "weekly-season-update-47873351228",
+   "run_id": 47873351228,
+   "size_in_bytes": 856,
+   "expires_at": "2027-01-06T17:01:06Z",
+   "digest": "sha256:b3a7af06be70b540cae9e3bb3f6fec6dd34149ab6a70ad3dae9558a425485e31"
+  },
+  {
+   "id": 16071927892,
+   "name": "weekly-season-update-47844235157",
+   "run_id": 47844235157,
+   "size_in_bytes": 3312,
+   "expires_at": "2027-01-06T14:48:40Z",
+   "digest": "sha256:906db6d58fd8c5dc18b88e2ea65632a64167d2712d97ad1cf0e89ff8a27e90c9"
+  },
+  {
+   "id": 16028460061,
+   "name": "weekly-season-update-47744699305",
+   "run_id": 47744699305,
+   "size_in_bytes": 3253,
+   "expires_at": "2027-01-06T03:56:40Z",
+   "digest": "sha256:5d0f534732f4f614405c065a8ecbb65d80c54841d226433825f2a35a94dd8912"
+  },
+  {
+   "id": 16015033121,
+   "name": "weekly-season-update-47715101014",
+   "run_id": 47715101014,
+   "size_in_bytes": 4117,
+   "expires_at": "2027-01-05T23:32:00Z",
+   "digest": "sha256:934c2aa3d34caa0e1749df3236ad66a47a4f9299aabce3b8270fd53f596b0735"
+  },
+  {
+   "id": 15999306228,
+   "name": "weekly-season-update-47676415804",
+   "run_id": 47676415804,
+   "size_in_bytes": 963,
+   "expires_at": "2027-01-05T17:02:01Z",
+   "digest": "sha256:75d1eab3ca9b03f273c45f78dbb06524432b9b8bb072c00e0d973f245b2a07f4"
+  },
+  {
+   "id": 15478414835,
+   "name": "weekly-season-update-46633923453",
+   "run_id": 46633923453,
+   "size_in_bytes": 857,
+   "expires_at": "2026-12-31T11:11:22Z",
+   "digest": "sha256:4da8c2b5854c1529ee6bde0ff118ed746d34ed4be8921a9fb646cabbc7bb16ef"
+  },
+  {
+   "id": 15462484915,
+   "name": "weekly-season-update-46599915000",
+   "run_id": 46599915000,
+   "size_in_bytes": 857,
+   "expires_at": "2026-12-31T07:38:05Z",
+   "digest": "sha256:76856a304dca567cba8e63a27cf82f153cdcf3d11f08c2d5430aca0ab9e60354"
+  },
+  {
+   "id": 15400434494,
+   "name": "weekly-season-update-46468318507",
+   "run_id": 46468318507,
+   "size_in_bytes": 857,
+   "expires_at": "2026-12-30T17:01:02Z",
+   "digest": "sha256:7e3978ff5cee598d0fe09128963810e6632e259831dc084cc92c2532dcf94dd5"
+  },
+  {
+   "id": 15344804249,
+   "name": "weekly-season-update-46348624292",
+   "run_id": 46348624292,
+   "size_in_bytes": 849,
+   "expires_at": "2026-12-30T03:41:39Z",
+   "digest": "sha256:c5119a28f1fbf900857dedeb549e913c23e4c943f0386f9afc3d57ce1fa80352"
+  },
+  {
+   "id": 15333324297,
+   "name": "weekly-season-update-46321212570",
+   "run_id": 46321212570,
+   "size_in_bytes": 850,
+   "expires_at": "2026-12-29T23:04:13Z",
+   "digest": "sha256:0c80808f4b44e7eac5a5f1cb88f0d7b7a755ecdf80b185464ca9e4501ac12914"
+  },
+  {
+   "id": 15327173503,
+   "name": "weekly-season-update-46287113558",
+   "run_id": 46287113558,
+   "size_in_bytes": 4475,
+   "expires_at": "2026-12-29T20:16:41Z",
+   "digest": "sha256:c689a8e6377a5f5143580fa471b2cb0d2b90e9001bc50c2bf8034806a064d648"
+  },
+  {
+   "id": 15321045161,
+   "name": "weekly-season-update-46287113558",
+   "run_id": 46287113558,
+   "size_in_bytes": 967,
+   "expires_at": "2026-12-29T17:02:10Z",
+   "digest": "sha256:ab115a0b6982ccc8ff78db06e79542f0addc4619a9cee2c1c651ce12d645c1fc"
+  },
+  {
+   "id": 14895282715,
+   "name": "weekly-season-update-45339931827",
+   "run_id": 45339931827,
+   "size_in_bytes": 861,
+   "expires_at": "2026-12-24T06:22:30Z",
+   "digest": "sha256:d7a0ee2a85d3e5f89a1ed099312168b64265c014565b5357471eddb81bfe690a"
+  },
+  {
+   "id": 14886187224,
+   "name": "weekly-season-update-45318116101",
+   "run_id": 45318116101,
+   "size_in_bytes": 862,
+   "expires_at": "2026-12-24T03:14:58Z",
+   "digest": "sha256:bb3693466d0b19b2b03fa0b55e039b7cc6e3872f88a70831aa109dd0bed1ac50"
+  },
+  {
+   "id": 14843780390,
+   "name": "weekly-season-update-45222789342",
+   "run_id": 45222789342,
+   "size_in_bytes": 4042,
+   "expires_at": "2026-12-23T17:16:11Z",
+   "digest": "sha256:5506b84880d864032b4d17fadee3e5e52e45530ecabdd8215ab1c670bbee3cce"
+  }
+ ],
+ "runs_without_artifacts": [
+  50963493267,
+  50925626021,
+  50708094097,
+  50676422897,
+  49586270487,
+  49548636274,
+  49262416378,
+  49231658408,
+  45103863241,
+  45077645933,
+  45046934299,
+  44019352985,
+  43990044952,
+  43913658434,
+  43798765420,
+  43791819247,
+  43790541091,
+  43787947160,
+  43777959471,
+  43776083246,
+  43765119009,
+  42754989556,
+  42729877957,
+  42670606087,
+  42548224689,
+  42523428823,
+  42507569968,
+  41548481208,
+  41390458854,
+  41350368740,
+  40405402764,
+  40354632417,
+  40353350200,
+  40351000579,
+  40350895493,
+  40349811826,
+  40348223831,
+  40348162187,
+  40345610799,
+  40345367178,
+  40344974861,
+  40344623692,
+  40344459600,
+  40344286658,
+  40344190462
+ ],
+ "note": "Zip bytes preserved locally under artifacts/backups (gitignored); contents not inspected. Not durably archived."
+}

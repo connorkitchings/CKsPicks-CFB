@@ -365,3 +365,5 @@ A read-only readiness review of `dev` at `eedfe8f9` found that Phase 2 cannot ru
 **Implementation log:** `session_logs/2026-12-22/05-step14-a1-implementation.md`. **Commit policy:** local commits on `dev`, no push. **Planning log:** `session_logs/2026-12-22/04-step14-a1-readiness-and-amendment.md`.
 
 **Phase 2 and 3 result (2026-12-23):** two live read-only runs produced byte-identical inventories; lake and archive snapshots were clean and Neon size and write counters were unchanged. See the report for the Section 13 answers and the Step 1.5 minimum requirements.
+
+**Correction (2026-12-23):** the first run's universe was FBS-vs-FBS only (Silver `games` already drops FBS-vs-FCS), so its universe claims are superseded by [`game-coverage-report-fbs-involved.md`](game-coverage-report-fbs-involved.md). Live mode now reads the registered `fbs_involved_games` dataset; games without a confirmed population are `unresolved`; the 2026 CFP population is not ingested and is flagged unverified. The expiring Actions artifacts were preserved locally with verified digests.

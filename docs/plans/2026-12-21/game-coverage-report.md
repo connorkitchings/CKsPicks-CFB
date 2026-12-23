@@ -1,5 +1,8 @@
 # Step 1.4 game coverage report (Phase 3)
 
+> **Superseded 2026-12-23.** This report's universe was FBS-vs-FBS only (8,152 games), built from Silver `games`, which already drops FBS-vs-FCS games. Its claims that every season was verified and reconciled, and that the universe was the approved FBS-involved universe, are withdrawn. The corrected report is [`game-coverage-report-fbs-involved.md`](game-coverage-report-fbs-involved.md). This page and its evidence are kept unchanged below for auditability.
+
+
 Produced from the Phase 2 read-only live inventory of 2026-12-23 under [Amendment A1](game-coverage-inventory.md). The inventory is outcome-blind: it holds identities, statuses, digests and counts, never scores or results. Evidence files are in [`evidence/coverage-inventory-run/`](evidence/coverage-inventory-run/); the full per-game matrices are in [`game-coverage-inventory-matrices.md`](evidence/coverage-inventory-run/game-coverage-inventory-matrices.md).
 
 ## Validation of the run
