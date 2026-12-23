@@ -471,3 +471,49 @@ def test_enforce_exits_2_when_r2_variables_reach_legacy_forecast_read(
 def test_enforce_passes_for_correct_legacy_forecast_read_env() -> None:
     proc = _enforce_scoped("legacy-forecast-read", DB_KEYS)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_history_read_inherits_only_database_url(full_dotenv: Path) -> None:
+    parent = {
+        **_base_parent(),
+        **DB_KEYS,
+        **READ_KEYS,
+        **WRITE_KEYS,
+        **LAKE_KEYS,
+        **OTHER_KEYS,
+        "PREVIEW_DATABASE_URL": "p",
+    }
+    env = build_scoped_env("history-read", full_dotenv, parent)
+    assert _credential_names(set(env)) == {"DATABASE_URL"}
+    assert env["DATABASE_URL"] == DB_KEYS["DATABASE_URL"]
+    assert env["PYTHON_DOTENV_DISABLED"] == "1"
+
+
+def test_history_read_ignores_dotenv_values(tmp_path: Path) -> None:
+    dotenv = _write_dotenv(
+        tmp_path / ".env",
+        {**DB_KEYS, **READ_KEYS, **WRITE_KEYS, **LAKE_KEYS, **LAKE_READ_KEYS},
+    )
+    env = build_scoped_env("history-read", dotenv, {})
+    assert _credential_names(set(env)) == set()
+    assert not any(SCOPES["history-read"].allows(k) for k in LAKE_READ_KEYS)
+
+
+@pytest.mark.parametrize("leaked", [READ_KEYS, WRITE_KEYS, LAKE_KEYS, LAKE_READ_KEYS])
+def test_enforce_exits_2_when_r2_variables_reach_history_read(
+    leaked: dict[str, str],
+) -> None:
+    proc = _enforce_scoped("history-read", {**DB_KEYS, **leaked})
+    assert proc.returncode == 2
+    assert next(iter(leaked)) in proc.stderr
+    assert SENTINEL not in proc.stdout + proc.stderr
+
+
+def test_enforce_passes_for_correct_history_read_env() -> None:
+    proc = _enforce_scoped("history-read", DB_KEYS)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_archive_read_never_receives_database_url(full_dotenv: Path) -> None:
+    env = build_scoped_env("archive-read", full_dotenv, {**_base_parent(), **DB_KEYS})
+    assert "DATABASE_URL" not in env

@@ -95,6 +95,7 @@ MIGRATION_0027 = MIGRATIONS / "0027_team_game_yardage.sql"
 MIGRATION_0028 = MIGRATIONS / "0028_team_resume.sql"
 MIGRATION_0029 = MIGRATIONS / "0029_team_game_success_ot.sql"
 MIGRATION_0030 = MIGRATIONS / "0030_team_epa_serving.sql"
+MIGRATION_0031 = MIGRATIONS / "0031_history_schema.sql"
 SNAPSHOT_MARKER = "-- Additive season releases."
 
 OWNER = "cks_owner"
@@ -449,7 +450,7 @@ def owner_insert_release(
 # --------------------------------------------------------------------------
 
 
-def test_snapshot_tail_is_migrations_0025_to_0030_verbatim_matches():
+def test_snapshot_tail_is_migrations_0025_to_0031_verbatim_matches():
     schema = (ROOT / "contracts" / "schema.sql").read_text()
 
     tail = schema[schema.index(SNAPSHOT_MARKER) :]
@@ -463,6 +464,7 @@ def test_snapshot_tail_is_migrations_0025_to_0030_verbatim_matches():
             MIGRATION_0028,
             MIGRATION_0029,
             MIGRATION_0030,
+            MIGRATION_0031,
         )
     )
 

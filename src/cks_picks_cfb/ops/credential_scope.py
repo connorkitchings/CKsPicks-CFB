@@ -78,6 +78,10 @@ SCOPES: dict[str, CredentialScope] = {
     # nothing else. No .env values, no R2 (archive or lake) credentials, so Neon and R2
     # credentials never share a process.
     "legacy-forecast-read": CredentialScope(inherited_names=("DATABASE_URL",)),
+    # Step 1.5 Track L Neon adapters (markets, catalog): same shape as
+    # ``legacy-forecast-read``. R2-reading adapters (legacy, releases, schedule) run under
+    # ``archive-read`` in a separate process.
+    "history-read": CredentialScope(inherited_names=("DATABASE_URL",)),
     "inventory-read": CredentialScope(
         dotenv_prefixes=_READ.dotenv_prefixes,
         dotenv_names=_LAKE_READ_CREDENTIALS + _LAKE_BUCKET_NAMES,
