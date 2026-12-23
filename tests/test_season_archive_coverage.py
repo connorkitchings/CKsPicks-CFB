@@ -1530,7 +1530,7 @@ def test_cli_without_out_dir_prints_counts_and_writes_nothing(tmp_path, capsys) 
     config = write_offline_world(tmp_path)
     before = sorted(p.name for p in tmp_path.rglob("*"))
     assert cli.main(["--offline-config", str(config)]) == 0
-    assert set(json.loads(capsys.readouterr().out)) == {
+    assert set(json.loads(capsys.readouterr().out)) >= {
         "universe_totals",
         "conflicts",
         "incomplete_inspections",

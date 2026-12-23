@@ -48,11 +48,14 @@ import pyarrow.parquet as pq
 from psycopg import sql
 
 from cks_picks_cfb.data.data_first_phase2d import Phase2dError, verify_signed_payload
+from cks_picks_cfb.data.silver.builders import SilverValidationError
 from cks_picks_cfb.preseason_features import canonical_team
 from cks_picks_cfb.season import release as season_release
 from cks_picks_cfb.season.archive.codecs import decompress_stream
 from cks_picks_cfb.season.archive.contracts import ArchiveManifest
 from cks_picks_cfb.season.archive.coverage import (
+    CFP_POPULATION,
+    DEFAULT_FORECAST_SEASONS,
     ROLE_FREEZE_RECEIPT,
     ROLE_MODEL_DIGEST,
     ROLE_REVISION_PIN,
@@ -214,6 +217,10 @@ IDENTITY_ALLOWLIST: dict[str, frozenset[str]] = {
             "population",
             "home_id",
             "away_id",
+            "home_classification",
+            "away_classification",
+            "season_type",
+            "provider_week",
         }
     ),  # fmt: skip
     "predictions": frozenset(
@@ -1782,7 +1789,16 @@ def _load_bundle(reader: ArchiveStoreReader, bundle_id: str) -> LoadedBundle:
             "schedule",
             "schedule",
             ("season", "week", "game_id", "home_team", "away_team", "kickoff_utc"),
-            ("population", "neutral_site", "home_id", "away_id"),
+            (
+                "population",
+                "neutral_site",
+                "home_id",
+                "away_id",
+                "home_classification",
+                "away_classification",
+                "season_type",
+                "provider_week",
+            ),  # fmt: skip
         ),
         predictions=identity(
             "predictions",
@@ -1812,20 +1828,48 @@ def load_bundles(reader: ArchiveStoreReader, bundle_ids: Sequence[str]) -> Bundl
     return BundleSet(tuple(loaded), failed)
 
 
+_CLASSIFICATION_COLUMNS = frozenset(
+    {"home_classification", "away_classification", "season_type"}
+)
+EXCLUDED_NON_FBS_KEY = "excluded_non_fbs_games"
+
+
 def bundle_schedule_versions(
     bundles: BundleSet,
     populations: Mapping[tuple[int, int], str] | None = None,
 ) -> list[ScheduleVersion]:
-    """One schedule version per bundle, oldest first.
+    """One schedule version per bundle, oldest first (see the diagnostics variant)."""
+    return bundle_schedule_versions_with_diagnostics(bundles, populations)[0]
 
-    Population comes from ``populations[(season, game_id)]`` (the registered
-    ``fbs_involved_games`` universe). A game with no confirmed population is
-    ``unresolved``; it is never assumed to be ``fbs_fbs``.
+
+def bundle_schedule_versions_with_diagnostics(
+    bundles: BundleSet,
+    populations: Mapping[tuple[int, int], str] | None = None,
+) -> tuple[list[ScheduleVersion], dict[str, Any]]:
+    """Schedule versions plus deterministic diagnostics.
+
+    When a bundle schedule carries ``home_classification``, ``away_classification`` and
+    ``season_type``, its population is *derived* from the classifications by
+    ``normalize_fbs_involved_games`` and games that rule excludes as non-FBS are dropped
+    and counted. Otherwise population comes from ``populations[(season, game_id)]``
+    (the registered ``fbs_involved_games`` universe), then the bundle's own confirmed
+    value; a game with none is ``unresolved``, never assumed ``fbs_fbs``.
+
+    Classifying archived games does not establish the full regular-season population
+    (see ``forecast_universe_incomplete``). Diagnostics: ``excluded_non_fbs_games``
+    (``{version: n}`` for classification-derived bundles) and its ``total``.
     """
     known = populations or {}
-    versions = []
+    versions, excluded = [], {}
     for b in bundles.bundles:
+        version = f"schedule@{b.manifest.bundle_id}"
         frame = b.schedule.copy()
+        derived = _classified_version(version, frame)
+        if derived is not None:
+            sv, dropped = derived
+            versions.append(sv)
+            excluded[version] = dropped
+            continue
         own = frame["population"] if "population" in frame else None
         frame["population"] = [
             _confirmed_population(
@@ -1833,10 +1877,27 @@ def bundle_schedule_versions(
             )
             for i, (s, g) in enumerate(zip(frame["season"], frame["game_id"]))
         ]
-        versions.append(
-            schedule_version_from_frame(f"schedule@{b.manifest.bundle_id}", frame)
-        )
-    return versions
+        versions.append(schedule_version_from_frame(version, frame))
+    diagnostics = {
+        EXCLUDED_NON_FBS_KEY: dict(sorted(excluded.items())),
+        "excluded_non_fbs_total": sum(excluded.values()),
+    }
+    return versions, diagnostics
+
+
+def _classified_version(
+    version: str, frame: pd.DataFrame
+) -> tuple[ScheduleVersion, int] | None:
+    """Classification-derived version and its non-FBS exclusion count, else ``None``."""
+    if not _CLASSIFICATION_COLUMNS <= set(frame.columns):
+        return None
+    try:
+        sv = schedule_version_from_records(version, frame.to_dict("records"))
+    except SilverValidationError as err:
+        if "no target or unresolved" not in str(err):
+            return None
+        return ScheduleVersion(version, ()), len(frame)
+    return sv, len(frame) - len(sv.rows)
 
 
 def _confirmed_population(
@@ -1872,6 +1933,102 @@ def unconfirmed_population_games(
             - set(populations)
         )
     )
+
+
+#: Why a forecast season's universe is never cleared: classifying the games present in an
+#: archived bundle does not independently establish the full regular-season population.
+FORECAST_UNIVERSE_INCOMPLETE_REASON = (
+    "regular-season FBS-involved population not independently established; "
+    "bundle classification covers archived games only"
+)
+
+
+def forecast_universe_incomplete(
+    incomplete: Mapping[int, str] | None = None,
+    seasons: Iterable[int] = DEFAULT_FORECAST_SEASONS,
+) -> dict[int, str]:
+    """``incomplete`` plus every forecast season flagged ``universe_incomplete``.
+
+    An existing reason for a season is kept; nothing is ever removed.
+    """
+    out = dict(incomplete or {})
+    for season in seasons:
+        out.setdefault(int(season), FORECAST_UNIVERSE_INCOMPLETE_REASON)
+    return out
+
+
+# ------------------------------------------------------------------------- CFP schedule
+
+#: The only game-level keys read from ``cfp-2026.json``. Outcome, line and prediction keys
+#: (points, results, spreads, totals, predictions) are never read.
+CFP_GAME_ALLOWLIST = (
+    "gameId", "homeTeam", "awayTeam", "startDate", "neutralSite", "round",
+)  # fmt: skip
+CFP_PROVENANCE_KEYS = (
+    "revisionSha256", "modelSha256", "previousProjectionSha256", "marketPolicy",
+)  # fmt: skip
+CFP_SEASON_TYPE = "postseason"
+CFP_WEEK = 1  # CFBD postseason convention
+
+
+def _cfp_payload(payload: bytes, expected_sha256: str) -> Mapping[str, Any]:
+    if not isinstance(expected_sha256, str) or not _SHA256.fullmatch(expected_sha256):
+        raise CoverageSourceError("expected_digest_invalid")
+    if hashlib.sha256(payload).hexdigest() != expected_sha256:
+        raise CoverageSourceError("digest_mismatch")
+    try:
+        doc = json.loads(payload)
+    except ValueError:
+        raise CoverageSourceError("cfp_unreadable") from None
+    if not isinstance(doc, dict) or not isinstance(doc.get("games"), list):
+        raise CoverageSourceError("cfp_unreadable")
+    return doc
+
+
+def cfp_schedule_version(payload: bytes, expected_sha256: str) -> ScheduleVersion:
+    """Identity-only schedule version for the CFP games (population ``cfp_2026``).
+
+    Hash-verified against the payload bytes. Only ``CFP_GAME_ALLOWLIST`` keys are read from
+    each game; entries without an integer ``gameId`` are skipped.
+    """
+    doc = _cfp_payload(payload, expected_sha256)
+    season = doc.get("season")
+    if isinstance(season, bool) or not isinstance(season, int):
+        raise CoverageSourceError("cfp_season_invalid")
+    rows = []
+    for game in doc["games"]:
+        if not isinstance(game, dict):
+            raise CoverageSourceError("cfp_unreadable")
+        picked = {k: game.get(k) for k in CFP_GAME_ALLOWLIST}
+        game_id = picked["gameId"]
+        if isinstance(game_id, bool) or not isinstance(game_id, int):
+            continue
+        rows.append(
+            {
+                "season": season,
+                "game_id": game_id,
+                "week": CFP_WEEK,
+                "home_team": picked["homeTeam"],
+                "away_team": picked["awayTeam"],
+                "kickoff_utc": picked["startDate"],
+                "neutral_site": bool(picked["neutralSite"]),
+                "season_type": CFP_SEASON_TYPE,
+                "population": CFP_POPULATION,
+            }
+        )
+    return ScheduleVersion(f"cfp_schedule@{expected_sha256[:12]}", tuple(rows))
+
+
+def cfp_provenance(payload: bytes, expected_sha256: str) -> dict[str, Any]:
+    """Provenance pins recorded as metadata only; they are not verified here."""
+    prov = _cfp_payload(payload, expected_sha256).get("provenance")
+    if not isinstance(prov, dict):
+        return {}
+    pins = {k: prov[k] for k in CFP_PROVENANCE_KEYS if isinstance(prov.get(k), str)}
+    capture = prov.get("capture")
+    if isinstance(capture, dict) and isinstance(capture.get("sha256"), str):
+        pins["capture_sha256"] = capture["sha256"]
+    return dict(sorted(pins.items()))
 
 
 def archive_adapter(

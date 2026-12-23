@@ -1056,3 +1056,148 @@ def test_snapshot_prefixes_cover_the_fbs_involved_dataset() -> None:
         cl.DenySet(()),
     )
     assert any(f"dataset={FBS}/" in p for p in cli._snapshot_prefixes(reader))
+
+
+# ------------------------------------------------------------------------- CFP overlay
+
+SECRET_OUTCOME = "OUTCOME-SENTINEL-77"
+CFP_PINS = {
+    "revisionSha256": "a" * 64,
+    "modelSha256": "b" * 64,
+    "previousProjectionSha256": "c" * 64,
+    "marketPolicy": "policy-x",
+}
+
+
+def _write_cfp(root: Path) -> str:
+    """A CFP file with outcome, line and prediction fields next to the allowlisted ones."""
+    games = [
+        {
+            "gameId": gid,
+            "homeTeam": home,
+            "awayTeam": away,
+            "startDate": "2026-12-20T20:00:00Z",
+            "neutralSite": False,
+            "round": "first",
+            "homePoints": 99,
+            "awayPoints": 98,
+            "spreadResult": SECRET_OUTCOME,
+            "totalResult": SECRET_OUTCOME,
+            "predictedSpread": -3.5,
+            "totalLine": 51.5,
+        }
+        for gid, home, away in ((1, "Zulu", "Yankee"), (900, "Xray", "Whiskey"))
+    ]
+    body = json.dumps(
+        {"season": 2026, "games": games, "provenance": CFP_PINS}, sort_keys=True
+    ).encode()
+    path = root / cli.CFP_FILE
+    path.parent.mkdir(parents=True)
+    path.write_bytes(body)
+    return sha(body)
+
+
+def _cfp_world(tmp_path: Path) -> tuple[Path, str]:
+    config = write_offline_world(tmp_path)
+    return config, _write_cfp(tmp_path)
+
+
+def _run(config: Path, out: Path, capsys) -> dict[str, Any]:
+    assert cli.main(["--offline-config", str(config), "--out-dir", str(out)]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def test_cfp_file_is_loaded_with_its_digest_in_source_digests(tmp_path, capsys) -> None:
+    config, digest = _cfp_world(tmp_path)
+    _run(config, tmp_path / "out", capsys)
+    document = json.loads((tmp_path / "out" / cli.INVENTORY_NAME).read_text())
+    assert document["source_digests"][f"cfp_json:{cli.CFP_FILE}"] == digest
+    assert 900 in {g["identity"]["game_id"] for g in document["games"]}
+
+
+def test_cfp_overlap_keeps_the_existing_identity_and_is_reported(
+    tmp_path, capsys
+) -> None:
+    config, _ = _cfp_world(tmp_path)
+    summary = _run(config, tmp_path / "out", capsys)
+    document = json.loads((tmp_path / "out" / cli.INVENTORY_NAME).read_text())
+    overlap = next(g for g in document["games"] if g["identity"]["game_id"] == 1)
+    assert overlap["identity"]["home_team"] == "Alpha"  # not the CFP "Zulu"
+    assert overlap["identity"]["population"] != "cfp_2026"
+    assert summary["cfp_overlap_game_ids"] == [[2026, 1]]
+    assert summary["cfp_overlap_count"] == 1
+    assert summary["cfp_games"] == 2
+    assert set(summary["cfp_category_coverage"]) >= {"identity", "forecast"}
+    assert summary["cfp_provenance_pins"] == dict(sorted(CFP_PINS.items()))
+
+
+def test_no_cfp_outcome_value_reaches_any_output(tmp_path, capsys) -> None:
+    config, _ = _cfp_world(tmp_path)
+    summary = _run(config, tmp_path / "out", capsys)
+    blobs = [json.dumps(summary)] + [
+        p.read_text() for p in (tmp_path / "out").iterdir()
+    ]
+    for blob in blobs:
+        assert SECRET_OUTCOME not in blob
+        for key in ("homePoints", "spreadResult", "predictedSpread", "totalLine"):
+            assert key not in blob
+
+
+def test_2026_stays_universe_incomplete_with_the_cfp_overlay(tmp_path, capsys) -> None:
+    config, _ = _cfp_world(tmp_path)
+    _run(config, tmp_path / "out", capsys)
+    document = json.loads((tmp_path / "out" / cli.INVENTORY_NAME).read_text())
+    assert [
+        r["season"] for r in document["universe_status"]["not_verified_seasons"]
+    ] == [2026]
+    assert 2026 not in document["universe_status"]["verified_seasons"]
+
+
+def test_unverified_populations_reports_cfp_pins_not_verified(tmp_path, capsys) -> None:
+    config, _ = _cfp_world(tmp_path)
+    summary = _run(config, tmp_path / "out", capsys)
+    assert summary["unverified_populations"] == [
+        {"population": "cfp_2026", "reason": "cfp_2026_pins_not_verified"}
+    ]
+
+
+def test_season_type_counts_are_reported_per_population_and_by_coverage(
+    tmp_path, capsys
+) -> None:
+    config, _ = _cfp_world(tmp_path)
+    summary = _run(config, tmp_path / "out", capsys)
+    counts = summary["season_type_counts"]
+    assert counts["cfp_2026"]["2026"] == {"postseason": 1}  # game 1 keeps its base
+    assert set(counts) >= {"all", "cfp_2026"}
+    assert "postseason" in summary["coverage_by_season_type"]
+    assert (
+        summary["week1_fbs_fbs_season_type_check"]["non_postseason_extra_game_ids"]
+        == []
+    )
+    assert "bundle_classification_diagnostics" in summary
+
+
+def test_cfp_outputs_are_byte_identical_across_runs(tmp_path, capsys) -> None:
+    config, _ = _cfp_world(tmp_path)
+    first = _run(config, tmp_path / "a", capsys)
+    second = _run(config, tmp_path / "b", capsys)
+    assert first == second
+    for name in (cli.INVENTORY_NAME, cli.REPORT_NAME):
+        assert (tmp_path / "a" / name).read_bytes() == (
+            tmp_path / "b" / name
+        ).read_bytes()
+
+
+def test_week1_check_lists_non_postseason_extras() -> None:
+    def game(gid: int, season_type: str | None, week: int = 1):
+        return cli.cov.GameIdentity(
+            2020 - 1, week, gid, "t", "fbs_fbs", "h", "a", "H", "A", False, None, (),
+            season_type,
+        )  # fmt: skip
+
+    games = {
+        g.key: g for g in (game(1, "regular"), game(2, "postseason"), game(3, None))
+    }
+    check = cli.week1_season_type_check(cli.cov.GameUniverse(games, ()))
+    assert check["by_season"] == {"2019": {"none": 1, "postseason": 1, "regular": 1}}
+    assert check["non_postseason_extra_game_ids"] == [[2019, 3]]

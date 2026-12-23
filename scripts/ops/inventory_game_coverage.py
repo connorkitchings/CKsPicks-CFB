@@ -231,8 +231,14 @@ _ARTIFACT_FIELDS = (
     "name", "size_in_bytes", "created_at", "expires_at", "expired", "digest",
 )  # fmt: skip
 # Populations the contract names that no source of this inventory ingests (Section 3).
-UNVERIFIED_POPULATIONS = (
+CFP_FILE = "web/src/data/cfp-2026.json"
+CFP_BASIS = "bundle-classified games only, not independent population"
+CFP_NOT_INGESTED = (
     {"population": "cfp_2026", "reason": "cfp_population_not_ingested"},
+)
+# The CFP identities are ingested and their provenance pins recorded, never checked.
+CFP_PINS_NOT_VERIFIED = (
+    {"population": "cfp_2026", "reason": "cfp_2026_pins_not_verified"},
 )
 
 
@@ -371,6 +377,11 @@ class Gathered(NamedTuple):
     line_policy: cov.LineSnapshotPolicy | None = None
     # Games without a confirmed population (reported as ``unresolved``), per season.
     population_unconfirmed: Mapping[int, int] = {}
+    # Identity-only CFP schedule (overlay), its recorded provenance pins and the bundle
+    # classification diagnostics (labelled CFP_BASIS in every output).
+    cfp: cov.ScheduleVersion | None = None
+    cfp_pins: Mapping[str, str] = {}
+    bundle_diagnostics: Mapping[str, Any] = {}
 
 
 def _merge_resolutions(
@@ -519,6 +530,7 @@ def gather(
         versions.append(cov.schedule_version_from_frame(str(item["version"]), frame))
 
     bundles = None
+    bundle_diagnostics: dict[str, Any] = {}
     store = reader
     if config.get("archive_store_dir") and reader is None:
         store = ReadOnlyArchiveStore(
@@ -534,7 +546,16 @@ def gather(
             else tuple(config.get("bundle_ids", []))
         )
         bundles = src.load_bundles(store, ids)
-        versions += src.bundle_schedule_versions(bundles, src.population_map(versions))
+        bundle_versions, bundle_diagnostics = (
+            src.bundle_schedule_versions_with_diagnostics(
+                bundles, src.population_map(versions)
+            )
+        )
+        versions += bundle_versions
+        bundle_diagnostics["classified_populations_2026"] = {
+            p: n for p, n in sorted(_population_counts(bundle_versions, 2026).items())
+        }
+        bundle_diagnostics["basis"] = CFP_BASIS
     _require(bool(versions), "no_schedule_source")
 
     universe = cov.build_game_universe(versions)
@@ -632,6 +653,14 @@ def gather(
     digests = src.prune_json_digests(
         repo_root, config.get("prune_json", list(DEFAULT_COMMITTED_PRUNE_JSON_EXPORTS))
     )
+    cfp, cfp_pins = None, {}
+    cfp_path = repo_root / CFP_FILE
+    if cfp_path.is_file():
+        payload = src.read_local_file(cfp_path)
+        cfp_sha = hashlib.sha256(payload).hexdigest()
+        cfp = src.cfp_schedule_version(payload, cfp_sha)
+        cfp_pins = src.cfp_provenance(payload, cfp_sha)
+        digests = {**digests, f"cfp_json:{CFP_FILE}": cfp_sha}
     results.append(src.SourceResult([], (), digests))
     return Gathered(
         versions,
@@ -640,23 +669,51 @@ def gather(
         incomplete,
         cov.REGISTERED_CAPTURE_POLICY if capture_index is not None else None,
         dict(sorted(unconfirmed.items())),
+        cfp,
+        cfp_pins,
+        bundle_diagnostics,
     )
+
+
+def _population_counts(versions: Sequence[cov.ScheduleVersion], season: int) -> dict:
+    counts: dict[str, int] = defaultdict(int)
+    for game in cov.build_game_universe(versions).games.values():
+        if game.season == season:
+            counts[game.population] += 1
+    return dict(counts)
+
+
+def merged_universe(
+    gathered: Gathered,
+) -> tuple[cov.GameUniverse, tuple[tuple[int, int], ...]]:
+    """Existing sources first; the CFP identities are only added, never overwrite."""
+    base = cov.build_game_universe(gathered.versions)
+    if gathered.cfp is None:
+        return base, ()
+    return cov.merge_overlay_universe(base, cov.build_game_universe([gathered.cfp]))
 
 
 def build_document(gathered: Gathered, forbidden_secrets: list[str]) -> dict[str, Any]:
     digests: dict[str, str] = {}
     for r in gathered.results:
         digests.update(r.digests)
-    return cov.build_inventory(
-        gathered.versions,
-        [e for r in gathered.results for e in r.entries],
-        [i for r in gathered.results for i in r.inspections],
-        src.build_applicable_sources(gathered.seasons, gathered.results),
-        source_digests=digests,
-        forbidden_secrets=forbidden_secrets,
-        universe_incomplete_reasons=gathered.incomplete,
-        line_policy=gathered.line_policy,
-    )
+    entries = [e for r in gathered.results for e in r.entries]
+    inspections = [i for r in gathered.results for i in r.inspections]
+    applicable = src.build_applicable_sources(gathered.seasons, gathered.results)
+    # 2026 stays universe_incomplete: bundle classification is not the population.
+    incomplete = src.forecast_universe_incomplete(gathered.incomplete)
+    common: dict[str, Any] = {
+        "source_digests": digests,
+        "forbidden_secrets": forbidden_secrets,
+        "universe_incomplete_reasons": incomplete,
+        "line_policy": gathered.line_policy,
+    }
+    if gathered.cfp is None:
+        return cov.build_inventory(
+            gathered.versions, entries, inspections, applicable, **common
+        )
+    attached = cov.attach_evidence(merged_universe(gathered)[0], entries, inspections)
+    return cov.build_inventory_document(attached, applicable, **common)
 
 
 # ------------------------------------------------------------------------- partitioning
@@ -727,14 +784,90 @@ def population_unconfirmed_counts(gathered: Gathered) -> dict[str, Any]:
     return {"total": sum(by_season.values()), "by_season": by_season}
 
 
+def unverified_populations(gathered: Gathered | None) -> list[dict[str, str]]:
+    ingested = gathered is not None and gathered.cfp is not None
+    return list(CFP_PINS_NOT_VERIFIED if ingested else CFP_NOT_INGESTED)
+
+
+def _status_counts(games: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for game in games:
+        for category, status in game["category_summary"].items():
+            cell = out.setdefault(category, {})
+            cell[status] = cell.get(status, 0) + 1
+    return {c: dict(sorted(v.items())) for c, v in sorted(out.items())}
+
+
+def coverage_by_season_type(document: Mapping[str, Any]) -> dict[str, Any]:
+    """Category status counts per season type; regular and postseason never merged."""
+    groups: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for game in document.get("games", ()):
+        groups[game["identity"]["season_type"] or "none"].append(game)
+    return {t: _status_counts(g) for t, g in sorted(groups.items())}
+
+
+def week1_season_type_check(universe: cov.GameUniverse) -> dict[str, Any]:
+    """2015-2025 ``fbs_fbs`` canonical-week-1 games by season type.
+
+    Week 1 holds the regular opening games plus the postseason games folded into week 1.
+    ``non_postseason_extra_game_ids`` lists week-1 games whose type is neither
+    ``regular`` nor ``postseason`` (so the owner can confirm every extra is postseason).
+    """
+    by_season: dict[str, dict[str, int]] = {}
+    unexpected: list[list[int]] = []
+    for g in universe.games.values():
+        if g.week != 1 or g.population != "fbs_fbs" or not 2015 <= g.season <= 2025:
+            continue
+        label = g.season_type or "none"
+        cell = by_season.setdefault(str(g.season), {})
+        cell[label] = cell.get(label, 0) + 1
+        if label not in ("regular", "postseason"):
+            unexpected.append([g.season, g.game_id])
+    return {
+        "by_season": {y: dict(sorted(c.items())) for y, c in sorted(by_season.items())},
+        "non_postseason_extra_game_ids": sorted(unexpected),
+    }
+
+
+def cfp_and_classification_report(
+    gathered: Gathered, document: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Deterministic metadata for the CFP overlay and the bundle diagnostics."""
+    universe, overlap = merged_universe(gathered)
+    cfp_keys = {
+        (int(r["season"]), int(r["game_id"]))
+        for r in (gathered.cfp.rows if gathered.cfp else ())
+    }
+    cfp_games = [
+        g for g in document.get("games", ())
+        if (g["identity"]["season"], g["identity"]["game_id"]) in cfp_keys
+    ]  # fmt: skip
+    return {
+        "cfp_overlap_game_ids": [list(k) for k in overlap],
+        "cfp_overlap_count": len(overlap),
+        "cfp_category_coverage": _status_counts(cfp_games),
+        "cfp_games": len(cfp_games),
+        "cfp_provenance_pins": dict(gathered.cfp_pins),
+        "bundle_classification_diagnostics": dict(gathered.bundle_diagnostics),
+        "season_type_counts": document.get("season_type_counts", {}),
+        "coverage_by_season_type": coverage_by_season_type(document),
+        "week1_fbs_fbs_season_type_check": week1_season_type_check(universe),
+    }
+
+
 def summarize(
     document: Mapping[str, Any], gathered: Gathered | None = None
 ) -> dict[str, Any]:
-    return {
+    extra = (
+        cfp_and_classification_report(gathered, document)
+        if gathered is not None
+        else {"season_type_counts": document.get("season_type_counts", {})}
+    )
+    return extra | {
         "population_unconfirmed": (
             population_unconfirmed_counts(gathered) if gathered is not None else None
         ),
-        "unverified_populations": list(UNVERIFIED_POPULATIONS),
+        "unverified_populations": unverified_populations(gathered),
         "universe_totals": document["universe_totals"],
         "conflicts": len(document["conflicts"]),
         "incomplete_inspections": sum(
@@ -1061,7 +1194,8 @@ def main(
                         "population_unconfirmed": population_unconfirmed_counts(
                             gathered
                         ),
-                        "unverified_populations": list(UNVERIFIED_POPULATIONS),
+                        "unverified_populations": unverified_populations(gathered),
+                        **cfp_and_classification_report(gathered, document),
                     }
                 )
         files = inventory_files(document, args.partition_bytes)

@@ -65,7 +65,8 @@ from cks_picks_cfb.season.archive.inventory import assert_sanitized_inventory_js
 
 SCHEMA = "game_coverage_inventory_v1"
 DEFAULT_FORECAST_SEASONS = frozenset({2026})
-POPULATIONS = ("fbs_fbs", "fbs_fcs")
+CFP_POPULATION = "cfp_2026"
+POPULATIONS = ("fbs_fbs", "fbs_fcs", "unresolved", CFP_POPULATION)
 
 
 class EvidenceStatus(StrEnum):
@@ -286,6 +287,7 @@ class GameIdentity:
     neutral_site: bool
     kickoff: str | None
     schedule_revisions: tuple[ScheduleRevision, ...]
+    season_type: str | None = None  # regular | postseason | None (not carried)
 
     @property
     def key(self) -> tuple[int, int]:
@@ -362,8 +364,48 @@ def build_game_universe(
             neutral_site=bool(_clean(final.get("neutral_site")) or False),
             kickoff=_clean(final.get("kickoff_utc")),
             schedule_revisions=tuple(revisions),
+            season_type=_season_type(final),
         )
     return GameUniverse(games, tuple(conflicts))
+
+
+def _season_type(row: Mapping[str, Any]) -> str | None:
+    value = _clean(row.get("season_type"))
+    return str(value).strip().casefold() if value is not None else None
+
+
+def merge_overlay_universe(
+    base: GameUniverse, overlay: GameUniverse
+) -> tuple[GameUniverse, tuple[tuple[int, int], ...]]:
+    """Add ``overlay`` identities to ``base``; an overlapping game keeps its base identity.
+
+    The base identity (and so any publication evidence attached to its key) is never
+    overwritten. Returns the merged universe and the sorted overlapping ``(season,
+    game_id)`` keys, for diagnostics.
+    """
+    overlap = tuple(sorted(set(base.games) & set(overlay.games)))
+    extra = {k: g for k, g in overlay.games.items() if k not in base.games}
+    games = dict(sorted({**base.games, **extra}.items()))
+    return GameUniverse(games, base.conflicts + overlay.conflicts), overlap
+
+
+def season_type_counts(
+    universe: GameUniverse,
+) -> dict[str, dict[str, dict[str, int]]]:
+    """``scope -> season -> season_type -> games``; ``none`` when the type is not carried.
+
+    Scopes are ``all`` and each population, so regular-season and postseason coverage can
+    be reported separately.
+    """
+    out: dict[str, dict[str, dict[str, int]]] = {}
+    for scope, games in _scopes(universe).items():
+        by_season: dict[str, dict[str, int]] = {}
+        for g in games:
+            cell = by_season.setdefault(str(g.season), {})
+            label = g.season_type or "none"
+            cell[label] = cell.get(label, 0) + 1
+        out[scope] = {y: dict(sorted(c.items())) for y, c in sorted(by_season.items())}
+    return out
 
 
 # -------------------------------------------------------------------------- evidence
@@ -1238,6 +1280,7 @@ def _game_record(
             "away_team": identity.away_team,
             "neutral_site": identity.neutral_site,
             "kickoff": identity.kickoff,
+            "season_type": identity.season_type,
             "schedule_revisions": [
                 {
                     "version": r.version,
@@ -1312,6 +1355,7 @@ def build_inventory_document(
         "counting_note": "season_week_category counts unique games; group matrices overlap",
         "forecast_seasons": sorted(forecast_seasons),
         "universe_totals": {s: len(g) for s, g in scopes.items()},
+        "season_type_counts": season_type_counts(attached.universe),
         "universe_status": {
             "verified_seasons": sorted(universe_seasons - set(incomplete)),
             "not_verified_seasons": [
