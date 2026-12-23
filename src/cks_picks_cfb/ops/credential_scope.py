@@ -74,6 +74,10 @@ SCOPES: dict[str, CredentialScope] = {
     # lake bucket names are in scope; the existing lake read/write credentials
     # (CFB_R2_ACCESS_KEY/SECRET_KEY/ACCOUNT_ID and the PREVIEW/SOURCE variants)
     # never enter any scope.
+    # Legacy-forecast Neon export: the Production DATABASE_URL from the parent env and
+    # nothing else. No .env values, no R2 (archive or lake) credentials, so Neon and R2
+    # credentials never share a process.
+    "legacy-forecast-read": CredentialScope(inherited_names=("DATABASE_URL",)),
     "inventory-read": CredentialScope(
         dotenv_prefixes=_READ.dotenv_prefixes,
         dotenv_names=_LAKE_READ_CREDENTIALS + _LAKE_BUCKET_NAMES,

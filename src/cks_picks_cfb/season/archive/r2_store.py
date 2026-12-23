@@ -79,13 +79,16 @@ CANONICAL_ARCHIVE_BUCKET = "cks-picks-cfb-archive"
 CANONICAL_ARCHIVE_PREFIX = "archives/season-releases/v1"
 SERVING_EXPORTS_ARCHIVE_PREFIX = "archives/serving-row-exports/v1"
 ACTIONS_ARTIFACTS_ARCHIVE_PREFIX = "archives/actions-artifacts/v1"
+GAME_HISTORY_ARCHIVE_PREFIX = "archives/game-history/v1"
 
-ArchiveMode = Literal["canonical", "rehearsal", "serving_exports", "actions_artifacts"]
+ArchiveMode = Literal[
+    "canonical", "rehearsal", "serving_exports", "actions_artifacts", "game_history"
+]
 _ARCHIVE_MODES = frozenset(
-    {"canonical", "rehearsal", "serving_exports", "actions_artifacts"}
+    {"canonical", "rehearsal", "serving_exports", "actions_artifacts", "game_history"}
 )
 # Modes holding raw single-part objects (no release bundles) under their own locked prefix.
-_RAW_OBJECT_MODES = frozenset({"serving_exports", "actions_artifacts"})
+_RAW_OBJECT_MODES = frozenset({"serving_exports", "actions_artifacts", "game_history"})
 
 DEFAULT_MULTIPART_PART_SIZE_BYTES = 16 * 1024 * 1024  # 16 MiB
 MIN_MULTIPART_PART_SIZE_BYTES = 5 * 1024 * 1024  # 5 MiB (S3/R2 minimum non-final part)
@@ -104,6 +107,7 @@ _DEFAULT_PREFIX_BY_MODE = {
     "canonical": CANONICAL_ARCHIVE_PREFIX,
     "serving_exports": SERVING_EXPORTS_ARCHIVE_PREFIX,
     "actions_artifacts": ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
+    "game_history": GAME_HISTORY_ARCHIVE_PREFIX,
 }
 
 LAKE_BUCKET_DENYLIST: frozenset[str] = frozenset(
@@ -448,8 +452,9 @@ class R2ArchiveConfig:
     def __post_init__(self) -> None:
         if self.mode not in _ARCHIVE_MODES:
             raise ArchiveValidationError(
-                "R2ArchiveConfig mode must be 'canonical', 'rehearsal' or "
-                f"'serving_exports' or 'actions_artifacts', got {self.mode!r}"
+                "R2ArchiveConfig mode must be 'canonical', 'rehearsal', "
+                "'serving_exports', 'actions_artifacts' or 'game_history', "
+                f"got {self.mode!r}"
             )
         if not isinstance(self.account_id, str) or not _ACCOUNT_ID_RE.fullmatch(
             self.account_id
@@ -526,6 +531,12 @@ class R2ArchiveConfig:
                 raise ArchiveValidationError(
                     f"actions_artifacts mode requires exact prefix "
                     f"{ACTIONS_ARTIFACTS_ARCHIVE_PREFIX!r}, got {self.prefix!r}"
+                )
+        elif self.mode == "game_history":
+            if self.prefix != GAME_HISTORY_ARCHIVE_PREFIX:
+                raise ArchiveValidationError(
+                    f"game_history mode requires exact prefix "
+                    f"{GAME_HISTORY_ARCHIVE_PREFIX!r}, got {self.prefix!r}"
                 )
         else:
             if self.prefix.startswith("archives/") or self.prefix == "archives":
@@ -978,8 +989,8 @@ class R2ArchiveStoreReader:
     def _assert_raw_object_mode(self) -> None:
         if self._config.mode not in _RAW_OBJECT_MODES:
             raise ArchiveValidationError(
-                "raw-object operations require mode 'serving_exports' or "
-                f"'actions_artifacts', got {self._config.mode!r}"
+                "raw-object operations require mode 'serving_exports', "
+                f"'actions_artifacts' or 'game_history', got {self._config.mode!r}"
             )
 
     def _retry_sleep(self, operation: str, attempt: int) -> None:

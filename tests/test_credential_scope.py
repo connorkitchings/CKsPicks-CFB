@@ -47,6 +47,7 @@ CLI_SCOPES = {
     "rehearse_r2_archive.py": "archive-write",
     "rehearse_r2_pg_restore.py": "restore-rehearsal",
     "inventory_2026_releases.py": "inventory-read",
+    "legacy_forecast_preservation.py": "legacy-forecast-read",
 }
 
 REPORT_ENV = "import os, json; print(json.dumps(sorted(os.environ)))"
@@ -429,3 +430,44 @@ def test_runner_reports_names_only(full_dotenv: Path) -> None:
     assert proc.returncode == 0
     assert "CFB_R2_ARCHIVE_READ_ACCESS_KEY_ID" in proc.stderr
     assert "fake-read" not in proc.stdout + proc.stderr
+
+
+def test_legacy_forecast_read_inherits_only_database_url(full_dotenv: Path) -> None:
+    parent = {
+        **_base_parent(),
+        **DB_KEYS,
+        **READ_KEYS,
+        **WRITE_KEYS,
+        **LAKE_KEYS,
+        **OTHER_KEYS,
+        "PREVIEW_DATABASE_URL": "p",
+    }
+    env = build_scoped_env("legacy-forecast-read", full_dotenv, parent)
+    assert _credential_names(set(env)) == {"DATABASE_URL"}
+    assert env["DATABASE_URL"] == DB_KEYS["DATABASE_URL"]
+    assert env["PYTHON_DOTENV_DISABLED"] == "1"
+
+
+def test_legacy_forecast_read_ignores_dotenv_values(tmp_path: Path) -> None:
+    dotenv = _write_dotenv(
+        tmp_path / ".env",
+        {**DB_KEYS, **READ_KEYS, **WRITE_KEYS, **LAKE_KEYS, **LAKE_READ_KEYS},
+    )
+    env = build_scoped_env("legacy-forecast-read", dotenv, {})
+    assert _credential_names(set(env)) == set()
+    assert not any(SCOPES["legacy-forecast-read"].allows(k) for k in LAKE_READ_KEYS)
+
+
+@pytest.mark.parametrize("leaked", [READ_KEYS, WRITE_KEYS, LAKE_KEYS, LAKE_READ_KEYS])
+def test_enforce_exits_2_when_r2_variables_reach_legacy_forecast_read(
+    leaked: dict[str, str],
+) -> None:
+    proc = _enforce_scoped("legacy-forecast-read", {**DB_KEYS, **leaked})
+    assert proc.returncode == 2
+    assert next(iter(leaked)) in proc.stderr
+    assert SENTINEL not in proc.stdout + proc.stderr
+
+
+def test_enforce_passes_for_correct_legacy_forecast_read_env() -> None:
+    proc = _enforce_scoped("legacy-forecast-read", DB_KEYS)
+    assert proc.returncode == 0, proc.stderr
