@@ -1,6 +1,6 @@
 # Actions artifact R2 preservation contract
 
-- **Status:** Offline tooling and tests done (2026-12-23). No R2 write has happened. The Bucket Lock rule and the live write are owner gates (section 6).
+- **Status:** Gates 1-8 done 2026-12-23. 24 blobs, sentinel, manifest and marker are preserved in R2 (manifest SHA-256 `9345b69fc736aaa702d3859daa431027c2815f44d2b97673e3920c2cd083f97a`), readback, restore rehearsal and idempotent rerun verified. Evidence: `session_logs/2026-12-23/05-actions-artifact-live-preservation.md`. Lock: fixed term, 1 year, owner-confirmed. ZIP content remains uninspected.
 - **Date:** 2026-12-23
 - **Baseline:** local `dev` at `dcdbeaad`
 - **Template:** the serving-export preservation design (contract E3, Phase 0a and 0b) in the [Step 1.4 contract](../2026-12-21/game-coverage-inventory.md).

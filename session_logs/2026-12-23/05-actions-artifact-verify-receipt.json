@@ -1,0 +1,10 @@
+{
+  "mode": "verify_only",
+  "readback": {
+    "blobs_verified": 24,
+    "files_verified": 24,
+    "key_count": 27,
+    "manifest_sha256": "9345b69fc736aaa702d3859daa431027c2815f44d2b97673e3920c2cd083f97a"
+  },
+  "schema": "actions_artifact_receipt_v1"
+}

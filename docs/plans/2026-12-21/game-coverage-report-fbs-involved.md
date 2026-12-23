@@ -90,6 +90,6 @@ Evidence: `evidence/coverage-inventory-run-season-type/` (local preserved copy `
 
 **CFP is ingested.** 8 games under population `cfp_2026`, `season_type` `postseason`, week 1, read through an allowlisted projection (`gameId`, `homeTeam`, `awayTeam`, `startDate`, `neutralSite`, `round`) with no outcome, line or prediction field read. None overlap existing identities, and where one does the existing identity wins. All five categories are `NOT_VERIFIED` for the 8 games. The file's `provenance` pins are recorded (`cfp_2026_pins_not_verified`), not checked.
 
-**Actions artifacts.** Durable preservation is specified in the [preservation contract](../2026-12-23/actions-artifact-preservation.md). Offline tooling is done; the lock rule and live write await the owner.
+**Actions artifacts.** Durable preservation is specified in the [preservation contract](../2026-12-23/actions-artifact-preservation.md). Offline tooling is done; the live write, readback, restore rehearsal and idempotent rerun were completed later on 2026-12-23 (manifest SHA-256 `9345b69f…f97a`; see the `session_logs/2026-12-23/05-actions-artifact-live-preservation.md`).
 
 **Failed checks fixed.** `web/node_modules` installed (`make check` passes), and the `mkdocs build --strict` anchor now uses the slug `#amendment-16-2026-10-13-…`.
