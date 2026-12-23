@@ -1,0 +1,130 @@
+# Step 1.5 game history ledger contract
+
+- **Status:** Approved 2026-12-23 (revision 3). Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Owner decisions O1 to O4 (earlier sessions) stand:**
+  - O1: the website is data-ready and gated.
+  - O2: legacy 2025 forecasts are preserved and archival-only.
+  - O3: the owner adds an Indefinite Bucket Lock on `archives/game-history/v1/` before the first write there.
+  - O4: 2026 stays `universe_incomplete`; CFP identities are kept on overlap; regular season and postseason are reported separately; `cfp-2026.json` is read only through the allowlist.
+- **Architecture:** R2 is the authoritative append-only event log. Neon `history.*` is a rebuildable projection. There is one writer. Archive before projection. Game-level history is exempt from pruning. Storing is not evaluation.
+
+## 1. Evidence classification
+
+Each forecast carries two independent axes, taken from the Step 1.4 inventory ([report](../2026-12-21/game-coverage-report.md)):
+
+- **Publication evidence:** class A, 775 `ORIGINAL_PUBLISHED` forecasts in 2026.
+- **Reproducibility:** 56 `ORIGINAL_PUBLISHED`, 719 `VERIFIED_EQUIVALENT_COPY`, 7,377 `NOT_VERIFIED`.
+
+The figures 56 and 775 describe different axes and are never compared as one coverage rate. Flag B (0 games) and flag C (0 games) are reported separately. Each attestation carries `axis`, `status`, locator and digest. Statuses are never upgraded or merged. The 2025 legacy forecasts are `RECONSTRUCTED`, have no publication evidence and are not displayed.
+
+## 2. Tracks
+
+P (legacy forecast preservation, outcome-blind, standalone) then L (ledger and Neon projection, outcome-blind) then O (outcome-bearing, after G4) then W (certification and website).
+
+## 3. Track P
+
+- **P1 discovery (read-only Neon).**
+  - Classify columns from `information_schema` against an allowlist. If `predictions` holds an outcome-bearing column, stop and ask the owner.
+  - Never read `prediction_grades` or `game_results`.
+  - Reconcile four counts separately: unique games, forecast runs (`run_id` and model identity), targets per forecast, and physical source rows per table.
+  - Every applicable forecast version is preserved, including several runs for one game. Nothing is deduplicated.
+  - Confirm or refute the inferred run groups: `v4-locked-test-replay-20260909b`, and `TW-V2-2025` with 714 `fbs_fbs` plus 32 `fbs_fcs`. A mismatch stops the track.
+- **P2 export tool, offline** (`scripts/ops/legacy_forecast_preservation.py`). It reuses the create-only pattern and fake-R2 tests of `src/cks_picks_cfb/season/archive/actions_artifacts.py`, `r2_store.py` and `serving_exports.py`.
+  - One `REPEATABLE READ` read-only transaction with `default_transaction_read_only`.
+  - Postgres text `COPY` output with a fixed column order, stored unmodified at `sources/legacy-neon-forecasts/blobs/sha256/<digest>`.
+  - A metadata blob (DDL, server version, queries, the four counts) and a manifest of per-table digests.
+  - Deterministic output; secret and path scan before storage.
+- **P3 dry run** into the scratchpad: two byte-identical runs, Neon size and counters unchanged.
+- **G1 (owner):** lock rule and preservation write. Stop here until approved.
+- **P4 live write:** sentinel, lock probe returns `locked`, write. Then an independent stdlib-only verifier checks read scope, digests, the four counts, restore into disposable PostgreSQL, a read-only Neon re-query and an idempotent rerun. Bucket snapshots must differ by exactly the intended keys.
+- **P5 evidence commit.** Track P is accepted on its own.
+
+## 4. Identity, attestations, corrections
+
+- `forecast_key` = SHA-256(season, `game_id`, target, `model_id`, `model_version`, `run_ref`). `content_digest` is taken over canonical source-precision strings. `forecast_id` = SHA-256(`forecast_key`, `content_digest`). One `forecast_recorded` event per `forecast_id`; each locator is a `source_attestation`.
+- Same key with different content is a `CONFLICT`: both are kept and none is current. Forecast values are never corrected, only provenance and metadata.
+- Corrections (identity, market, result, grade) use one `supersedes` reference with closed reason codes. The target sits at an earlier ledger position with the same logical key and type. The chain is linear: a second correction must target the head. Unresolved divergent sources produce a `conflict`. Replay is independent of batching.
+
+## 5. Manifest, finalization and write safety
+
+Write order: content-addressed segments, then `manifests/<seq:08d>.json` (previous finalized manifest SHA-256, segment digests and sizes), then one finalization record.
+
+- **Single finalization record per sequence.** `manifests/<seq:08d>.final.json` declares either `COMMITTED` (with the manifest SHA-256) or `ABANDONED` (with a closed reason code). Both decisions compete for the same object key, and creation is conditional (create-only, e.g. `If-None-Match: *`). Exactly one decision can exist per sequence; the loser of the race re-reads, sees the winner and aborts.
+- **Readers accept only that exclusive decision.** A manifest without a `COMMITTED` finalization is uncommitted and ignored. A sequence with an `ABANDONED` finalization is skipped, and no manifest content at that sequence is ever valid. A manifest at sequence N+1 requires a `COMMITTED` finalization at the last non-abandoned sequence and a `prev` equal to that manifest's digest. Gaps are valid only where the finalization is `ABANDONED`.
+- **Recovery** of an unfinalized sequence N is allowed only when N is the immediate successor of the verified head and no finalization exists above it. Recovery attempts `COMMITTED` if manifest N verifies completely, otherwise `ABANDONED`. A stalled writer's later attempt to finalize loses cleanly because the key already exists.
+- **Verified conditional creation is mandatory** for both the manifest and the finalization record. If atomic creation cannot be established against real R2, stop before any live ledger write. There is no operational single-writer fallback.
+- **Real R2 probe authorization.** Any real R2 conditional-write probe is a live write and requires authorization within its applicable write gate: for `archives/game-history/v1/` that is G2, run in the live preflight under a scratch key of the locked prefix. Stage 1 proves the behavior only against the fake R2 and never touches real R2.
+- Orphan segments are ignored, reused on retry and reported each run. Different content at one sequence is a fork: stop.
+- **Projection:** Neon loads only the longest contiguous verified chain, re-verified from genesis, one transaction per manifest. The Neon head must be an ancestor of the R2 head. Reconcile reports drift and never repairs.
+
+## 6. Authorization boundaries
+
+- Tracks P and L are outcome-blind. They bundle `predictions` and `schedule` frames only, column-projected, and never read `prediction_grades`, `game_results` or `game_outcomes`. One choke point enforces the allowlist and held keys (Weeks 9 to 12 R2 objects, Production `season_release_history`), reusing the `ForbiddenReadError` pattern of `scripts/research/phase_f_served_parity.py`, with tests.
+- **G4 is split.** G4a authorizes outcome reading (named sources and columns, storage only, no metric, research holds intact) into scratchpad dry runs. G4b authorizes writing outcome events to R2. Production load of outcome events stays under G3 and needs explicit mention there. Each is a separate owner approval.
+- **Catalog mutations:** any write to the lake catalog or the Neon release catalog requires explicit owner approval. G5 covers only the 2026 `fbs_involved_games` dataset; every other catalog change is its own gate.
+- The writer computes no accuracy, ATS or residual. Grades are stored only as published.
+
+## 7. Query semantics
+
+- `history.forecast`: per `forecast_id`, with season, `season_type`, model, version, `run_ref`, cutoff, both axes, flags and `displayable`.
+- `history.forecast_attestation`; `history.market_snapshot`.
+- `history.market_at(game, target, policy, cutoff)`: one named policy.
+- `history.result`: latest non-superseded, with chain and conflicts.
+- `history.grade` and `history.grades_for(method)`: keyed by forecast, result event, method and benchmark reference.
+- `history.coverage_matrix`: axes separate, regular season and postseason separate.
+- Every function takes an optional manifest-sequence as-of.
+- No generic latest view merges forecasts or methods. `history.event` is append-only; the pipeline role has `SELECT, INSERT` only.
+
+## 8. Market history
+
+- **Exact snapshots are mandatory** for every market quote used by a published forecast or grade: provider, quote identity (source row key or quote id), capture and fetch time, line values in source precision, line tag, and **benchmark lineage** (which forecast or grade used it, under which policy, and the source dataset digest). They are stored as `market_snapshot_recorded` events linked from the forecast and grade.
+- Per-game and per-policy summaries and dataset digest references may supplement this evidence for the wider 2015-2024 quote history, subject to the Stage 1b measurements. They never replace the exact snapshots.
+
+## 9. Recovery scope
+
+- The ledger records verbatim dated `catalog_snapshot` and `activation_snapshot` events (tables confirmed from `contracts/schema.sql`; `season_releases` is known). Held reads remain `NOT_VERIFIED, held`.
+- **Release disposition.** Every release identity found in the catalog or an activation pointer gets an explicit disposition: `bundled` (full archived release bundle present), `metadata_only` (catalog row and pointer preserved, no bundle) or `irrecoverable` (neither bundle nor source recoverable, reason recorded). Known metadata-only and irrecoverable releases are listed with their reasons. A missing bundle is acceptable only with a recorded disposition; the drill does not require a full bundle for every historical pointer.
+- **Restore validation.** The drill restores the catalog and activation snapshots into disposable PostgreSQL (`src/cks_picks_cfb/season/archive/pg_disposable.py`), checks digests and row counts, checks key and referential integrity, and confirms every activation pointer and catalog row resolves to a release with a disposition. Every archived release bundle must be accounted for by a catalog row.
+- **Guaranteed from R2 alone plus git migrations:** `history.*` equal in counts and hashes; legacy rows restorable; catalog and activation state restorable as dated evidence with validated relationships and dispositions; deterministic rebuild; timed drill.
+- **Outside the boundary:** live serving tables and projections; live `game_results` and `system_stats` until Track O; writes after the last committed manifest; Neon roles and grants (in git); Neon branches and point-in-time history; bucket configuration and lock rules (owner-managed, dated snapshot as evidence); secrets; lake datasets (digest references only); Actions artifact contents; held sources.
+
+## 10. Website scope
+
+The long-term goal is full 2025 and 2026 analytics, including independently certified reconstructed forecasts. Legacy forecasts stay archival-only unless a separate methodology contract establishes eligibility. `reconstruction_certification` events record the method contract, input digests, certifier and result; new reconstructions get new `forecast_key`s. G6 makes 2026 analytics and 2025 results and analytics publishable. 2025 forecasts appear only after a methodology contract, certification and owner approval.
+
+## 11. Storage validation
+
+Stage 1b measures canonical bytes per event type, gzip ratio, attestations per forecast, exact market snapshots per published forecast and grade, and Neon size (`pg_total_relation_size`) on the disposable database, from real structures without outcomes. The first-draft size estimate is withdrawn. The writer enforces an owner-set size budget, set at G2. Indefinite retention of `history.*` is proposed only after the measurement is accepted.
+
+## 12. Stages and gates
+
+| Stage | Content | Gate |
+|---|---|---|
+| 0 | Persist contract and planning log | done by the planning session |
+| P1-P3 | Discovery, export tool, dry run | read-only |
+| P4-P5 | Live preservation write and verification | G1 |
+| 1 | Ledger core offline, finalization protocol and concurrent recovery versus abandonment tests against the fake R2 | none (no real R2 access) |
+| 1b | Storage measurement | feeds G2 |
+| 2 | Neon `history` schema and disposable rebuild (migration after 0030) | none |
+| 3 | Outcome-blind adapters incl. exact market snapshots, catalog snapshots and release dispositions | none |
+| 4 | Read-only live dry run, reconciled with section 1 and the Track P counts | none |
+| 5 | Live ledger write, preceded by the real R2 conditional-create probe on a scratch key | G2 (size budget, verified conditional create, probe authorization) |
+| 6 | Preview load, R2-only rebuild and catalog restore drill | G3 (Production migration and load) |
+| 7 | Track O | G4a read, G4b R2 write, G3 for Production |
+| 8 | Gap closure | G5 (2026 dataset); other catalog writes each gated |
+| 9 | Coverage certification report | none |
+| 10 | Website | G6 |
+
+Task split: A = Track P (next session); B = Stages 1 to 6; C = Stages 7 to 9; D = Stage 10.
+
+## 13. Scope, risks, validation
+
+- **Excluded:** evaluation and metrics, the Step 1.6 workflow, pruning, methodology edits, held Phase F sources, ZIP inspection, V5 and V6, Production outside G3 and G6, pushes.
+- **Risks:** schema permanence (versioned types, small first segment); wrong legacy identity (stop); held leakage and outcome contamination (choke point); orphans; conditional-create unavailability (stop).
+- **Validation:** `uv run pytest tests/test_season_history*.py tests/test_season_archive*.py tests/test_credential_scope.py -q`.
+- **Negative tests:** tamper, broken chain, uncommitted manifest, collision, concurrent recovery versus abandonment of one sequence (exactly one finalization wins, the loser aborts, readers see one decision), manifest content at an abandoned sequence, `UPDATE` or `DELETE`, wrong prefix, held key, outcome column, conflict, cycle, double supersession, secret.
+- **Also:** R2-only rebuild equality twice; catalog restore integrity including release dispositions; `make check`, `uv run mkdocs build --strict`, `git diff --check`, secret and `/Users/` scan.
+
+## Handoff
+
+Next prompt (fresh session): `implement-plan` on `docs/plans/2026-12-23/step15-game-history-ledger.md`, **Track P only** (P1 to P5), stopping at G1 before the live write and at any P1 stop condition.
