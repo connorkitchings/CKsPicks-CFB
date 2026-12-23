@@ -78,9 +78,14 @@ from cks_picks_cfb.season.archive.store import (
 CANONICAL_ARCHIVE_BUCKET = "cks-picks-cfb-archive"
 CANONICAL_ARCHIVE_PREFIX = "archives/season-releases/v1"
 SERVING_EXPORTS_ARCHIVE_PREFIX = "archives/serving-row-exports/v1"
+ACTIONS_ARTIFACTS_ARCHIVE_PREFIX = "archives/actions-artifacts/v1"
 
-ArchiveMode = Literal["canonical", "rehearsal", "serving_exports"]
-_ARCHIVE_MODES = frozenset({"canonical", "rehearsal", "serving_exports"})
+ArchiveMode = Literal["canonical", "rehearsal", "serving_exports", "actions_artifacts"]
+_ARCHIVE_MODES = frozenset(
+    {"canonical", "rehearsal", "serving_exports", "actions_artifacts"}
+)
+# Modes holding raw single-part objects (no release bundles) under their own locked prefix.
+_RAW_OBJECT_MODES = frozenset({"serving_exports", "actions_artifacts"})
 
 DEFAULT_MULTIPART_PART_SIZE_BYTES = 16 * 1024 * 1024  # 16 MiB
 MIN_MULTIPART_PART_SIZE_BYTES = 5 * 1024 * 1024  # 5 MiB (S3/R2 minimum non-final part)
@@ -92,12 +97,13 @@ CANONICAL_MAX_SINGLE_PART_BLOB_BYTES = 64 * 1024 * 1024  # 64 MiB
 
 def _single_part_only_mode(mode: str) -> bool:
     """Modes under an R2 Bucket Lock, where multipart (and its abort) is structurally forbidden."""
-    return mode in {"canonical", "serving_exports"}
+    return mode == "canonical" or mode in _RAW_OBJECT_MODES
 
 
 _DEFAULT_PREFIX_BY_MODE = {
     "canonical": CANONICAL_ARCHIVE_PREFIX,
     "serving_exports": SERVING_EXPORTS_ARCHIVE_PREFIX,
+    "actions_artifacts": ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
 }
 
 LAKE_BUCKET_DENYLIST: frozenset[str] = frozenset(
@@ -443,7 +449,7 @@ class R2ArchiveConfig:
         if self.mode not in _ARCHIVE_MODES:
             raise ArchiveValidationError(
                 "R2ArchiveConfig mode must be 'canonical', 'rehearsal' or "
-                f"'serving_exports', got {self.mode!r}"
+                f"'serving_exports' or 'actions_artifacts', got {self.mode!r}"
             )
         if not isinstance(self.account_id, str) or not _ACCOUNT_ID_RE.fullmatch(
             self.account_id
@@ -514,6 +520,12 @@ class R2ArchiveConfig:
                 raise ArchiveValidationError(
                     f"serving_exports mode requires exact prefix "
                     f"{SERVING_EXPORTS_ARCHIVE_PREFIX!r}, got {self.prefix!r}"
+                )
+        elif self.mode == "actions_artifacts":
+            if self.prefix != ACTIONS_ARTIFACTS_ARCHIVE_PREFIX:
+                raise ArchiveValidationError(
+                    f"actions_artifacts mode requires exact prefix "
+                    f"{ACTIONS_ARTIFACTS_ARCHIVE_PREFIX!r}, got {self.prefix!r}"
                 )
         else:
             if self.prefix.startswith("archives/") or self.prefix == "archives":
@@ -958,16 +970,16 @@ class R2ArchiveStoreReader:
         return f"{self._config.prefix}/{rel_path}"
 
     def _assert_release_bundle_mode(self) -> None:
-        if self._config.mode == "serving_exports":
+        if self._config.mode in _RAW_OBJECT_MODES:
             raise ArchiveValidationError(
-                "release-bundle operations are refused in mode='serving_exports'"
+                f"release-bundle operations are refused in mode={self._config.mode!r}"
             )
 
-    def _assert_serving_export_mode(self) -> None:
-        if self._config.mode != "serving_exports":
+    def _assert_raw_object_mode(self) -> None:
+        if self._config.mode not in _RAW_OBJECT_MODES:
             raise ArchiveValidationError(
-                "serving-export raw-object operations require mode='serving_exports', "
-                f"got {self._config.mode!r}"
+                "raw-object operations require mode 'serving_exports' or "
+                f"'actions_artifacts', got {self._config.mode!r}"
             )
 
     def _retry_sleep(self, operation: str, attempt: int) -> None:
@@ -1221,9 +1233,9 @@ class R2ArchiveStoreReader:
         ) as handle:
             yield handle
 
-    def read_serving_export_object(self, rel_path: str, *, max_bytes: int) -> bytes:
+    def read_raw_object(self, rel_path: str, *, max_bytes: int) -> bytes:
         """Read one raw serving-export object (bounded); raises ArchiveNotFoundError if absent."""
-        self._assert_serving_export_mode()
+        self._assert_raw_object_mode()
         key = self._full_key(rel_path)
         return self._read_bounded_object(
             key,
@@ -1231,12 +1243,16 @@ class R2ArchiveStoreReader:
             not_found_message=f"serving export object not found: {rel_path}",
         )
 
-    def list_serving_export_keys(self, export_id: str = "") -> tuple[str, ...]:
+    def list_raw_object_keys(self, export_id: str = "") -> tuple[str, ...]:
         """Sorted prefix-relative keys under the serving-export prefix (or one export_id)."""
-        self._assert_serving_export_mode()
+        self._assert_raw_object_mode()
         return tuple(
             sorted(k for k, _ in self.list_objects_under_rel_prefix(export_id))
         )
+
+    # Backward-compatible names from when only serving_exports mode used raw objects.
+    read_serving_export_object = read_raw_object
+    list_serving_export_keys = list_raw_object_keys
 
     def has_blob(self, stored_sha256: str) -> bool:
         self._assert_release_bundle_mode()
@@ -2134,7 +2150,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         self._metrics.record_ambiguous_resolved_identical()
         return "identical"
 
-    def put_serving_export_object_once(
+    def put_raw_object_once(
         self,
         rel_path: str,
         raw_bytes: bytes,
@@ -2142,7 +2158,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         content_type: str,
     ) -> Literal["created", "verified_existing"]:
         """Create-only single-part PutObject; any pre-existing object is byte-verified."""
-        self._assert_serving_export_mode()
+        self._assert_raw_object_mode()
         if hashlib.sha256(raw_bytes).hexdigest() != expected_sha256:
             raise ArchiveIntegrityError(
                 f"{rel_path!r} bytes do not match expected SHA-256 before upload"
@@ -2217,11 +2233,11 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
             )
         raise AssertionError("unreachable")
 
-    def probe_serving_export_lock(
+    def probe_raw_object_lock(
         self, rel_path: str, sentinel_bytes: bytes
     ) -> Literal["locked", "unlocked"]:
         """Re-put the existing sentinel create-only: 409 lock => locked, 412 => unlocked."""
-        self._assert_serving_export_mode()
+        self._assert_raw_object_mode()
         key = self._full_key(rel_path)
         self._metrics.record_request("PutObject")
         try:
@@ -2249,6 +2265,9 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         raise ArchiveIntegrityError(
             f"lock probe created {key!r}: the sentinel was expected to exist already"
         )
+
+    put_serving_export_object_once = put_raw_object_once
+    probe_serving_export_lock = probe_raw_object_lock
 
     def publish_scientific_identity_once(
         self, season: int, run_id: str, raw_bytes: bytes

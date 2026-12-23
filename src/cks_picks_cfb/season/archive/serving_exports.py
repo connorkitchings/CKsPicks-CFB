@@ -606,7 +606,7 @@ def preserve_serving_export(
     receipt = PreserveReceipt()
     planned = set(plan.planned_keys())
 
-    unexpected = sorted(set(reader.list_serving_export_keys(spec.export_id)) - planned)
+    unexpected = sorted(set(reader.list_raw_object_keys(spec.export_id)) - planned)
     if unexpected:
         raise ArchiveIntegrityError(
             f"unexpected objects already under {spec.export_id}/: {unexpected}"
@@ -614,13 +614,13 @@ def preserve_serving_export(
 
     sentinel = sentinel_bytes(spec)
     sentinel_key = spec.key(SENTINEL_NAME)
-    receipt.sentinel = writer.put_serving_export_object_once(
+    receipt.sentinel = writer.put_raw_object_once(
         sentinel_key,
         sentinel,
         hashlib.sha256(sentinel).hexdigest(),
         "application/json",
     )
-    receipt.lock_probe = writer.probe_serving_export_lock(sentinel_key, sentinel)
+    receipt.lock_probe = writer.probe_raw_object_lock(sentinel_key, sentinel)
     if receipt.lock_probe != "locked":
         raise ArchiveValidationError(
             f"prefix is not bucket-locked; only {sentinel_key!r} was written. "
@@ -640,7 +640,7 @@ def preserve_serving_export(
             raise ArchiveIntegrityError(
                 f"{item.rel_path}: source changed since preflight"
             )
-        outcome = writer.put_serving_export_object_once(
+        outcome = writer.put_raw_object_once(
             spec.key(blob_key(item.sha256)),
             data,
             item.sha256,
@@ -654,11 +654,11 @@ def preserve_serving_export(
 
     manifest = build_serving_export_manifest(plan)
     manifest_digest = hashlib.sha256(manifest).hexdigest()
-    receipt.manifest = writer.put_serving_export_object_once(
+    receipt.manifest = writer.put_raw_object_once(
         spec.key(MANIFEST_NAME), manifest, manifest_digest, "application/json"
     )
     marker = commit_marker_bytes(manifest)
-    receipt.commit_marker = writer.put_serving_export_object_once(
+    receipt.commit_marker = writer.put_raw_object_once(
         spec.key(COMMIT_MARKER_NAME),
         marker,
         hashlib.sha256(marker).hexdigest(),
@@ -679,9 +679,7 @@ def _read_committed_manifest(
 ) -> tuple[bytes, dict[str, Any]]:
     """Read manifest.sha256 first (commit marker), then manifest.json, and check the digest."""
     try:
-        marker = reader.read_serving_export_object(
-            spec.key(COMMIT_MARKER_NAME), max_bytes=1024
-        )
+        marker = reader.read_raw_object(spec.key(COMMIT_MARKER_NAME), max_bytes=1024)
     except ArchiveNotFoundError as err:
         raise ServingExportError(
             f"export {spec.export_id} is incomplete: commit marker is absent"
@@ -689,7 +687,7 @@ def _read_committed_manifest(
     marker_match = re.fullmatch(rb"([0-9a-f]{64})  manifest\.json\n", marker)
     if marker_match is None:
         raise ArchiveIntegrityError("commit marker is malformed")
-    manifest = reader.read_serving_export_object(
+    manifest = reader.read_raw_object(
         spec.key(MANIFEST_NAME), max_bytes=MAX_MANIFEST_BYTES
     )
     if hashlib.sha256(manifest).hexdigest() != marker_match.group(1).decode("ascii"):
@@ -737,7 +735,7 @@ def _manifest_entries(doc: Mapping[str, Any]) -> list[dict[str, Any]]:
 def _download_blob(
     spec: ServingExportSpec, reader: R2ArchiveStoreReader, entry: Mapping[str, Any]
 ) -> bytes:
-    data = reader.read_serving_export_object(
+    data = reader.read_raw_object(
         spec.key(entry["blob_key"]), max_bytes=spec.max_file_bytes
     )
     if (
@@ -781,7 +779,7 @@ def verify_serving_export_readback(
         spec.key(COMMIT_MARKER_NAME),
         *(spec.key(blob_key(d)) for d in verified),
     }
-    actual_keys = set(reader.list_serving_export_keys(spec.export_id))
+    actual_keys = set(reader.list_raw_object_keys(spec.export_id))
     if actual_keys != expected_keys:
         raise ArchiveIntegrityError(
             f"remote key set differs: extra={sorted(actual_keys - expected_keys)} "

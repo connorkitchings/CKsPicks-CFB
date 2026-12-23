@@ -27,7 +27,10 @@ from cks_picks_cfb.season.archive import (
     R2ArchiveStoreWriter,
     validate_reader_writer_pair,
 )
-from cks_picks_cfb.season.archive.r2_store import SERVING_EXPORTS_ARCHIVE_PREFIX
+from cks_picks_cfb.season.archive.r2_store import (
+    ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
+    SERVING_EXPORTS_ARCHIVE_PREFIX,
+)
 from cks_picks_cfb.season.archive.serving_exports import (
     COMMIT_MARKER_NAME,
     SENTINEL_NAME,
@@ -1069,3 +1072,122 @@ def test_cli_refuses_conflicting_modes_and_restore_without_write(
     world = make_world(tmp_path)
     assert cli.main(_cli_args(world, "--dry-run", "--verify-only")) == 2
     assert cli.main(_cli_args(world, "--restore-to", str(tmp_path / "r"))) == 2
+
+
+# ---------------------------------------------------------------------------
+# actions_artifacts mode (second raw-object mode) and generic method names
+# ---------------------------------------------------------------------------
+
+
+def _actions_remote() -> tuple[
+    R2ArchiveStoreWriter, R2ArchiveStoreReader, FakeR2Bucket
+]:
+    bucket = FakeR2Bucket(locked_prefixes=(ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,))
+    common: dict[str, Any] = {
+        "mode": "actions_artifacts",
+        "bucket": CANONICAL_ARCHIVE_BUCKET,
+        "account_id": TEST_ACCOUNT_ID,
+        "prefix": ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
+        "retry_policy": _fast_retry_policy(),
+    }
+    writer = R2ArchiveStoreWriter(
+        R2ArchiveConfig(
+            access_key_id=TEST_WRITER_AK, secret_access_key=TEST_WRITER_SK, **common
+        ),
+        client=FakeR2Client(bucket),
+    )
+    reader = R2ArchiveStoreReader(
+        R2ArchiveConfig(
+            access_key_id=TEST_READER_AK, secret_access_key=TEST_READER_SK, **common
+        ),
+        client=FakeR2Client(bucket, read_only=True),
+    )
+    return writer, reader, bucket
+
+
+def test_actions_artifacts_mode_requires_exact_prefix() -> None:
+    assert (
+        _cfg("actions_artifacts", ACTIONS_ARTIFACTS_ARCHIVE_PREFIX).prefix
+        == ACTIONS_ARTIFACTS_ARCHIVE_PREFIX
+    )
+    for bad in (
+        SERVING_EXPORTS_ARCHIVE_PREFIX,
+        CANONICAL_ARCHIVE_PREFIX,
+        "rehearsal/n1b/test-run-01",
+        ACTIONS_ARTIFACTS_ARCHIVE_PREFIX + "/x",
+    ):
+        with pytest.raises(ArchiveValidationError):
+            _cfg("actions_artifacts", bad)
+
+
+def test_raw_object_modes_reject_each_others_and_other_prefixes() -> None:
+    with pytest.raises(ArchiveValidationError):
+        _cfg("serving_exports", ACTIONS_ARTIFACTS_ARCHIVE_PREFIX)
+    for mode in ("canonical", "rehearsal"):
+        with pytest.raises(ArchiveValidationError):
+            _cfg(mode, ACTIONS_ARTIFACTS_ARCHIVE_PREFIX)
+
+
+def test_actions_artifacts_mode_prohibits_multipart() -> None:
+    with pytest.raises(ArchiveValidationError):
+        _cfg(
+            "actions_artifacts",
+            ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
+            allow_multipart_uploads=True,
+        )
+
+
+def test_from_env_defaults_actions_artifacts_prefix() -> None:
+    env = {
+        "CFB_R2_ARCHIVE_READ_BUCKET": CANONICAL_ARCHIVE_BUCKET,
+        "CFB_R2_ARCHIVE_READ_ACCOUNT_ID": TEST_ACCOUNT_ID,
+        "CFB_R2_ARCHIVE_READ_ACCESS_KEY": TEST_READER_AK,
+        "CFB_R2_ARCHIVE_READ_SECRET_KEY": TEST_READER_SK,
+    }
+    cfg = R2ArchiveConfig.reader_from_env(mode="actions_artifacts", env=env)
+    assert cfg.prefix == ACTIONS_ARTIFACTS_ARCHIVE_PREFIX
+
+
+def test_release_bundle_methods_refuse_in_actions_artifacts_mode() -> None:
+    writer, reader, bucket = _actions_remote()
+    with pytest.raises(ArchiveValidationError):
+        reader.has_blob("0" * 64)
+    with pytest.raises(ArchiveValidationError):
+        reader.read_archive_manifest_bytes("bundle-2026-" + "a" * 32)
+    with pytest.raises(ArchiveValidationError):
+        writer.store_gzip_blob_once([b"x"])
+    with pytest.raises(ArchiveValidationError):
+        writer.publish_release_binding_once("preview", "preview-season-2026-aaa", b"{}")
+    assert bucket.objects == {}
+
+
+def test_generic_raw_object_methods_work_in_actions_artifacts_mode() -> None:
+    writer, reader, bucket = _actions_remote()
+    data = b'{"a":1}\n'
+    key = "run-1/_lock_sentinel.json"
+    assert (
+        writer.put_raw_object_once(key, data, _sha(data), "application/json")
+        == "created"
+    )
+    assert (
+        writer.put_raw_object_once(key, data, _sha(data), "application/json")
+        == "verified_existing"
+    )
+    assert writer.probe_raw_object_lock(key, data) == "locked"
+    assert reader.read_raw_object(key, max_bytes=100) == data
+    assert reader.list_raw_object_keys("run-1") == (key,)
+    assert all(k.startswith(ACTIONS_ARTIFACTS_ARCHIVE_PREFIX) for k in bucket.objects)
+
+
+def test_legacy_serving_export_method_names_still_work() -> None:
+    remote = Remote(locked=True)
+    data = b"abc"
+    key = "e/blobs/x"
+    assert (
+        remote.writer.put_serving_export_object_once(key, data, _sha(data), "text/csv")
+        == "created"
+    )
+    assert remote.writer.probe_serving_export_lock(key, data) == "locked"
+    assert remote.reader.read_serving_export_object(key, max_bytes=10) == data
+    assert remote.reader.list_serving_export_keys("e") == (key,)
+    assert remote.reader.list_raw_object_keys("e") == (key,)

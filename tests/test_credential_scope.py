@@ -42,6 +42,7 @@ OTHER_KEYS = {"GITHUB_TOKEN": SENTINEL + "-gh", "PGPASSWORD": SENTINEL + "-pg"}
 
 CLI_SCOPES = {
     "preserve_serving_exports.py": "archive-read",
+    "preserve_actions_artifacts.py": "archive-read",
     "backfill_r2_archive.py": "archive-write",
     "rehearse_r2_archive.py": "archive-write",
     "rehearse_r2_pg_restore.py": "restore-rehearsal",
