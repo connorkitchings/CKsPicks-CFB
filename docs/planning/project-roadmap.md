@@ -132,7 +132,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - The weekly workflow archives each run before it finishes.
 - The Neon retention and recovery drill demonstrates safe removal of obsolete serving releases. Review capacity and measured paid-plan usage when designing permanent history and retention. The owner moved to Neon Launch on 2026-12-22; the former Free-plan budget is historical context. Verified R2 archival and restoration remain required before pruning.
 
-**Next action.** Owner provisions the read-only lake token (Cloudflare R2 Account token, "Object Read only", lake buckets only) and adds the three `CFB_R2_LAKE_READ_*` values to the local `.env`. The A1 offline code is complete ([Amendment A1](../plans/2026-12-21/game-coverage-inventory.md)); Phase 2 runs only after the token exists and `--preflight` passes.
+**Next action.** (A1 readiness gaps closed 2026-12-23.) Owner provisions the read-only lake token (Cloudflare R2 Account token, "Object Read only", lake buckets only) and adds the three `CFB_R2_LAKE_READ_*` values to the local `.env`. The A1 offline code is complete ([Amendment A1](../plans/2026-12-21/game-coverage-inventory.md)); Phase 2 runs only after the token exists and `--preflight` passes.
 
 ### Phase 2 — Evaluation methodology
 
