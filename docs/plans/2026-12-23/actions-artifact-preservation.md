@@ -1,6 +1,6 @@
 # Actions artifact R2 preservation contract
 
-- **Status:** Offline tooling in progress (2026-12-23). No R2 write has happened. The Bucket Lock rule and the live write are owner gates (section 6).
+- **Status:** Offline tooling and tests done (2026-12-23). No R2 write has happened. The Bucket Lock rule and the live write are owner gates (section 6).
 - **Date:** 2026-12-23
 - **Baseline:** local `dev` at `dcdbeaad`
 - **Template:** the serving-export preservation design (contract E3, Phase 0a and 0b) in the [Step 1.4 contract](../2026-12-21/game-coverage-inventory.md).

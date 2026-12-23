@@ -98,7 +98,7 @@ After the repair code, evidence pins, and new plan are reviewed and committed th
 ### 2026-10-13: kickoff-revision count and Week 7 dependency
 
 - **Step 3 count corrected.** The kickoff-revision scope is four games in total, not one Week 5 revision plus four Week 6 games: `401862787` (Charlotte @ Memphis, Oct 3, Week 5) and `401862797`, `401856827`, `401856808` (Week 6). These four games account for exactly 16 component `cutoff_utc` changes; Step 3 now states this.
-- **Week 7 now depends on this contract.** On 2026-10-13 the owner decided that Week 7 forecasts must use ratings corrected through Week 6, so Week 7 publication waits for `6a-task4-w6-r2` and the 6B Week 6 frames to be built, verified and published. See [repair-track Amendment 16](../2026-10-08/02-repair-track-certification-and-closure.md#amendment-16--2026-10-13-week-7-ratings-decision-display-only-release-and-live-rating-provenance), which also records the 6A `-r2` provenance split and the `published_rating_runs` two-run policy that this contract's Step 2 builds on.
+- **Week 7 now depends on this contract.** On 2026-10-13 the owner decided that Week 7 forecasts must use ratings corrected through Week 6, so Week 7 publication waits for `6a-task4-w6-r2` and the 6B Week 6 frames to be built, verified and published. See [repair-track Amendment 16](../2026-10-08/02-repair-track-certification-and-closure.md#amendment-16-2026-10-13-week-7-ratings-decision-display-only-release-and-live-rating-provenance), which also records the 6A `-r2` provenance split and the `published_rating_runs` two-run policy that this contract's Step 2 builds on.
 
 ### 2026-10-13: existing as-of-7 stats coverage and corrected r3 evidence
 

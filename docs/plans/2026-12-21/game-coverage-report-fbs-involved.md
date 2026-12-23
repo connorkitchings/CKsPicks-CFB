@@ -75,3 +75,21 @@ All 67 runs of `weekly-season-update.yml` were listed per run (the earlier scan 
 9. **Close the class B gaps** (registered cutoff, creation time, E2-held pins) and **generate freeze receipts** for every new week.
 10. **Define append-only storage** for published results and corrections, and **triage** the 1,563 duplicates and the one orientation flip.
 11. The full 64 MiB partitions are not committed; they are kept locally and regenerate byte-identically while sources are unchanged.
+
+## Remaining issues resolved (2026-12-23, third run)
+
+Evidence: `evidence/coverage-inventory-run-season-type/` (local preserved copy `artifacts/backups/coverage-inventory/2026-12-23-run3-season-type/`, SHA-256 checked, mode 444). Two live read-only runs were byte-identical except the start and finish timestamps. Lake and archive snapshots were clean, Neon size and write counters were unchanged for Preview and Production, and the run validated as `complete`. The earlier runs are untouched. Numbers below that differ from the sections above supersede them.
+
+**Totals (supersede the 9,711-game universe).** `all` 9,719 = `fbs_fbs` 8,567 + `fbs_fcs` 1,144 + `unresolved` 0 + `cfp_2026` 8. The previous `fbs_fbs` 7,792 plus 775 classified 2026 games gives 8,567, and the 775 games left `unresolved`.
+
+**The 415 extra games are postseason.** `GameIdentity` now carries `season_type`. The 2015-2025 week-1 `fbs_fbs` games have 415 `postseason` games in total (41, 41, 40, 39, 40, 38, 42, 42, 46, 46 by season; 2020 is not in scope), matching the earlier per-season bowl counts. The check found no week-1 game with any other type than `regular` or `postseason`, so `non_postseason_extra_game_ids` is empty. Postseason identities are kept in the universe, and regular-season and postseason coverage are now reported separately (`coverage_by_season_type`). Existing research-eligibility rules are unchanged.
+
+**2026 population is derived from classification but stays incomplete.**
+- The 2026 bundle schedules classify 775 games as `fbs_fbs`, with 0 `fbs_fcs`, 0 `unresolved` and 0 excluded as non-FBS. All 775 are `regular`.
+- This covers games present in archived bundles only. It does not independently establish the full FBS-involved regular-season population (for example FBS-vs-FCS games that never appear in a bundle), so 2026 remains `NOT_VERIFIED`. The run still reports the reason `catalog_ref_unresolvable`. The code also records that bundle classification is not an independent population; that reason text is not yet surfaced in the output document. Open item for Step 1.5 planning.
+
+**CFP is ingested.** 8 games under population `cfp_2026`, `season_type` `postseason`, week 1, read through an allowlisted projection (`gameId`, `homeTeam`, `awayTeam`, `startDate`, `neutralSite`, `round`) with no outcome, line or prediction field read. None overlap existing identities, and where one does the existing identity wins. All five categories are `NOT_VERIFIED` for the 8 games. The file's `provenance` pins are recorded (`cfp_2026_pins_not_verified`), not checked.
+
+**Actions artifacts.** Durable preservation is specified in the [preservation contract](../2026-12-23/actions-artifact-preservation.md). Offline tooling is done; the lock rule and live write await the owner.
+
+**Failed checks fixed.** `web/node_modules` installed (`make check` passes), and the `mkdocs build --strict` anchor now uses the slug `#amendment-16-2026-10-13-…`.

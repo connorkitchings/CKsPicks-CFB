@@ -132,7 +132,7 @@ Status values: complete, partial, outstanding. Counts below are deliverable meas
 - The weekly workflow archives each run before it finishes.
 - The Neon retention and recovery drill demonstrates safe removal of obsolete serving releases. Review capacity and measured paid-plan usage when designing permanent history and retention. The owner moved to Neon Launch on 2026-12-22; the former Free-plan budget is historical context. Verified R2 archival and restoration remain required before pruning.
 
-**Next action.** Owner reviews the corrected [Step 1.4 coverage report](../plans/2026-12-21/game-coverage-report-fbs-involved.md) (it supersedes the first report, whose universe was FBS-vs-FBS only) and its Step 1.5 minimum requirements. The expiring Actions artifacts are preserved locally; the owner decides durable archival. Step 1.5 is not started.
+**Next action.** Owner (1) adds a fixed-term Bucket Lock rule on `archives/actions-artifacts/v1/`, then (2) authorizes the live write described in the [preservation contract](../plans/2026-12-23/actions-artifact-preservation.md) (offline tooling is done). Owner also reviews the corrected [Step 1.4 coverage report](../plans/2026-12-21/game-coverage-report-fbs-involved.md), including its closure section (415 extras confirmed postseason, 2026 still incomplete, CFP ingested). Step 1.5 is not started.
 
 ### Phase 2 — Evaluation methodology
 
