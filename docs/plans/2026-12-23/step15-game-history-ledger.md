@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** Approved 2026-12-23 (revision 3). Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (Track P, P1 to P3, started 2026-12-23; approved revision 3). Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -124,6 +124,18 @@ Task split: A = Track P (next session); B = Stages 1 to 6; C = Stages 7 to 9; D 
 - **Validation:** `uv run pytest tests/test_season_history*.py tests/test_season_archive*.py tests/test_credential_scope.py -q`.
 - **Negative tests:** tamper, broken chain, uncommitted manifest, collision, concurrent recovery versus abandonment of one sequence (exactly one finalization wins, the loser aborts, readers see one decision), manifest content at an abandoned sequence, `UPDATE` or `DELETE`, wrong prefix, held key, outcome column, conflict, cycle, double supersession, secret.
 - **Also:** R2-only rebuild equality twice; catalog restore integrity including release dispositions; `make check`, `uv run mkdocs build --strict`, `git diff --check`, secret and `/Users/` scan.
+
+## Amendments
+
+### A1 (2026-12-23, owner, Track P scope)
+
+- **Rows:** `prediction_runs` and `predictions` are exported in full, for every season and run. P1 reports every run group. The third 2025 group, `week0-2026-v4-strict-20260818-r2` (761 FBS-vs-FBS 2025 games in the Step 1.4 inventory), and the 2026 Neon runs are expected and are not a stop condition. A count mismatch on the two named groups still stops.
+- **Branch:** Production Neon only.
+- **Tables:** `prediction_runs` and `predictions` in full, plus `games` projected to identity and flat-forecast columns (no market lines). Market lineage tables are left for Track L (section 8).
+- **Determinism:** the transaction snapshot id and all timestamps live only in a separate local execution receipt, never in a blob, the metadata or the manifest.
+- **Scanning:** the secret and local-path scan covers every COPY blob, the metadata and the manifest before any write is authorized. Nested JSONB values are validated against the approved field policy.
+- **Restore verification:** restored rows must reproduce the original COPY digests and all four independent counts; matching row counts alone is insufficient.
+- **Session log:** `session_logs/2026-12-23/07-step15-track-p.md`.
 
 ## Handoff
 

@@ -1,0 +1,5137 @@
+{
+  "columns": {
+    "games": [
+      {
+        "column": "away_team",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "edge_spread",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "edge_total",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "game_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "high_confidence",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "home_team",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "home_team_spread_line",
+        "reason": "",
+        "status": "excluded"
+      },
+      {
+        "column": "inserted_at",
+        "reason": "",
+        "status": "excluded"
+      },
+      {
+        "column": "model_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_spread",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_spread_std_dev",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_total",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_total_std_dev",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "season",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "source_config",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "spread_lean",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "start_date",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "system_name",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "total_lean",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "total_line",
+        "reason": "",
+        "status": "excluded"
+      },
+      {
+        "column": "updated_at",
+        "reason": "",
+        "status": "excluded"
+      },
+      {
+        "column": "week",
+        "reason": "",
+        "status": "allowed"
+      }
+    ],
+    "prediction_runs": [
+      {
+        "column": "artifact_sha256",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "artifact_uri",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "code_sha",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "config_sha",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "created_at",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "data_as_of",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "evidence_class",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "expected_games",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "frozen_at",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "input_dataset_refs",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "lined_games",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "model_bundle_sha256",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "model_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_games",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "published_at",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "rating_manifest_sha256",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "run_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "scored_at",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "season",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "source_config",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "state",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "system_name",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "validation",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "week",
+        "reason": "",
+        "status": "allowed"
+      }
+    ],
+    "predictions": [
+      {
+        "column": "away_completed_games",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "created_at",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "edge_spread",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "edge_total",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "game_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "high_confidence",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "high_confidence_eligible",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "home_completed_games",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "home_team_spread_line",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "market_snapshot_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_spread",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_spread_std_dev",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_total",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "predicted_total_std_dev",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "regime",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "run_id",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "spread_lean",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "spread_model_version",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "total_lean",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "total_line",
+        "reason": "",
+        "status": "allowed"
+      },
+      {
+        "column": "total_model_version",
+        "reason": "",
+        "status": "allowed"
+      }
+    ]
+  },
+  "counts": {
+    "forecast_runs": [
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 8,
+        "run_id": "2026w0-55de0317120d",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 8,
+        "run_id": "2026w0-79ec2aebcb00",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 8,
+        "run_id": "2026w0-cb2252a0w0v5",
+        "season": 2026,
+        "spread_targets": 8,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 8
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 8,
+        "run_id": "2026w0-v5repair-20260929-p1",
+        "season": 2026,
+        "spread_targets": 8,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 8
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 8,
+        "run_id": "2026w0-v5replay-bestquote-20260926-r2",
+        "season": 2026,
+        "spread_targets": 8,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 8
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 8,
+        "run_id": "2026w0-v5replay-bestquote-20260926-r3",
+        "season": 2026,
+        "spread_targets": 8,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 8
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 43,
+        "run_id": "2026w1-b2c739321e5d",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 43,
+        "run_id": "2026w1-v5repair-20260929-p1",
+        "season": 2026,
+        "spread_targets": 43,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 43
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 43,
+        "run_id": "2026w1-v5replay-bestquote-20260926-r2",
+        "season": 2026,
+        "spread_targets": 43,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 43
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 43,
+        "run_id": "2026w1-v5replay-bestquote-20260926-r3",
+        "season": 2026,
+        "spread_targets": 43,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 43
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 43,
+        "run_id": "2026w1-v5replay-w0w3",
+        "season": 2026,
+        "spread_targets": 43,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 43
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 49,
+        "run_id": "2026w2-43b25511a100",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 49,
+        "run_id": "2026w2-v5repair-20260929-p1",
+        "season": 2026,
+        "spread_targets": 49,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 49
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 49,
+        "run_id": "2026w2-v5replay-bestquote-20260926-r2",
+        "season": 2026,
+        "spread_targets": 49,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 49
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 49,
+        "run_id": "2026w2-v5replay-bestquote-20260926-r3",
+        "season": 2026,
+        "spread_targets": 49,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 49
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 49,
+        "run_id": "2026w2-v5replay-w0w3",
+        "season": 2026,
+        "spread_targets": 49,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 49
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 57,
+        "run_id": "2026w3-68fe6a815bd6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 57,
+        "run_id": "2026w3-v5repair-20260929-p1",
+        "season": 2026,
+        "spread_targets": 57,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 57
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 57,
+        "run_id": "2026w3-v5replay-bestquote-20260926-r2",
+        "season": 2026,
+        "spread_targets": 57,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 57
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 57,
+        "run_id": "2026w3-v5replay-bestquote-20260926-r3",
+        "season": 2026,
+        "spread_targets": 57,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 57
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 57,
+        "run_id": "2026w3-v5replay-w0w3",
+        "season": 2026,
+        "spread_targets": 57,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 57
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 58,
+        "run_id": "2026w4-da5d98761831",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "frozen",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 58,
+        "run_id": "2026w4-v5repair-20260929-p1",
+        "season": 2026,
+        "spread_targets": 58,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 58
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 58,
+        "run_id": "2026w4-v5replay-bestquote-20260926-r2",
+        "season": 2026,
+        "spread_targets": 58,
+        "state": "published",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 58
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 58,
+        "run_id": "2026w4-v5replay-bestquote-20260926-r3",
+        "season": 2026,
+        "spread_targets": 58,
+        "state": "scored",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 58
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 58,
+        "run_id": "2026w4-v5replay-w4",
+        "season": 2026,
+        "spread_targets": 58,
+        "state": "published",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 58
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 56,
+        "run_id": "2026w5-5d436e58c072",
+        "season": 2026,
+        "spread_targets": 56,
+        "state": "published",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 56
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 56,
+        "run_id": "2026w5-d6366e59fd43",
+        "season": 2026,
+        "spread_targets": 56,
+        "state": "published",
+        "system_name": "Trench Warfare V5",
+        "total_targets": 56
+      },
+      {
+        "evidence_class": "live",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 56,
+        "run_id": "2026w5-v5repair-20260929-p2",
+        "season": 2026,
+        "spread_targets": 56,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 56
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 55,
+        "run_id": "2026w6-v5repair-20261008-d2",
+        "season": 2026,
+        "spread_targets": 55,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 55
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 57,
+        "run_id": "2026w7-v5repair-20261014-w7",
+        "season": 2026,
+        "spread_targets": 57,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 57
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 52,
+        "run_id": "legacy-2025-w10",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 51,
+        "run_id": "legacy-2025-w11",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 58,
+        "run_id": "legacy-2025-w12",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 61,
+        "run_id": "legacy-2025-w13",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 67,
+        "run_id": "legacy-2025-w14",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 9,
+        "run_id": "legacy-2025-w15",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 1,
+        "run_id": "legacy-2025-w16",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "frozen",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 61,
+        "run_id": "legacy-2025-w2",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 53,
+        "run_id": "legacy-2025-w3",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 61,
+        "run_id": "legacy-2025-w4",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 52,
+        "run_id": "legacy-2025-w5",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 51,
+        "run_id": "legacy-2025-w6",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 56,
+        "run_id": "legacy-2025-w7",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 60,
+        "run_id": "legacy-2025-w8",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "TW-V2-2025",
+        "rows": 53,
+        "run_id": "legacy-2025-w9",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V2",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-06917363a8ab1b8b79bcb525:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-0a435fd6f2499457f26d7deb:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-125158328e025fb89c96ce0d:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-2cdf8916d915e21b3f25fa71:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-3921681d03fcfcb0ebfe96b6:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w13",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w14",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w15",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-49d16064f84b0cc09959518c:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-5d50a63ef62a6751f30d7599:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w13",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w14",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w15",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-82cd9df485bdbb2333cfff20:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w13",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w14",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w15",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-85c47f754f2351405181a679:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w13",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-8b2ab3d126ef52601889f5c6:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-923f3c7bb97d007642b4d14c:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w13",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w14",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-98cfabfdcd828de9679efb38:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-b7bc98eb26fa667f6c0941d6:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-ba909ab93515e133f5c85ecb:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w10",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w11",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w12",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "pending",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w13",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w8",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-c660d8c85fe38e80917b6c74:w9",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w0",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w1",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w2",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w3",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w4",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w5",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w6",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "replay",
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 0,
+        "run_id": "season-2026-d0272a48d3a0252fd4196db3:w7",
+        "season": 2026,
+        "spread_targets": 0,
+        "state": "published",
+        "system_name": "Trench Warfare V5 Intended Update",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 48,
+        "run_id": "v4-2025-w1",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 52,
+        "run_id": "v4-2025-w10",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 51,
+        "run_id": "v4-2025-w11",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 58,
+        "run_id": "v4-2025-w12",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 60,
+        "run_id": "v4-2025-w13",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 67,
+        "run_id": "v4-2025-w14",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 9,
+        "run_id": "v4-2025-w15",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 50,
+        "run_id": "v4-2025-w2",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 47,
+        "run_id": "v4-2025-w3",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 50,
+        "run_id": "v4-2025-w4",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 51,
+        "run_id": "v4-2025-w5",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 50,
+        "run_id": "v4-2025-w6",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 56,
+        "run_id": "v4-2025-w7",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 59,
+        "run_id": "v4-2025-w8",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 53,
+        "run_id": "v4-2025-w9",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 48,
+        "run_id": "v4replay-2025-w1",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 52,
+        "run_id": "v4replay-2025-w10",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 51,
+        "run_id": "v4replay-2025-w11",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 58,
+        "run_id": "v4replay-2025-w12",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 60,
+        "run_id": "v4replay-2025-w13",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 67,
+        "run_id": "v4replay-2025-w14",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 9,
+        "run_id": "v4replay-2025-w15",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 1,
+        "run_id": "v4replay-2025-w16",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 50,
+        "run_id": "v4replay-2025-w2",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 47,
+        "run_id": "v4replay-2025-w3",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 50,
+        "run_id": "v4replay-2025-w4",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 51,
+        "run_id": "v4replay-2025-w5",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 50,
+        "run_id": "v4replay-2025-w6",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 56,
+        "run_id": "v4replay-2025-w7",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 59,
+        "run_id": "v4replay-2025-w8",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      },
+      {
+        "evidence_class": "legacy",
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 53,
+        "run_id": "v4replay-2025-w9",
+        "season": 2025,
+        "spread_targets": 0,
+        "state": "scored",
+        "system_name": "Trench Warfare V4",
+        "total_targets": 0
+      }
+    ],
+    "physical_rows": {
+      "games": 1177,
+      "prediction_runs": 272,
+      "predictions": 3632
+    },
+    "run_groups": [
+      {
+        "model_id": "TW-V2-2025",
+        "rows": 746,
+        "runs": 15,
+        "season": 2025,
+        "spread_targets": 0,
+        "total_targets": 0,
+        "unique_games": 746
+      },
+      {
+        "model_id": "v4-locked-test-replay-20260909b",
+        "rows": 762,
+        "runs": 16,
+        "season": 2025,
+        "spread_targets": 0,
+        "total_targets": 0,
+        "unique_games": 762
+      },
+      {
+        "model_id": "v5-intended-update-2026-v1",
+        "rows": 383,
+        "runs": 203,
+        "season": 2026,
+        "spread_targets": 383,
+        "total_targets": 383,
+        "unique_games": 383
+      },
+      {
+        "model_id": "v5-possession-ppp-rho060-exposure",
+        "rows": 757,
+        "runs": 17,
+        "season": 2026,
+        "spread_targets": 757,
+        "total_targets": 757,
+        "unique_games": 271
+      },
+      {
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 761,
+        "runs": 15,
+        "season": 2025,
+        "spread_targets": 0,
+        "total_targets": 0,
+        "unique_games": 761
+      },
+      {
+        "model_id": "week0-2026-v4-strict-20260818-r2",
+        "rows": 223,
+        "runs": 6,
+        "season": 2026,
+        "spread_targets": 0,
+        "total_targets": 0,
+        "unique_games": 215
+      }
+    ],
+    "run_id_prefixes": [
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "2026w0-55de0317120d",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "2026w0-79ec2aebcb00",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w0-cb2252a0w0v5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w0-v5repair-20260929-p1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w0-v5replay-bestquote-20260926-r2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w0-v5replay-bestquote-20260926-r3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "2026w1-b2c739321e5d",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w1-v5repair-20260929-p1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w1-v5replay-bestquote-20260926-r2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w1-v5replay-bestquote-20260926-r3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w1-v5replay-w0w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "2026w2-43b25511a100",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w2-v5repair-20260929-p1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w2-v5replay-bestquote-20260926-r2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w2-v5replay-bestquote-20260926-r3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w2-v5replay-w0w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "2026w3-68fe6a815bd6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w3-v5repair-20260929-p1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w3-v5replay-bestquote-20260926-r2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w3-v5replay-bestquote-20260926-r3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w3-v5replay-w0w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "2026w4-da5d98761831",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w4-v5repair-20260929-p1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w4-v5replay",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w4-v5replay-bestquote-20260926-r2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w4-v5replay-bestquote-20260926-r3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w5-5d436e58c072",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-possession-ppp-rho060-exposure"
+        ],
+        "prefix": "2026w5-d6366e59fd43",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w5-v5repair-20260929-p2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w6-v5repair-20261008-d2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "2026w7-v5repair-20261014",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "TW-V2-2025"
+        ],
+        "prefix": "legacy-2025",
+        "runs": 15
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-06917363a8ab1b8b79bcb525:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-0a435fd6f2499457f26d7deb:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-125158328e025fb89c96ce0d:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-2cdf8916d915e21b3f25fa71:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-3921681d03fcfcb0ebfe96b6:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w13",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w14",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w15",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-49d16064f84b0cc09959518c:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-5d50a63ef62a6751f30d7599:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w13",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w14",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w15",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-82cd9df485bdbb2333cfff20:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w13",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w14",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w15",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-85c47f754f2351405181a679:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w13",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-8b2ab3d126ef52601889f5c6:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-923f3c7bb97d007642b4d14c:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w13",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w14",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-98cfabfdcd828de9679efb38:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-b7bc98eb26fa667f6c0941d6:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-ba909ab93515e133f5c85ecb:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w10",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w11",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w12",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w13",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w8",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-c660d8c85fe38e80917b6c74:w9",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w0",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w1",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w2",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w3",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w4",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w5",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w6",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "v5-intended-update-2026-v1"
+        ],
+        "prefix": "season-2026-d0272a48d3a0252fd4196db3:w7",
+        "runs": 1
+      },
+      {
+        "model_ids": [
+          "week0-2026-v4-strict-20260818-r2"
+        ],
+        "prefix": "v4-2025",
+        "runs": 15
+      },
+      {
+        "model_ids": [
+          "v4-locked-test-replay-20260909b"
+        ],
+        "prefix": "v4replay-2025",
+        "runs": 16
+      }
+    ],
+    "unique_games": {
+      "by_model": [
+        {
+          "model_id": "TW-V2-2025",
+          "unique_games": 746
+        },
+        {
+          "model_id": "v4-locked-test-replay-20260909b",
+          "unique_games": 762
+        },
+        {
+          "model_id": "v5-intended-update-2026-v1",
+          "unique_games": 383
+        },
+        {
+          "model_id": "v5-possession-ppp-rho060-exposure",
+          "unique_games": 271
+        },
+        {
+          "model_id": "week0-2026-v4-strict-20260818-r2",
+          "unique_games": 976
+        }
+      ],
+      "by_season": [
+        {
+          "season": 2025,
+          "unique_games": 794
+        },
+        {
+          "season": 2026,
+          "unique_games": 383
+        }
+      ],
+      "total_distinct": 1177
+    }
+  },
+  "jsonb_key_paths": {
+    "input_dataset_refs": [
+      "[]",
+      "[].content_sha",
+      "[].dataset",
+      "[].entity",
+      "[].schema_version",
+      "[].sha256",
+      "[].uri",
+      "[].version_id",
+      "[].year"
+    ],
+    "validation": [
+      "all_predictions_present",
+      "best_quote_selection_policy",
+      "display_only",
+      "freeze_coverage_complete",
+      "freeze_waiver",
+      "line_coverage_complete",
+      "omitted_kicked_off_games",
+      "synthetic_legacy_run"
+    ]
+  },
+  "jsonb_key_stops": [],
+  "live_context": {
+    "games_table_total_rows": 1182
+  },
+  "named_groups": [
+    {
+      "actual_unique_games": 746,
+      "expected_split": {
+        "fbs_fbs": 714,
+        "fbs_fcs": 32
+      },
+      "expected_unique_games": 746,
+      "model_id": "TW-V2-2025",
+      "split": "unchecked"
+    },
+    {
+      "actual_unique_games": 762,
+      "expected_split": null,
+      "expected_unique_games": 762,
+      "model_id": "v4-locked-test-replay-20260909b",
+      "split": "not_applicable"
+    }
+  ],
+  "neon_write_counters": {
+    "after": {
+      "database_size_bytes": 445440000,
+      "tables": {
+        "games": {
+          "n_tup_del": 0,
+          "n_tup_ins": 1182,
+          "n_tup_upd": 3397
+        },
+        "prediction_runs": {
+          "n_tup_del": 14,
+          "n_tup_ins": 337,
+          "n_tup_upd": 61
+        },
+        "predictions": {
+          "n_tup_del": 713,
+          "n_tup_ins": 4345,
+          "n_tup_upd": 49
+        }
+      }
+    },
+    "before": {
+      "database_size_bytes": 445440000,
+      "tables": {
+        "games": {
+          "n_tup_del": 0,
+          "n_tup_ins": 1182,
+          "n_tup_upd": 3397
+        },
+        "prediction_runs": {
+          "n_tup_del": 14,
+          "n_tup_ins": 337,
+          "n_tup_upd": 61
+        },
+        "predictions": {
+          "n_tup_del": 713,
+          "n_tup_ins": 4345,
+          "n_tup_upd": 49
+        }
+      }
+    }
+  },
+  "relation_sizes_bytes": {
+    "games": 647168,
+    "prediction_runs": 778240,
+    "predictions": 1318912
+  },
+  "schema": "legacy_forecast_discovery_v1",
+  "stops": []
+}

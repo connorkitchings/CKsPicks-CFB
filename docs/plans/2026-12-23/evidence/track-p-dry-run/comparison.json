@@ -1,0 +1,61 @@
+{
+  "export_id": "legacy-neon-forecasts-d7f291aa5816be0a",
+  "file_sizes_bytes": {
+    "blobs/sha256/137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8": 302098,
+    "blobs/sha256/336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c": 965440,
+    "blobs/sha256/638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d": 592111,
+    "blobs/sha256/8af0f0f1074a4af46a606ab7605ddbe7f274086bc86e8a96d713cdb4a3bcf1ba": 106226,
+    "manifest.json": 1622,
+    "manifest.json.sha256": 80
+  },
+  "files_compared": 6,
+  "neon_counters_before_after": {
+    "after": {
+      "database_size_bytes": 445440000,
+      "tables": {
+        "games": {
+          "n_tup_del": 0,
+          "n_tup_ins": 1182,
+          "n_tup_upd": 3397
+        },
+        "prediction_runs": {
+          "n_tup_del": 14,
+          "n_tup_ins": 337,
+          "n_tup_upd": 61
+        },
+        "predictions": {
+          "n_tup_del": 713,
+          "n_tup_ins": 4345,
+          "n_tup_upd": 49
+        }
+      }
+    },
+    "before": {
+      "database_size_bytes": 445440000,
+      "tables": {
+        "games": {
+          "n_tup_del": 0,
+          "n_tup_ins": 1182,
+          "n_tup_upd": 3397
+        },
+        "prediction_runs": {
+          "n_tup_del": 14,
+          "n_tup_ins": 337,
+          "n_tup_upd": 61
+        },
+        "predictions": {
+          "n_tup_del": 713,
+          "n_tup_ins": 4345,
+          "n_tup_upd": 49
+        }
+      }
+    }
+  },
+  "neon_write_counters_unchanged": [
+    true,
+    true
+  ],
+  "restore": "restore.json (digests and four counts reproduced)",
+  "runs_byte_identical": true,
+  "total_bytes": 1967577
+}
