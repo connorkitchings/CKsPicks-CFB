@@ -1,0 +1,8 @@
+{
+ "db_bytes_after": 445440000,
+ "db_bytes_before": 445440000,
+ "environment": "production",
+ "role": "restricted pipeline role, read-only session",
+ "tables": 78,
+ "write_counters_equal": true
+}

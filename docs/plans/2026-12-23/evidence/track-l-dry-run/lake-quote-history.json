@@ -1,0 +1,40 @@
+{
+ "datasets": [
+  {
+   "as_of_max": "2026-08-17 16:00:00+00",
+   "as_of_min": "2026-08-09 23:59:59+00",
+   "dataset": "baseline_predictions_oof",
+   "rows": 7470,
+   "versions": 3
+  },
+  {
+   "as_of_max": "2026-08-09 23:59:59+00",
+   "as_of_min": "2026-08-09 23:59:59+00",
+   "dataset": "legacy_market_references",
+   "rows": 27979,
+   "versions": 7
+  },
+  {
+   "as_of_max": "2026-09-20 18:50:00+00",
+   "as_of_min": "2026-08-16 16:30:00+00",
+   "dataset": "market_quotes",
+   "rows": 575,
+   "versions": 10
+  },
+  {
+   "as_of_max": "2026-09-20 18:50:00+00",
+   "as_of_min": "2026-08-16 16:30:00+00",
+   "dataset": "market_snapshots",
+   "rows": 402,
+   "versions": 10
+  }
+ ],
+ "estimate_2015_2024_quote_history": {
+  "basis": "legacy_market_references rows times measured bytes per exact snapshot event; an estimate",
+  "canonical_bytes_per_market_snapshot_event": 759,
+  "estimated_ledger_bytes": 21236061,
+  "rows": 27979
+ },
+ "lake_object_bytes": "not measured (no lake HEAD requests were made)",
+ "source": "catalog.dataset_versions (state=validated), metadata only"
+}

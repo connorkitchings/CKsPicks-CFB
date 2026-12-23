@@ -1,0 +1,82 @@
+{
+ "catalog": {
+  "activation_pointers": 87,
+  "bundles_without_catalog_row": 9,
+  "catalog_rows": 4,
+  "dispositions": {
+   "bundled": 1,
+   "irrecoverable": 45,
+   "metadata_only": 3
+  },
+  "note": "every archived bundle should be accounted by a catalog row (contract section 9); nine are not, and 45 activation pointers use an older run naming scheme with no bundle"
+ },
+ "forecast_events": {
+  "bundle": 9976,
+  "conflicts": 0,
+  "legacy": 7264,
+  "same_run_in_several_bundles": 0,
+  "serving_export_only": 4602,
+  "total": 21842
+ },
+ "games_vs_forecast_events": "game counts and forecast-event counts are separate; one game has up to two targets per run",
+ "markets": {
+  "exact_snapshot_events": 9479,
+  "lineage_attestations": 4890,
+  "lineage_without_known_forecast": 9285,
+  "note": "selection and prediction link rows exist only for releases still in Neon; the pruned releases behind the serving-export forecasts have none",
+  "published_forecasts_with_lineage": 0
+ },
+ "step_1_4": {
+  "flags_B_and_C": "not assessed by Track L adapters; Step 1.4 remains the source (0 and 0)",
+  "games_2025_forecast": {
+   "expected": 794,
+   "note": "762 fbs_fbs + 32 fbs_fcs; population split not checked (lake not read)",
+   "observed": 794
+  },
+  "games_2026_schedule": {
+   "expected": 775,
+   "observed": 775,
+   "population": "unresolved (775), regular season only, universe_incomplete"
+  },
+  "publication_original_published_games_2026": {
+   "delta": 11,
+   "expected": 775,
+   "explanation": "The 11 games have only bundle and preview-export evidence. Step 1.4 took publication from Neon freeze-receipt rows that no adapter reads yet; closing the gap needs a freeze-receipt adapter and an owner decision.",
+   "observed": 764
+  },
+  "reproducibility_not_verified_games": {
+   "expected": 7377,
+   "note": "2015-2024 and unbundled games carry no attestation; absence means NOT_VERIFIED",
+   "observed": "no events"
+  },
+  "reproducibility_original_published_games": {
+   "basis": "legacy Neon rows of evidence class live, inferred from the source class; count matches",
+   "expected": 56,
+   "observed": 56
+  },
+  "reproducibility_verified_equivalent_copy_games": {
+   "expected": 719,
+   "note": "bundle attestations cover all 775 games; excluding the 56 original ones leaves 719",
+   "observed": 719
+  }
+ },
+ "track_p": {
+  "games": {
+   "expected": 1177,
+   "observed": 1177
+  },
+  "legacy_forecast_events": {
+   "basis": "3632 rows x 2 targets",
+   "observed": 7264
+  },
+  "prediction_rows": {
+   "expected": 3632,
+   "observed": 3632
+  },
+  "prediction_runs": {
+   "expected": 272,
+   "observed": 272
+  },
+  "rows_without_std_dev_per_target": 2492
+ }
+}

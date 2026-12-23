@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); Tracks L, O and W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); Track L Stages 1 to 4 done offline and read-only (2026-12-23), stopped at G2 ([evidence](evidence/track-l-dry-run/README.md)); Tracks O and W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -143,6 +143,17 @@ Task split: A = Track P (next session); B = Stages 1 to 6; C = Stages 7 to 9; D 
 - Documented limits: the `TW-V2-2025` 714 + 32 split was not checked (only the 746 total). The 2025 legacy forecasts and the 2026 `week0-2026-v4-strict-20260818-r2` rows have point forecasts but no standard deviations; missing uncertainty estimates are not missing point forecasts.
 - Local copy: `artifacts/backups/legacy-neon-forecasts/legacy-neon-forecasts-d7f291aa5816be0a/` (gitignored, read-only).
 
+### A3 (2026-12-23, owner, Track L scope and refinements)
+
+- **Neon reads for adapters (Production, read-only, column-projected):** `season_release_market_quotes`, `season_release_market_snapshots`, `season_release_market_snapshot_quotes`, `season_release_prediction_market_selections`, `season_release_predictions`, `season_releases`, `season_release_policies`, `ops.activation_history`, and the legacy `market_quotes`, `market_snapshots`, `market_snapshot_quotes`, `prediction_market_selections`. Never read: `prediction_grades`, `season_release_prediction_grades`, `game_results`, `season_release_game_results`, `game_outcomes`, `season_release_history` (stays `NOT_VERIFIED, held`). Grade-to-market links wait for Track O.
+- **2015-2024 lake quote history:** measured only (counts and bytes from catalog and lake metadata). No events are written; ingestion is a later decision after G2 sets the budget.
+- **Canonical forecast identity:** the same underlying forecast seen in several release bundles or legacy sources is one logical forecast when its run identity is unchanged; a different release locator is a new `source_attestation`, never a duplicate `forecast_recorded`.
+- **Projection integrity:** concurrent Neon loads are serialized (advisory lock) and the recorded head is validated inside the loading transaction; the supported loader enforces archive-before-projection.
+- **Determinism:** wall-clock export and snapshot timestamps live only in execution receipts, outside canonical event identities; the two dry runs compare deterministic ledger content.
+- **Outcome isolation:** column projection applies to serving-row CSV exports and every other outcome-bearing source. No outcomes or grades enter Track L.
+- **Storage budget:** measurements include source blobs, event segments, manifests, attestations, indexes and potential orphan accumulation. Reconciliation uses the latest corrected inventory and keeps game counts distinct from forecast-event counts.
+- **Stop at G2:** no live ledger write and no real conditional-create probe in this session.
+
 ## Handoff
 
-Track P is complete. Next prompt (fresh session): `implement-plan` on `docs/plans/2026-12-23/step15-game-history-ledger.md`, Track L (Stages 1 to 6), with its own gates (G2, G3).
+Track P is complete. Track L Stages 1 to 4 are done and stopped at G2. G2 asks the owner for: the size budget (recommended 128 MiB, see the dry-run evidence), verified conditional create (proven against the fake R2 only) and authorization of the real R2 probe on a scratch key of the locked prefix. Open items: 11 games lack original publication evidence (needs a freeze-receipt adapter), nine archived bundles lack a catalog row, and the 2015-2024 quote ingestion is undecided. Stage 5 onward waits.

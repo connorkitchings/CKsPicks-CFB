@@ -1,0 +1,17 @@
+{
+ "event_streams_identical": true,
+ "event_streams_run1": {
+  "neonA/neon-events.jsonl": "be923ea96bdb89983083fa65522dc1f76af8b300acd2c82cbd5b4faa321e589c",
+  "neonB/neon-events.jsonl": "ae139fd69288088b73dafd78fd7eafb2ead2bb916f1008f2c486f297b068ceee",
+  "r2B/r2-events.jsonl": "f844fb85cf2a60039e27ed66dee06bac4fcdac96b664308599e1cec80cb3852d"
+ },
+ "event_streams_run2": {
+  "neonA/neon-events.jsonl": "be923ea96bdb89983083fa65522dc1f76af8b300acd2c82cbd5b4faa321e589c",
+  "neonB/neon-events.jsonl": "ae139fd69288088b73dafd78fd7eafb2ead2bb916f1008f2c486f297b068ceee",
+  "r2B/r2-events.jsonl": "f844fb85cf2a60039e27ed66dee06bac4fcdac96b664308599e1cec80cb3852d"
+ },
+ "ledger_content_sha256_run1": "52533eda0904cdb890e228256a06916aedd65539a7ca053d8ce6cde2ba5c65ff",
+ "ledger_content_sha256_run2": "52533eda0904cdb890e228256a06916aedd65539a7ca053d8ce6cde2ba5c65ff",
+ "ledger_identical": true,
+ "note": "Wall-clock export and snapshot times are kept in receipts outside event identities; receipts are not compared."
+}

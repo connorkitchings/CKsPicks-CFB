@@ -1,0 +1,82 @@
+{
+ "attestations_per_forecast": 1.299,
+ "canonical_bytes_total": 43476928,
+ "events_by_type": {
+  "activation_snapshot": {
+   "canonical_bytes": 15313,
+   "count": 1
+  },
+  "catalog_snapshot": {
+   "canonical_bytes": 12785,
+   "count": 3
+  },
+  "forecast_recorded": {
+   "canonical_bytes": 18190975,
+   "count": 21842
+  },
+  "market_snapshot_recorded": {
+   "canonical_bytes": 7192551,
+   "count": 9479
+  },
+  "schedule_game": {
+   "canonical_bytes": 427430,
+   "count": 775
+  },
+  "source_attestation": {
+   "canonical_bytes": 17637874,
+   "count": 28372
+  }
+ },
+ "forecast_games_by_season": {
+  "2025": 794,
+  "2026": 775
+ },
+ "forecasts": 21842,
+ "gzip_ratio": 0.2408,
+ "gzip_total_bytes": 10470173,
+ "ledger_content_sha256": "52533eda0904cdb890e228256a06916aedd65539a7ca053d8ce6cde2ba5c65ff",
+ "lineage_snapshots_per_published_forecast": 0.0,
+ "manifests": 6,
+ "market_lineage_attestations": 4890,
+ "market_snapshots": 9479,
+ "merged_events": 60472,
+ "neon_projection_bytes": {
+  "event": 68141056,
+  "event_manifest_seq_event_index_key": 1916928,
+  "event_pkey": 7471104,
+  "idx_history_event_type_key": 9994240,
+  "manifest_head": 49152,
+  "manifest_head_manifest_sha256_key": 16384,
+  "manifest_head_pkey": 16384
+ },
+ "neon_projection_total_bytes": 87605248,
+ "original_published_games_by_season": {
+  "2026": 764
+ },
+ "orphan_segments": 0,
+ "published_forecasts": 3056,
+ "r2_ledger_bytes": {
+  "finals": 906,
+  "manifests": 2516,
+  "probe": 37,
+  "segments": 43476928
+ },
+ "r2_ledger_bytes_total": 43480387,
+ "rebuilds": [
+  {
+   "content_hash": "796aeceffa22ca6b4e325ed200e3a93fefbe33e990d3c6d595c08a95de407259",
+   "events": 60472,
+   "manifests": 6
+  },
+  {
+   "content_hash": "796aeceffa22ca6b4e325ed200e3a93fefbe33e990d3c6d595c08a95de407259",
+   "events": 60472,
+   "manifests": 6
+  }
+ ],
+ "rebuilds_equal": true,
+ "reproducibility_games_by_status_season": {
+  "ORIGINAL_PUBLISHED/2026": 56,
+  "VERIFIED_EQUIVALENT_COPY/2026": 775
+ }
+}
