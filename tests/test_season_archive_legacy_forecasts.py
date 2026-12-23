@@ -1033,3 +1033,364 @@ def test_cli_discover_export_write_and_verify_end_to_end(
     assert cli.main(["--verify", str(out_dir)]) == 0
     assert json.loads(capsys.readouterr().out)["mode"] == "verify"
     assert TEST_WRITER_SK not in json.dumps(written)
+
+
+# ---------------------------------------------------------------------------
+# R2 restore, bucket snapshots, snapshot diff, stdlib verifier (no PostgreSQL needed)
+# ---------------------------------------------------------------------------
+
+from scripts.ops import verify_legacy_forecast_archive as vf  # noqa: E402
+
+
+def _copy_line(table: str, **values: Any) -> bytes:
+    fields = [values.get(c) for c in lf.ALLOWED_COLUMNS[table]]
+    return b"\t".join(b"\\N" if v is None else str(v).encode() for v in fields) + b"\n"
+
+
+def _synthetic_export(root: Path, tweak: Any = None) -> Path:
+    """m1/2025 has point forecasts and std devs; m2/2026 has point forecasts only."""
+    runs = [("ra-w1", 2025, "m1"), ("rb-w1", 2026, "m2")]
+    preds = [
+        ("ra-w1", 1, True),
+        ("ra-w1", 2, True),
+        ("rb-w1", 2, False),
+        ("rb-w1", 3, False),
+    ]
+    blobs = {
+        "prediction_runs": b"".join(
+            _copy_line(
+                "prediction_runs", run_id=r, season=s, model_id=m, system_name="sys",
+                evidence_class="legacy", state="published",
+            )
+            for r, s, m in runs
+        ),
+        "games": b"".join(_copy_line("games", game_id=g, season=2025) for g in (1, 2, 3)),
+        "predictions": b"".join(
+            _copy_line(
+                "predictions", run_id=r, game_id=g, predicted_spread=1.5,
+                predicted_total=50.5, predicted_spread_std_dev=1.1 if sd else None,
+                predicted_total_std_dev=2.2 if sd else None,
+            )
+            for r, g, sd in preds
+        ),
+    }  # fmt: skip
+    group = {"unique_games": 2, "runs": 1, "rows": 2}
+    counts: dict[str, Any] = {
+        "physical_rows": {"prediction_runs": 2, "games": 3, "predictions": 4},
+        "forecast_runs": [
+            {
+                "run_id": r, "season": s, "model_id": m, "system_name": "sys",
+                "evidence_class": "legacy", "state": "published", "rows": 2,
+                "spread_targets": t, "total_targets": t,
+            }
+            for (r, s, m), t in zip(runs, (2, 0))
+        ],
+        "run_groups": [
+            {"model_id": m, "season": s, **group, "spread_targets": t, "total_targets": t}
+            for (_, s, m), t in zip(runs, (2, 0))
+        ],
+        "unique_games": {
+            "total_distinct": 3,
+            "by_model": [{"model_id": m, "unique_games": 2} for m in ("m1", "m2")],
+            "by_season": [{"season": s, "unique_games": 2} for s in (2025, 2026)],
+        },
+    }  # fmt: skip
+    if tweak:
+        tweak(counts)
+    metadata = json.dumps(
+        {
+            "schema": lf.METADATA_SCHEMA,
+            "counts": counts,
+            "tables": {t: {"columns": list(lf.ALLOWED_COLUMNS[t])} for t in lf.TABLES},
+        },
+        sort_keys=True,
+    ).encode()
+    files = lf.assemble_export(blobs, counts["physical_rows"], metadata)
+    out = root / "synthetic"
+    lf.write_export_dir(files, out)
+    return out
+
+
+@pytest.fixture
+def synthetic(tmp_path: Path) -> Path:
+    return _synthetic_export(tmp_path)
+
+
+def _restore(remote: Remote, export_dir: Path, out: Path) -> dict[str, Any]:
+    plan = lf.preflight_legacy_forecasts(export_dir)
+    return lf.restore_legacy_forecasts_from_r2(plan.export_id, remote.reader, out)
+
+
+def test_restore_from_r2_is_byte_identical_and_passes_preflight(
+    synthetic: Path, tmp_path: Path
+) -> None:
+    remote = Remote()
+    _preserve(synthetic, remote)
+    (synthetic / lf.RECEIPT_NAME).write_text("local only")
+    out = tmp_path / "restored"
+    result = _restore(remote, synthetic, out)
+    (synthetic / lf.RECEIPT_NAME).unlink()
+    assert _tree(out) == _tree(synthetic)
+    assert lf.preflight_legacy_forecasts(out).export_id == result["export_id"]
+    assert vf.main([str(out)]) == 0
+
+
+def test_restore_refuses_non_empty_directory_and_malformed_id(
+    synthetic: Path, tmp_path: Path
+) -> None:
+    remote = Remote()
+    _preserve(synthetic, remote)
+    out = tmp_path / "busy"
+    out.mkdir()
+    (out / "keep").write_text("x")
+    with pytest.raises(lf.LegacyForecastError, match="must not exist or be empty"):
+        _restore(remote, synthetic, out)
+    assert _tree(out) == {"keep": b"x"}
+    with pytest.raises(lf.LegacyForecastError, match="malformed"):
+        lf.restore_legacy_forecasts_from_r2("../x", remote.reader, tmp_path / "o")
+
+
+def test_restore_detects_tampered_blob_and_writes_nothing(
+    synthetic: Path, tmp_path: Path
+) -> None:
+    remote = Remote()
+    _preserve(synthetic, remote)
+    plan = lf.preflight_legacy_forecasts(synthetic)
+    remote.bucket.objects[REMOTE_PREFIX + plan.blob_key(plan.files[0].sha256)] = b"x"
+    out = tmp_path / "restored"
+    with pytest.raises(ArchiveIntegrityError, match="differs"):
+        _restore(remote, synthetic, out)
+    assert not out.exists() or not any(out.iterdir())
+
+
+def test_restore_detects_missing_marker_and_manifest_mismatch(
+    synthetic: Path, tmp_path: Path
+) -> None:
+    remote = Remote()
+    _preserve(synthetic, remote)
+    plan = lf.preflight_legacy_forecasts(synthetic)
+    manifest_key = REMOTE_PREFIX + plan.key(lf.MANIFEST_NAME)
+    remote.bucket.objects[manifest_key] += b" "
+    with pytest.raises(ArchiveIntegrityError, match="commit marker"):
+        _restore(remote, synthetic, tmp_path / "a")
+    remote.bucket.objects[manifest_key] = plan.manifest
+    del remote.bucket.objects[REMOTE_PREFIX + plan.key(lf.MARKER_NAME)]
+    with pytest.raises(lf.LegacyForecastError, match="incomplete"):
+        _restore(remote, synthetic, tmp_path / "b")
+
+
+def test_bucket_snapshot_is_bucket_wide_sorted_and_counts_prefixes(
+    synthetic: Path,
+) -> None:
+    remote = Remote()
+    remote.bucket.objects["archives/season-releases/v1/z"] = b"zz"
+    remote.bucket.objects["archives/other/a"] = b"a"
+    _preserve(synthetic, remote)
+    snap = lf.snapshot_archive_bucket(remote.reader, "S1")
+    keys = [o["key"] for o in snap["objects"]]
+    assert keys == sorted(remote.bucket.objects) and snap["object_count"] == len(keys)
+    assert snap["under_game_history"] == len(keys) - 2
+    assert snap["prefix_counts"]["season_releases"] == 1
+    assert snap["label"] == "S1" and snap["schema"] == lf.SNAPSHOT_SCHEMA
+    assert snap["multipart_uploads_bucket_wide"] is None  # fake client cannot list them
+
+
+def test_multipart_count_paginates_and_unknown_is_null_not_zero() -> None:
+    class Client:
+        def __init__(self, fail: bool = False) -> None:
+            self.fail = fail
+
+        def list_multipart_uploads(self, **kw: Any) -> dict[str, Any]:
+            if self.fail:
+                raise RuntimeError("denied")
+            if "KeyMarker" not in kw:
+                return {"Uploads": [{}, {}], "IsTruncated": True,
+                        "NextKeyMarker": "k", "NextUploadIdMarker": "u"}  # fmt: skip
+            return {"Uploads": [{}], "IsTruncated": False}
+
+    assert lf._count_incomplete_multipart_uploads(Client(), "b") == 3
+    assert lf._count_incomplete_multipart_uploads(Client(fail=True), "b") is None
+    assert lf._count_incomplete_multipart_uploads(object(), "b") is None
+
+
+def test_snapshot_diff_separates_added_from_removed_and_changed(
+    synthetic: Path,
+) -> None:
+    remote = Remote()
+    before = lf.snapshot_archive_bucket(remote.reader, "S0")
+    _preserve(synthetic, remote)
+    after = lf.snapshot_archive_bucket(remote.reader, "S1")
+    added = lf.diff_bucket_snapshots(before, after)
+    assert added["clean"] and len(added["added"]) == after["object_count"]
+    assert added["removed"] == [] and added["changed"] == []
+    victim = after["objects"][0]["key"]
+    altered = {
+        **after,
+        "objects": [{**after["objects"][0], "size": 1}, *after["objects"][1:]],
+    }
+    changed = lf.diff_bucket_snapshots(after, altered)
+    assert changed["changed"] == [victim] and not changed["clean"]
+    shrunk = {**after, "objects": after["objects"][1:]}
+    removed = lf.diff_bucket_snapshots(after, shrunk)
+    assert removed["removed"] == [victim] and not removed["clean"]
+    assert lf.diff_bucket_snapshots(after, after)["unchanged_count"] == len(
+        after["objects"]
+    )
+
+
+def _patch_r2(monkeypatch: pytest.MonkeyPatch, remote: Remote) -> None:
+    for key in list(__import__("os").environ):
+        if key.startswith("CFB_R2_") or key.endswith("DATABASE_URL"):
+            monkeypatch.delenv(key)
+    reader_cfg, writer_cfg = _configs()
+
+    class Cfg:
+        reader_from_env = staticmethod(lambda mode: reader_cfg)
+        writer_from_env = staticmethod(lambda mode: writer_cfg)
+
+    monkeypatch.setattr(cli, "R2ArchiveConfig", Cfg)
+    monkeypatch.setattr(cli, "R2ArchiveStoreReader", lambda cfg: remote.reader)
+
+
+def test_cli_restore_snapshot_and_diff_end_to_end(
+    synthetic: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    remote = Remote()
+    _patch_r2(monkeypatch, remote)
+    s0, s1, diff = (tmp_path / n for n in ("s0.json", "s1.json", "diff.json"))
+    assert cli.main(["--bucket-snapshot", str(s0), "--snapshot-label", "S0"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["mode"] == "bucket_snapshot" and "objects" not in printed
+    _preserve(synthetic, remote)
+    assert cli.main(["--bucket-snapshot", str(s1), "--snapshot-label", "S1"]) == 0
+    capsys.readouterr()
+    assert cli.main(["--snapshot-diff", str(s0), str(s1), str(diff)]) == 0
+    assert len(json.loads(capsys.readouterr().out)["added"]) == len(
+        remote.bucket.objects
+    )
+    assert cli.main(["--snapshot-diff", str(s1), str(s0), str(diff)]) == 1  # removals
+    capsys.readouterr()
+    export_id = lf.preflight_legacy_forecasts(synthetic).export_id
+    out = tmp_path / "restored"
+    assert cli.main(["--restore", export_id, str(out)]) == 0
+    assert json.loads(capsys.readouterr().out)["mode"] == "restore"
+    assert _tree(out) == _tree(synthetic)
+    assert TEST_READER_SK not in json.dumps(_tree(out), default=str)
+
+
+def test_cli_new_r2_modes_refuse_database_urls_and_need_a_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    remote = Remote()
+    _patch_r2(monkeypatch, remote)
+    assert cli.main(["--bucket-snapshot", str(tmp_path / "s.json")]) == 2
+    monkeypatch.setenv("DATABASE_URL", "x")
+    assert (
+        cli.main(
+            ["--restore", "legacy-neon-forecasts-" + "0" * 16, str(tmp_path / "o")]
+        )
+        == 2
+    )
+    assert (
+        cli.main(
+            ["--bucket-snapshot", str(tmp_path / "s.json"), "--snapshot-label", "S"]
+        )
+        == 2
+    )
+
+
+def test_cli_new_modes_are_mutually_exclusive_with_the_others(tmp_path: Path) -> None:
+    for argv in (
+        ["--restore", "id", str(tmp_path), "--verify", str(tmp_path)],
+        ["--bucket-snapshot", "a.json", "--discover"],
+        ["--snapshot-diff", "a", "b", "c", "--restore", "id", "d"],
+    ):
+        with pytest.raises(SystemExit):
+            cli.main(argv)
+    with pytest.raises(SystemExit):  # --restore needs both arguments
+        cli.main(["--restore", "only-one"])
+
+
+def _report(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
+    return json.loads(capsys.readouterr().out)
+
+
+def test_stdlib_verifier_passes_and_separates_point_forecasts_from_std_devs(
+    synthetic: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    out = tmp_path / "report.json"
+    assert vf.main([str(synthetic), "--report-out", str(out)]) == 0
+    report = _report(capsys)
+    assert report == json.loads(out.read_text()) and report["ok"] is True
+    assert report["physical_rows"] == {
+        "prediction_runs": 2,
+        "games": 3,
+        "predictions": 4,
+    }
+    presence = {p["model_id"]: p for p in report["presence_by_run_group"]}
+    assert presence["m1"]["uncertainty_presence"] == {
+        "predicted_spread_std_dev": 2, "predicted_total_std_dev": 2,
+    }  # fmt: skip
+    assert presence["m2"]["point_forecast_presence"] == {
+        "predicted_spread": 2, "predicted_total": 2,
+    }  # fmt: skip
+    assert presence["m2"]["uncertainty_presence"] == {
+        "predicted_spread_std_dev": 0, "predicted_total_std_dev": 0,
+    }  # fmt: skip
+    assert "Home" not in json.dumps(report)  # counts and digests only
+
+
+def test_stdlib_verifier_fails_on_a_tampered_blob(
+    synthetic: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    digest = json.loads((synthetic / "manifest.json").read_text())["tables"][
+        "predictions"
+    ]["sha256"]
+    blob = synthetic / "blobs/sha256" / digest
+    blob.write_bytes(blob.read_bytes().replace(b"1.5", b"1.6", 1))
+    assert vf.main([str(synthetic)]) == 1
+    assert any("digest differs" in p for p in _report(capsys)["problems"])
+
+
+def test_stdlib_verifier_fails_on_a_wrong_recorded_count(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def bump(counts: dict[str, Any]) -> None:
+        counts["forecast_runs"][1]["spread_targets"] = 2  # really 0
+
+    export = _synthetic_export(tmp_path, bump)
+    lf.preflight_legacy_forecasts(export)  # structurally valid: only the count lies
+    assert vf.main([str(export)]) == 1
+    assert any("forecast runs" in p for p in _report(capsys)["problems"])
+
+
+def test_stdlib_verifier_fails_on_a_bad_marker_and_unreadable_dir(
+    synthetic: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (synthetic / "manifest.json.sha256").write_bytes(b"0" * 64 + b"  manifest.json\n")
+    assert vf.main([str(synthetic)]) == 1
+    assert "commit marker" in " ".join(_report(capsys)["problems"])
+    assert vf.main([str(tmp_path / "missing")]) == 2
+
+
+def test_stdlib_verifier_decodes_copy_escapes() -> None:
+    assert vf.unescape(rb"a\tb\\c\101\x41\n") == "a\tb\\cAA\n"
+    assert vf.parse_copy(b"x\t\\N\n", ["a", "b"]) == [{"a": "x", "b": None}]
+
+
+def test_verifier_imports_only_the_standard_library() -> None:
+    import ast
+    import sys
+
+    tree = ast.parse(Path(vf.__file__).read_text())
+    roots = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0
+            roots.add((node.module or "").split(".")[0])
+    assert roots and roots <= set(sys.stdlib_module_names)

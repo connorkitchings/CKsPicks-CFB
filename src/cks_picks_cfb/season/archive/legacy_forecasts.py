@@ -68,7 +68,11 @@ from cks_picks_cfb.season.archive.fs_safety import (
     ensure_root_dir_nofollow,
 )
 from cks_picks_cfb.season.archive.r2_store import (
+    ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
+    CANONICAL_ARCHIVE_PREFIX,
     CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
+    GAME_HISTORY_ARCHIVE_PREFIX,
+    SERVING_EXPORTS_ARCHIVE_PREFIX,
     R2ArchiveStoreReader,
     R2ArchiveStoreWriter,
 )
@@ -1313,6 +1317,172 @@ def verify_legacy_forecasts_readback(
         "manifest_sha256": _sha(remote),
         "blobs_verified": len(plan.files),
         "key_count": len(plan.planned_keys()),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Restore from R2 (reader only) and bucket snapshots
+# ---------------------------------------------------------------------------
+
+_EXPORT_ID_RE = re.compile(rf"{EXPORT_ID_PREFIX}[0-9a-f]{{16}}")
+SNAPSHOT_SCHEMA = "legacy_forecast_bucket_snapshot_v1"
+SNAPSHOT_DIFF_SCHEMA = "legacy_forecast_bucket_snapshot_diff_v1"
+_SNAPSHOT_PREFIXES = {
+    "season_releases": CANONICAL_ARCHIVE_PREFIX,
+    "serving_row_exports": SERVING_EXPORTS_ARCHIVE_PREFIX,
+    "actions_artifacts": ACTIONS_ARTIFACTS_ARCHIVE_PREFIX,
+    "game_history": GAME_HISTORY_ARCHIVE_PREFIX,
+}
+
+
+def restore_legacy_forecasts_from_r2(
+    export_id: str, reader: R2ArchiveStoreReader, out_dir: Path
+) -> dict[str, Any]:
+    """Rebuild an export directory from R2 alone; nothing is written unless all verifies.
+
+    Reads the commit marker and manifest, re-hashes every blob against the manifest, then
+    writes the same layout ``export_forecasts`` produces (no ``receipt.local.json``) and
+    runs the offline preflight over the result.
+    """
+    _require(bool(_EXPORT_ID_RE.fullmatch(export_id)), "export id is malformed")
+    if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
+        raise LegacyForecastError("restore directory must not exist or be empty")
+
+    def key(name: str) -> str:
+        return f"{SOURCE_PREFIX}/exports/{export_id}/{name}"
+
+    try:
+        marker = reader.read_raw_object(key(MARKER_NAME), max_bytes=1024)
+    except ArchiveNotFoundError as err:
+        raise LegacyForecastError(
+            f"export {export_id} is incomplete: commit marker is absent"
+        ) from err
+    manifest = reader.read_raw_object(key(MANIFEST_NAME), max_bytes=MAX_MANIFEST_BYTES)
+    if marker != commit_marker_bytes(manifest):
+        raise ArchiveIntegrityError("manifest.json does not match its commit marker")
+    try:
+        doc = json.loads(manifest)
+        items = [*(doc["tables"][t] for t in TABLES), doc["metadata"]]
+        entries = {i["sha256"]: i["size_bytes"] for i in items}
+    except (ValueError, KeyError, TypeError) as err:
+        raise LegacyForecastError("manifest is malformed") from err
+    _require(doc.get("schema") == MANIFEST_SCHEMA, "manifest has an unexpected schema")
+    _require(doc.get("export_id") == export_id, "manifest export_id differs")
+    files: dict[str, bytes] = {MANIFEST_NAME: manifest, MARKER_NAME: marker}
+    for digest, size in sorted(entries.items()):
+        _require(
+            bool(re.fullmatch(r"[0-9a-f]{64}", digest)), "manifest digest malformed"
+        )
+        data = reader.read_raw_object(
+            f"{SOURCE_PREFIX}/{blob_rel(digest)}",
+            max_bytes=CANONICAL_MAX_SINGLE_PART_BLOB_BYTES,
+        )
+        if len(data) != size or _sha(data) != digest:
+            raise ArchiveIntegrityError(f"remote blob {blob_rel(digest)!r} differs")
+        files[blob_rel(digest)] = data
+    write_export_dir(files, out_dir)
+    plan = preflight_legacy_forecasts(out_dir)
+    _require(plan.export_id == export_id, "restored export_id differs")
+    return {
+        "export_id": export_id,
+        "blobs_restored": len(entries),
+        "manifest_sha256": _sha(manifest),
+    }
+
+
+def _count_incomplete_multipart_uploads(client: Any, bucket: str) -> int | None:
+    """Bucket-wide incomplete multipart uploads; ``None`` when the client cannot list."""
+    lister = getattr(client, "list_multipart_uploads", None)
+    if lister is None:
+        return None
+    total = 0
+    kwargs: dict[str, Any] = {"Bucket": bucket}
+    while True:
+        try:
+            resp = lister(**kwargs)
+        except Exception:  # noqa: BLE001 - denied or unsupported: unknown, not zero
+            return None
+        total += len(resp.get("Uploads", []))
+        if not resp.get("IsTruncated"):
+            return total
+        kwargs["KeyMarker"] = resp.get("NextKeyMarker")
+        kwargs["UploadIdMarker"] = resp.get("NextUploadIdMarker")
+        if not kwargs["KeyMarker"]:
+            return None
+
+
+def snapshot_archive_bucket(reader: R2ArchiveStoreReader, label: str) -> dict[str, Any]:
+    """Whole-bucket listing (key, size, ETag, LastModified), sorted by key.
+
+    The reader's prefix is fixed per mode, so the listing goes through its retrying page
+    helper with an empty prefix. ``multipart_uploads_bucket_wide`` comes from the
+    underlying client's ``ListMultipartUploads`` (the reader class does not expose it)
+    and is ``null`` when that call is unavailable or denied.
+    """
+    objects: list[dict[str, Any]] = []
+    token: str | None = None
+    while True:
+        resp = reader._list_objects_page(  # noqa: SLF001
+            prefix="", delimiter=None, continuation_token=token
+        )
+        for item in resp.get("Contents", []):
+            etag, modified = item.get("ETag"), item.get("LastModified")
+            objects.append(
+                {
+                    "key": str(item["Key"]),
+                    "size": int(item.get("Size", 0)),
+                    "etag": str(etag) if etag is not None else None,
+                    "last_modified": (
+                        modified.isoformat()
+                        if hasattr(modified, "isoformat")
+                        else (str(modified) if modified is not None else None)
+                    ),
+                }
+            )
+        if not resp.get("IsTruncated"):
+            break
+        token = str(resp.get("NextContinuationToken") or "")
+        if not token:
+            raise ArchiveIntegrityError(
+                "listing truncated without a continuation token"
+            )
+    objects.sort(key=lambda o: o["key"])
+    counts = {
+        name: sum(o["key"].startswith(prefix + "/") for o in objects)
+        for name, prefix in _SNAPSHOT_PREFIXES.items()
+    }
+    return {
+        "schema": SNAPSHOT_SCHEMA,
+        "label": label,
+        "bucket_label": "archive",
+        "object_count": len(objects),
+        "prefix_counts": counts,
+        "under_game_history": counts["game_history"],
+        "multipart_uploads_bucket_wide": _count_incomplete_multipart_uploads(
+            reader._client,  # noqa: SLF001
+            reader.config.bucket,
+        ),
+        "objects": objects,
+    }
+
+
+def diff_bucket_snapshots(
+    before: Mapping[str, Any], after: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Added, removed and changed (size, ETag or LastModified) keys between snapshots."""
+    old = {o["key"]: o for o in before["objects"]}
+    new = {o["key"]: o for o in after["objects"]}
+    removed = sorted(old.keys() - new.keys())
+    changed = sorted(k for k in old.keys() & new.keys() if old[k] != new[k])
+    return {
+        "schema": SNAPSHOT_DIFF_SCHEMA,
+        "before_label": before.get("label"),
+        "after_label": after.get("label"),
+        "added": sorted(new.keys() - old.keys()),
+        "removed": removed,
+        "changed": changed,
+        "unchanged_count": len(old.keys() & new.keys()) - len(changed),
+        "clean": not removed and not changed,
     }
 
 
