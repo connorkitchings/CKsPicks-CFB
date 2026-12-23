@@ -106,6 +106,11 @@ DEFAULT_TABLE_COLUMNS: Final[Mapping[str, frozenset[str]]] = {
         "evidence_class created_at published_at frozen_at"
     ),
     "predictions": _cols("run_id game_id " + _FORECAST_COLUMNS),
+    # Freeze records (A4): the registered row only; the receipt itself is never fetched.
+    "prospective_week_records": _cols(
+        "run_id week freeze_receipt_uri freeze_receipt_sha256 frozen_at "
+        "first_kickoff_utc decision_ref"
+    ),
     "games": _cols(
         "game_id season week start_date home_team away_team predicted_spread "
         "predicted_total predicted_spread_std_dev predicted_total_std_dev spread_lean "

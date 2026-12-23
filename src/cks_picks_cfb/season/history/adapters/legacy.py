@@ -9,7 +9,9 @@ Mapping: one ``forecast_recorded`` per prediction row and target (``spread``, ``
 that has a point forecast, with ``run_ref`` = ``run_id``; nothing is deduplicated. A
 missing standard deviation stays ``None`` (the point forecast is not missing). Every
 forecast gets one ``publication`` attestation with status ``RECONSTRUCTED`` and
-``displayable`` false. ``games`` supplies the game season; its flat forecast columns
+``displayable`` false; the source ``evidence_class`` is recorded as a detail and never
+becomes a reproducibility attestation (that evidence comes from the freeze adapter).
+``games`` supplies the game season; its flat forecast columns
 duplicate ``predictions`` values and are never turned into events.
 """
 
@@ -125,6 +127,30 @@ def _table_rows(
     ]
 
 
+def legacy_snapshot_links(
+    export_dir: Path, policy: HistoryReadPolicy
+) -> tuple[list[dict[str, str | None]], str]:
+    """``(run_id, game_id, market_snapshot_id)`` rows and the digest of ``predictions``.
+
+    Read from the verified export so lineage can name the legacy snapshot of a forecast
+    without reading the live ``predictions`` table.
+    """
+    try:
+        preflight_legacy_forecasts(export_dir)
+        manifest = json.loads(read_local_file(export_dir / MANIFEST_NAME))
+        digest = manifest["tables"]["predictions"]["sha256"]
+    except (LegacyForecastError, CoverageSourceError, ValueError, KeyError) as err:
+        raise HistoryValidationError("legacy export failed verification") from err
+    rows = _table_rows(
+        export_dir,
+        "predictions",
+        digest,
+        ["run_id", "game_id", "market_snapshot_id"],
+        policy,
+    )
+    return rows, digest
+
+
 def legacy_events(export_dir: Path, policy: HistoryReadPolicy) -> AdapterResult:
     """Forecast and attestation events of a verified legacy export directory."""
     try:
@@ -206,24 +232,6 @@ def legacy_events(export_dir: Path, policy: HistoryReadPolicy) -> AdapterResult:
                     },
                 )
             )
-            if run["evidence_class"] == "live" and game["season"] == "2026":
-                # Step 1.4: the 56 Week 5 games whose only reproducibility evidence
-                # is the legacy Neon row are ORIGINAL_PUBLISHED on that axis. The
-                # mapping is inferred from the source class and matches the count.
-                events.append(
-                    build_source_attestation(
-                        forecast_id=forecast.payload["forecast_id"],
-                        axis="reproducibility",
-                        status="ORIGINAL_PUBLISHED",
-                        locator=(
-                            f"legacy-forecasts:{plan.export_id}/predictions"
-                            f"#{row['run_id']}/{row['game_id']}/{target}"
-                        ),
-                        digest=digest["predictions"],
-                        details={"basis": "legacy_live_evidence_class"},
-                    )
-                )
-                counts["reproducibility_original_attestations"] += 1
             counts[f"forecasts_{target}"] += 1
             by_group[f"{run['model_id']}/{game['season']}/{target}"] += 1
     unique_games = {r["game_id"] for r in rows}

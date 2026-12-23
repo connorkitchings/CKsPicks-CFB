@@ -157,25 +157,21 @@ def test_legacy_forecasts_are_reconstructed_not_displayable_with_frozen_cutoff(
     assert frozen == {"2025-08-30 10:00:00+00"}
 
 
-def test_legacy_live_2026_rows_get_original_reproducibility_attestation(
+def test_legacy_live_evidence_class_never_yields_reproducibility_attestation(
     tmp_path: Path,
 ) -> None:
     live = legacy_events(
         _legacy_export(tmp_path / "a", season="2026", evidence_class="live"), POLICY
     )
-    other = legacy_events(_legacy_export(tmp_path / "b"), POLICY)
 
-    def repro(result):
-        return [
-            e
-            for e in result.events
-            if e.event_type == "source_attestation"
-            and e.payload["axis"] == "reproducibility"
-        ]
-
-    assert len(repro(live)) == 4  # run-1 only: 2 games x 2 targets
-    assert {e.payload["status"] for e in repro(live)} == {"ORIGINAL_PUBLISHED"}
-    assert repro(other) == []
+    axes = {
+        e.payload["axis"] for e in live.events if e.event_type == "source_attestation"
+    }
+    statuses = {
+        e.payload["status"] for e in live.events if e.event_type == "source_attestation"
+    }
+    assert axes == {"publication"}
+    assert statuses == {"RECONSTRUCTED"}
 
 
 def test_legacy_events_replay_cleanly_and_are_deterministic(tmp_path: Path) -> None:
@@ -281,21 +277,43 @@ def test_divergent_content_under_one_key_is_kept_and_flagged_as_conflict() -> No
     LedgerState().apply_all(merged)
 
 
-def _export_dir(tmp_path: Path, csv_text: str, *, pin: str | None = None) -> Path:
+ACTIVATED_RELEASES = (
+    "release_id,environment,status,activated_at\n"
+    "production-rel,production,superseded,2026-09-01T00:00:00Z\n"
+)
+
+
+def _export_dir(
+    tmp_path: Path,
+    csv_text: str,
+    *,
+    pin: str | None = None,
+    releases_csv: str | None = ACTIVATED_RELEASES,
+) -> Path:
     root = tmp_path / "serving"
     (root / "production").mkdir(parents=True)
     data = csv_text.encode()
     (root / "production" / "season_release_predictions.csv").write_bytes(data)
+    files = [
+        {
+            "relative_path": "production/season_release_predictions.csv",
+            "sha256": pin or hashlib.sha256(data).hexdigest(),
+        }
+    ]
+    if releases_csv is not None:
+        rel_data = releases_csv.encode()
+        (root / "production" / "season_releases.csv").write_bytes(rel_data)
+        files.append(
+            {
+                "relative_path": "production/season_releases.csv",
+                "sha256": hashlib.sha256(rel_data).hexdigest(),
+            }
+        )
     manifest = {
         "schema": "serving_row_export_manifest_v1",
         "export_id": "export-x",
         "export_date": "2026-12-13",
-        "files": [
-            {
-                "relative_path": "production/season_release_predictions.csv",
-                "sha256": pin or hashlib.sha256(data).hexdigest(),
-            }
-        ],
+        "files": files,
     }
     (root / "manifest.json").write_text(json.dumps(manifest))
     return root
@@ -332,6 +350,26 @@ def test_csv_export_publication_attests_bundle_forecast_and_adds_csv_only_foreca
         not in b"".join(e.to_canonical_bytes() for e in result.events).decode()
     )
     assert "777" not in json.dumps(dict(result.receipts))
+
+
+def test_csv_publication_without_release_state_is_not_verified(
+    tmp_path: Path,
+) -> None:
+    result = release_events(
+        IdentityBundleSet((), 0),
+        POLICY,
+        serving_export_dir=_export_dir(tmp_path, CSV_WITH_OUTCOME, releases_csv=None),
+        release_info={"production-rel": ReleaseInfo("2026", MODEL_SHA)},
+    )
+
+    publication = [
+        e for e in result.events
+        if e.event_type == "source_attestation" and e.payload["axis"] == "publication"
+    ]  # fmt: skip
+    assert {p.payload["status"] for p in publication} == {"NOT_VERIFIED"}
+    assert {p.payload["details"]["provenance_gap"] for p in publication} == {
+        "release_row_missing"
+    }
 
 
 def test_outcome_column_in_csv_is_refused_and_projection_never_holds_it() -> None:
@@ -509,9 +547,8 @@ def test_market_lineage_links_known_forecasts_to_exact_quote_events() -> None:
     assert quote_event.event_id in by_locator
     assert {e.payload["details"]["policy"] for e in lineage} == {"p1"}
     assert all(e.payload["digest"] for e in lineage)
-    assert (
-        result.receipts["lineage_attestations"] == 3
-    )  # selection spread + snapshot x2
+    assert result.receipts["lineage_attestations"] == 3  # selection + snapshot x2
+    assert sum(result.receipts["lineage_unresolved_by_cause"].values()) == 0
 
 
 def test_market_quote_with_divergent_content_across_releases_is_scoped_not_lost() -> (
@@ -650,13 +687,15 @@ def test_catalog_snapshots_are_verbatim_and_dated_with_dispositions() -> None:
     assert by_table["ops.activation_history"].event_type == "activation_snapshot"
     dispositions = {
         r["identity"]: (r["disposition"], r["reason"])
-        for r in by_table["release_disposition"].payload["rows"]
+        for r in by_table["evidence_disposition"].payload["rows"]
     }
     assert dispositions == {
         "production-season-2026-a": ("bundled", None),
-        "production-season-2026-b": ("metadata_only", "catalog_row_without_bundle"),
-        "legacy-run": ("metadata_only", "pointer_with_preserved_legacy_run"),
-        "gone-run": ("irrecoverable", "pointer_without_catalog_bundle_or_run"),
+        # a catalog row with no activation pointer, bundle or export proves nothing
+        "production-season-2026-b": ("not_verified", "publication_evidence_absent"),
+        "legacy-run": ("metadata_only", "pointer_run_preserved_in_legacy_archive"),
+        # no positive evidence that the artifact is gone: never irrecoverable
+        "gone-run": ("not_verified", "pointer_without_catalog_bundle_or_run"),
     }
     assert not any("season_release_history" in q for q in cursor.queries)
     assert not any("projection_checks" in q or "metadata" in q for q in cursor.queries)
@@ -665,7 +704,7 @@ def test_catalog_snapshots_are_verbatim_and_dated_with_dispositions() -> None:
 # ------------------------------------------------------------------ schedule
 
 
-def test_schedule_classification_season_type_and_universe_incomplete() -> None:
+def test_schedule_has_no_unresolved_override_and_labels_population_status() -> None:
     b = _bundle("b1")
     extra = pd.DataFrame(
         {
@@ -684,24 +723,22 @@ def test_schedule_classification_season_type_and_universe_incomplete() -> None:
 
     result = schedule_events(
         IdentityBundleSet((b,), 0),
-        populations={(2026, 100): "fbs_fbs"},
-        cfp=(cfp, hashlib.sha256(cfp).hexdigest()),
+        (cfp, hashlib.sha256(cfp).hexdigest()),
+        population={(2026, 100): {"population": "fbs_fbs", "season_type": "regular"}},
     )
 
     games = {e.payload["game_id"]: e.payload["fields"] for e in result.events}
-    assert (
-        games["100"]["population"] == "fbs_fbs"
-        and games["100"]["season_type"] == "regular"
-    )
-    # Only the registered population map confirms a population (Step 1.4 rule):
-    # the bundle's own value does not.
-    assert (
-        games["101"]["population"] == "unresolved"
-        and games["101"]["season_type"] == "postseason"
-    )
+    assert games["100"]["population"] == "fbs_fbs"
+    assert games["100"]["population_status"] == "registered"
+    # not in the registered population: derived from the bundle, never "unresolved"
+    assert games["101"]["population"] == "fbs_fcs"
+    assert games["101"]["population_status"] == "classification_derived_unverified"
+    assert games["101"]["season_type"] == "postseason"
     assert games["900"]["population"] == "cfp_2026"
+    assert games["900"]["population_status"] == "cfp_2026_pins_not_verified"
+    assert "unresolved" not in {g["population"] for g in games.values()}
     assert {g["universe_incomplete"] for g in games.values()} == {"true"}
-    assert result.receipts["cfp_games_overlapping_bundles"] == 1
+    assert result.receipts["cfp_games_overlapping_existing"] == 1
     assert result.receipts["games"] == 3
     assert result.receipts["unit"].startswith("games")
 

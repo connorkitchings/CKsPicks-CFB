@@ -419,7 +419,7 @@ def test_enforce_passes_for_correct_inventory_read_env(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "scope", ["archive-read", "archive-write", "restore-rehearsal", "offline"]
 )
-def test_lake_read_credentials_are_not_allowed_outside_inventory_read(
+def test_lake_read_credentials_are_not_allowed_outside_lake_scopes(
     scope: str,
 ) -> None:
     assert not any(SCOPES[scope].allows(k) for k in LAKE_READ_KEYS)
@@ -517,3 +517,45 @@ def test_enforce_passes_for_correct_history_read_env() -> None:
 def test_archive_read_never_receives_database_url(full_dotenv: Path) -> None:
     env = build_scoped_env("archive-read", full_dotenv, {**_base_parent(), **DB_KEYS})
     assert "DATABASE_URL" not in env
+
+
+def test_lake_read_scope_inherits_no_database_url_and_no_archive_keys(
+    tmp_path: Path,
+) -> None:
+    dotenv = _write_dotenv(
+        tmp_path / ".env",
+        {**LAKE_READ_KEYS, **LAKE_BUCKETS, **DB_KEYS, **READ_KEYS, **WRITE_KEYS},
+    )
+    parent = {
+        **_base_parent(),
+        **DB_KEYS,
+        **READ_KEYS,
+        **LAKE_WRITE_TOKENS,
+        "PREVIEW_DATABASE_URL": "p",
+    }
+    env = build_scoped_env("lake-read", dotenv, parent)
+    assert _credential_names(set(env)) == set(LAKE_READ_KEYS) | set(LAKE_BUCKETS)
+    assert not set(DB_KEYS) & set(env)
+    assert not set(READ_KEYS) & set(env) and not set(WRITE_KEYS) & set(env)
+    assert not set(LAKE_WRITE_TOKENS) - set(LAKE_BUCKETS) & set(env)
+
+
+@pytest.mark.parametrize("leaked", [DB_KEYS, READ_KEYS, WRITE_KEYS])
+def test_enforce_exits_2_when_database_or_archive_keys_reach_lake_read(
+    leaked: dict[str, str],
+) -> None:
+    proc = _enforce_scoped("lake-read", {**LAKE_READ_KEYS, **LAKE_BUCKETS, **leaked})
+    assert proc.returncode == 2
+    assert next(iter(leaked)) in proc.stderr
+    assert SENTINEL not in proc.stdout + proc.stderr
+
+
+def test_enforce_passes_for_correct_lake_read_env() -> None:
+    proc = _enforce_scoped("lake-read", {**LAKE_READ_KEYS, **LAKE_BUCKETS})
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_lake_read_prefix_lookalike_is_refused_by_lake_read(tmp_path: Path) -> None:
+    extra = {"CFB_R2_LAKE_READ_EXTRA": SENTINEL + "-extra"}
+    dotenv = _write_dotenv(tmp_path / ".env", {**LAKE_READ_KEYS, **extra})
+    assert "CFB_R2_LAKE_READ_EXTRA" not in build_scoped_env("lake-read", dotenv, {})

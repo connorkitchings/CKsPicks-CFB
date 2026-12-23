@@ -30,6 +30,7 @@ TIMESTAMP_COLUMNS = frozenset(
         "data_as_of",
         "published_at",
         "frozen_at",
+        "first_kickoff_utc",
     }
 )
 _TS_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'

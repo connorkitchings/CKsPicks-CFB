@@ -1,26 +1,49 @@
 #!/usr/bin/env python3
 """Step 1.5 Track L adapter dry run: writes event streams and receipts to a directory.
 
-Two stages, two credential families, never one process:
+Pipeline order and credential families (each stage is its own process, never mixed):
 
-``--stage neon`` (``run_scoped.py --scope history-read``): markets and catalog adapters.
-    Needs ``DATABASE_URL``; refuses to start if any ``CFB_R2_*`` variable is present.
-``--stage r2`` (``run_scoped.py --scope archive-read``): legacy, releases and schedule.
-    Refuses to start if a database URL is present.
+1. ``--stage refs`` (``run_scoped.py --scope history-read``): Neon. Reads the catalog
+   snapshot tables and ONLY the ``catalog.dataset_versions`` rows of dataset
+   ``fbs_involved_games`` (``dataset``, ``version_id``, ``uri``, ``content_sha``,
+   ``state``, ``as_of``). Writes ``refs-events.jsonl``, ``refs-receipts.json`` and
+   ``dataset-refs.json``. Needs ``DATABASE_URL`` and ``--snapshot-label``.
+2. ``--stage lake`` (``--scope lake-read``): reads each ``validated`` ref through
+   ``LakeReader`` (held keys refused), verifies ``content_sha`` and projects identity
+   columns only. Needs ``--dataset-refs``. Writes ``population.jsonl`` and
+   ``lake-receipts.json`` (no events).
+3. ``--stage r2`` (``--scope archive-read``): legacy, releases, schedule, and the
+   ``evidence_disposition`` snapshot. Needs ``--legacy-dir`` (or ``CKS_LEGACY_FORECAST_DIR``);
+   optional ``--serving-export-dir``, ``--cfp-file``, ``--population-file``,
+   ``--catalog-stream`` (``refs-events.jsonl``: release info and dispositions) and
+   ``--forecast-stream`` (extra forecasts whose games are scheduled). Games with a
+   forecast from the legacy export and the releases get their identity from the
+   population file; preserved run ids come from the legacy export and bundled run ids
+   from the archive bundles.
+4. ``--stage merge`` (``--scope offline``): ``--streams`` (JSONL files) merged with
+   ``merge_streams`` into ``merged-events.jsonl``. Merge the refs and r2 streams here to
+   build the forecast stream the next stage needs.
+5. ``--stage neon`` (``--scope history-read``): markets, live releases and freeze
+   attestations. Needs ``DATABASE_URL`` and ``--forecast-stream`` (merged forecasts);
+   optional ``--serving-export-dir`` and ``--legacy-dir`` (market CSVs).
 
-Each stage writes ``<out>/<stage>-events.jsonl`` (deterministic canonical events) and
-``<out>/<stage>-receipts.json`` (counts and source times). Merge the streams afterwards
-with ``cks_picks_cfb.season.history.adapters.merge_streams``. Nothing is written to R2,
-Neon or the ledger.
+Each stage refuses to start when foreign credentials are in the environment (refs and
+neon: any ``CFB_R2_*``; lake: a database URL or ``CFB_R2_ARCHIVE_*``; r2: a database URL;
+merge: either). Event stages write ``<out>/<stage>-events.jsonl`` and
+``<out>/<stage>-receipts.json``. Nothing is written to R2, Neon or the ledger; Preview is
+never read.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 
 from cks_picks_cfb.ops.credential_scope import SCOPE_ENV_VAR, enforce_credential_scope
 
@@ -32,35 +55,78 @@ from cks_picks_cfb.season.history import HistoryReadPolicy
 from cks_picks_cfb.season.history.adapters import (
     EventStreamFile,
     forecast_index,
+    merge_streams,
     write_receipts,
 )
+from cks_picks_cfb.season.history.events import (
+    CATALOG_SNAPSHOT,
+    FORECAST_RECORDED,
+    HistoryEvent,
+)
+from cks_picks_cfb.season.history.read_policy import DEFAULT_TABLE_COLUMNS
 
-STAGE_SCOPE = {"neon": "history-read", "r2": "archive-read"}
+STAGE_SCOPE = {
+    "refs": "history-read",
+    "lake": "lake-read",
+    "r2": "archive-read",
+    "merge": "offline",
+    "neon": "history-read",
+}
+DATABASE_URL_VARS = ("DATABASE_URL", "PREVIEW_DATABASE_URL")
+REFS_TABLE = "catalog.dataset_versions"
+REFS_DATASET = "fbs_involved_games"
+REF_COLUMNS = ("dataset", "version_id", "uri", "content_sha", "state", "as_of")
+
+
+def foreign_credentials(stage: str, environ: Mapping[str, str]) -> list[str]:
+    """Names of variables that do not belong in ``stage``'s process (names only)."""
+
+    def r2(name: str) -> bool:
+        return name.startswith("CFB_R2_")
+
+    def database(name: str) -> bool:
+        return name in DATABASE_URL_VARS
+
+    def archive(name: str) -> bool:
+        return name.startswith("CFB_R2_ARCHIVE_")
+
+    foreign: dict[str, Callable[[str], bool]] = {
+        "refs": r2,
+        "neon": r2,
+        "lake": lambda n: database(n) or archive(n),
+        "r2": database,
+        "merge": lambda n: database(n) or r2(n),
+    }
+    return sorted(k for k in environ if foreign[stage](k))
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--stage", required=True, choices=sorted(STAGE_SCOPE))
     p.add_argument("--out-dir", type=Path, required=True)
-    p.add_argument("--snapshot-label", help="neon stage: dated catalog label")
+    p.add_argument("--snapshot-label", help="refs stage: dated catalog label")
+    p.add_argument("--dataset-refs", type=Path, help="lake stage: refs stage output")
     p.add_argument(
-        "--forecast-stream", type=Path, help="neon stage: forecasts JSONL for lineage"
+        "--population-file", type=Path, help="r2 stage: lake stage population.jsonl"
     )
     p.add_argument(
-        "--bundled-run-ids", type=Path, help="neon stage: JSON list of bundled run ids"
+        "--forecast-stream",
+        type=Path,
+        help="neon stage: merged forecasts JSONL (r2: extra forecasts to schedule)",
+    )
+    p.add_argument(
+        "--streams", type=Path, nargs="+", help="merge stage: event streams to merge"
     )
     p.add_argument(
         "--legacy-dir",
         type=Path,
-        help="r2 stage: preserved legacy export (default env)",
+        help="r2/neon stage: preserved legacy export (r2 default: env)",
     )
-    p.add_argument("--serving-export-dir", type=Path)
+    p.add_argument("--serving-export-dir", type=Path, help="r2/neon stage")
     p.add_argument(
-        "--catalog-stream",
-        type=Path,
-        help="r2 stage: neon catalog JSONL (release info)",
+        "--catalog-stream", type=Path, help="r2 stage: refs-events.jsonl (catalog)"
     )
-    p.add_argument("--cfp-file", type=Path)
+    p.add_argument("--cfp-file", type=Path, help="r2 stage: web/src/data/cfp-2026.json")
     return p
 
 
@@ -69,67 +135,164 @@ def _fail(message: str) -> int:
     return 2
 
 
-def _neon(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict]:
-    from cks_picks_cfb.season.archive.coverage_sources import assert_neon_identity
-    from cks_picks_cfb.season.archive.inventory import open_readonly_postgres_connection
-    from cks_picks_cfb.season.history.adapters.catalog import catalog_events
-    from cks_picks_cfb.season.history.adapters.markets import market_events
+# ------------------------------------------------------------------------------ refs
 
-    if not args.snapshot_label:
-        raise SystemExit("--snapshot-label is required for the neon stage")
-    url = os.environ.get("DATABASE_URL", "").strip()
-    if not url:
-        raise SystemExit("DATABASE_URL is required for the neon stage")
-    index = (
-        forecast_index(EventStreamFile(args.forecast_stream).read())
-        if args.forecast_stream
-        else {}
+
+def refs_policy(held: Any) -> HistoryReadPolicy:
+    """The default policy plus exactly the six ``catalog.dataset_versions`` columns."""
+    return HistoryReadPolicy(
+        held=held,
+        columns={**DEFAULT_TABLE_COLUMNS, REFS_TABLE: frozenset(REF_COLUMNS)},
     )
-    bundled = (
-        json.loads(args.bundled_run_ids.read_text()) if args.bundled_run_ids else []
+
+
+def read_dataset_refs(cursor: Any, policy: HistoryReadPolicy) -> list[dict[str, str]]:
+    """``fbs_involved_games`` dataset version rows only, projected and sorted."""
+    from cks_picks_cfb.season.history.adapters.reads import select_sql
+
+    columns = policy.project_columns(REFS_TABLE, REF_COLUMNS)
+    cursor.execute(
+        f"{select_sql(REFS_TABLE, columns)} WHERE dataset = '{REFS_DATASET}'"  # noqa: S608
     )
-    with open_readonly_postgres_connection(url) as conn:
-        assert_neon_identity(conn, "production")
-        with conn.cursor() as cur:
-            markets = market_events(cur, policy, forecast_ids=index)
-            catalog = catalog_events(
-                cur, policy, snapshot_label=args.snapshot_label, bundled=bundled
-            )
-    return [*markets.events, *catalog.events], {
-        "markets": dict(markets.receipts),
-        "catalog": dict(catalog.receipts),
+    rows = [dict(zip(columns, raw, strict=True)) for raw in cursor.fetchall()]
+    return sorted(rows, key=lambda r: (r["as_of"] or "", r["version_id"] or ""))
+
+
+def refs_from_cursor(
+    cursor: Any, policy: HistoryReadPolicy, snapshot_label: str, out_dir: Path
+) -> tuple[list[HistoryEvent], dict]:
+    from cks_picks_cfb.season.history.adapters.catalog import catalog_table_events
+
+    events, tables = catalog_table_events(cursor, policy, snapshot_label=snapshot_label)
+    refs = read_dataset_refs(cursor, policy)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "dataset-refs.json").write_text(
+        json.dumps({"refs": refs}, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+    )
+    return events, {
+        "catalog": {
+            "scope": "history-read",
+            "snapshot_label": snapshot_label,
+            "table_rows": {t: len(r) for t, r in tables.items()},
+        },
+        "dataset_refs": {"dataset": REFS_DATASET, "count": len(refs)},
     }
 
 
-def _export_release_info(export_dir: Path, policy: HistoryReadPolicy) -> dict:
-    """Release identities of the pruned releases, from the export's own catalog CSV."""
-    import hashlib
+def _refs(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict]:
+    from cks_picks_cfb.season.archive.coverage_sources import assert_neon_identity
+    from cks_picks_cfb.season.archive.inventory import open_readonly_postgres_connection
 
-    from cks_picks_cfb.season.history.adapters.reads import project_csv
-    from cks_picks_cfb.season.history.adapters.releases import (
-        release_info_from_catalog_rows,
+    if not args.snapshot_label:
+        raise SystemExit("--snapshot-label is required for the refs stage")
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise SystemExit("DATABASE_URL is required for the refs stage")
+    with open_readonly_postgres_connection(url) as conn:
+        assert_neon_identity(conn, "production")
+        with conn.cursor() as cur:
+            return refs_from_cursor(
+                cur, refs_policy(policy.held), args.snapshot_label, args.out_dir
+            )
+
+
+# ------------------------------------------------------------------------------ lake
+
+
+def _lake(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[None, dict]:
+    from cks_picks_cfb.season.archive import coverage_lake as cl
+    from cks_picks_cfb.season.history.adapters.population import (
+        lake_population,
+        write_population,
     )
+    from cks_picks_cfb.season.history.adapters.population import (
+        read_dataset_refs as load_refs,
+    )
+
+    if not args.dataset_refs:
+        raise SystemExit("--dataset-refs is required for the lake stage")
+    bucket = os.environ.get("CFB_R2_BUCKET", "").strip()
+    if not bucket:
+        raise SystemExit("CFB_R2_BUCKET is required for the lake stage")
+    # Production bucket only: the Preview and source buckets are never authorized.
+    reader = cl.LakeReader(
+        cl.build_lake_client(os.environ), {"production": bucket}, policy.held
+    )
+    rows, receipts = lake_population(
+        reader, load_refs(args.dataset_refs), bucket=bucket
+    )
+    write_population(args.out_dir / "population.jsonl", rows)
+    receipts["objects_read"] = reader.accessed_object_uris()
+    return None, {"population": receipts}
+
+
+# -------------------------------------------------------------------------------- r2
+
+
+def _export_csv_rows(
+    export_dir: Path,
+    policy: HistoryReadPolicy,
+    environment: str,
+    table: str,
+    columns: tuple[str, ...],
+) -> list[dict[str, str]]:
+    """Projected rows of ``<environment>/<table>.csv`` of the export (digest pinned)."""
+    from cks_picks_cfb.season.history.adapters.reads import project_csv
 
     pins = {
         f["relative_path"]: f["sha256"]
         for f in json.loads((export_dir / "manifest.json").read_bytes())["files"]
     }
-    rows: list[dict] = []
-    for env in ("production", "preview"):
-        rel = f"{env}/season_releases.csv"
-        policy.assert_key_allowed(rel)
-        data = (export_dir / rel).read_bytes()
-        if pins.get(rel) != hashlib.sha256(data).hexdigest():
-            raise SystemExit(f"serving export digest mismatch for {rel}")
-        rows.extend(
-            project_csv(
-                policy,
-                "season_releases",
-                data,
-                ("release_id", "season", "model_manifest_sha256"),
-            )
+    rel = f"{environment}/{table}.csv"
+    policy.assert_key_allowed(rel)
+    data = (export_dir / rel).read_bytes()
+    if pins.get(rel) != hashlib.sha256(data).hexdigest():
+        raise SystemExit(f"serving export digest mismatch for {rel}")
+    return list(project_csv(policy, table, data, columns))
+
+
+def _export_release_info(export_dir: Path, policy: HistoryReadPolicy) -> dict:
+    """Release identities of the pruned releases, from the export's own catalog CSV."""
+    from cks_picks_cfb.season.history.adapters.releases import (
+        release_info_from_catalog_rows,
+    )
+
+    rows = [
+        row
+        for env in ("production", "preview")
+        for row in _export_csv_rows(
+            export_dir,
+            policy,
+            env,
+            "season_releases",
+            ("release_id", "season", "model_manifest_sha256"),
         )
+    ]
     return release_info_from_catalog_rows(rows)
+
+
+def catalog_rows_from_stream(
+    path: Path,
+) -> tuple[list[dict], list[dict], str | None]:
+    """``season_releases`` rows, activation rows and the label of a refs event stream."""
+    releases: list[dict] = []
+    activation: list[dict] = []
+    label: str | None = None
+    for e in EventStreamFile(path).read():
+        table = e.payload.get("table")
+        if e.event_type == CATALOG_SNAPSHOT and table == "season_releases":
+            releases, label = e.payload["rows"], e.payload["snapshot_label"]
+        elif e.event_type != CATALOG_SNAPSHOT and table == "ops.activation_history":
+            activation = e.payload["rows"]
+    return releases, activation, label
+
+
+def forecast_games_of(events: list[HistoryEvent]) -> set[tuple[int, int]]:
+    return {
+        (int(e.payload["season"]), int(e.payload["game_id"]))
+        for e in events
+        if e.event_type == FORECAST_RECORDED
+    }
 
 
 def _r2(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict]:
@@ -139,10 +302,12 @@ def _r2(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict
         R2ArchiveStoreReader,
     )
     from cks_picks_cfb.season.history.adapters.bundles import load_identity_bundles
+    from cks_picks_cfb.season.history.adapters.catalog import disposition_result
     from cks_picks_cfb.season.history.adapters.legacy import (
         default_export_dir,
         legacy_events,
     )
+    from cks_picks_cfb.season.history.adapters.population import load_population
     from cks_picks_cfb.season.history.adapters.releases import (
         release_events,
         release_info_from_catalog_rows,
@@ -152,22 +317,44 @@ def _r2(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict
     legacy_dir = args.legacy_dir or default_export_dir()
     if legacy_dir is None:
         raise SystemExit("--legacy-dir or CKS_LEGACY_FORECAST_DIR is required")
+    release_rows: list[dict] = []
+    activation_rows: list[dict] = []
+    label: str | None = None
     info = {}
     if args.catalog_stream:
-        for e in EventStreamFile(args.catalog_stream).read():
-            if (
-                e.event_type == "catalog_snapshot"
-                and e.payload["table"] == "season_releases"
-            ):
-                info = release_info_from_catalog_rows(e.payload["rows"])
+        release_rows, activation_rows, label = catalog_rows_from_stream(
+            args.catalog_stream
+        )
+        info = release_info_from_catalog_rows(release_rows)
+    exported_ids: set[str] = set()
+    pruned_ids: set[str] = set()
     if args.serving_export_dir:
         info = {**_export_release_info(args.serving_export_dir, policy), **info}
+        pruned_ids = {
+            r["release_id"]
+            for r in _export_csv_rows(
+                args.serving_export_dir,
+                policy,
+                "production",
+                "season_releases",
+                ("release_id",),
+            )
+        }
+        exported_ids = {
+            r["release_id"]
+            for r in _export_csv_rows(
+                args.serving_export_dir,
+                policy,
+                "production",
+                "season_release_predictions",
+                ("release_id",),
+            )
+        }
     cfp = None
     if args.cfp_file:
-        import hashlib
-
         payload = args.cfp_file.read_bytes()
         cfp = (payload, hashlib.sha256(payload).hexdigest())
+    population = load_population(args.population_file) if args.population_file else None
     with R2ArchiveStoreReader(
         R2ArchiveConfig.reader_from_env(mode="canonical")
     ) as reader:
@@ -176,12 +363,90 @@ def _r2(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict
     releases = release_events(
         bundles, policy, serving_export_dir=args.serving_export_dir, release_info=info
     )
-    schedule = schedule_events(bundles, cfp=cfp)
-    return [*legacy.events, *releases.events, *schedule.events], {
+    extra = EventStreamFile(args.forecast_stream).read() if args.forecast_stream else []
+    schedule = schedule_events(
+        bundles,
+        cfp,
+        population=population,
+        forecast_games=forecast_games_of([*legacy.events, *releases.events, *extra]),
+    )
+    preserved_run_ids = sorted(
+        {
+            e.payload["run_ref"]
+            for e in legacy.events
+            if e.event_type == FORECAST_RECORDED
+        }
+    )
+    bundled_run_ids = sorted({b.manifest.run_id for b in bundles.bundles})
+    events = [*legacy.events, *releases.events, *schedule.events]
+    receipts = {
         "legacy": dict(legacy.receipts),
         "releases": dict(releases.receipts),
         "schedule": dict(schedule.receipts),
+        "preserved_run_ids": preserved_run_ids,
+        "bundled_run_ids": bundled_run_ids,
     }
+    if label is not None:
+        disposition, counts = disposition_result(
+            release_rows,
+            activation_rows,
+            snapshot_label=label,
+            bundled=bundled_run_ids,
+            preserved_run_ids=preserved_run_ids,
+            exported_release_ids=exported_ids,
+            pruned_release_ids=pruned_ids,
+        )
+        events.append(disposition)
+        receipts["evidence_disposition"] = counts
+    return events, receipts
+
+
+# ----------------------------------------------------------------------- merge, neon
+
+
+def _merge(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict]:
+    if not args.streams:
+        raise SystemExit("--streams is required for the merge stage")
+    merged = merge_streams(*(EventStreamFile(p).read() for p in args.streams))
+    return merged, {"merge": {"streams": [p.name for p in args.streams]}}
+
+
+def _neon(args: argparse.Namespace, policy: HistoryReadPolicy) -> tuple[list, dict]:
+    from cks_picks_cfb.season.archive.coverage_sources import assert_neon_identity
+    from cks_picks_cfb.season.archive.inventory import open_readonly_postgres_connection
+    from cks_picks_cfb.season.history.adapters.freeze import freeze_events
+    from cks_picks_cfb.season.history.adapters.markets import market_events
+    from cks_picks_cfb.season.history.adapters.releases import live_release_events
+
+    if not args.forecast_stream:
+        raise SystemExit("--forecast-stream (merged forecasts) is required")
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise SystemExit("DATABASE_URL is required for the neon stage")
+    index_events = EventStreamFile(args.forecast_stream).read()
+    index = forecast_index(index_events)
+    with open_readonly_postgres_connection(url) as conn:
+        assert_neon_identity(conn, "production")
+        with conn.cursor() as cur:
+            # Live-release forecasts first: markets and freeze resolve against them too.
+            live = live_release_events(cur, policy, forecast_ids=index)
+            index = forecast_index([*index_events, *live.events])
+            markets = market_events(
+                cur,
+                policy,
+                forecast_ids=index,
+                export_dir=args.serving_export_dir,
+                legacy_dir=args.legacy_dir,
+            )
+            freeze = freeze_events(cur, policy, forecast_ids=index)
+    return [*markets.events, *live.events, *freeze.events], {
+        "markets": dict(markets.receipts),
+        "live_releases": dict(live.receipts),
+        "freeze": dict(freeze.receipts),
+    }
+
+
+_STAGES = {"refs": _refs, "lake": _lake, "r2": _r2, "merge": _merge, "neon": _neon}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -189,18 +454,19 @@ def main(argv: list[str] | None = None) -> int:
     scope = os.environ.get(SCOPE_ENV_VAR)
     if scope is not None and scope != STAGE_SCOPE[args.stage]:
         return _fail(f"stage {args.stage} requires scope {STAGE_SCOPE[args.stage]}")
-    r2_vars = sorted(k for k in os.environ if k.startswith("CFB_R2_"))
-    if args.stage == "neon" and r2_vars:
-        return _fail(f"refusing Neon access with R2 variables present: {r2_vars}")
-    if args.stage == "r2" and (
-        os.environ.get("DATABASE_URL") or os.environ.get("PREVIEW_DATABASE_URL")
-    ):
-        return _fail("refusing R2 access with a database URL present")
+    foreign = foreign_credentials(args.stage, os.environ)
+    if foreign:
+        return _fail(f"refusing stage {args.stage} with foreign variables: {foreign}")
     policy = HistoryReadPolicy(held=load_deny_set())
-    events, receipts = (_neon if args.stage == "neon" else _r2)(args, policy)
-    count = EventStreamFile(args.out_dir / f"{args.stage}-events.jsonl").write(events)
+    events, receipts = _STAGES[args.stage](args, policy)
+    summary: dict[str, Any] = {"stage": args.stage}
+    if events is not None:
+        name = "merged" if args.stage == "merge" else args.stage
+        summary["events"] = EventStreamFile(
+            args.out_dir / f"{name}-events.jsonl"
+        ).write(events)
     write_receipts(args.out_dir / f"{args.stage}-receipts.json", receipts)
-    print(json.dumps({"stage": args.stage, "events": count}, sort_keys=True))
+    print(json.dumps(summary, sort_keys=True))
     return 0
 
 

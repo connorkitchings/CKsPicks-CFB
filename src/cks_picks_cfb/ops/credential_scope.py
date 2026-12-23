@@ -82,6 +82,12 @@ SCOPES: dict[str, CredentialScope] = {
     # ``legacy-forecast-read``. R2-reading adapters (legacy, releases, schedule) run under
     # ``archive-read`` in a separate process.
     "history-read": CredentialScope(inherited_names=("DATABASE_URL",)),
+    # Step 1.5 Track L lake stage: the read-only lake token and lake bucket names only.
+    # No database URL (parent or .env) and no archive keys, so lake and Neon or archive
+    # credentials never share a process.
+    "lake-read": CredentialScope(
+        dotenv_names=_LAKE_READ_CREDENTIALS + _LAKE_BUCKET_NAMES
+    ),
     "inventory-read": CredentialScope(
         dotenv_prefixes=_READ.dotenv_prefixes,
         dotenv_names=_LAKE_READ_CREDENTIALS + _LAKE_BUCKET_NAMES,

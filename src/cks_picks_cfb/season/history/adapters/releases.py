@@ -14,9 +14,11 @@ evidence axes are recorded separately and never merged:
   (``archive:<bundle_id>/predictions``, digest = verified raw digest), plus
   ``ORIGINAL_PUBLISHED`` for pins the caller supplies (``original_reproducibility``,
   from the Step 1.4 inventory freeze evidence). No pin means no attestation (not verified).
-* ``publication``: one attestation per ``(export, environment, release)`` locator,
-  ``ORIGINAL_PUBLISHED`` for ``production`` and ``RECONSTRUCTED`` otherwise (the
-  inventory's ``_published_status`` rule).
+* ``publication``: one attestation per ``(export, environment, release)`` locator.
+  Preview rows are ``RECONSTRUCTED``. A Production row is ``ORIGINAL_PUBLISHED`` only when
+  the release's own recorded state shows it was activated (:func:`publication_provenance`,
+  from the export's ``season_releases.csv``); otherwise it is ``NOT_VERIFIED`` and the
+  cause is in ``details.provenance_gap``. Presence in Production proves nothing.
 
 Bundle targets map ``margin`` to ``spread`` and ``total`` to ``total``; values are the
 parquet ``mean``/``variance`` as shortest round-trip text. CSV-only forecasts (no bundle
@@ -42,7 +44,11 @@ from cks_picks_cfb.season.archive.coverage_sources import (
 from cks_picks_cfb.season.archive.serving_exports import MANIFEST_SCHEMA
 from cks_picks_cfb.season.history.adapters import AdapterResult
 from cks_picks_cfb.season.history.adapters.bundles import IdentityBundleSet
-from cks_picks_cfb.season.history.adapters.reads import project_csv
+from cks_picks_cfb.season.history.adapters.reads import (
+    ReadOnlyCursor,
+    project_csv,
+    read_table,
+)
 from cks_picks_cfb.season.history.errors import HistoryValidationError
 from cks_picks_cfb.season.history.events import (
     HistoryEvent,
@@ -53,7 +59,8 @@ from cks_picks_cfb.season.history.events import (
 from cks_picks_cfb.season.history.read_policy import HistoryReadPolicy
 
 PREDICTIONS_CSV_TABLE: Final = "season_release_predictions"
-ENVIRONMENTS: Final = ("preview", "production")
+PRODUCTION_ENVIRONMENT: Final = "production"
+ENVIRONMENTS: Final = ("preview", PRODUCTION_ENVIRONMENT)
 _BUNDLE_TARGETS = {"margin": "spread", "total": "total"}
 _CSV_COLUMNS = (
     "release_id",
@@ -65,6 +72,34 @@ _CSV_COLUMNS = (
     "predicted_total_std_dev",
     "market_snapshot_id",
 )
+
+
+#: Release states that prove the release was switched on (rolled back or superseded
+#: releases were public first); ``staged`` never was.
+ACTIVATED_STATUSES: Final = frozenset({"active", "superseded", "rolled_back"})
+PUBLICATION_GAPS: Final = frozenset(
+    {"release_row_missing", "environment_not_production", "release_never_activated"}
+)
+
+
+def publication_provenance(
+    release: Mapping[str, str | None] | None,
+) -> tuple[str, str | None]:
+    """``(status, gap)`` of a release's publication from its own recorded state.
+
+    Presence of a forecast row in Production proves nothing; ``ORIGINAL_PUBLISHED``
+    needs a Production release whose state shows it was activated. Everything else is
+    ``NOT_VERIFIED`` with one cause from ``PUBLICATION_GAPS``.
+    """
+    if release is None:
+        return "NOT_VERIFIED", "release_row_missing"
+    if release.get("environment") != PRODUCTION_ENVIRONMENT:
+        return "NOT_VERIFIED", "environment_not_production"
+    if release.get("status") not in ACTIVATED_STATUSES or not release.get(
+        "activated_at"
+    ):
+        return "NOT_VERIFIED", "release_never_activated"
+    return "ORIGINAL_PUBLISHED", None
 
 
 @dataclass(frozen=True)
@@ -156,7 +191,7 @@ def _bundle_forecasts(
     return forecasts, attestations, key_ids, stats
 
 
-def _load_export_manifest(export_dir: Path) -> dict[str, Any]:
+def load_export_manifest(export_dir: Path) -> dict[str, Any]:
     try:
         doc = json.loads(read_local_file(export_dir / "manifest.json"))
         if doc["schema"] != MANIFEST_SCHEMA:
@@ -170,6 +205,48 @@ def _load_export_manifest(export_dir: Path) -> dict[str, Any]:
         raise HistoryValidationError("serving export manifest is unreadable") from err
 
 
+def read_export_csv(
+    export_dir: Path,
+    policy: HistoryReadPolicy,
+    environment: str,
+    columns: Iterable[str],
+    *,
+    table: str = PREDICTIONS_CSV_TABLE,
+) -> tuple[list[dict[str, str]], str]:
+    """Projected rows and SHA-256 of ``<environment>/<table>.csv`` of a serving export.
+
+    The file is the only one opened; its digest must equal the export manifest pin.
+    Outcome columns are refused by the policy before any byte is parsed.
+    """
+    rel = f"{environment}/{table}.csv"
+    policy.assert_key_allowed(rel)
+    pins = load_export_manifest(export_dir)["pins"]
+    data = read_local_file(export_dir / rel)
+    digest = hashlib.sha256(data).hexdigest()
+    if pins.get(rel) != digest:
+        raise HistoryValidationError(
+            f"serving export digest mismatch for {environment}"
+        )
+    return list(project_csv(policy, table, data, columns)), digest
+
+
+def _export_release_states(
+    export_dir: Path, policy: HistoryReadPolicy, environment: str
+) -> dict[str, dict[str, str]]:
+    """``release_id -> release state row`` from the export's own ``season_releases.csv``."""
+    try:
+        rows, _ = read_export_csv(
+            export_dir,
+            policy,
+            environment,
+            ("release_id", "environment", "status", "activated_at"),
+            table="season_releases",
+        )
+    except CoverageSourceError:
+        return {}
+    return {r["release_id"]: r for r in rows}
+
+
 def _csv_forecasts(
     export_dir: Path,
     policy: HistoryReadPolicy,
@@ -179,21 +256,16 @@ def _csv_forecasts(
     attestations: list[HistoryEvent],
     stats: Counter[str],
 ) -> dict[str, Any]:
-    export = _load_export_manifest(export_dir)
+    export = load_export_manifest(export_dir)
     unreadable: list[str] = []
     for env in ENVIRONMENTS:
-        rel = f"{env}/{PREDICTIONS_CSV_TABLE}.csv"
-        policy.assert_key_allowed(rel)
         try:
-            data = read_local_file(export_dir / rel)
+            rows, digest = read_export_csv(export_dir, policy, env, _CSV_COLUMNS)
         except CoverageSourceError:
             unreadable.append(env)
             continue
-        digest = hashlib.sha256(data).hexdigest()
-        if export["pins"].get(rel) != digest:
-            raise HistoryValidationError(f"serving export digest mismatch for {env}")
-        status = "ORIGINAL_PUBLISHED" if env == "production" else "RECONSTRUCTED"
-        for row in project_csv(policy, PREDICTIONS_CSV_TABLE, data, _CSV_COLUMNS):
+        states = _export_release_states(export_dir, policy, env)
+        for row in rows:
             stats["csv_rows"] += 1
             info = release_info.get(row["release_id"])
             if info is None:
@@ -227,6 +299,12 @@ def _csv_forecasts(
                     forecasts[event.event_id] = event
                     key_ids[key].add(event.payload["forecast_id"])
                     stats["csv_only_forecasts"] += 1
+                status, cause = (
+                    publication_provenance(states.get(row["release_id"]))
+                    if env == PRODUCTION_ENVIRONMENT
+                    else ("RECONSTRUCTED", None)
+                )
+                stats[f"csv_publication_{cause or status.lower()}"] += 1
                 for fid in sorted(key_ids[key]):
                     attestations.append(
                         build_source_attestation(
@@ -238,7 +316,7 @@ def _csv_forecasts(
                                 f"{PREDICTIONS_CSV_TABLE}#{row['release_id']}"
                             ),
                             digest=digest,
-                            details={"environment": env},
+                            details={"environment": env, "provenance_gap": cause},
                         )
                     )
     return {
@@ -307,3 +385,146 @@ def release_events(
         "serving_export": export_receipt,
     }
     return AdapterResult(tuple({e.event_id: e for e in events}.values()), receipts)
+
+
+ForecastIds = Mapping[tuple[str, str, str], tuple[str, ...]]
+_LIVE_TARGETS = (
+    ("spread", "predicted_spread", "predicted_spread_std_dev"),
+    ("total", "predicted_total", "predicted_total_std_dev"),
+)
+
+
+def live_release_events(
+    cursor: ReadOnlyCursor,
+    policy: HistoryReadPolicy,
+    *,
+    forecast_ids: ForecastIds | None = None,
+) -> AdapterResult:
+    """Forecast values and publication attestations of the releases held in Production.
+
+    Credential scope ``history-read``. Reads (policy-projected) ``season_releases`` state,
+    ``ops.activation_history`` and the value columns of ``season_release_predictions``;
+    never grades, results or ``season_release_history``.
+
+    A forecast already in the ledger under ``(run, game, target)`` (``forecast_ids``, from
+    ``adapters.forecast_index``) is not re-recorded: this release is attested on the
+    existing identity. Otherwise one ``forecast_recorded`` is built with the same value
+    shape as the serving-export forecasts. The ``publication`` attestation follows
+    :func:`publication_provenance`: ``ORIGINAL_PUBLISHED`` only for an activated Production
+    release, else ``NOT_VERIFIED`` with the cause in ``details.provenance_gap`` (counted in
+    the receipts). ``details.activation_history`` states whether a ``publish`` row exists
+    for the run; it corroborates but never replaces the release state. A prediction whose
+    release row is absent has no season or model identity and is counted, not recorded.
+    """
+    known = forecast_ids or {}
+    releases = {
+        r["release_id"]: r
+        for r in read_table(
+            cursor,
+            policy,
+            "season_releases",
+            ("release_id", "environment", "season", "model_manifest_sha256")
+            + ("status", "activated_at"),
+        )
+    }
+    published_runs = {
+        (r["environment"], r["run_id"])
+        for r in read_table(
+            cursor,
+            policy,
+            "ops.activation_history",
+            ("environment", "run_id", "action"),
+        )
+        if r["action"] == "publish"
+    }
+    predictions = read_table(
+        cursor,
+        policy,
+        "season_release_predictions",
+        (
+            "release_id",
+            "run_id",
+            "game_id",
+            "market_snapshot_id",
+            "predicted_spread",
+            "predicted_total",
+            "predicted_spread_std_dev",
+            "predicted_total_std_dev",
+        ),
+    )
+    events: dict[str, HistoryEvent] = {}
+    stats: Counter[str] = Counter()
+    for row in predictions:
+        release = releases.get(row["release_id"] or "")
+        status, gap = publication_provenance(release)
+        for target, mean_col, std_col in _LIVE_TARGETS:
+            if not row[mean_col]:
+                stats["skipped_target_without_point_forecast"] += 1
+                continue
+            if release is None:
+                stats["skipped_release_row_missing"] += 1
+                stats["publication_release_row_missing"] += 1
+                continue
+            event = build_forecast_recorded(
+                season=release["season"] or "",
+                game_id=row["game_id"] or "",
+                target=target,
+                model_id=model_id_for(release["model_manifest_sha256"] or ""),
+                model_version=None,
+                run_ref=row["run_id"] or "",
+                values={
+                    "mean": row[mean_col],
+                    "std_dev": row[std_col],
+                    "market_snapshot_id": row["market_snapshot_id"],
+                },
+            )
+            fid = event.payload["forecast_id"]
+            existing = known.get(
+                (event.payload["run_ref"], event.payload["game_id"], target), ()
+            )
+            if fid in existing:
+                targets = (fid,)
+                stats["attached_to_existing_forecast"] += 1
+            elif existing:
+                targets = tuple(existing)
+                stats["attached_to_existing_identity_values_differ"] += 1
+            else:
+                events[event.event_id] = event
+                targets = (fid,)
+                stats["forecasts_recorded"] += 1
+            stats[f"publication_{gap or 'verified'}"] += 1
+            for target_id in targets:
+                attestation = build_source_attestation(
+                    forecast_id=target_id,
+                    axis="publication",
+                    status=status,
+                    locator=(
+                        "neon:production/season_release_predictions"
+                        f"#{row['release_id']}"
+                    ),
+                    details={
+                        "environment": release["environment"],
+                        "release_status": release["status"],
+                        "provenance_gap": gap,
+                        "activation_history": (
+                            "publish"
+                            if (release["environment"], row["run_id"]) in published_runs
+                            else "absent"
+                        ),
+                    },
+                )
+                events[attestation.event_id] = attestation
+    receipts = {
+        "adapter": "live_releases",
+        "scope": "history-read",
+        "releases_read": len(releases),
+        "predictions_read": len(predictions),
+        "publication_by_cause": {
+            c: stats[f"publication_{c}"] for c in sorted(PUBLICATION_GAPS)
+        }
+        | {"verified": stats["publication_verified"]},
+        "stats": dict(sorted(stats.items())),
+    }
+    return AdapterResult(
+        tuple(sorted(events.values(), key=lambda e: e.event_id)), receipts
+    )
