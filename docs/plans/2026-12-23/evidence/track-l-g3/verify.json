@@ -1,0 +1,27 @@
+{
+  "database_bytes": 547102720,
+  "events": 91567,
+  "events_by_type": {
+    "activation_snapshot": 1,
+    "catalog_snapshot": 3,
+    "forecast_recorded": 26492,
+    "market_snapshot_recorded": 9775,
+    "schedule_game": 1577,
+    "source_attestation": 53719
+  },
+  "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+  "head": [
+    6,
+    "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+  ],
+  "sizes": {
+    "event": 101531648,
+    "event_manifest_seq_event_index_key": 2908160,
+    "event_pkey": 11223040,
+    "idx_history_event_type_key": 14008320,
+    "manifest_head": 49152,
+    "manifest_head_manifest_sha256_key": 16384,
+    "manifest_head_pkey": 16384
+  },
+  "target_digest": "b44fa60c743e903c4df5570580aea69378b51425bd6b9be30523dece9b5bc218"
+}

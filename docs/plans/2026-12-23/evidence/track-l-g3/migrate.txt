@@ -1,0 +1,2 @@
+scope=history-read dotenv=yes keys=CKS_CREDENTIAL_SCOPE,DATABASE_URL,HOME,LANG,PATH,PYTHON_DOTENV_DISABLED,TMPDIR
+Applied migrations: 0031

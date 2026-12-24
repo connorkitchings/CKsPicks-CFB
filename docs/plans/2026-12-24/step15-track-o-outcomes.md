@@ -48,6 +48,8 @@ A new `OutcomeReadPolicy` enforces this table and needs the G4a reference to con
 
 ## Research holds
 
+**Superseded in part (2026-12-24):** the registered Phase F population is 2026 Weeks 7 to 15, not only Weeks 9 to 12. The [G4a request](step15-track-o-g4a-request.md) holds all of it by default; where this section differs, the request governs the decision.
+
 2026 Weeks 9 to 12 R2 objects and `season_release_history` are held by Phase F. The same scores also appear in later cumulative files, so a key deny list alone is not enough. Default rule:
 
 1. Neon reads filter 2026 Weeks 9 to 12 out in SQL, so held values never leave the database.

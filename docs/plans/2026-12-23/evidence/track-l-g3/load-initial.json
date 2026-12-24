@@ -1,0 +1,39 @@
+{
+  "active_release": "production-season-2026-85c47f754f2351405181a679",
+  "capacity_before": {
+    "current_bytes": 469065728,
+    "expected_growth_bytes": 101662720,
+    "headroom_bytes": 1678417920,
+    "limit_bytes": 2147483648,
+    "limit_source": "owner",
+    "passes": true,
+    "projected_bytes": 570728448
+  },
+  "database_bytes_after": 547102720,
+  "events": 91567,
+  "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+  "head": [
+    6,
+    "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+  ],
+  "idempotent": true,
+  "loaded": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "serving_unchanged": true,
+  "sizes": {
+    "event": 101523456,
+    "event_manifest_seq_event_index_key": 2908160,
+    "event_pkey": 11223040,
+    "idx_history_event_type_key": 14008320,
+    "manifest_head": 49152,
+    "manifest_head_manifest_sha256_key": 16384,
+    "manifest_head_pkey": 16384
+  },
+  "target_digest": "b44fa60c743e903c4df5570580aea69378b51425bd6b9be30523dece9b5bc218"
+}

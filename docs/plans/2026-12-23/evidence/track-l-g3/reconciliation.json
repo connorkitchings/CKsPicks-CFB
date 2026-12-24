@@ -1,0 +1,97 @@
+{
+  "events_by_type": {
+    "preview_batch_sizes": [
+      1577,
+      26492,
+      53719,
+      9775,
+      3,
+      1
+    ],
+    "production_verify": {
+      "activation_snapshot": 1,
+      "catalog_snapshot": 3,
+      "forecast_recorded": 26492,
+      "market_snapshot_recorded": 9775,
+      "schedule_game": 1577,
+      "source_attestation": 53719
+    },
+    "r2_download_recount": {
+      "activation_snapshot": 1,
+      "catalog_snapshot": 3,
+      "forecast_recorded": 26492,
+      "market_snapshot_recorded": 9775,
+      "schedule_game": 1577,
+      "source_attestation": 53719
+    }
+  },
+  "reconciliation": {
+    "preview_committed_receipt": {
+      "events": 91567,
+      "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+      "head": [
+        6,
+        "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+      ]
+    },
+    "production_verify": {
+      "events": 91567,
+      "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+      "head": [
+        6,
+        "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+      ]
+    },
+    "r2_download_recount": {
+      "events": 91567,
+      "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+      "head": [
+        6,
+        "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+      ]
+    }
+  },
+  "schedule_game_coverage_from_r2_ledger": [
+    [
+      "2025",
+      "fbs_fbs",
+      "regular",
+      762
+    ],
+    [
+      "2025",
+      "fbs_fcs",
+      "regular",
+      32
+    ],
+    [
+      "2026",
+      "cfp_2026",
+      "postseason",
+      8
+    ],
+    [
+      "2026",
+      "fbs_fbs",
+      "regular",
+      775
+    ]
+  ],
+  "serving": {
+    "active_release": "production-season-2026-85c47f754f2351405181a679",
+    "digest_before": "aa03e4573400862d723b70fea0d58e095226960d777c18644f77dd6e872b2040",
+    "unchanged_after_load": true,
+    "unchanged_after_repeat": true
+  },
+  "storage_bytes": {
+    "all_databases_after_load": 570589184,
+    "all_databases_before": 468918272,
+    "database_after_repeat_load": 547110912,
+    "growth": 101662720,
+    "history_tables_with_indexes": 101580800,
+    "owner_ceiling": 2147483648,
+    "preview_growth": 101662720,
+    "production_database_after_load": 547102720,
+    "production_database_before": 445440000
+  }
+}

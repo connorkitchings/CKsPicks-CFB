@@ -1,0 +1,25 @@
+{
+  "active_release": "production-season-2026-85c47f754f2351405181a679",
+  "bytes": 445440000,
+  "capacity": {
+    "current_bytes": 468918272,
+    "expected_growth_bytes": 101662720,
+    "headroom_bytes": 1678565376,
+    "limit_bytes": 2147483648,
+    "limit_source": "owner",
+    "passes": true,
+    "projected_bytes": 570580992
+  },
+  "changed": [],
+  "cks_prod_web": "present",
+  "database_create": false,
+  "extra": [],
+  "history": false,
+  "pending": [
+    "0031"
+  ],
+  "problems": [],
+  "role": "cks_prod_pipeline",
+  "serving_digest": "aa03e4573400862d723b70fea0d58e095226960d777c18644f77dd6e872b2040",
+  "target_digest": "b44fa60c743e903c4df5570580aea69378b51425bd6b9be30523dece9b5bc218"
+}

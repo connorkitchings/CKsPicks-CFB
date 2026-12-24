@@ -67,6 +67,15 @@ Run focused Python tests with `uv run pytest tests/<affected_test>.py`. Database
 
 Schema changes start in `contracts/` and append migrations under `contracts/migrations/`; use `scripts/pipeline/migrate_db.py --database-url` only against a verified intended owner/migrator target. `make migrate-db` is disabled. See [contracts](../contracts/README.md).
 
+## Game history ledger
+
+Read-only check that the Production `history` projection matches the R2 ledger. `<root>` is a new private directory (`mktemp -d`).
+
+```bash
+uv run python scripts/ops/run_scoped.py --scope archive-read -- python scripts/ops/history_ledger.py --root <root> --download <root>/ledger
+zsh scripts/ops/with_production_pipeline_env.sh uv run python scripts/ops/run_scoped.py --scope history-read -- python scripts/ops/history_production.py --root <root> --verify
+```
+
 ## Research
 
 Start from the [project roadmap](../docs/planning/project-roadmap.md) (authoritative; identify the active phase and its next deliverable). Then use `scripts/research/README.md`, the historical [data-first research roadmap](../docs/planning/data-first-football-forecasting-roadmap.md) and an approved task contract. Development evidence is 2015–2019 and 2021–2025; exclude 2020 and prevent future leakage. Market data is post-model comparison evidence. The original Phase 4B retained manifest is prohibited as a forecasting parent. Research cannot alter serving or public publication without separate promotion.

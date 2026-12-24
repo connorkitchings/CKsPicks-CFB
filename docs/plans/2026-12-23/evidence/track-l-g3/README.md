@@ -1,6 +1,6 @@
 # Step 1.5 Track L: G3 approval package
 
-Status (2026-12-24): **awaiting the owner's G3 decision.** Offline readiness only. No Production connection, remote write or push has been made. This package asks for G3 and nothing else; [Track O and G4a](../../../2026-12-24/step15-track-o-outcomes.md) are a separate later decision.
+Status (2026-12-24): **G3 approved by the owner and executed; every step passed.** See [Results](#results). The package below is the text that was approved. [Track O and G4a](../../../2026-12-24/step15-track-o-g4a-request.md) are a separate decision.
 
 ## What G3 authorizes
 
@@ -102,6 +102,31 @@ Run from a clean checkout of the named commit. `<root>` is a new private scratch
 - **Stopped load:** a committed prefix remains. Rerunning step 5 reconciles it against the ledger and resumes only from a verified ancestor. Drift or a fork stops the run; nothing is repaired.
 - There is no scripted removal of `history`. Its tables are append-only; dropping the schema would be a separate owner decision.
 
+## Results
+
+Run on 2026-12-24 from a clean checkout of `a46cd53c`, about 16:07 to 16:12 UTC. No code changed. No step was retried.
+
+| Step | Result | Receipt |
+|---|---|---|
+| Compatibility | Remote `main` `ccd361a7` and `dev` `5fe43063` unchanged, one version of 0031 across refs, no run queued or in progress | |
+| Ledger | 32 objects, head sequence 6, 91,567 events, approved hash | [download](ledger-download.txt), [check](ledger-check.txt) |
+| Preflight | Both roles, no problems; only 0031 pending, no `history` schema | [pipeline](preflight-pipeline-before-migration.json), [owner](preflight-owner-before-migration.json) |
+| Migration | `Applied migrations: 0031`; owner preflight afterwards verifies ownership, structure and privileges | [migrate](migrate.txt), [after](preflight-owner-after-migration.json) |
+| Load | Six manifests, serving digest unchanged | [receipt](load-initial.json) |
+| Verify (new connection) | Head, hash and counts match | [receipt](verify.json) |
+| Repeat load | `loaded: []` | [receipt](load-repeat.json) |
+| Health | Same release and run before and after | [before](health-before.json), [after](health-after.json) |
+
+**Reconciliation** ([file](reconciliation.json)): the fresh R2 download (recounted offline), the committed Preview receipts and Production agree on head sequence 6 (`7e496654…9861`), 91,567 events and ordered hash `ddc04c14…0c9d`. Per-type counts match between R2 and Production: 53,719 attestations, 26,492 forecasts, 9,775 market snapshots, 1,577 scheduled games, 3 catalog snapshots, 1 activation snapshot.
+
+**Coverage** (computed from the R2 ledger that Production matches, not queried on Production): 2025 has 762 FBS-vs-FBS and 32 FBS-vs-FCS scheduled games; 2026 has 775 FBS-vs-FBS regular-season games and 8 CFP identities.
+
+**Storage:** the Production database grew from 445,440,000 to 547,102,720 bytes, the same 101,662,720 bytes as Preview; the `history` tables with indexes are 101,580,800 bytes. All databases on the branch total 570,589,184 bytes against the 2,147,483,648 byte ceiling.
+
+**Capacity setting:** the limit applied was the owner ceiling. The receipts do not distinguish an unset `neon.max_cluster_size` from one above 2 GiB, and no extra query was run.
+
+Track L is complete. Step 1.5 stays In Progress.
+
 ## Carried limitations
 
-56 freeze attestations are `NOT_VERIFIED`. 2026 population coverage is incomplete. 8 CFP identities are unverified. 3 catalog records lack publication evidence. 9 releases are bundle-only exceptions. Preview-only evidence is `NOT_VERIFIED`. 2015 to 2024 quote ingestion is undecided. Track L is not complete until Production passes; Step 1.5 stays In Progress.
+56 freeze attestations are `NOT_VERIFIED`. 2026 population coverage is incomplete. 8 CFP identities are unverified. 3 catalog records lack publication evidence. 9 releases are bundle-only exceptions. Preview-only evidence is `NOT_VERIFIED`. 2015 to 2024 quote ingestion is undecided. Step 1.5 stays In Progress.

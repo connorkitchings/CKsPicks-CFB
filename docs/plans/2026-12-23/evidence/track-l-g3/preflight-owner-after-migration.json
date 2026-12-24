@@ -1,0 +1,22 @@
+{
+  "active_release": "production-season-2026-85c47f754f2351405181a679",
+  "bytes": 445587456,
+  "capacity": {
+    "current_bytes": 469065728,
+    "expected_growth_bytes": 101662720,
+    "headroom_bytes": 1678417920,
+    "limit_bytes": 2147483648,
+    "limit_source": "owner",
+    "passes": true,
+    "projected_bytes": 570728448
+  },
+  "changed": [],
+  "cks_prod_web": "present",
+  "database_create": true,
+  "extra": [],
+  "history": true,
+  "pending": [],
+  "problems": [],
+  "role": "neondb_owner",
+  "target_digest": "b44fa60c743e903c4df5570580aea69378b51425bd6b9be30523dece9b5bc218"
+}

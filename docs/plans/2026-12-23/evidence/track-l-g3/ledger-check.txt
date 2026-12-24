@@ -1,0 +1,2 @@
+scope=offline dotenv=yes keys=CKS_CREDENTIAL_SCOPE,HOME,LANG,PATH,PYTHON_DOTENV_DISABLED,TMPDIR
+{"events": 91567, "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d", "head": [6, "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"], "objects": 32}

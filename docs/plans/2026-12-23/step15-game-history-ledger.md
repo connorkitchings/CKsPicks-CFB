@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); Track L Stages 5 and 6 complete through Preview, stopped at G3 ([evidence](evidence/track-l-g2/README.md)); Tracks O and W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); **Track L complete** (Production projection loaded and verified under G3, 2026-12-24, [evidence](evidence/track-l-g3/README.md#results)); Track O awaits G4a ([request](../2026-12-24/step15-track-o-g4a-request.md)); Track W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -203,3 +203,11 @@ The owner approved offline readiness, independent review, Track O planning and t
 - **Capacity:** the free-space threshold is an operating margin; unknown capacity is not unlimited.
 - **Approval boundaries:** G3 and G4a are separate. G4a is a later proposal.
 - **Deliverables:** [G3 package](evidence/track-l-g3/README.md) and draft [Track O plan](../2026-12-24/step15-track-o-outcomes.md).
+
+### A7 (2026-12-24, owner, G3 approval and Track L closure)
+
+The owner approved G3 as documented at `a46cd53c`, including the 2,147,483,648 byte operating ceiling, and verified the Production target digest against the Neon console. Each receipt was preserved before a command was repeated.
+
+- **Result:** migration 0031 applied, 91,567 events loaded and independently verified, repeat load added zero, serving digest and active release unchanged. Database 445,440,000 to 547,102,720 bytes. [Evidence](evidence/track-l-g3/README.md#results).
+- **Track L is complete.** Carried limitations: 56 freeze attestations `NOT_VERIFIED`, 2026 population coverage incomplete, 8 CFP identities unverified, 3 catalog records without publication evidence, 9 bundle-only exceptions, Preview-only evidence `NOT_VERIFIED`, 2015 to 2024 quote ingestion undecided.
+- **Not authorized:** outcome reads. The [G4a request](../2026-12-24/step15-track-o-g4a-request.md) proposes holding all of 2026 Weeks 7 to 15.
