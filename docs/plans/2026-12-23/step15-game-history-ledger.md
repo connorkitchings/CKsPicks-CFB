@@ -181,6 +181,16 @@ The owner approved G4a as requested at `020efa99`, with the amendments below. Wh
 
 **A8 result (2026-12-24).** Implemented, reviewed and run from `c78b37b5`. Two passes were byte-identical and Production was unchanged: 2,386 result and 8,862 grade events proposed, no conflicts or corrections, ledger 64,504,174 to 74,802,195 bytes if appended. [Evidence](../2026-12-24/evidence/track-o-g4a/README.md). Stopped at the [G4b request](../2026-12-24/step15-track-o-g4b-request.md).
 
+### A9 (2026-12-24, owner, G4b approval; R2 ledger append)
+
+The owner approved appending the seven objects and SHA-256 digests in the [G4b request](../2026-12-24/step15-track-o-g4b-request.md) at `31cd686a`: 2,386 `result_recorded` and 8,862 `grade_recorded` events, sequence 6 to 8, ledger size 74,802,195 bytes.
+
+- **Binding:** the append command is bound to the approved keys, sizes, digests, both heads and the event stream, and uses only the retained G4a material. No outcome source is read again.
+- **Writes:** create-only, one finalization per sequence, no request that writes to any other key and no new probe object. Lock protection is confirmed on each approved object after it is created; conditional creation rests on the G2 proof.
+- **Recovery:** resume only from an exact verified prefix of the approved write order. Stop on an unexpected object, a competing writer, divergent content or a required abandonment.
+- **Not authorized:** Neon writes, new outcome reads, held data, catalog or website changes, forecast generation, evaluation, a push. Migration 0032 stays a draft.
+- **Scratch:** the G4a private directory is deleted only after independent verification and recovery succeed.
+
 ## Handoff
 
 Track P is complete. Track L Stages 1 to 4 are done, remediated under A4 and stopped at G2. The first dry run is kept as audit history and marked superseded ([original](evidence/track-l-dry-run/README.md)); the remediated run is in [evidence/track-l-dry-run-remediated](evidence/track-l-dry-run-remediated/README.md).
