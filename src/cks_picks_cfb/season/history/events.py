@@ -1,4 +1,4 @@
-"""Versioned, outcome-blind, deterministic events of the game-history ledger.
+"""Versioned, deterministic events of the game-history ledger.
 
 Event dict shape (one canonical JSON line in a segment)::
 
@@ -9,13 +9,17 @@ Event dict shape (one canonical JSON line in a segment)::
 carry no wall-clock time of their own (export and snapshot times belong in the caller's
 execution receipts); only source-provided timestamps that are part of the data appear
 in payloads, as source-precision strings. Numbers are never floats: every value is the
-source text, and a missing value stays ``None``.
+source text, and a missing value stays ``None``. Events are outcome-blind except for the
+``values`` of ``result_recorded`` and ``grade_recorded``.
 
 Identities (contract section 4):
 
 * ``forecast_key``  = SHA-256(season, game_id, target, model_id, model_version, run_ref)
 * ``content_digest`` = SHA-256 over the canonical ``values`` mapping
 * ``forecast_id``   = SHA-256(forecast_key, content_digest)
+* result key        = SHA-256(season, game_id, source_family)
+* grade key         = SHA-256(season, game_id, target, forecast_id, unlinked_run_ref,
+  grading_version, market_snapshot_id, market_quote_id)
 
 The release locator or bundle id is not part of the key: the same run seen in several
 bundles is one ``forecast_recorded`` event plus extra ``source_attestation`` events.
@@ -52,6 +56,17 @@ SCHEDULE_GAME: Final = "schedule_game"
 CORRECTION: Final = "correction"
 CONFLICT: Final = "conflict"
 RECONSTRUCTION_CERTIFICATION: Final = "reconstruction_certification"
+RESULT_RECORDED: Final = "result_recorded"
+GRADE_RECORDED: Final = "grade_recorded"
+
+#: The only types whose ``values`` may carry outcome-bearing keys (exact key sets).
+OUTCOME_VALUE_KEYS: Final = {
+    RESULT_RECORDED: frozenset({"home_points", "away_points", "completion_state"}),
+    GRADE_RECORDED: frozenset({"side", "result", "profit_units"}),
+}
+_SOURCE_FAMILIES: Final = frozenset({"release", "legacy", "lake"})
+_GRADE_TARGETS: Final = frozenset({"spread", "total"})
+_FORECAST_LINKS: Final = frozenset({"linked", "forecast_absent", "forecast_ambiguous"})
 
 #: Closed set of reasons a correction may give.
 CORRECTION_REASONS: Final = frozenset(
@@ -66,6 +81,8 @@ CORRECTABLE_TYPES: Final = frozenset(
         ACTIVATION_SNAPSHOT,
         SCHEDULE_GAME,
         RECONSTRUCTION_CERTIFICATION,
+        RESULT_RECORDED,
+        GRADE_RECORDED,
     }
 )
 
@@ -96,21 +113,35 @@ def digest_of(doc: Mapping[str, Any]) -> str:
     return sha256_hex(_canonical_json(doc))
 
 
-def _check_json(node: Any) -> None:
-    """Allow only str, None, bool, int, list and str-keyed dict; no floats ever."""
+def _outcome_path(event_type: str, payload: Mapping[str, Any]) -> tuple | None:
+    """Where outcome-bearing keys are permitted in this payload, if anywhere."""
+    if event_type in OUTCOME_VALUE_KEYS:
+        return ("values",)
+    if event_type == CORRECTION and payload.get("target_event_type") in tuple(
+        OUTCOME_VALUE_KEYS
+    ):
+        return ("replacement", "values")
+    return None
+
+
+def _check_json(node: Any, allowed: tuple | None, path: tuple = ()) -> None:
+    """Allow only str, None, bool, int, list and str-keyed dict; no floats ever.
+
+    Outcome-bearing keys are refused except in the dict at path ``allowed``.
+    """
     if isinstance(node, dict):
         for key, value in node.items():
             if not isinstance(key, str):
                 raise HistoryValidationError(f"payload key must be str: {key!r}")
-            if key in OUTCOME_BEARING_COLUMNS:
+            if key in OUTCOME_BEARING_COLUMNS and path != allowed:
                 raise HistoryValidationError(f"outcome-bearing key refused: {key!r}")
             if key in _WALL_CLOCK_KEYS:
                 raise HistoryValidationError(f"wall-clock key refused: {key!r}")
-            _check_json(key)
-            _check_json(value)
+            _check_json(key, allowed)
+            _check_json(value, allowed, (*path, key))
     elif isinstance(node, (list, tuple)):
         for item in node:
-            _check_json(item)
+            _check_json(item, allowed, (*path, None))
     elif isinstance(node, str):
         if reasons := forbidden_text_reasons(node):
             raise HistoryValidationError(f"forbidden text in payload: {reasons}")
@@ -175,9 +206,71 @@ _SPECS: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]
         (),
         ("input_digests",),
     ),
+    RESULT_RECORDED: (
+        ("season", "game_id", "source_family", "content_digest"),
+        (),
+        ("values", "evidence"),
+    ),
+    GRADE_RECORDED: (
+        (
+            "season",
+            "game_id",
+            "target",
+            "forecast_link",
+            "grading_version",
+            "content_digest",
+        ),
+        ("forecast_id", "unlinked_run_ref", "market_snapshot_id", "market_quote_id"),
+        ("values", "evidence"),
+    ),
 }
 _HEX_FIELDS = frozenset({"forecast_key", "content_digest", "forecast_id", "supersedes"})
 _FLAT_FIELDS = ("values", "details", "lines", "fields")
+
+
+def _canonical_evidence(evidence: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Unique entries in canonical order."""
+    unique = {_canonical_json(dict(e)): dict(e) for e in evidence}
+    return [unique[k] for k in sorted(unique)]
+
+
+def _validate_outcome(event_type: str, payload: Mapping[str, Any]) -> None:
+    values = payload["values"]
+    keys = OUTCOME_VALUE_KEYS[event_type]
+    if set(values) != keys or not all(values.values()):
+        raise HistoryValidationError(
+            f"{event_type}.values must be exactly {sorted(keys)}, all non-empty"
+        )
+    if payload["content_digest"] != digest_of(values):
+        raise HistoryValidationError("content_digest does not match values")
+    evidence = payload["evidence"]
+    if not (
+        isinstance(evidence, list)
+        and evidence
+        and all(_is_flat(e) for e in evidence)
+        and evidence == _canonical_evidence(evidence)
+    ):
+        raise HistoryValidationError(
+            f"{event_type}.evidence must be non-empty, flat, sorted and unique"
+        )
+    if event_type == RESULT_RECORDED:
+        if payload["source_family"] not in _SOURCE_FAMILIES:
+            raise HistoryValidationError("unknown source_family")
+        return
+    if payload["target"] not in _GRADE_TARGETS:
+        raise HistoryValidationError("unknown grade target")
+    if payload["forecast_link"] not in _FORECAST_LINKS:
+        raise HistoryValidationError("unknown forecast_link")
+    forecast_id, run_ref = payload["forecast_id"], payload["unlinked_run_ref"]
+    if payload["forecast_link"] == "linked":
+        if not _HEX64.fullmatch(forecast_id or "") or run_ref is not None:
+            raise HistoryValidationError(
+                "a linked grade needs a forecast_id and no unlinked_run_ref"
+            )
+    elif forecast_id is not None or not run_ref:
+        raise HistoryValidationError(
+            "an unlinked grade needs an unlinked_run_ref and no forecast_id"
+        )
 
 
 def _validate_payload(event_type: str, payload: Mapping[str, Any]) -> None:
@@ -226,6 +319,8 @@ def _validate_payload(event_type: str, payload: Mapping[str, Any]) -> None:
             raise HistoryValidationError("forecast identity does not match its fields")
         if payload["forecast_id"] != forecast_id_of(key, payload["content_digest"]):
             raise HistoryValidationError("forecast_id does not match key and content")
+    if event_type in OUTCOME_VALUE_KEYS:
+        _validate_outcome(event_type, payload)
     if event_type == CORRECTION:
         if payload["reason_code"] not in CORRECTION_REASONS:
             raise HistoryValidationError(
@@ -274,6 +369,24 @@ _DERIVED_KEYS: Final[dict[str, Callable[[Mapping[str, Any]], str]]] = {
     RECONSTRUCTION_CERTIFICATION: lambda p: digest_of(
         {k: p[k] for k in ("forecast_id", "method_contract", "certifier")}
     ),
+    RESULT_RECORDED: lambda p: digest_of(
+        {k: p[k] for k in ("season", "game_id", "source_family")}
+    ),
+    GRADE_RECORDED: lambda p: digest_of(
+        {
+            k: p[k]
+            for k in (
+                "season",
+                "game_id",
+                "target",
+                "forecast_id",
+                "unlinked_run_ref",
+                "grading_version",
+                "market_snapshot_id",
+                "market_quote_id",
+            )
+        }
+    ),
 }
 
 
@@ -301,7 +414,7 @@ class HistoryEvent:
             )
         if not isinstance(self.payload, Mapping):
             raise HistoryValidationError("payload must be a mapping")
-        _check_json(self.payload)
+        _check_json(self.payload, _outcome_path(self.event_type, self.payload))
         # A private canonical copy: later mutation by the caller cannot change identity.
         payload = json.loads(_canonical_json(self.payload))
         _validate_payload(self.event_type, payload)
@@ -530,6 +643,67 @@ def build_reconstruction_certification(
             "verdict": verdict,
         },
     )
+
+
+def _outcome_event(
+    event_type: str,
+    identity: dict[str, str | None],
+    values: Mapping[str, str | None],
+    evidence: Sequence[Mapping[str, str | None]],
+) -> HistoryEvent:
+    if not _is_flat(dict(values)) or not all(_is_flat(dict(e)) for e in evidence):
+        raise HistoryValidationError("values and evidence must map str to str or None")
+    return _event(
+        event_type,
+        {
+            **identity,
+            "content_digest": digest_of(dict(values)),
+            "values": dict(values),
+            "evidence": _canonical_evidence(evidence),
+        },
+    )
+
+
+def build_result_recorded(
+    *,
+    season: str,
+    game_id: str,
+    source_family: str,
+    values: Mapping[str, str | None],
+    evidence: Sequence[Mapping[str, str | None]],
+) -> HistoryEvent:
+    """One source family's final score of one game, in source precision."""
+    identity = {"season": season, "game_id": game_id, "source_family": source_family}
+    return _outcome_event(RESULT_RECORDED, identity, values, evidence)
+
+
+def build_grade_recorded(
+    *,
+    season: str,
+    game_id: str,
+    target: str,
+    forecast_id: str | None,
+    forecast_link: str,
+    unlinked_run_ref: str | None,
+    grading_version: str,
+    market_snapshot_id: str | None,
+    market_quote_id: str | None,
+    values: Mapping[str, str | None],
+    evidence: Sequence[Mapping[str, str | None]],
+) -> HistoryEvent:
+    """One recorded grade, never recomputed; unlinked grades name their run instead."""
+    identity = {
+        "season": season,
+        "game_id": game_id,
+        "target": target,
+        "forecast_id": forecast_id,
+        "forecast_link": forecast_link,
+        "unlinked_run_ref": unlinked_run_ref,
+        "grading_version": grading_version,
+        "market_snapshot_id": market_snapshot_id,
+        "market_quote_id": market_quote_id,
+    }
+    return _outcome_event(GRADE_RECORDED, identity, values, evidence)
 
 
 def build_correction(

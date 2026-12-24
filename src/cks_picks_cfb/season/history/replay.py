@@ -8,6 +8,10 @@ Rules enforced here:
 * One ``forecast_recorded`` per ``forecast_id``. Several ids under one ``forecast_key``
   form a conflict: all are kept and none is current.
 * Attestations and certifications must name an already recorded forecast.
+* Several ``result_recorded`` / ``grade_recorded`` events may share a logical key.
+  Different content under one key is a conflict: all are kept and none is current. The
+  first one is the chain head; once the key is corrected no further record is accepted,
+  and a conflicted key cannot be corrected. A linked grade names a recorded forecast.
 * Every other logical key is single-valued; a change must be a ``correction``.
 * A correction supersedes exactly the current chain head of its logical key and type,
   which is always at an earlier position. Forward references (cycles), a second
@@ -24,6 +28,8 @@ from cks_picks_cfb.season.history.events import (
     CONFLICT,
     CORRECTION,
     FORECAST_RECORDED,
+    GRADE_RECORDED,
+    OUTCOME_VALUE_KEYS,
     RECONSTRUCTION_CERTIFICATION,
     SOURCE_ATTESTATION,
     HistoryEvent,
@@ -40,6 +46,8 @@ class LedgerState:
         ] = {}  # key -> {forecast_id: event_id}
         self._forecast_ids: set[str] = set()
         self._heads: dict[tuple[str, str], str] = {}  # (type, logical_key) -> head id
+        self._outcomes: dict[tuple[str, str], set[str]] = {}  # slot -> content digests
+        self._corrected: set[tuple[str, str]] = set()
 
     def __contains__(self, event_id: str) -> bool:
         return event_id in self._ids
@@ -54,9 +62,17 @@ class LedgerState:
     def forecast_ids_for(self, forecast_key: str) -> tuple[str, ...]:
         return tuple(sorted(self._forecasts.get(forecast_key, {})))
 
+    def conflicted_outcome_keys(self) -> tuple[str, ...]:
+        """``type/logical_key`` of results and grades with divergent content."""
+        return tuple(
+            sorted(f"{t}/{k}" for (t, k), v in self._outcomes.items() if len(v) > 1)
+        )
+
     def summary(self) -> dict[str, Any]:
         """Canonical view of the replay result, used to prove batching independence."""
         conflicted = set(self.conflicted_forecast_keys())
+        outcomes = {f"{t}/{k}": sorted(v) for (t, k), v in self._outcomes.items()}
+        disputed = set(self.conflicted_outcome_keys())
         return {
             "events": self.event_count,
             "current_forecasts": {
@@ -65,7 +81,12 @@ class LedgerState:
                 if k not in conflicted
             },
             "conflicts": {k: sorted(self._forecasts[k]) for k in conflicted},
-            "heads": {f"{t}/{k}": h for (t, k), h in self._heads.items()},
+            "outcome_conflicts": {k: outcomes[k] for k in disputed},
+            "heads": {
+                f"{t}/{k}": h
+                for (t, k), h in self._heads.items()
+                if f"{t}/{k}" not in disputed
+            },
         }
 
     def apply(self, event: HistoryEvent) -> None:
@@ -85,6 +106,8 @@ class LedgerState:
                 )
         elif kind == CORRECTION:
             self._apply_correction(event)
+        elif kind in OUTCOME_VALUE_KEYS:
+            self._apply_outcome(event)
         else:
             if kind in (SOURCE_ATTESTATION, RECONSTRUCTION_CERTIFICATION) and (
                 payload["forecast_id"] not in self._forecast_ids
@@ -98,9 +121,28 @@ class LedgerState:
             self._heads[slot] = event.event_id
         self._ids.add(event.event_id)
 
+    def _apply_outcome(self, event: HistoryEvent) -> None:
+        payload = event.payload
+        if (
+            event.event_type == GRADE_RECORDED
+            and payload["forecast_id"] is not None
+            and payload["forecast_id"] not in self._forecast_ids
+        ):
+            raise HistoryValidationError("grade names an unrecorded forecast")
+        slot = (event.event_type, event.logical_key)
+        if slot in self._corrected:
+            raise HistoryValidationError(
+                f"{event.event_type} {event.logical_key!r} was corrected; "
+                "change it by correction"
+            )
+        self._outcomes.setdefault(slot, set()).add(payload["content_digest"])
+        self._heads.setdefault(slot, event.event_id)
+
     def _apply_correction(self, event: HistoryEvent) -> None:
         payload = event.payload
         slot = (payload["target_event_type"], event.logical_key)
+        if len(self._outcomes.get(slot, ())) > 1:
+            raise HistoryValidationError("a conflicted key cannot be corrected")
         head = self._heads.get(slot)
         target = payload["supersedes"]
         if head is None or target not in self._ids:
@@ -112,6 +154,7 @@ class LedgerState:
                 "correction must supersede the current chain head (double supersession)"
             )
         self._heads[slot] = event.event_id
+        self._corrected.add(slot)
 
     def apply_all(self, events: Iterable[HistoryEvent]) -> None:
         for event in events:

@@ -36,8 +36,10 @@ from cks_picks_cfb.season.history.events import (
     CONFLICT,
     CORRECTION,
     FORECAST_RECORDED,
+    GRADE_RECORDED,
     MARKET_SNAPSHOT_RECORDED,
     RECONSTRUCTION_CERTIFICATION,
+    RESULT_RECORDED,
     SCHEDULE_GAME,
     SOURCE_ATTESTATION,
     HistoryEvent,
@@ -57,12 +59,16 @@ _TYPE_RANK: Final = {
             CATALOG_SNAPSHOT,
             ACTIVATION_SNAPSHOT,
             RECONSTRUCTION_CERTIFICATION,
+            RESULT_RECORDED,
+            GRADE_RECORDED,
             CORRECTION,
         )
     )
 }
 #: Types that may legitimately hold several event ids under one logical key.
-MULTI_VALUED_TYPES: Final = frozenset({FORECAST_RECORDED, CONFLICT, CORRECTION})
+MULTI_VALUED_TYPES: Final = frozenset(
+    {FORECAST_RECORDED, CONFLICT, CORRECTION, RESULT_RECORDED, GRADE_RECORDED}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,10 +95,9 @@ def merge_streams(
     """Merge event streams into one canonically ordered list.
 
     * Events are deduplicated by ``event_id``.
-    * A single-valued type (everything but ``forecast_recorded``, ``conflict`` and
-      ``correction``) seen with one logical key and several event ids is an error: the
+    * A single-valued type (everything outside :data:`MULTI_VALUED_TYPES`) seen with one logical key and several event ids is an error: the
       change must be a correction, never a silent pick.
-    * An attestation or certification must name a forecast present in the merge.
+    * An attestation, certification or linked grade must name a forecast present in the merge.
     * With ``emit_conflicts`` a ``conflict`` event is added for every forecast key that
       holds several ``forecast_id`` values (all forecasts are kept).
     """
@@ -112,7 +117,9 @@ def merge_streams(
     known = {fid for ids in forecast_ids.values() for fid in ids}
     for e in events:
         if (
-            e.event_type in (SOURCE_ATTESTATION, RECONSTRUCTION_CERTIFICATION)
+            e.event_type
+            in (SOURCE_ATTESTATION, RECONSTRUCTION_CERTIFICATION, GRADE_RECORDED)
+            and e.payload["forecast_id"] is not None
             and e.payload["forecast_id"] not in known
         ):
             raise HistoryValidationError(
