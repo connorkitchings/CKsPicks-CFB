@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 """
 
 
-def apply_migrations(conn_url: str, directory: Path) -> list[str]:
+def apply_migrations(
+    conn_url: str, directory: Path, *, preview_history_only: bool = False
+) -> list[str]:
     """Apply migrations or bootstrap an empty database from the current snapshot.
 
     ``contracts/schema.sql`` is a reconstructed snapshot for new databases;
@@ -68,7 +70,41 @@ def apply_migrations(conn_url: str, directory: Path) -> list[str]:
     migrations = discover_migrations(directory)
     with psycopg.connect(conn_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(CREATE_HISTORY_SQL)
+            if preview_history_only:
+                cur.execute(
+                    "SELECT session_user, current_user, to_regclass('public.games'), to_regclass('public.schema_migrations')"
+                )
+                user, role, games, history = cur.fetchone()
+                if (
+                    user != "cks_preview_migrator"
+                    or role != user
+                    or not games
+                    or not history
+                ):
+                    raise MigrationError("Refusing non-Preview or uninitialized target")
+                cur.execute(
+                    "LOCK TABLE public.schema_migrations IN SHARE ROW EXCLUSIVE MODE"
+                )
+                cur.execute("SELECT version, checksum FROM public.schema_migrations")
+                installed = dict(cur.fetchall())
+                expected = {m.version: m.checksum for m in migrations}
+                if (
+                    set(expected) - set(installed) != {"0031"}
+                    or set(installed) - set(expected) - {"0000"}
+                    or any(
+                        installed.get(v) != checksum
+                        for v, checksum in expected.items()
+                        if v != "0031"
+                    )
+                ):
+                    raise MigrationError(
+                        "Preview migration history differs from reviewed state"
+                    )
+                cur.execute("SELECT to_regnamespace('history')")
+                if cur.fetchone()[0] is not None:
+                    raise MigrationError("Unexpected existing history schema")
+            else:
+                cur.execute(CREATE_HISTORY_SQL)
             cur.execute("SELECT to_regclass('public.games')")
             is_empty = cur.fetchone()[0] is None
             if is_empty:

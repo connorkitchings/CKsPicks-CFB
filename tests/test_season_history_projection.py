@@ -258,6 +258,79 @@ def test_reconcile_reports_drift_and_never_repairs(cluster, db):
         assert (content_hash(conn), counts(conn)) == before
 
 
+def test_reconcile_detects_payload_tamper_with_unchanged_event_ids(cluster, db):
+    remote = Remote()
+    ledger(remote, batch(1))
+    with connect(cluster, db) as conn:
+        HistoryProjector(conn).load(remote.reader())
+        before = content_hash(conn)
+        conn.execute("ALTER TABLE history.event DISABLE TRIGGER no_mutation")
+        conn.execute(
+            "UPDATE history.event SET payload = payload || '{\"unexpected\":true}'::jsonb"
+        )
+        conn.commit()
+        report = reconcile(conn, remote.reader())
+        assert report.neon_hash == report.r2_hash == before
+        assert not report.in_sync
+        assert "persisted event content or manifest binding differs" in report.drift
+
+
+def test_catalog_restore_requires_exact_verified_bundle_exceptions(cluster, db):
+    from types import SimpleNamespace
+
+    from cks_picks_cfb.season.history.adapters.catalog import disposition_result
+    from cks_picks_cfb.season.history.catalog_restore import restore_catalog_snapshots
+    from cks_picks_cfb.season.history.errors import LedgerIntegrityError
+    from cks_picks_cfb.season.history.events import (
+        build_activation_snapshot,
+        build_catalog_snapshot,
+    )
+
+    remote = Remote()
+    ids = {f"run-{i}" for i in range(9)}
+    pins = {
+        run: {"bundle_id": "bundle-" + run, "archive_manifest_sha256": "a" * 64}
+        for run in ids
+    }
+    bundles = [
+        SimpleNamespace(registered=True, run_id=run, **pin) for run, pin in pins.items()
+    ]
+    disposition, _ = disposition_result([], [], snapshot_label="test", bundled=ids)
+    ledger(
+        remote,
+        [
+            build_catalog_snapshot(
+                table="season_releases", snapshot_label="test", rows=[]
+            ),
+            build_catalog_snapshot(
+                table="season_release_policies", snapshot_label="test", rows=[]
+            ),
+            build_activation_snapshot(
+                table="ops.activation_history", snapshot_label="test", rows=[]
+            ),
+            disposition,
+        ],
+    )
+
+    def restore():
+        return restore_catalog_snapshots(
+            cluster,
+            db,
+            remote.reader(),
+            snapshot_label="test",
+            bundles=bundles,
+            approved_bundle_only_pins=pins,
+            preserved_run_ids=set(),
+            exported_release_ids=set(),
+            pruned_release_ids=set(),
+        )
+
+    assert restore()["bundle_exceptions"] == 9
+    bundles[0].archive_manifest_sha256 = "b" * 64
+    with pytest.raises(LedgerIntegrityError, match="approved pins"):
+        restore()
+
+
 def test_measure_history_size_covers_tables_and_indexes(cluster, db):
     remote = Remote()
     ledger(remote, batch(2))

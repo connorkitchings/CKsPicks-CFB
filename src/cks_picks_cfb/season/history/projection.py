@@ -26,6 +26,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from cks_picks_cfb.season.history.errors import HistoryError
+from cks_picks_cfb.season.history.events import HistoryEvent
 from cks_picks_cfb.season.history.ledger import LedgerEntry, LedgerReader
 
 #: Fixed transaction-level advisory lock key (first 8 bytes of SHA-256 of a constant).
@@ -220,19 +221,45 @@ def reconcile(conn: psycopg.Connection, reader: LedgerReader) -> ReconcileReport
             )
         )
         neon_hash = content_hash(conn)
+        invalid_content = False
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT event_id, event_type, event_version, logical_key, payload,"
+                " manifest_seq, manifest_sha256 FROM history.event"
+            )
+            for event_id, kind, version, key, payload, seq, digest in cur:
+                try:
+                    event = HistoryEvent(kind, key, payload, version)
+                except (HistoryError, ValueError, TypeError, KeyError):
+                    invalid_content = True
+                    break
+                if event.event_id != event_id or neon.get(seq) != digest:
+                    invalid_content = True
+                    break
+        headers = conn.execute(
+            "SELECT seq, prev_sha256, event_count FROM history.manifest_head ORDER BY seq"
+        ).fetchall()
     neon_head_seq = max(neon, default=0)
     r2_counts: Counter[str] = Counter()
     r2_rows: list[tuple[str, int, int]] = []
     chain: dict[int, str] = {}
+    expected_headers = []
+    previous_hash = None
     for entry in reader.read():
         chain[entry.seq] = entry.manifest_sha256
         if entry.seq <= neon_head_seq:
+            expected_headers.append((entry.seq, previous_hash, len(entry.events)))
+            previous_hash = entry.manifest_sha256
             for e in entry.events:
                 r2_counts[e["event_type"]] += 1
                 r2_rows.append((e["event_id"], *e["ledger_position"]))
     r2_hash = ordered_hash(r2_rows)
     on_chain = all(chain.get(seq) == sha for seq, sha in neon.items())
     drift: list[str] = []
+    if invalid_content:
+        drift.append("persisted event content or manifest binding differs")
+    if headers != expected_headers:
+        drift.append("manifest headers differ")
     if not on_chain:
         drift.append("neon head is not on the R2 chain (ahead or divergent)")
     if neon_counts != r2_counts:

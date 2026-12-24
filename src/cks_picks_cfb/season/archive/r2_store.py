@@ -2264,7 +2264,7 @@ class R2ArchiveStoreWriter(R2ArchiveStoreReader):
         except (ClientError, BotoCoreError) as exc:
             disp = _classify_exception(exc)
             assert disp is not None
-            if disp.kind == "locked_conflict":
+            if disp.kind == "locked_conflict" and disp.status_code == 409:
                 self._metrics.record_conflict_409_lock()
                 return "locked"
             if disp.kind == "precondition_failed":

@@ -58,6 +58,7 @@ from cks_picks_cfb.season.history.finalize import (
     finalize_once,
     parse_final,
     probe_conditional_create,
+    verify_locked_preflight,
 )
 from cks_picks_cfb.season.history.manifest import (
     Manifest,
@@ -315,6 +316,27 @@ class LedgerWriter:
         self._raw_reader = reader if reader is not None else store
         self._probed = False
 
+    def preflight_locked(
+        self,
+        rehearsal_writer: R2ArchiveStoreWriter,
+        rehearsal_reader: R2ArchiveStoreReader,
+    ) -> dict:
+        if self._probed:
+            raise HistoryValidationError("writer already preflighted")
+        proof = verify_locked_preflight(
+            self._store,
+            self._raw_reader,
+            rehearsal_writer=rehearsal_writer,
+            rehearsal_reader=rehearsal_reader,
+        )
+        self._probed = True
+        return proof
+
+    def _ensure_probed(self) -> None:
+        if not self._probed:
+            probe_conditional_create(self._store, self._raw_reader)
+            self._probed = True
+
     def report(self) -> LedgerReport:
         return self._reader.report()
 
@@ -325,9 +347,7 @@ class LedgerWriter:
         nothing returns the current head. Raises :class:`FinalizationLostError` if a
         recoverer finalized this sequence first.
         """
-        if not self._probed:
-            probe_conditional_create(self._store, self._raw_reader)
-            self._probed = True
+        self._ensure_probed()
         state, report = self._load()
         if self._finalize_pending(report) is not None:
             state, report = self._load()
@@ -355,6 +375,7 @@ class LedgerWriter:
 
     def recover(self) -> str | None:
         """Finalize an unfinalized immediate successor of the head; None if none exists."""
+        self._ensure_probed()
         return self._finalize_pending(self._reader.report())
 
     def _load(self) -> tuple[LedgerState, LedgerReport]:
@@ -389,6 +410,8 @@ class LedgerWriter:
                 final = build_final_bytes(
                     seq, COMMITTED, manifest_sha256=sha256_hex(raw)
                 )
+        if report.ledger_bytes + len(final) > self._config.max_ledger_bytes:
+            raise LedgerBudgetError("recovery would exceed the ledger budget")
         finalize_once(self._store, self._raw_reader, seq, final)
         return parse_final(final, seq).decision
 

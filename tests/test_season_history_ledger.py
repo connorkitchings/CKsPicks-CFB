@@ -361,7 +361,7 @@ def test_no_update_or_delete_surface_and_overwrites_are_refused() -> None:
     writer = remote.writer()
 
     public = {n for n in dir(writer) if not n.startswith("_")}
-    assert public == {"commit", "recover", "report"}
+    assert public == {"commit", "preflight_locked", "recover", "report"}
     store = remote.writer_store()
     for rel in remote.ledger_keys():
         replacement = b"{}\n"
@@ -454,6 +454,38 @@ def test_unexpected_keys_are_reported_not_trusted() -> None:
 
 
 # ------------------------------------------------------------ conditional create
+
+
+@pytest.mark.parametrize("locked", [True, False])
+def test_separate_conditional_and_lock_probes(locked: bool) -> None:
+    from cks_picks_cfb.season.archive import R2ArchiveStoreReader, R2ArchiveStoreWriter
+    from tests.season_history_fixtures import configs
+    from tests.test_season_archive_r2 import FakeR2Client
+
+    remote = Remote(locked=locked)
+    reader, writer = configs("rehearsal", "rehearsal/n1b/step15-test")
+    scratch_reader = R2ArchiveStoreReader(
+        reader, client=FakeR2Client(remote.bucket, read_only=True)
+    )
+    scratch_writer = R2ArchiveStoreWriter(writer, client=FakeR2Client(remote.bucket))
+    ledger = remote.writer()
+    if locked:
+        proof = ledger.preflight_locked(scratch_writer, scratch_reader)
+        assert proof["observed_http_status"] == 412 and proof["locked"]
+        assert ledger.commit(batch(1)).seq == 1
+    else:
+        with pytest.raises(ConditionalCreateUnavailableError):
+            ledger.preflight_locked(scratch_writer, scratch_reader)
+        assert remote.ledger_keys() == [PROBE_REL_PATH]
+
+
+def test_lock_rejection_alone_cannot_prove_conditional_creation() -> None:
+    remote = Remote(locked=True)
+    with pytest.raises(ConditionalCreateUnavailableError):
+        remote.writer().commit(batch(1))
+    with pytest.raises(ConditionalCreateUnavailableError):
+        remote.writer().recover()
+    assert remote.ledger_keys() == [PROBE_REL_PATH]
 
 
 def test_provider_that_ignores_if_none_match_fails_closed() -> None:

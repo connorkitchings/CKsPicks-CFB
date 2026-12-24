@@ -25,11 +25,23 @@ def main() -> None:
         help="Explicit environment variable containing the reviewed Neon branch URL",
     )
     parser.add_argument("--migrations", type=Path, default=Path("contracts/migrations"))
+    parser.add_argument("--preview-history-only", action="store_true")
     args = parser.parse_args()
     database_url = args.database_url or os.getenv(args.database_env)
     if not database_url:
         raise SystemExit("Selected database URL is not set")
-    applied = apply_migrations(database_url, args.migrations)
+    if args.preview_history_only:
+        if (
+            args.database_env != "DATABASE_URL"
+            or os.environ.get("CKS_CREDENTIAL_SCOPE") != "history-read"
+            or os.environ.get("PYTHON_DOTENV_DISABLED") != "1"
+        ):
+            parser.error("Preview history requires the isolated migrator environment")
+        applied = apply_migrations(
+            database_url, args.migrations, preview_history_only=True
+        )
+    else:
+        applied = apply_migrations(database_url, args.migrations)
     print("Applied migrations: " + (", ".join(applied) if applied else "none"))
 
 

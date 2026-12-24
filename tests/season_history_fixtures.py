@@ -65,10 +65,10 @@ def configs(
 
 
 class Remote:
-    """One fake bucket with a locked ledger prefix and writer/reader stores over it."""
+    """Fake bucket with optional Bucket Lock and separate reader and writer stores."""
 
     def __init__(
-        self, *, locked: bool = True, bucket: FakeR2Bucket | None = None
+        self, *, locked: bool = False, bucket: FakeR2Bucket | None = None
     ) -> None:
         self.bucket = bucket or FakeR2Bucket(
             locked_prefixes=(PREFIX,) if locked else ()

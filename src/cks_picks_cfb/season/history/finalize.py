@@ -10,13 +10,19 @@ sequence; the loser re-reads, sees the winner and aborts with
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Final
+
+from botocore.exceptions import ClientError
 
 from cks_picks_cfb.season.archive.errors import ArchiveIntegrityError
 from cks_picks_cfb.season.archive.r2_store import (
     R2ArchiveStoreReader,
     R2ArchiveStoreWriter,
+    _extract_client_error_details,
+    _md5_base64,
+    validate_reader_writer_pair,
 )
 from cks_picks_cfb.season.archive.serving_exports import _canonical_json
 from cks_picks_cfb.season.history.errors import (
@@ -129,29 +135,78 @@ def finalize_once(
 def probe_conditional_create(
     writer: R2ArchiveStoreWriter, reader: R2ArchiveStoreReader
 ) -> None:
-    """Prove create-only writes: a second, different write to one key must be refused.
-
-    Writes one tiny scratch key (``ledger/probe/...``) outside the budgeted keys. Against
-    real R2 this is a live write and belongs to the authorized preflight.
-    """
+    """Require an explicit failed precondition, never a generic integrity failure."""
     first = _canonical_json({"probe": "conditional-create", "n": 1})
     second = _canonical_json({"probe": "conditional-create", "n": 2})
     try:
         writer.put_raw_object_once(
             PROBE_REL_PATH, first, sha256_hex(first), "application/json"
         )
+        writer._client.put_object(
+            Bucket=writer.config.bucket,
+            Key=writer._full_key(PROBE_REL_PATH),
+            Body=second,
+            ContentLength=len(second),
+            ContentMD5=_md5_base64(second),
+            ContentType="application/json",
+            IfNoneMatch="*",
+        )
+    except ClientError as exc:
+        if _extract_client_error_details(exc) == (412, "PreconditionFailed"):
+            if (
+                reader.read_raw_object(PROBE_REL_PATH, max_bytes=MAX_CONTROL_BYTES)
+                == first
+            ):
+                return
     except TypeError as exc:
         raise ConditionalCreateUnavailableError(
-            "the client does not support conditional create"
+            "client lacks conditional create"
         ) from exc
-    try:
-        writer.put_raw_object_once(
-            PROBE_REL_PATH, second, sha256_hex(second), "application/json"
-        )
-    except ArchiveIntegrityError:
-        stored = reader.read_raw_object(PROBE_REL_PATH, max_bytes=MAX_CONTROL_BYTES)
-        if stored == first:
-            return
-    raise ConditionalCreateUnavailableError(
-        "a conflicting write to an existing key was not refused"
+    raise ConditionalCreateUnavailableError("conditional create not proven")
+
+
+def verify_locked_preflight(
+    writer: R2ArchiveStoreWriter,
+    reader: R2ArchiveStoreReader,
+    *,
+    rehearsal_writer: R2ArchiveStoreWriter,
+    rehearsal_reader: R2ArchiveStoreReader,
+) -> dict:
+    """Prove conditional creation and Bucket Lock separately on the same R2 target."""
+    from cks_picks_cfb.season.archive.rehearsal import _probe_conditional_put_412
+
+    validate_reader_writer_pair(reader.config, writer.config)
+    validate_reader_writer_pair(rehearsal_reader.config, rehearsal_writer.config)
+    if (
+        writer.config.mode != "game_history"
+        or rehearsal_writer.config.mode != "rehearsal"
+        or not rehearsal_writer.config.prefix.startswith("rehearsal/n1b/")
+    ):
+        raise ConditionalCreateUnavailableError("unexpected probe namespace")
+    for ledger, scratch in ((writer, rehearsal_writer), (reader, rehearsal_reader)):
+        if any(
+            getattr(ledger.config, name) != getattr(scratch.config, name)
+            for name in (
+                "account_id",
+                "endpoint_url",
+                "bucket",
+                "access_key_id",
+                "secret_access_key",
+            )
+        ):
+            raise ConditionalCreateUnavailableError(
+                "probe credentials or target differ"
+            )
+    proof = _probe_conditional_put_412(
+        reader_factory=lambda: nullcontext(rehearsal_reader),
+        writer_factory=lambda: nullcontext(rehearsal_writer),
     )
+    first = _canonical_json({"probe": "conditional-create", "n": 1})
+    writer.put_raw_object_once(
+        PROBE_REL_PATH, first, sha256_hex(first), "application/json"
+    )
+    if writer.probe_raw_object_lock(PROBE_REL_PATH, first) != "locked":
+        raise ConditionalCreateUnavailableError("ledger lock not confirmed")
+    if reader.read_raw_object(PROBE_REL_PATH, max_bytes=MAX_CONTROL_BYTES) != first:
+        raise ConditionalCreateUnavailableError("locked object changed")
+    return {**proof, "locked": True, "locked_sha256": sha256_hex(first)}
