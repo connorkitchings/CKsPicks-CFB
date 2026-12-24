@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,7 +59,12 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 
 
 def apply_migrations(
-    conn_url: str, directory: Path, *, preview_history_only: bool = False
+    conn_url: str,
+    directory: Path,
+    *,
+    preview_history_only: bool = False,
+    production_history_only: bool = False,
+    expected_active_release: str | None = None,
 ) -> list[str]:
     """Apply migrations or bootstrap an empty database from the current snapshot.
 
@@ -68,6 +74,18 @@ def apply_migrations(
     """
     applied: list[str] = []
     migrations = discover_migrations(directory)
+    if production_history_only:
+        # Imported here: the guard module imports this one.
+        from cks_picks_cfb.db import production_history
+
+        if preview_history_only or not expected_active_release:
+            raise MigrationError(
+                "Production history requires the expected active release only"
+            )
+        production_history.check_production_url(conn_url, os.environ)
+        return production_history.apply_production_history(
+            conn_url, migrations, expected_active_release
+        )
     with psycopg.connect(conn_url) as conn:
         with conn.cursor() as cur:
             if preview_history_only:
