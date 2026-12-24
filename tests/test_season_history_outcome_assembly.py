@@ -377,6 +377,38 @@ def test_silent_sources_are_not_verified_never_not_completed():
     }
 
 
+def test_legacy_completion_is_labelled_inferred_and_counted():
+    lake_row = {
+        "season": "2026",
+        "game_id": "3",
+        "completed": "true",
+        "home_points": "7301",
+        "away_points": "7302",
+        "version_id": "v",
+        "content_sha": "c",
+        "as_of": None,
+    }
+    neon = _neon(
+        season_release_game_results=[_result("r1"), _result("r1", game="4")],
+        game_results=[_result("r1"), _result("r1", game="2")],
+    )
+    out, _ = _run(neon, LAKE | {"status": "READ", "rows": [lake_row]})
+    bases = {
+        (e.payload["game_id"], item["source_family"], item["completion_basis"])
+        for e in out.events
+        for item in e.payload["evidence"]
+    }
+    assert bases == {
+        ("1", "legacy", "inferred_from_points"),
+        ("1", "release", "source_stated"),
+        ("2", "legacy", "inferred_from_points"),
+        ("3", "lake", "source_stated"),
+        ("4", "release", "source_stated"),
+    }
+    # Game 1 also has a stated source, so only game 2 rests on inference.
+    assert out.coverage["totals"]["games_with_only_inferred_completion"] == 1
+
+
 def test_unpublished_grade_is_only_not_verified_publication():
     out, _ = _run(_neon(prediction_grades=[_grade()]))
     assert _slice(out)["grade_status"]["spread"] == {

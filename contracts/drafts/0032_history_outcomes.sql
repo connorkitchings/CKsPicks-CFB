@@ -101,6 +101,7 @@ SELECT 'cross_family_result', g.season, g.game_id, NULL
           AND r.season = g.season AND r.game_id = g.game_id);
 
 -- Counts by season and season type; a game without a schedule_game event is 'UNKNOWN'.
+-- `games` includes held games, which carry no results by design.
 CREATE OR REPLACE VIEW history.outcome_coverage AS
 WITH schedule AS (
     SELECT payload ->> 'season' AS season, payload ->> 'game_id' AS game_id,

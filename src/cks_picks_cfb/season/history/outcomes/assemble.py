@@ -138,7 +138,16 @@ class _Collector:
                 "away_points": away,
                 "completion_state": "completed",
             },
-            evidence=[{"source_family": family, **evidence}],
+            evidence=[
+                {
+                    "source_family": family,
+                    # The legacy table has no completion column.
+                    "completion_basis": "inferred_from_points"
+                    if family == "legacy"
+                    else "source_stated",
+                    **evidence,
+                }
+            ],
         )
         self._add(event, family, environment, verified, order)
 
@@ -374,6 +383,7 @@ def _coverage(
     unlinked: Counter[str] = Counter()
     versions: Counter[str] = Counter()
     bucket_of, game_bucket = _forecast_buckets(ledger_events)
+    bases: dict[tuple[str, str], set[str]] = defaultdict(set)
     for (kind, _), (events, conflicted) in resolved.items():
         current = events if conflicted else events[-1:]
         first = events[0].payload
@@ -386,6 +396,11 @@ def _coverage(
             totals["correction_links"] += len(events) - 1
         if kind == RESULT_RECORDED:
             totals["result_key_conflicts"] += conflicted
+            bases[game] |= {
+                e["completion_basis"]
+                for p in map(_payload, current)
+                for e in p["evidence"]
+            }
             scores.setdefault(game, {})[first["source_family"]] = {
                 (p["values"]["home_points"], p["values"]["away_points"])
                 for p in map(_payload, current)
@@ -498,6 +513,9 @@ def _coverage(
             "grades_unlinked_by_cause": unlinked,
             "grades_by_grading_version": versions,
             "grade_rows_incomplete": collector.stats["grade_rows_incomplete"],
+            "games_with_only_inferred_completion": sum(
+                basis == {"inferred_from_points"} for basis in bases.values()
+            ),
             "result_rows_unverified_by_cause": collector.unverified_results,
         },
     }
