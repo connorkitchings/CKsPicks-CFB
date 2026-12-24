@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from cks_picks_cfb.ops import credential_scope
 from cks_picks_cfb.season.archive.pg_disposable import (
     DisposablePgCluster,
     PgBinaryNotFoundError,
@@ -29,7 +30,11 @@ from cks_picks_cfb.season.history.manifest import (
     final_rel_path,
     manifest_rel_path,
 )
-from cks_picks_cfb.season.history.outcomes.population import Game, Population
+from cks_picks_cfb.season.history.outcomes.population import (
+    Game,
+    Population,
+    load_population,
+)
 from cks_picks_cfb.season.history.projection import HistoryProjector
 from cks_picks_cfb.season.history.segments import segment_rel_path, split_segments
 
@@ -38,6 +43,7 @@ POPULATION = Population(
     games=tuple(Game(2026, i, 1, "regular", "fbs_fbs", True) for i in (1, 2)),
     held=frozenset({(2026, 90)}),
     cfp_excluded=frozenset({(2026, 99)}),
+    held_weeks={(2026, 90): 7},
 )
 
 
@@ -70,7 +76,11 @@ def _schedule():
         build_schedule_game(
             season="2026",
             game_id=game,
-            fields={"population": population, "season_type": "regular", "week": "1"},
+            fields={
+                "population": population,
+                "season_type": "regular",
+                "week": "7" if game == "90" else "1",
+            },
         )
         for game, population in games
     ]
@@ -104,6 +114,7 @@ def _write_ledger(root, events):
 def test_foreign_credentials_are_refused_by_name(
     script, monkeypatch, capsys, tmp_path, stage, name
 ):
+    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", script.STAGE_SCOPE[stage])
     monkeypatch.setenv(name, "hush-value")
     assert script.main(["--stage", stage, "--out-dir", str(tmp_path / "o")]) == 2
     captured = capsys.readouterr()
@@ -123,7 +134,9 @@ def test_out_dir_must_be_private_and_outside_the_repository(script, capsys, tmp_
 
 def test_reviewed_commit_mismatch_is_refused(script, monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("DATABASE_URL", "postgresql://never-used")
+    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", "history-read")
     args = ["--stage", "neon", "--out-dir", str(tmp_path / "o")]
+    args += ["--population-check", "unread"]
     assert script.main([*args, "--reviewed-commit", "0" * 40]) == 2
     assert "reviewed-commit" in capsys.readouterr().err
     assert list((tmp_path / "o").iterdir()) == []
@@ -133,6 +146,20 @@ def test_reviewed_commit_mismatch_is_refused(script, monkeypatch, capsys, tmp_pa
     monkeypatch.setattr(script, "_git", lambda *a: head if "HEAD" in a else " M x")
     with pytest.raises(script.RefusedError, match="not clean"):
         script.require_reviewed_commit(head)
+
+
+@pytest.mark.parametrize(
+    ("stage", "scope"),
+    [("neon", None), ("lake", None), ("neon", "offline"), ("assemble", "lake-read")],
+)
+def test_scope_mismatch_or_unscoped_read_stage_is_refused(
+    script, monkeypatch, capsys, tmp_path, stage, scope
+):
+    if scope:
+        monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", scope)
+    assert script.main(["--stage", stage, "--out-dir", str(tmp_path / "o")]) == 2
+    assert "requires scope" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
 
 
 def test_exception_prints_type_and_location_only(script, monkeypatch, capsys, tmp_path):
@@ -238,7 +265,6 @@ def test_assemble_then_project_end_to_end(
         "season_release_prediction_grades": [],
         "game_results": [],
         "prediction_grades": [],
-        "diagnostics": {"excluded_by_association": {}},
     }
     lake = {"status": "NOT_VERIFIED", "reason": "x", "rows": [], "skipped_versions": []}
     (tmp_path / "neon.json").write_text(json.dumps(neon))
@@ -363,6 +389,9 @@ def test_neon_then_lake_stage_wiring(script, monkeypatch, capsys, tmp_path, clus
     from cks_picks_cfb.season.archive import coverage_lake, coverage_sources, inventory
 
     name = cluster.create_database("neon")
+    identities = []
+    # The developer shell is not a scoped one; sibling scripts re-check it on import.
+    monkeypatch.setattr(credential_scope, "enforce_credential_scope", lambda: None)
 
     @contextlib.contextmanager
     def connect(url):
@@ -370,21 +399,133 @@ def test_neon_then_lake_stage_wiring(script, monkeypatch, capsys, tmp_path, clus
             yield conn
 
     monkeypatch.setattr(inventory, "open_readonly_postgres_connection", connect)
-    monkeypatch.setattr(coverage_sources, "assert_neon_identity", lambda *a: None)
+    monkeypatch.setattr(
+        coverage_sources,
+        "assert_neon_identity",
+        lambda conn, env: identities.append(env),
+    )
     monkeypatch.setattr(coverage_lake, "build_lake_client", lambda env: object())
     monkeypatch.setattr(script, "require_reviewed_commit", lambda sha: None)
+    _write_ledger(tmp_path / "ledger", _schedule())
+    monkeypatch.setattr(script, "load_population", lambda: POPULATION)
+    check = tmp_path / "check"
+    verify = ["--stage", "verify", "--out-dir", str(check)]
+    assert script.main([*verify, "--ledger-dir", str(tmp_path / "ledger")]) == 0
+    stale = tmp_path / "stale.json"
+    stale.write_text(json.dumps({"population_sha256": "0" * 64}))
+    monkeypatch.setattr(script, "load_population", load_population)
+
     out = tmp_path / "out"
-    common = ["--out-dir", str(out), "--reviewed-commit", "x"]
+    common = ["--out-dir", str(out), "--reviewed-commit", "x", "--population-check"]
+    good = str(check / "population-check.json")
     monkeypatch.setenv("DATABASE_URL", "postgresql://never-used")
-    assert script.main(["--stage", "neon", *common]) == 0, capsys.readouterr().err
+    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", "history-read")
+    assert script.main(["--stage", "neon", *common, str(stale)]) == 2
+    assert identities == []
+    assert script.main(["--stage", "neon", *common, good]) == 0, capsys.readouterr().err
+    assert identities == ["production"]
     receipts = json.loads((out / "neon-receipts.json").read_bytes())
     assert "game_results" in receipts["empty_sources"]
     state = json.loads((out / "neon-state.json").read_bytes())
     assert state["before"]["tables"] == state["after"]["tables"]
+
     monkeypatch.delenv("DATABASE_URL")
     monkeypatch.setenv("CFB_R2_BUCKET", "synthetic-bucket")
-    lake = ["--stage", "lake", *common, "--neon-file", str(out / "neon.json")]
-    assert script.main(lake) == 0, capsys.readouterr().err
+    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", "lake-read")
+    lake = ["--stage", "lake", "--neon-file", str(out / "neon.json"), *common]
+    assert script.main([*lake, str(stale)]) == 2
+    assert script.main([*lake, good]) == 0, capsys.readouterr().err
     doc = json.loads((out / "lake.json").read_bytes())
     assert doc["reason"] == "catalog_pin_not_validated"
     assert "object_last_modified" not in doc
+
+    def refuse(conn, env):
+        raise RuntimeError("wrong role")
+
+    monkeypatch.setattr(coverage_sources, "assert_neon_identity", refuse)
+    monkeypatch.setattr(
+        script, "read_neon_outcomes", lambda *a: pytest.fail("read before identity")
+    )
+    monkeypatch.delenv("CFB_R2_BUCKET")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://never-used")
+    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", "history-read")
+    other = ["--stage", "neon", "--out-dir", str(tmp_path / "other")]
+    other += ["--reviewed-commit", "x", "--population-check", good]
+    capsys.readouterr()
+    assert script.main(other) == 1
+    assert capsys.readouterr().err.startswith("RuntimeError at ")
+    assert not (tmp_path / "other" / "neon.json").exists()
+
+
+def test_assemble_refuses_a_ledger_that_differs_from_the_pin(
+    script, monkeypatch, capsys, tmp_path
+):
+    _write_ledger(tmp_path / "ledger", _schedule()[:-1])
+    monkeypatch.setattr(script, "load_population", lambda: POPULATION)
+    out = tmp_path / "out"
+    argv = ["--stage", "assemble", "--out-dir", str(out)]
+    argv += ["--ledger-dir", str(tmp_path / "ledger")]
+    argv += ["--neon-file", "unread", "--lake-file", "unread"]
+    assert script.main(argv) == 1
+    assert capsys.readouterr().err.startswith("HistoryForbiddenReadError at ")
+    assert not (out / "events.jsonl").exists()
+
+
+def test_project_refuses_a_rebuild_hash_mismatch(
+    script, monkeypatch, capsys, tmp_path, cluster
+):
+    _write_ledger(tmp_path / "ledger", _schedule())
+    hashes = iter(("a", "b"))
+    monkeypatch.setattr(script, "content_hash", lambda conn: next(hashes))
+    out = tmp_path / "out"
+    argv = ["--stage", "project", "--out-dir", str(out)]
+    argv += ["--ledger-dir", str(tmp_path / "ledger")]
+    argv += ["--planned-dir", str(tmp_path / "ledger")]
+    assert script.main(argv) == 2
+    assert "rebuild hash differs" in capsys.readouterr().err
+    assert not (out / "projection.json").exists()
+
+
+def test_draft_views_expose_no_value_of_a_conflicted_or_superseded_record(
+    script, tmp_path, cluster
+):
+    def result(game, points, source="a"):
+        return build_result_recorded(
+            season="2026",
+            game_id=game,
+            source_family="release",
+            values={
+                "home_points": points,
+                "away_points": points,
+                "completion_state": "completed",
+            },
+            evidence=[{"source_family": "release", "source": source}],
+        )
+
+    left, right = result("1", "zz-left"), result("1", "zz-right", source="b")
+    old, new = result("2", "zz-old"), result("2", "zz-new")
+    correction = build_correction(
+        head=old, reason_code="source_corrected", replacement=new.payload
+    )
+    _write_ledger(tmp_path, [left, right, old, correction])
+    name = cluster.create_database("exposure")
+    text = ""
+    with cluster.connect(name, user="cks_owner") as conn:
+        HistoryProjector(conn).load(script._reader(tmp_path))
+        conn.execute(script.DRAFT_SQL.read_text())
+        conn.commit()
+        for view in (
+            "outcome_record",
+            "result_record",
+            "grade_record",
+            "game_result_current",
+            "outcome_conflict",
+            "outcome_coverage",
+        ):
+            query = f"SELECT row_to_json(v)::text FROM history.{view} v"
+            text += "".join(row for (row,) in conn.execute(query).fetchall())
+    assert "zz-new" in text
+    for hidden in ("zz-left", "zz-right", "zz-old"):
+        assert hidden not in text
+    for event in (left, right, old):
+        assert event.payload["content_digest"] not in text

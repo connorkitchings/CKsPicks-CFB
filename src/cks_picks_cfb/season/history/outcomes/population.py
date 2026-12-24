@@ -11,7 +11,7 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
@@ -55,6 +55,8 @@ class Population:
     games: tuple[Game, ...]
     held: frozenset[tuple[int, int]]
     cfp_excluded: frozenset[tuple[int, int]]
+    #: pinned week of each held game
+    held_weeks: Mapping[tuple[int, int], int] = field(default_factory=dict, hash=False)
 
     def ids(self, season: int) -> tuple[int, ...]:
         return tuple(sorted(g.game_id for g in self.games if g.season == season))
@@ -108,7 +110,8 @@ def parse_document(doc: Mapping[str, Any]) -> Population:
     ids = [g.game_id for g in games] + [game_id for _, game_id in held + cfp]
     if len(ids) != len(set(ids)):
         raise _refuse("population_not_disjoint")
-    return Population(games, frozenset(held), frozenset(cfp))
+    weeks = {(g["season"], g["game_id"]): g["week"] for g in doc["held"]}
+    return Population(games, frozenset(held), frozenset(cfp), weeks)
 
 
 def load_population(
@@ -137,6 +140,7 @@ def verify_against_ledger(
     schedule_2025: set[tuple[int, int]] = set()
     regular_2026: set[tuple[int, int]] = set()
     cfp_2026: set[tuple[int, int]] = set()
+    weeks_2026: dict[tuple[int, int], str | None] = {}
     for event in events:
         if event["event_type"] != "schedule_game":
             continue
@@ -153,6 +157,7 @@ def verify_against_ledger(
                 "regular",
             ):
                 regular_2026.add(key)
+                weeks_2026[key] = fields.get("week")
 
     expected = {
         "schedule_2025_forecast": (
@@ -172,6 +177,15 @@ def verify_against_ledger(
     for name, (ledger, pinned) in expected.items():
         if ledger != pinned:
             raise _refuse(f"ledger_population_mismatch:{name}")
+    # Authorized games are pinned to weeks 0-6 and held games to weeks 7-15.
+    for key, week in weeks_2026.items():
+        held = key in population.held
+        pinned = (
+            population.held_weeks.get(key) if held else population.require(*key).week
+        )
+        low, high = (7, 15) if held else (0, 6)
+        if pinned is None or week != str(pinned) or not low <= pinned <= high:
+            raise _refuse("ledger_population_mismatch:schedule_2026_weeks")
     return {
         name: {"games": len(ledger), "set_sha256": _set_digest(ledger)}
         for name, (ledger, _) in expected.items()

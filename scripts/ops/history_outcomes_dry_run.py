@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Owner-approved (G4a) read-only dry run of game results and grades as ledger proposals.
 
-Each stage is its own process with one credential family (``run_scoped.py --scope``):
+Each stage is its own process with one credential family (``run_scoped.py --scope``).
+``neon`` and ``lake`` refuse to start unless ``CKS_CREDENTIAL_SCOPE`` is their scope.
 
+0. ``--stage verify`` (``offline``; ``--ledger-dir``): writes ``population-check.json``,
+   which the two read stages require (``--population-check``).
 1. ``--stage neon`` (``history-read``; needs ``DATABASE_URL``, ``--reviewed-commit``):
    writes ``neon.json``, ``neon-receipts.json`` and ``neon-state.json``.
 2. ``--stage lake`` (``lake-read``; ``--reviewed-commit``, ``--neon-file``): writes
    ``lake.json`` and ``lake-receipts.json``.
 3. ``--stage assemble`` (``offline``; ``--neon-file --lake-file --ledger-dir``): writes
-   ``population-check.json``, ``events.jsonl``, ``coverage.json``, ``plan-ledger/`` and
-   ``plan.json``.
+   ``events.jsonl``, ``coverage.json``, ``plan-ledger/`` and ``plan.json``.
 4. ``--stage project`` (``offline``; ``--ledger-dir --planned-dir``): disposable
    PostgreSQL only; writes ``projection.json``.
 5. ``--stage compare`` (``offline``; ``--first --second``): writes ``determinism.json``.
@@ -60,6 +62,7 @@ from cks_picks_cfb.season.history.outcomes.policy import (
     OutcomeReadPolicy,
 )
 from cks_picks_cfb.season.history.outcomes.population import (
+    CONFIG_SHA256,
     load_population,
     verify_against_ledger,
 )
@@ -72,6 +75,7 @@ from cks_picks_cfb.season.history.projection import (
 
 DRAFT_SQL = ROOT / "contracts/drafts/0032_history_outcomes.sql"
 STAGE_SCOPE = {
+    "verify": "offline",
     "neon": "history-read",
     "lake": "lake-read",
     "assemble": "offline",
@@ -79,17 +83,18 @@ STAGE_SCOPE = {
     "compare": "offline",
 }
 STAGE_ARGS = {
-    "neon": ("reviewed_commit",),
-    "lake": ("reviewed_commit", "neon_file"),
+    "verify": ("ledger_dir",),
+    "neon": ("reviewed_commit", "population_check"),
+    "lake": ("reviewed_commit", "population_check", "neon_file"),
     "assemble": ("neon_file", "lake_file", "ledger_dir"),
     "project": ("ledger_dir", "planned_dir"),
     "compare": ("first", "second"),
 }
 STAGE_OUTPUTS = {
+    "verify": ("population-check.json",),
     "neon": ("neon.json", "neon-receipts.json", "neon-state.json"),
     "lake": ("lake.json", "lake-receipts.json"),
     "assemble": (
-        "population-check.json",
         "events.jsonl",
         "coverage.json",
         "plan-ledger",
@@ -210,20 +215,13 @@ def _neon(args: argparse.Namespace, out: Path) -> dict[str, Any]:
         conn.rollback()
         after = neon_write_counters(conn)
     _write_json(out / "neon-state.json", {"before": before, "after": after})
-    excluded = result["diagnostics"]["excluded_by_association"]
     sources = {
         name: {"rows": len(result[name]), "filter": text}
-        | ({"excluded_by_association": excluded[name]} if name in excluded else {})
         for name, text in NEON_FILTERS.items()
     }
     empty = sorted(name for name, s in sources.items() if not s["rows"])
     _write_json(
-        out / "neon-receipts.json",
-        {
-            "sources": sources,
-            "empty_sources": empty,
-            "diagnostics": result["diagnostics"],
-        },
+        out / "neon-receipts.json", {"sources": sources, "empty_sources": empty}
     )
     return {
         "neon_sha256": _write_json(out / "neon.json", result),
@@ -259,16 +257,29 @@ def _lake(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     return summary | {"lake_sha256": _write_json(out / "lake.json", result)}
 
 
-def _assemble(args: argparse.Namespace, out: Path) -> dict[str, Any]:
-    population = load_population()
-    events = [
+def _ledger_events(directory: Path) -> list[dict[str, Any]]:
+    return [
         {k: v for k, v in event.items() if k != "ledger_position"}
-        for entry in _reader(args.ledger_dir).read()
+        for entry in _reader(directory).read()
         for event in entry.events
     ]
-    _write_json(
-        out / "population-check.json", verify_against_ledger(population, events)
-    )
+
+
+def _verify_stage(args: argparse.Namespace, out: Path) -> dict[str, Any]:
+    checks = verify_against_ledger(load_population(), _ledger_events(args.ledger_dir))
+    doc = {"population_sha256": CONFIG_SHA256, "checks": checks}
+    return {"population_check_sha256": _write_json(out / "population-check.json", doc)}
+
+
+def _require_population_check(path: Path) -> None:
+    if _read_json(path).get("population_sha256") != CONFIG_SHA256:
+        raise RefusedError("--population-check is for a different pinned population")
+
+
+def _assemble(args: argparse.Namespace, out: Path) -> dict[str, Any]:
+    population = load_population()
+    events = _ledger_events(args.ledger_dir)
+    verify_against_ledger(population, events)
     assembly = assemble(
         population, _read_json(args.neon_file), _read_json(args.lake_file), events
     )
@@ -435,6 +446,7 @@ def _compare(args: argparse.Namespace, out: Path) -> dict[str, Any]:
 
 
 _STAGES = {
+    "verify": _verify_stage,
     "neon": _neon,
     "lake": _lake,
     "assemble": _assemble,
@@ -451,8 +463,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--neon-file", type=Path, help="lake/assemble: neon.json")
     p.add_argument("--lake-file", type=Path, help="assemble: lake.json")
     p.add_argument(
-        "--ledger-dir", type=Path, help="assemble/project: downloaded ledger"
+        "--ledger-dir", type=Path, help="verify/assemble/project: downloaded ledger"
     )
+    p.add_argument("--population-check", type=Path, help="neon/lake: verify output")
     p.add_argument("--planned-dir", type=Path, help="project: <out>/plan-ledger")
     p.add_argument("--first", type=Path, help="compare: first pass directory")
     p.add_argument("--second", type=Path, help="compare: second pass directory")
@@ -465,6 +478,8 @@ def _run(args: argparse.Namespace, out: Path) -> dict[str, Any]:
         raise RefusedError(f"stage {args.stage} requires {names}")
     if "reviewed_commit" in STAGE_ARGS[args.stage]:
         require_reviewed_commit(args.reviewed_commit)
+    if "population_check" in STAGE_ARGS[args.stage]:
+        _require_population_check(args.population_check)
     if present := [n for n in STAGE_OUTPUTS[args.stage] if (out / n).exists()]:
         raise RefusedError(f"refusing to overwrite existing outputs: {present}")
     return _STAGES[args.stage](args, out)
@@ -473,7 +488,9 @@ def _run(args: argparse.Namespace, out: Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     scope = os.environ.get(SCOPE_ENV_VAR)
-    if scope is not None and scope != STAGE_SCOPE[args.stage]:
+    # The database and lake stages must run scoped, so .env is never loaded silently.
+    required = args.stage in ("neon", "lake")
+    if scope != STAGE_SCOPE[args.stage] and (required or scope is not None):
         print(
             f"stage {args.stage} requires scope {STAGE_SCOPE[args.stage]}",
             file=sys.stderr,

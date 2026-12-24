@@ -73,13 +73,15 @@ def _release_context(
     release = release or {}
     week, created = release.get("active_week"), _time(release.get("created_at"))
     order = (int(week), created) if week and created else None
+    # A rolled-back release never orders a correction: its differences stay conflicts.
+    verified = status == _PUBLISHED and release.get("status") != "rolled_back"
     evidence = {
         "environment": release.get("environment"),
         "active_week": week,
         "publication_status": status,
         "publication_gap": gap,
     }
-    return evidence, release.get("environment"), status == _PUBLISHED, order
+    return evidence, release.get("environment"), verified, order
 
 
 class _Collector:
@@ -87,7 +89,8 @@ class _Collector:
         self.population = population
         self.obs: dict[tuple[str, str], list[_Obs]] = defaultdict(list)
         self.stats: Counter[str] = Counter()
-        #: (season, game_id) -> families with an observation that yielded no result
+        self.unverified_results: Counter[str] = Counter()
+        #: games some source explicitly reports as not completed
         self.not_completed: set[tuple[str, str]] = set()
         self.forecasts: dict[tuple[str, str, str, str], set[str]] = defaultdict(set)
         for event in ledger_events:
@@ -108,7 +111,7 @@ class _Collector:
         self,
         row: Mapping[str, str | None],
         family: str,
-        completed: bool,
+        completed: bool | None,
         evidence: Mapping[str, str | None],
         environment: str | None,
         verified: bool,
@@ -116,8 +119,15 @@ class _Collector:
     ) -> None:
         season, game_id = self._require(row)
         home, away = row["home_points"], row["away_points"]
-        if not (completed and home and away):
+        # ``completed`` is None when the source says nothing: that is not a negative.
+        if completed is False:
             self.not_completed.add((season, game_id))
+            return
+        if completed is None:
+            self.unverified_results["completion_unknown"] += 1
+            return
+        if not (home and away):
+            self.unverified_results["points_missing"] += 1
             return
         event = build_result_recorded(
             season=season,
@@ -196,7 +206,8 @@ def _collect(
             "scored_at": row["scored_at"],
             "source_dataset_version_id": row["source_dataset_version_id"],
         }
-        completed = row["completion_state"] == "completed"
+        state = row["completion_state"]
+        completed = state == "completed" if state else None
         c.result(row, "release", completed, evidence, *context)
     for row in neon["game_results"]:
         evidence = {"source": "game_results", "scored_at": row["scored_at"]}
@@ -207,7 +218,7 @@ def _collect(
         }
         as_of = _time(row["as_of"])
         order = (as_of,) if as_of else None
-        completed = row["completed"] == "true"
+        completed = {"true": True, "false": False}.get(row["completed"])
         c.result(row, "lake", completed, evidence, None, True, order)
     for row in neon["season_release_prediction_grades"]:
         evidence, *context = _release_context(releases.get(row["release_id"]))
@@ -253,7 +264,11 @@ def _resolve(observations: list[_Obs]) -> tuple[list[HistoryEvent], bool]:
         at_order: dict[tuple, set[str]] = defaultdict(set)
         for o in observations:
             at_order[o.order].add(o.event.payload["content_digest"])  # type: ignore[index]
-        orderable = all(len(contents) == 1 for contents in at_order.values())
+        # Week order and creation order (the last key part) must not invert.
+        created = [order[-1] for order in sorted(o.order for o in observations)]  # type: ignore[index, type-var]
+        orderable = created == sorted(created) and all(
+            len(contents) == 1 for contents in at_order.values()
+        )
     if not orderable:
         return [merged(group) for group in by_content.values()], True
 
@@ -286,7 +301,8 @@ def _payload(event: HistoryEvent) -> Mapping[str, Any]:
 
 
 def _is_reconstructed(label: str | None) -> bool:
-    return "RECONSTRUCT" in (label or "").upper()
+    text = (label or "").upper()
+    return "RECONSTRUCT" in text or "REPLAY" in text
 
 
 def _forecast_buckets(
@@ -402,7 +418,9 @@ def _coverage(
                 ),
                 "result_presence_by_family": _counts(" ".join(_FAMILIES)),
                 "grade_status": {
-                    t: _counts("published unpublished conflicted not_verified")
+                    t: _counts(
+                        "published publication_not_verified conflicted not_verified"
+                    )
                     for t in _TARGETS
                 },
                 "grades_by_forecast": {
@@ -434,7 +452,9 @@ def _coverage(
             elif slot["conflicted"]:
                 status = "conflicted"
             else:
-                status = "published" if slot["published"] else "unpublished"
+                status = (
+                    "published" if slot["published"] else "publication_not_verified"
+                )
             row["grade_status"][target][status] += 1
             for bucket in row["grades_by_forecast"][target]:
                 row["grades_by_forecast"][target][bucket] += (slot or {}).get(bucket, 0)
@@ -478,8 +498,8 @@ def _coverage(
             "grades_unlinked_by_cause": unlinked,
             "grades_by_grading_version": versions,
             "grade_rows_incomplete": collector.stats["grade_rows_incomplete"],
+            "result_rows_unverified_by_cause": collector.unverified_results,
         },
-        "diagnostics": neon["diagnostics"],
     }
     return json.loads(_canon(coverage))  # sorted keys: independent of input order
 

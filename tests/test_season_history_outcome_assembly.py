@@ -8,6 +8,7 @@ import pytest
 from cks_picks_cfb.season.history.errors import (
     HistoryForbiddenReadError,
     LedgerBudgetError,
+    LedgerIntegrityError,
 )
 from cks_picks_cfb.season.history.events import (
     CORRECTION,
@@ -119,7 +120,6 @@ def _neon(**tables):
         "season_release_prediction_grades": [],
         "game_results": [],
         "prediction_grades": [],
-        "diagnostics": {"excluded_by_association": {}},
         **tables,
     }
 
@@ -317,6 +317,91 @@ def test_incomplete_and_unfound_results():
     assert backlog == {"games": 4, "result_present": 0}
 
 
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (_release("r1"), _release("r2", "2", status="rolled_back")),
+        (_release("r1", status="rolled_back"), _release("r2", "2")),
+        # Week order says r1 then r2; creation order says the reverse.
+        (
+            _release("r1") | {"created_at": "2026-09-05T00:00:00.000000Z"},
+            _release("r2", "2"),
+        ),
+    ],
+    ids=["later_rolled_back", "earlier_rolled_back", "inverted_creation"],
+)
+@pytest.mark.parametrize("kind", ["result", "grade"])
+def test_rolled_back_or_inverted_releases_conflict(first, second, kind):
+    if kind == "result":
+        rows = [_result("r1"), _result("r2", "7303")]
+        neon = _neon(season_release_game_results=rows)
+    else:
+        rows = [_grade(), _grade(profit="-1") | {"release_id": "r2"}]
+        neon = _neon(season_release_prediction_grades=rows)
+    neon["season_releases"] = [first, second]
+    out, state = _run(neon)
+    assert CORRECTION not in _types(out)
+    assert state.conflicted_outcome_keys()
+
+
+def test_silent_sources_are_not_verified_never_not_completed():
+    lake_row = {
+        "season": "2026",
+        "game_id": "2",
+        "completed": None,
+        "home_points": None,
+        "away_points": None,
+        "version_id": "v",
+        "content_sha": "c",
+        "as_of": None,
+    }
+    neon = _neon(
+        game_results=[_result("r1", home=None, game="1")],
+        season_release_game_results=[
+            _result("r1", away=None, game="3"),
+            _result("r1", game="4") | {"completion_state": None},
+            _result("r1", game="5") | {"completion_state": "in_progress"},
+        ],
+    )
+    out, _ = _run(neon, LAKE | {"status": "READ", "rows": [lake_row]})
+    assert out.events == []
+    assert _slice(out)["result_status"] == {
+        "present": 0,
+        "conflicted": 0,
+        "not_completed": 1,
+        "not_verified": 4,
+    }
+    assert out.coverage["totals"]["result_rows_unverified_by_cause"] == {
+        "completion_unknown": 2,
+        "points_missing": 2,
+    }
+
+
+def test_unpublished_grade_is_only_not_verified_publication():
+    out, _ = _run(_neon(prediction_grades=[_grade()]))
+    assert _slice(out)["grade_status"]["spread"] == {
+        "published": 0,
+        "publication_not_verified": 1,
+        "conflicted": 0,
+        "not_verified": 4,
+    }
+
+
+@pytest.mark.parametrize("label", ["historical_replay", "Replayed"])
+def test_replay_evidence_counts_as_reconstructed(label):
+    forecast = _forecast("run1")
+    attestation = build_source_attestation(
+        forecast_id=forecast.payload["forecast_id"],
+        axis="publication",
+        status="ORIGINAL_PUBLISHED",
+        locator="x",
+        details={"source_evidence_class": label},
+    )
+    ledger = [forecast.to_dict(), attestation.to_dict()]
+    out = assemble(POPULATION, _neon(), LAKE, ledger)
+    assert _slice(out)["forecast_status"]["reconstructed"] == 1
+
+
 def test_output_is_deterministic_and_coverage_holds_no_outcome_values():
     neon = _neon(
         season_release_game_results=[
@@ -354,6 +439,15 @@ def _write_ledger(root, events):
         (root / key).parent.mkdir(parents=True, exist_ok=True)
         (root / key).write_bytes(data)
     return head, sum(map(len, objects.values()))
+
+
+@pytest.mark.parametrize("wrong", [{"expected_head": "0" * 64}, {"expected_seq": 2}])
+def test_plan_append_refuses_an_unexpected_head(tmp_path, wrong):
+    head, _ = _write_ledger(tmp_path / "ledger", _ledger())
+    args = {"expected_head": head, "expected_seq": 1} | wrong
+    with pytest.raises(LedgerIntegrityError, match="expected head"):
+        plan_append(tmp_path / "ledger", [], tmp_path / "staged", **args)
+    assert not (tmp_path / "staged").exists()
 
 
 def test_plan_append_stages_verified_copy_and_refuses_over_budget(tmp_path):

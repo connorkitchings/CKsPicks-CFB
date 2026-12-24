@@ -48,6 +48,7 @@ POPULATION = Population(
     ),
     held=frozenset({(2026, 701)}),
     cfp_excluded=frozenset({(2026, 801)}),
+    held_weeks={(2026, 701): 7},
 )
 
 
@@ -82,11 +83,15 @@ def test_allowlist_holding_a_held_id_is_refused(tmp_path, keep_digest):
         load_population(path, **kwargs)
 
 
-def _schedule(season, game_id, population="fbs_fbs", season_type="regular"):
+def _schedule(season, game_id, population="fbs_fbs", season_type="regular", week=1):
     return build_schedule_game(
         season=str(season),
         game_id=str(game_id),
-        fields={"population": population, "season_type": season_type},
+        fields={
+            "population": population,
+            "season_type": season_type,
+            "week": str(week),
+        },
     ).to_dict()
 
 
@@ -94,7 +99,7 @@ def test_ledger_identities_must_match_the_pinned_lists():
     events = [
         _schedule(2025, 1),
         _schedule(2026, 101),
-        _schedule(2026, 701),
+        _schedule(2026, 701, week=7),
         _schedule(2026, 801, "cfp_2026", "postseason"),
     ]
     summary = verify_against_ledger(POPULATION, events)
@@ -103,6 +108,11 @@ def test_ledger_identities_must_match_the_pinned_lists():
         verify_against_ledger(POPULATION, [*events, _schedule(2025, 2)])
     with pytest.raises(HistoryForbiddenReadError, match="2026_cfp"):
         verify_against_ledger(POPULATION, events[:-1])
+    # A week that differs from the pin, on either side of the authorized/held split.
+    for index, wrong in ((1, _schedule(2026, 101, week=2)), (2, _schedule(2026, 701))):
+        moved = [*events[:index], wrong, *events[index + 1 :]]
+        with pytest.raises(HistoryForbiddenReadError, match="2026_weeks"):
+            verify_against_ledger(POPULATION, moved)
 
 
 # ------------------------------------------------------------------ policy
@@ -245,7 +255,64 @@ def test_lake_digest_mismatch_is_never_parsed(monkeypatch):
     assert (result["status"], result["reason"]) == ("NOT_VERIFIED", "digest_mismatch")
 
 
+def test_lake_refuses_a_held_key_before_any_request():
+    held = DenySet([pins.LAKE_2025["key"]])
+    policy = OutcomeReadPolicy(G4A_REFERENCE, held, POPULATION)
+    reader = FakeReader(_parquet())
+    rows = [_catalog_row(pins.LAKE_2025["version_id"])]
+    with pytest.raises(HistoryForbiddenReadError, match="held_key"):
+        lake.read_lake_outcomes(reader, "bucket", policy, rows)
+    assert reader.calls == []
+
+
+def test_lake_nan_points_become_missing():
+    assert lake._text(float("nan")) is None
+
+
 # ------------------------------------------------------------------ neon
+
+
+class RecordingCursor:
+    def __init__(self, row=None):
+        self.row, self.queries = row, []
+
+    def execute(self, query, params):
+        self.queries.append(query)
+
+    def fetchall(self):
+        query = self.queries[-1]
+        if self.row and "FROM season_release_game_results t" in query:
+            return [self.row]
+        return []
+
+
+def test_every_outcome_query_filters_season_and_game_in_sql():
+    cursor = RecordingCursor()
+    read_neon_outcomes(cursor, _policy())
+    outcome = [
+        q
+        for q in cursor.queries
+        if any(
+            f"FROM {t} " in q
+            for t in (
+                "season_release_game_results",
+                "season_release_prediction_grades",
+                "game_results",
+                "prediction_grades",
+            )
+        )
+    ]
+    assert len(outcome) == 8  # four tables, two seasons
+    for query in outcome:
+        assert "g.season=%s" in query
+        assert "g.game_id=ANY(%s)" in query and "t.game_id=ANY(%s)" in query
+
+
+def test_neon_rejects_a_held_row_the_database_should_not_return():
+    row = ["r", "701", "1", "2", "completed", "v", "t", "2026", "7"]
+    with pytest.raises(HistoryForbiddenReadError, match="game_not_authorized"):
+        read_neon_outcomes(RecordingCursor(row), _policy())
+
 
 _TABLES = """
 season_releases (release_id text, environment text, season int, active_week int,
@@ -327,12 +394,7 @@ def test_neon_returns_only_authorized_associated_games(cursor):
         ("2026", "101"),
     ]
     assert sorted(keys("prediction_grades")) == [("2025", "1"), ("2026", "101")]
-    assert result["diagnostics"]["excluded_by_association"] == {
-        "season_release_game_results": 2,  # cross-season id, mismatched release
-        "season_release_prediction_grades": 2,
-        "game_results": 0,
-        "prediction_grades": 1,  # 2025 game graded by a 2026 run
-    }
+    assert "diagnostics" not in result
     release_row = result["season_release_game_results"][0]
     assert release_row["scored_at"] == "2026-09-01T10:00:00.000000Z"
     assert "spread_result" not in release_row

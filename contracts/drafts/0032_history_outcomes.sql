@@ -37,7 +37,7 @@ SELECT b.event_type, b.logical_key,
        b.first ->> 'season' AS season, b.first ->> 'game_id' AS game_id,
        c.head IS NULL AND b.contents > 1 AS conflicted,
        (COALESCE(c.links, 0) + 1)::INTEGER AS chain_length,
-       b.first AS identity,
+       b.first - 'values' - 'evidence' - 'content_digest' AS identity,
        CASE WHEN c.head IS NOT NULL THEN c.head -> 'values'
             WHEN b.contents = 1 THEN b.first -> 'values' END AS "values",
        CASE WHEN c.head IS NOT NULL THEN c.head -> 'evidence'

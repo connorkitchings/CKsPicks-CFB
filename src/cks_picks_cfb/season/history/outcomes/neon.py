@@ -117,9 +117,7 @@ def _plain(
 def read_neon_outcomes(cursor: Cursor, policy: OutcomeReadPolicy) -> dict[str, Any]:
     population = policy.population
     ids = {season: list(population.ids(season)) for season in SEASONS}
-    every_id = sorted(i for season in SEASONS for i in ids[season])
     result: dict[str, Any] = {}
-    excluded: dict[str, int] = {}
 
     for table, (join, identity, season_params) in _OUTCOME_QUERIES.items():
         columns = _OUTCOME_COLUMNS[table].split()
@@ -138,11 +136,6 @@ def read_neon_outcomes(cursor: Cursor, policy: OutcomeReadPolicy) -> dict[str, A
         for row in rows:
             population.require(int(row["season"]), int(row["game_id"]))
         result[table] = _sorted(rows)
-
-        # Identity-only count: allowlisted games the exact association join left out.
-        count = f"SELECT count(game_id)::text FROM {table} WHERE game_id=ANY(%s)"  # noqa: S608
-        cursor.execute(count, [every_id])
-        excluded[table] = int(cursor.fetchall()[0][0]) - len(rows)
 
     result["season_releases"] = _plain(
         cursor,
@@ -168,5 +161,4 @@ def read_neon_outcomes(cursor: Cursor, policy: OutcomeReadPolicy) -> dict[str, A
         "t.dataset=%s",
         ["game_outcomes"],
     )
-    result["diagnostics"] = {"excluded_by_association": excluded}
     return result
