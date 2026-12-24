@@ -1,0 +1,17 @@
+{
+  "bytes": 74802195,
+  "events": 102815,
+  "events_by_type": {
+    "activation_snapshot": 1,
+    "catalog_snapshot": 3,
+    "forecast_recorded": 26492,
+    "grade_recorded": 8862,
+    "market_snapshot_recorded": 9775,
+    "result_recorded": 2386,
+    "schedule_game": 1577,
+    "source_attestation": 53719
+  },
+  "head": "b2b88fd93081f84f440e5beac7fa773532313c076abab6c21013c7e21aa41dac",
+  "objects": 39,
+  "tool": "standard-library script sharing no project code"
+}

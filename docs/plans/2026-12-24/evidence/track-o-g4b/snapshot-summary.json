@@ -1,0 +1,17 @@
+{
+  "after": {
+    "multipart_uploads": 0,
+    "objects": 501,
+    "under_game_history": 47
+  },
+  "before": {
+    "multipart_uploads": 0,
+    "objects": 494,
+    "under_game_history": 40
+  },
+  "rerun": {
+    "multipart_uploads": 0,
+    "objects": 501,
+    "under_game_history": 47
+  }
+}

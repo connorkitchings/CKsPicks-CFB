@@ -1,0 +1,51 @@
+[
+  {
+    "k": 1,
+    "key": "ledger/segments/sha256/a2cd33e4440939e508faedf4572392e2120f3d4db9fb7ed73c380dce9a217f22",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "a2cd33e4440939e508faedf4572392e2120f3d4db9fb7ed73c380dce9a217f22"
+  },
+  {
+    "k": 2,
+    "key": "ledger/manifests/00000007.json",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "097080fa5643f9a5b674c66d84d8acf2313cced595f10e370720cecc0cd4f1a4"
+  },
+  {
+    "k": 3,
+    "key": "ledger/manifests/00000007.final.json",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "c00360c5301f151ff18ac3677cf90bc2b2cec39d9bc5a64ef6763ddcc6794861"
+  },
+  {
+    "k": 4,
+    "key": "ledger/segments/sha256/7aa1aec81c1dc7be312e52c03adee9310ef0dc716ecd897580677aa0297d90d6",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "7aa1aec81c1dc7be312e52c03adee9310ef0dc716ecd897580677aa0297d90d6"
+  },
+  {
+    "k": 5,
+    "key": "ledger/segments/sha256/6125e9a2018916e091c2ef5dbc4d332aa51e1331c39b4c9fdd742692bdc65ebf",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "6125e9a2018916e091c2ef5dbc4d332aa51e1331c39b4c9fdd742692bdc65ebf"
+  },
+  {
+    "k": 6,
+    "key": "ledger/manifests/00000008.json",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "b2b88fd93081f84f440e5beac7fa773532313c076abab6c21013c7e21aa41dac"
+  },
+  {
+    "k": 7,
+    "key": "ledger/manifests/00000008.final.json",
+    "lock": "locked",
+    "outcome": "created",
+    "sha256": "e207b3045e70e158319748b7988d0c0505597b4b757a8f0ab89872ed8de453d4"
+  }
+]

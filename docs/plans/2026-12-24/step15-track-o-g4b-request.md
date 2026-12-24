@@ -1,6 +1,6 @@
 # Step 1.5 Track O: G4b approval request
 
-Status (2026-12-24): **awaiting the owner's decision. Nothing has been written to R2, Neon or the ledger.** G4a is complete. [Evidence](evidence/track-o-g4a/README.md).
+Status (2026-12-24): **approved and executed** ([amendment A9](../2026-12-23/step15-game-history-ledger.md), [evidence](evidence/track-o-g4b/README.md)). The text below is the request as approved.
 
 ## Decision requested
 

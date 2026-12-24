@@ -1,6 +1,6 @@
 # Step 1.5 Track O: outcomes and published grades
 
-- **Status:** G4a complete (2026-12-24, [amendment A8](../2026-12-23/step15-game-history-ledger.md)); [G4b request](step15-track-o-g4b-request.md) awaits the owner. No R2 write and no Neon load.
+- **Status:** G4a and G4b complete (2026-12-24, [amendments A8 and A9](../2026-12-23/step15-game-history-ledger.md)). Outcomes are in the R2 ledger at sequence 8 ([evidence](evidence/track-o-g4b/README.md)). No Neon load yet; see the [Preview request](step15-track-o-preview-request.md). Migration 0032 stays a draft.
 - **Parent:** [Step 1.5 contract](../2026-12-23/step15-game-history-ledger.md) (Stage 7).
 - **Comes after:** the Track L G3 decision. G4a is a separate later decision and is not part of the G3 request.
 
@@ -117,3 +117,14 @@ The ledger and projection design needs no other change. The projection is about 
 | **G4b** | Append of the reviewed events to the R2 ledger | Neon changes |
 | Preview load | Migration 0032 and load on Preview | Production |
 | Production | Migration 0032 and load, approved on their own | |
+
+## Known limitations of the 0031 views
+
+Migration 0031 wrote its result and grade views before the outcome events existed. Nothing outside the pipeline role can read them today. Resolve these before any consumer relies on them; draft 0032 is the candidate vehicle.
+
+1. **Corrections:** `history.effective_events` applies a correction to every row sharing its event type and logical key, so conflicting originals under one key would all take the replacement.
+2. **Conflicts:** `history.result` and `history.grade` list conflicting records as if each were current.
+3. **Grade columns:** `history.grade` reads `method`, `benchmark_ref` and `result_event_id` from the payload. Grade events carry `grading_version`, `market_snapshot_id` and `market_quote_id` instead, so those three columns are empty and `history.grades_for()` returns no rows. The values are intact in `payload`.
+4. **Missing views:** there is no per-game current result and no outcome coverage view.
+
+The current data has no conflicts and no corrections, so limitations 1 and 2 have no effect yet.
