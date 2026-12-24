@@ -1,0 +1,9 @@
+{
+  "database_size_bytes": {
+    "passA_after": 547110912,
+    "passA_before": 547110912,
+    "passB_after": 547110912,
+    "passB_before": 547110912
+  },
+  "write_counters_identical_across_all_four_snapshots": true
+}

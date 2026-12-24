@@ -179,6 +179,8 @@ The owner approved G4a as requested at `020efa99`, with the amendments below. Wh
 - **Migration 0032:** a draft outside `contracts/migrations/`. Whether it is needed is open until the disposable projection shows whether 0031 is insufficient.
 - **Not authorized:** R2 writes, remote database writes or migrations, catalog or website changes, evaluation metrics, recomputed grades, generated forecasts, held outcomes, a push. Work stops at the G4b approval package.
 
+**A8 result (2026-12-24).** Implemented, reviewed and run from `c78b37b5`. Two passes were byte-identical and Production was unchanged: 2,386 result and 8,862 grade events proposed, no conflicts or corrections, ledger 64,504,174 to 74,802,195 bytes if appended. [Evidence](../2026-12-24/evidence/track-o-g4a/README.md). Stopped at the [G4b request](../2026-12-24/step15-track-o-g4b-request.md).
+
 ## Handoff
 
 Track P is complete. Track L Stages 1 to 4 are done, remediated under A4 and stopped at G2. The first dry run is kept as audit history and marked superseded ([original](evidence/track-l-dry-run/README.md)); the remediated run is in [evidence/track-l-dry-run-remediated](evidence/track-l-dry-run-remediated/README.md).

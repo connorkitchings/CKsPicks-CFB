@@ -1,0 +1,129 @@
+{
+  "appended_manifests": [
+    7,
+    8
+  ],
+  "content_hash": "a2974a96cca7bc93fe721b405c076164fca4b51d48f3c0778fe475ef0e0bb47c",
+  "events_by_type": {
+    "activation_snapshot": 1,
+    "catalog_snapshot": 3,
+    "forecast_recorded": 26492,
+    "grade_recorded": 8862,
+    "market_snapshot_recorded": 9775,
+    "result_recorded": 2386,
+    "schedule_game": 1577,
+    "source_attestation": 53719
+  },
+  "head": [
+    8,
+    "b2b88fd93081f84f440e5beac7fa773532313c076abab6c21013c7e21aa41dac"
+  ],
+  "rebuild_hash": "a2974a96cca7bc93fe721b405c076164fca4b51d48f3c0778fe475ef0e0bb47c",
+  "sizes_appended": {
+    "database_bytes": 130354523,
+    "history": {
+      "event": 117104640,
+      "event_manifest_seq_event_index_key": 3260416,
+      "event_pkey": 12787712,
+      "idx_history_event_type_key": 16179200,
+      "manifest_head": 49152,
+      "manifest_head_manifest_sha256_key": 16384,
+      "manifest_head_pkey": 16384
+    }
+  },
+  "sizes_original": {
+    "database_bytes": 114773339,
+    "history": {
+      "event": 101523456,
+      "event_manifest_seq_event_index_key": 2908160,
+      "event_pkey": 11223040,
+      "idx_history_event_type_key": 14008320,
+      "manifest_head": 49152,
+      "manifest_head_manifest_sha256_key": 16384,
+      "manifest_head_pkey": 16384
+    }
+  },
+  "sizes_with_draft_views": {
+    "database_bytes": 130395483,
+    "history": {
+      "event": 117104640,
+      "event_manifest_seq_event_index_key": 3260416,
+      "event_pkey": 12787712,
+      "idx_history_event_type_key": 16179200,
+      "manifest_head": 49152,
+      "manifest_head_manifest_sha256_key": 16384,
+      "manifest_head_pkey": 16384
+    }
+  },
+  "views_0031": {
+    "grade": {
+      "distinct_logical_keys": 8862,
+      "rows": 8862,
+      "rows_in_conflicted_keys": 0
+    },
+    "result": {
+      "distinct_logical_keys": 2386,
+      "rows": 2386,
+      "rows_in_conflicted_keys": 0
+    }
+  },
+  "views_draft_0032": {
+    "game_result_current": {
+      "conflicted": 0,
+      "rows": 1263
+    },
+    "grade_record": {
+      "conflicted": 0,
+      "corrected": 0,
+      "rows": 8862
+    },
+    "outcome_conflict": [],
+    "outcome_coverage": [
+      {
+        "games": 140,
+        "games_with_grades": 0,
+        "grade_conflicted": 0,
+        "grade_records": 0,
+        "result_conflicted": 0,
+        "result_present": 140,
+        "season": "2025",
+        "season_type": "UNKNOWN"
+      },
+      {
+        "games": 794,
+        "games_with_grades": 794,
+        "grade_conflicted": 0,
+        "grade_records": 4374,
+        "result_conflicted": 0,
+        "result_present": 794,
+        "season": "2025",
+        "season_type": "regular"
+      },
+      {
+        "games": 8,
+        "games_with_grades": 0,
+        "grade_conflicted": 0,
+        "grade_records": 0,
+        "result_conflicted": 0,
+        "result_present": 0,
+        "season": "2026",
+        "season_type": "postseason"
+      },
+      {
+        "games": 775,
+        "games_with_grades": 329,
+        "grade_conflicted": 0,
+        "grade_records": 4488,
+        "result_conflicted": 0,
+        "result_present": 329,
+        "season": "2026",
+        "season_type": "regular"
+      }
+    ],
+    "result_record": {
+      "conflicted": 0,
+      "corrected": 0,
+      "rows": 2386
+    }
+  }
+}

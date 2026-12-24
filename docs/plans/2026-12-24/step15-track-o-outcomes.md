@@ -1,6 +1,6 @@
 # Step 1.5 Track O: outcomes and published grades
 
-- **Status:** G4a approved (2026-12-24, [amendment A8](../2026-12-23/step15-game-history-ledger.md)): offline code, review and a read-only dry run. No R2 write and no Neon load.
+- **Status:** G4a complete (2026-12-24, [amendment A8](../2026-12-23/step15-game-history-ledger.md)); [G4b request](step15-track-o-g4b-request.md) awaits the owner. No R2 write and no Neon load.
 - **Parent:** [Step 1.5 contract](../2026-12-23/step15-game-history-ledger.md) (Stage 7).
 - **Comes after:** the Track L G3 decision. G4a is a separate later decision and is not part of the G3 request.
 

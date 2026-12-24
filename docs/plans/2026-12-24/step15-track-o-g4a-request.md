@@ -1,6 +1,6 @@
 # Step 1.5 Track O: G4a approval request
 
-Status (2026-12-24): **awaiting the owner's decision. Nothing here has been run.** No outcome has been read for Track O. The [Track O plan](step15-track-o-outcomes.md) stays Draft.
+Status (2026-12-24): **approved with amendments and executed** ([amendment A8](../2026-12-23/step15-game-history-ledger.md), [results](step15-track-o-g4b-request.md)). Both "No" defaults stood: 2026 Weeks 7 to 15 were not read. The text below is what was requested.
 
 ## Finding that changes the draft
 

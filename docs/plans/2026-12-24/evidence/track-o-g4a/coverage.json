@@ -1,0 +1,281 @@
+{
+  "cfp_excluded": 8,
+  "held": {
+    "by_season_week": {
+      "2026/10": 62,
+      "2026/11": 67,
+      "2026/12": 66,
+      "2026/13": 69,
+      "2026/14": 10,
+      "2026/15": 1,
+      "2026/7": 59,
+      "2026/8": 56,
+      "2026/9": 56
+    },
+    "total": 446
+  },
+  "lake_skipped_versions": 19,
+  "schedule_only_backlog": {
+    "2025/fbs_fbs/postseason": {
+      "games": 46,
+      "result_present": 46
+    },
+    "2025/fbs_fcs/regular": {
+      "games": 94,
+      "result_present": 94
+    }
+  },
+  "slices": {
+    "2025/fbs_fbs/postseason": {
+      "forecast_status": {
+        "forecast_absent": 46,
+        "original_published": 0,
+        "publication_not_verified": 0,
+        "reconstructed": 0
+      },
+      "games": 46,
+      "grade_status": {
+        "spread": {
+          "conflicted": 0,
+          "not_verified": 46,
+          "publication_not_verified": 0,
+          "published": 0
+        },
+        "total": {
+          "conflicted": 0,
+          "not_verified": 46,
+          "publication_not_verified": 0,
+          "published": 0
+        }
+      },
+      "grades_by_forecast": {
+        "spread": {
+          "original_published": 0,
+          "publication_not_verified": 0,
+          "reconstructed": 0,
+          "unlinked": 0
+        },
+        "total": {
+          "original_published": 0,
+          "publication_not_verified": 0,
+          "reconstructed": 0,
+          "unlinked": 0
+        }
+      },
+      "result_presence_by_family": {
+        "lake": 46,
+        "legacy": 0,
+        "release": 0
+      },
+      "result_status": {
+        "conflicted": 0,
+        "not_completed": 0,
+        "not_verified": 0,
+        "present": 46
+      }
+    },
+    "2025/fbs_fbs/regular": {
+      "forecast_status": {
+        "forecast_absent": 0,
+        "original_published": 0,
+        "publication_not_verified": 0,
+        "reconstructed": 762
+      },
+      "games": 762,
+      "grade_status": {
+        "spread": {
+          "conflicted": 0,
+          "not_verified": 0,
+          "publication_not_verified": 762,
+          "published": 0
+        },
+        "total": {
+          "conflicted": 0,
+          "not_verified": 0,
+          "publication_not_verified": 762,
+          "published": 0
+        }
+      },
+      "grades_by_forecast": {
+        "spread": {
+          "original_published": 0,
+          "publication_not_verified": 0,
+          "reconstructed": 2236,
+          "unlinked": 0
+        },
+        "total": {
+          "original_published": 0,
+          "publication_not_verified": 0,
+          "reconstructed": 2078,
+          "unlinked": 0
+        }
+      },
+      "result_presence_by_family": {
+        "lake": 762,
+        "legacy": 762,
+        "release": 0
+      },
+      "result_status": {
+        "conflicted": 0,
+        "not_completed": 0,
+        "not_verified": 0,
+        "present": 762
+      }
+    },
+    "2025/fbs_fcs/regular": {
+      "forecast_status": {
+        "forecast_absent": 94,
+        "original_published": 0,
+        "publication_not_verified": 0,
+        "reconstructed": 32
+      },
+      "games": 126,
+      "grade_status": {
+        "spread": {
+          "conflicted": 0,
+          "not_verified": 94,
+          "publication_not_verified": 32,
+          "published": 0
+        },
+        "total": {
+          "conflicted": 0,
+          "not_verified": 98,
+          "publication_not_verified": 28,
+          "published": 0
+        }
+      },
+      "grades_by_forecast": {
+        "spread": {
+          "original_published": 0,
+          "publication_not_verified": 0,
+          "reconstructed": 32,
+          "unlinked": 0
+        },
+        "total": {
+          "original_published": 0,
+          "publication_not_verified": 0,
+          "reconstructed": 28,
+          "unlinked": 0
+        }
+      },
+      "result_presence_by_family": {
+        "lake": 126,
+        "legacy": 32,
+        "release": 0
+      },
+      "result_status": {
+        "conflicted": 0,
+        "not_completed": 0,
+        "not_verified": 0,
+        "present": 126
+      }
+    },
+    "2026/fbs_fbs/regular": {
+      "forecast_status": {
+        "forecast_absent": 0,
+        "original_published": 329,
+        "publication_not_verified": 0,
+        "reconstructed": 0
+      },
+      "games": 329,
+      "grade_status": {
+        "spread": {
+          "conflicted": 0,
+          "not_verified": 0,
+          "publication_not_verified": 0,
+          "published": 329
+        },
+        "total": {
+          "conflicted": 0,
+          "not_verified": 1,
+          "publication_not_verified": 0,
+          "published": 328
+        }
+      },
+      "grades_by_forecast": {
+        "spread": {
+          "original_published": 987,
+          "publication_not_verified": 0,
+          "reconstructed": 1328,
+          "unlinked": 0
+        },
+        "total": {
+          "original_published": 984,
+          "publication_not_verified": 0,
+          "reconstructed": 1189,
+          "unlinked": 0
+        }
+      },
+      "result_presence_by_family": {
+        "lake": 0,
+        "legacy": 329,
+        "release": 329
+      },
+      "result_status": {
+        "conflicted": 0,
+        "not_completed": 0,
+        "not_verified": 0,
+        "present": 329
+      }
+    }
+  },
+  "sources": {
+    "lake": {
+      "2025": {
+        "reason": null,
+        "status": "READ"
+      },
+      "2026": {
+        "reason": "2026_lake_outcomes_not_read",
+        "status": "NOT_VERIFIED"
+      }
+    },
+    "legacy": {
+      "2025": {
+        "reason": null,
+        "status": "READ"
+      },
+      "2026": {
+        "reason": null,
+        "status": "READ"
+      }
+    },
+    "release": {
+      "2025": {
+        "reason": null,
+        "status": "READ"
+      },
+      "2026": {
+        "reason": null,
+        "status": "READ"
+      }
+    }
+  },
+  "totals": {
+    "correction_chains": 0,
+    "correction_links": 0,
+    "cross_family_result_conflicts": 0,
+    "events_by_type_and_family": {
+      "grade_recorded/legacy": 6234,
+      "grade_recorded/release": 2628,
+      "result_recorded/lake": 934,
+      "result_recorded/legacy": 1123,
+      "result_recorded/release": 329
+    },
+    "games_with_only_inferred_completion": 0,
+    "grade_key_conflicts": 0,
+    "grade_rows_incomplete": 0,
+    "grades_by_grading_version": {
+      "frozen_line_v2": 2085,
+      "legacy_v1": 1328,
+      "model_side_best_quote_v1": 1189,
+      "model_side_best_quote_v2": 110,
+      "model_side_best_quote_v2:cfbd_retrospective": 24,
+      "model_side_best_quote_v2:retained_prekickoff": 2604,
+      "v1": 1522
+    },
+    "grades_unlinked_by_cause": {},
+    "result_key_conflicts": 0,
+    "result_rows_unverified_by_cause": {}
+  }
+}

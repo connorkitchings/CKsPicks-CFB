@@ -1,0 +1,17 @@
+{
+  "checks": {
+    "schedule_2025_forecast": {
+      "games": 794,
+      "set_sha256": "0fc9944e5998de27938ee19814c213057d5f23909e3d63be000b4b93ce260f0b"
+    },
+    "schedule_2026_cfp": {
+      "games": 8,
+      "set_sha256": "58b49a56f457448d6661981ac4efa4627ab7d6bb7b006a94a6a0e154c73f4377"
+    },
+    "schedule_2026_regular": {
+      "games": 775,
+      "set_sha256": "588da7cb3e4982d32303a776427c8769089037061ea691d3d12684c8cc969d6a"
+    }
+  },
+  "population_sha256": "cab0ee3593951e835bf6e5498e4e21d7ff8d2d17b04b103e19bf424b2a90b45a"
+}

@@ -1,0 +1,33 @@
+{
+  "empty_sources": [],
+  "sources": {
+    "catalog.dataset_versions": {
+      "filter": "dataset game_outcomes",
+      "rows": 19
+    },
+    "game_results": {
+      "filter": "authorized games, season-matched games row",
+      "rows": 1123
+    },
+    "ops.activation_history": {
+      "filter": "seasons 2025 and 2026",
+      "rows": 87
+    },
+    "prediction_grades": {
+      "filter": "authorized games, season-matched run and games row",
+      "rows": 6234
+    },
+    "season_release_game_results": {
+      "filter": "authorized games, exact release association",
+      "rows": 1316
+    },
+    "season_release_prediction_grades": {
+      "filter": "authorized games, exact release association",
+      "rows": 2628
+    },
+    "season_releases": {
+      "filter": "seasons 2025 and 2026",
+      "rows": 4
+    }
+  }
+}
