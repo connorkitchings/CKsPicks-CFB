@@ -193,3 +193,13 @@ The [G2 evidence](evidence/track-l-g2/README.md) supersedes the earlier stopping
 ### Stage 6 closure (2026-12-24)
 
 The owner provisioned the empty Preview schema. Migration 0031 and the six-manifest load succeeded. An independent readback matched all 91,567 events and the verified R2 head. A repeat load added zero rows. The [Preview evidence and proposed Production procedure](evidence/track-l-g2/README.md#stage-6-and-g3-decision) support the next owner decision. Stop at G3 for Production migration and load approval. The contract remains In Progress.
+
+### A6 (2026-12-24, owner, G3 readiness; offline only)
+
+The owner approved offline readiness, independent review, Track O planning and the G3 package. No live connection, remote write or push.
+
+- **Identity:** the Production target digest is pinned from independent local configuration, never derived from the connection under test. An active-release match is extra evidence only.
+- **Migration and recovery:** initial deployment requires no `history` schema. An existing schema is accepted only when 0031 is recorded with the pinned checksum and every ownership, structural and privilege check passes. Partial projections resume.
+- **Capacity:** the free-space threshold is an operating margin; unknown capacity is not unlimited.
+- **Approval boundaries:** G3 and G4a are separate. G4a is a later proposal.
+- **Deliverables:** [G3 package](evidence/track-l-g3/README.md) and draft [Track O plan](../2026-12-24/step15-track-o-outcomes.md).
