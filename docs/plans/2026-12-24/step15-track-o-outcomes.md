@@ -1,6 +1,6 @@
 # Step 1.5 Track O: outcomes and published grades
 
-- **Status:** Draft (2026-12-24). Planning proposal only. Nothing here is authorized: no outcome read, no R2 write, no Neon load.
+- **Status:** G4a approved (2026-12-24, [amendment A8](../2026-12-23/step15-game-history-ledger.md)): offline code, review and a read-only dry run. No R2 write and no Neon load.
 - **Parent:** [Step 1.5 contract](../2026-12-23/step15-game-history-ledger.md) (Stage 7).
 - **Comes after:** the Track L G3 decision. G4a is a separate later decision and is not part of the G3 request.
 
@@ -19,13 +19,13 @@ Verified from committed evidence ([reconciliation](../2026-12-23/evidence/track-
 | FBS-vs-FCS, regular | 126 | 32 | 94 |
 | **Total** | **934** | **794** | **140** |
 
-The registered data has no 2025 FBS-vs-FCS postseason games. Track O appends the 140 missing `schedule_game` events from the registered lake identity datasets. A schedule-only game is reported as `forecast_absent`; that says nothing about whether its outcome exists. Outcome availability is classified separately.
+The registered data has no 2025 FBS-vs-FCS postseason games. Adding the 140 missing `schedule_game` events needs an identity read G4a does not list, so it is a G4b decision; G4a reports them from the preserved inventory. A schedule-only game is reported as `forecast_absent`; that says nothing about whether its outcome exists. Outcome availability is classified separately.
 
 2026 stays `universe_incomplete`: 775 FBS-vs-FBS regular games and 8 CFP identities are in the ledger, and 2026 FBS-vs-FCS games are not.
 
 ## Sources and column allowlists
 
-Only these columns are decoded. `spread_result` and `total_result` are excluded everywhere: they depend on a line, so they are grade information without a benchmark.
+Only these columns are decoded (the two bundle frames and the CSV export are not opened under A8). `spread_result` and `total_result` are excluded everywhere: they depend on a line, so they are grade information without a benchmark.
 
 Column names were checked offline against `contracts/schema.sql`, `season/grading.py`, `data/silver/contracts.py` and `season/inputs.py`. Whether each source actually holds rows for a season is **not verified** and is measured in the G4a dry run.
 
@@ -48,26 +48,15 @@ A new `OutcomeReadPolicy` enforces this table and needs the G4a reference to con
 
 ## Research holds
 
-**Superseded in part (2026-12-24):** the registered Phase F population is 2026 Weeks 7 to 15, not only Weeks 9 to 12. The [G4a request](step15-track-o-g4a-request.md) holds all of it by default; where this section differs, the request governs the decision.
+Approved rule (A8). The registered Phase F population is 2026 Weeks 7 to 15.
 
-2026 Weeks 9 to 12 R2 objects and `season_release_history` are held by Phase F. The same scores also appear in later cumulative files, so a key deny list alone is not enough. Default rule:
+1. The population is a committed explicit `game_id` list. Every Neon outcome query restricts season and game identity to it inside SQL, so other rows never leave the database.
+2. One lake object is opened: the 2025 `game_outcomes` version pinned on 2026-10-04, after its independent pre-cutoff provenance and raw digest are checked. No 2026 lake outcome object is opened.
+3. No release bundle and no serving CSV export is opened.
+4. Held keys are refused by the existing deny set regardless of the other rules.
+5. The 446 games of Weeks 7 to 15 are `held`, never missing. CFP outcomes are excluded (8 identities).
 
-1. Neon reads filter 2026 Weeks 9 to 12 out in SQL, so held values never leave the database.
-2. A file object (bundle frame, lake dataset version, CSV export) is opened only if it cannot contain a 2026 Week 9 to 12 row: bundles with `active_week` of 8 or less, and 2026 lake versions whose `as_of` precedes the first Week 9 kickoff (2026-10-27T23:00Z). Downloading a file and discarding held rows counts as access and is not done.
-3. Held keys are refused by the existing deny set regardless of the other rules.
-4. 2026 Weeks 9 to 12 games are recorded as `held`, never as missing.
-5. CFP outcomes are excluded (8 identities unverified).
-
-2026 Weeks 13 to 15 are therefore available from the Neon release tables only.
-
-### Decision needed from the owner
-
-> May Track O read 2026 Weeks 9 to 12 final scores and published grades for storage only (no metrics)?
->
-> - **No (default, recommended):** the rules above apply. 2026 coverage stays visibly incomplete for those weeks until Phase F releases the hold.
-> - **Yes:** name the sources. This exposes the outcomes the Phase F hold protects, so record it in the Phase F exposure disclosure first.
-
-Without an explicit answer the answer is No. The hold is not reinterpreted from the fact that the public site already shows these scores.
+Because eligible sources are skipped, a result or grade not found in the sources read is `NOT_VERIFIED`, not missing.
 
 ## Events and identity
 
@@ -113,7 +102,7 @@ The ledger has 103,267,986 bytes free under the 160 MiB cap. A rough, unmeasured
 
 1. Offline: event types, identity, version-order and conflict logic, `OutcomeReadPolicy`, adapters, tests on synthetic data only.
 2. `LedgerWriter.commit` already appends to an existing chain. The Track L command-line tool does not (it requires an empty ledger and a head of 6), so Track O needs its own append command pinned to the verified head `7e496654…9861`.
-3. Migration 0032 for the current-result, conflict and coverage views. The 0031 `result` and `grade` views are placeholders that cannot express agreement across families.
+3. A draft of migration 0032 (current-result, conflict and coverage views) in `contracts/drafts/`. Whether it is needed is open until the disposable projection is measured.
 4. Dry run into the scratchpad twice (byte-identical), then R2-only rebuild and restore.
 
 Negative tests: held-source read, held-week row in a readable object, outcome key in another event type, unapproved column, cross-family conflict, tie in version order, double correction, recomputed grade, two targets or grading versions collapsing.

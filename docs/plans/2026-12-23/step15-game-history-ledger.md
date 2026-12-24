@@ -167,6 +167,18 @@ Task split: A = Track P (next session); B = Stages 1 to 6; C = Stages 7 to 9; D 
   5. Audit history: the original dry-run evidence (`evidence/track-l-dry-run/`) is preserved and marked superseded finding by finding; the remediated run is saved separately in `evidence/track-l-dry-run-remediated/`.
 - **Budget:** 128 MiB provisionally approved; final at G2. Stop at G2: no permanent ledger write, no real R2 probe.
 
+### A8 (2026-12-24, owner, G4a approval; offline code and one read-only dry run)
+
+The owner approved G4a as requested at `020efa99`, with the amendments below. Where this entry and the [Track O plan](../2026-12-24/step15-track-o-outcomes.md) differ, this entry governs.
+
+- **Population:** all 934 registered 2025 games, and the 329 FBS-vs-FBS 2026 games of Weeks 0 to 6, as a committed explicit ID list. All 446 scheduled 2026 games of Weeks 7 to 15 and every Phase F hold stay unread; the 8 CFP identities are excluded. The list reconciles the 794-game 2025 subset against the ledger, all 934 against the Step 1.4 inventory, and all 775 regular-season 2026 games against both.
+- **Filtering:** every Neon outcome query restricts season and game identity to the list inside SQL.
+- **2025 lake object:** opened only with independent pre-cutoff provenance and only after its raw digest matches the pin; the local commit date alone is not enough. No 2026 lake outcome object, release bundle or serving CSV export is opened.
+- **Uncertainty:** skipped or unverified sources leave coverage `NOT_VERIFIED`. Absence in the sources read is never reported as a missing result or grade.
+- **Reconstruction backlog:** the 140 games without 2025 forecasts are broken out with the evidence a future reconstruction would need. Planning only.
+- **Migration 0032:** a draft outside `contracts/migrations/`. Whether it is needed is open until the disposable projection shows whether 0031 is insufficient.
+- **Not authorized:** R2 writes, remote database writes or migrations, catalog or website changes, evaluation metrics, recomputed grades, generated forecasts, held outcomes, a push. Work stops at the G4b approval package.
+
 ## Handoff
 
 Track P is complete. Track L Stages 1 to 4 are done, remediated under A4 and stopped at G2. The first dry run is kept as audit history and marked superseded ([original](evidence/track-l-dry-run/README.md)); the remediated run is in [evidence/track-l-dry-run-remediated](evidence/track-l-dry-run-remediated/README.md).
