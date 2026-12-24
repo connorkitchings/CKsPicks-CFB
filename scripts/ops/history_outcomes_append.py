@@ -214,7 +214,12 @@ def _append(args: argparse.Namespace, out: Path) -> dict[str, Any]:
             confirmed.add(position)
 
     def record(position: int, doc: dict[str, Any]) -> None:
-        _write_json(out / f"lock-{position}.json", doc)
+        # Appear whole or not at all; link, unlike rename, never overwrites.
+        temp = out / f"lock-{position}.tmp"
+        temp.unlink(missing_ok=True)  # left by an interrupted write
+        _write_json(temp, doc)
+        os.link(temp, out / f"lock-{position}.json")
+        temp.unlink()
 
     with open_reader() as reader, open_writer() as writer:
 

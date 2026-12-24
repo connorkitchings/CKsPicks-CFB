@@ -1,6 +1,6 @@
 """The approved seven-object ledger append (synthetic ledger, fake R2 only)."""
 
-import contextlib
+import copy
 import dataclasses
 import importlib.util
 import json
@@ -421,6 +421,29 @@ def _tree(root, objects):
     return root
 
 
+def _g4a(case, root):
+    """A synthetic retained G4a directory with matching committed evidence."""
+    g4a, evidence = root / "g4a", root / "evidence"
+    stream = b"".join(v for k, v in case.bundle.items() if "/segments/" in k)
+    plan = {
+        "objects": [
+            {"key": o.key, "bytes": o.size, "sha256": o.sha256}
+            for o in case.binding.objects
+        ]
+    }
+    files = {"events.jsonl": stream, "plan.json": json.dumps(plan).encode()}
+    determinism = json.dumps(
+        {"differences": [], "files": {n: [sha256_hex(d)] * 2 for n, d in files.items()}}
+    ).encode()
+    _tree(g4a / "passA", files)
+    _tree(g4a / "passB", files)
+    _tree(g4a / "compare", {"determinism.json": determinism})
+    _tree(g4a / "passA/plan-ledger", {**case.original, **case.bundle})
+    _tree(g4a / "work-passA/ledger", case.original)
+    _tree(evidence, {"determinism.json": determinism, "plan.json": files["plan.json"]})
+    return g4a, evidence
+
+
 @pytest.mark.parametrize(
     ("stage", "scope", "extra"),
     [
@@ -469,25 +492,7 @@ def test_stages_end_to_end(script, monkeypatch, capsys, tmp_path):
 
     original = str(_tree(tmp_path / "original", case.original))
 
-    # check: a synthetic retained G4a directory with matching committed evidence
-    g4a, evidence = tmp_path / "g4a", tmp_path / "evidence"
-    stream = b"".join(v for k, v in case.bundle.items() if "/segments/" in k)
-    plan = {
-        "objects": [
-            {"key": o.key, "bytes": o.size, "sha256": o.sha256}
-            for o in case.binding.objects
-        ]
-    }
-    files = {"events.jsonl": stream, "plan.json": json.dumps(plan).encode()}
-    determinism = json.dumps(
-        {"differences": [], "files": {n: [sha256_hex(d)] * 2 for n, d in files.items()}}
-    ).encode()
-    _tree(g4a / "passA", files)
-    _tree(g4a / "passB", files)
-    _tree(g4a / "compare", {"determinism.json": determinism})
-    _tree(g4a / "passA/plan-ledger", {**case.original, **case.bundle})
-    _tree(g4a / "work-passA/ledger", case.original)
-    _tree(evidence, {"determinism.json": determinism, "plan.json": files["plan.json"]})
+    g4a, evidence = _g4a(case, tmp_path)
     monkeypatch.setattr(script, "EVIDENCE", evidence)
     assert run("check", "--g4a-dir", str(g4a))[0] == 0
     assert stat.S_IMODE((out / "bundle" / case.keys[0]).stat().st_mode) == 0o600
@@ -518,18 +523,245 @@ def test_stages_end_to_end(script, monkeypatch, capsys, tmp_path):
     assert rebuilt["results_by_completion_basis"] == {"source_stated": 2}
 
 
-def test_compare_snapshots_refuses_an_extra_object(script, monkeypatch, tmp_path):
+def _main(script, monkeypatch, capsys, out, stage, *args):
+    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", script.STAGE_SCOPE[stage])
+    code = script.main(["--stage", stage, "--out-dir", str(out), *args])
+    return code, capsys.readouterr().err
+
+
+@pytest.fixture
+def cli(script, monkeypatch):
     case = _case()
     monkeypatch.setattr(script, "APPROVED", case.binding)
-    monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", "offline")
-    out = tmp_path / "out"
+    return script, case
+
+
+def _open_fakes(script, monkeypatch, case):
+    """Skip the commit gate and point the CLI at the fake bucket; returns the PUT log."""
+    log = []
+    monkeypatch.setattr(script, "require_reviewed_commit", lambda _sha: None)
+    monkeypatch.setattr(script, "open_reader", case.remote.reader_store)
+    monkeypatch.setattr(
+        script, "open_writer", lambda: case.remote.writer_store(_puts(log))
+    )
+    return log
+
+
+def _append_args(case, root):
+    return [
+        "--reviewed-commit",
+        "h",
+        "--bundle",
+        str(_tree(root / "bundle-in", case.bundle)),
+        "--original",
+        str(_tree(root / "original", case.original)),
+    ]
+
+
+@pytest.mark.parametrize("stage", ["snapshot", "append", "readback"])
+def test_r2_stages_require_the_reviewed_commit_before_opening_r2(
+    cli, monkeypatch, capsys, tmp_path, stage
+):
+    script, _ = cli
+    opened = []
+    monkeypatch.setattr(script, "open_reader", lambda: opened.append("reader"))
+    monkeypatch.setattr(script, "open_writer", lambda: opened.append("writer"))
+    args = ["--reviewed-commit", "0" * 40, "--label", "before"]
+    args += ["--bundle", str(tmp_path), "--original", str(tmp_path)]
+    code, err = _main(script, monkeypatch, capsys, tmp_path / "o", stage, *args)
+    assert (code, opened) == (2, [])
+    assert "HEAD differs from --reviewed-commit" in err
+
+
+def test_receipt_beyond_the_live_prefix_stops_with_no_put(
+    cli, monkeypatch, capsys, tmp_path
+):
+    script, case = cli
+    log = _open_fakes(script, monkeypatch, case)
+    out, args = tmp_path / "o", _append_args(case, tmp_path)
+    assert _main(script, monkeypatch, capsys, out, "append", *args)[0] == 0
+    assert not list(out.glob("*.tmp"))
+    del case.remote.bucket.objects[PREFIX + case.keys[-1]]
+    log.clear()
+    code, err = _main(script, monkeypatch, capsys, out, "append", *args)
+    assert (code, log) == (2, [])
+    assert "lock receipts [7] exceed the prefix of 6" in err
+    assert PREFIX + case.keys[-1] not in case.remote.bucket.objects
+
+
+def test_mismatched_lock_receipt_stops_with_no_put(cli, monkeypatch, capsys, tmp_path):
+    script, case = cli
+    log = _open_fakes(script, monkeypatch, case)
+    out = tmp_path / "o"
     out.mkdir(mode=0o700)
-    added = [{"key": PREFIX + o.key, "size": o.size} for o in case.binding.objects]
-    after = [*added, {"key": "elsewhere", "size": 1}]
-    for label, objects in (("before", []), ("after", after), ("rerun", after)):
-        (out / f"snapshot-{label}.json").write_text(
-            json.dumps({"objects": objects, "multipart_uploads_bucket_wide": 0})
+    doc = {"key": case.keys[1], "sha256": "0" * 64, "lock": "locked"}
+    (out / "lock-1.json").write_text(json.dumps(doc))
+    args = _append_args(case, tmp_path)
+    code, err = _main(script, monkeypatch, capsys, out, "append", *args)
+    assert (code, log) == (2, [])
+    assert "lock receipt 1 does not match" in err
+
+
+def test_exception_messages_never_reach_stderr(cli, monkeypatch, capsys, tmp_path):
+    script, case = cli
+    _open_fakes(script, monkeypatch, case)
+
+    def boom(*_args, **_kwargs):
+        raise ValueError("SYNTHETIC-VALUE 42")
+
+    monkeypatch.setattr(script, "append_approved", boom)
+    out, args = tmp_path / "o", _append_args(case, tmp_path)
+    code, err = _main(script, monkeypatch, capsys, out, "append", *args)
+    assert code == 1 and "ValueError" in err and "SYNTHETIC-VALUE" not in err
+    assert stat.S_IMODE((out / "error.log").stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "differences",
+        "compare-record",
+        "passB-digest",
+        "passA-digest",
+        "pass-plan",
+        "committed-plan",
+        "staged-original",
+        "staged-extra",
+    ],
+)
+def test_check_refuses_altered_material(cli, monkeypatch, capsys, tmp_path, fault):
+    script, case = cli
+    g4a, evidence = _g4a(case, tmp_path)
+    monkeypatch.setattr(script, "EVIDENCE", evidence)
+    staged = g4a / "passA/plan-ledger"
+    if fault == "differences":
+        path = evidence / "determinism.json"
+        doc = json.loads(path.read_bytes()) | {"differences": ["x"]}
+        path.write_text(json.dumps(doc))
+        (g4a / "compare/determinism.json").write_text(json.dumps(doc))
+    elif fault == "compare-record":
+        (g4a / "compare/determinism.json").write_text("{}")
+    elif fault.endswith("-digest"):
+        (g4a / fault.split("-")[0] / "events.jsonl").write_bytes(b"x")
+    elif fault == "pass-plan":
+        # Digests still agree, so only the plan comparison can refuse.
+        data = b"{}"
+        for path in (g4a / "passA/plan.json", g4a / "passB/plan.json"):
+            path.write_bytes(data)
+        for path in (evidence / "determinism.json", g4a / "compare/determinism.json"):
+            doc = json.loads(path.read_bytes())
+            doc["files"]["plan.json"] = [sha256_hex(data)] * 2
+            path.write_text(json.dumps(doc))
+    elif fault == "committed-plan":
+        path = evidence / "plan.json"
+        plan = json.loads(path.read_bytes())
+        plan["objects"][0]["bytes"] += 1
+        path.write_text(json.dumps(plan))
+    elif fault == "staged-original":
+        key = next(iter(case.original))
+        (staged / key).write_bytes(case.original[key][:-1] + b" ")
+    else:
+        _tree(staged, {"ledger/manifests/00000009.json": b"{}"})
+    out = tmp_path / "o"
+    code, err = _main(script, monkeypatch, capsys, out, "check", "--g4a-dir", str(g4a))
+    assert code == 2 and err.startswith("refused: ")
+    assert not (out / "bundle").exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"total_events": 1}, "total, head or content hash"),
+        ({"new_head": "0" * 64}, "total, head or content hash"),
+        ({"content_hash": "0" * 64}, "total, head or content hash"),
+        ({"events_by_type_and_family": ()}, "events_by_type_and_family differs"),
+        ({"grades_by_grading_version": (("v1", 3),)}, "grading_version differs"),
+        ("repeat-load", "repeat load changed"),
+    ],
+)
+def test_rebuild_refusals(cli, monkeypatch, capsys, tmp_path, change, message):
+    try:
+        find_postgres_binaries()
+    except PgBinaryNotFoundError:
+        pytest.skip("PostgreSQL server binaries not found")
+    script, case = cli
+    ledger = _tree(tmp_path / "ledger", {**case.original, **case.bundle})
+    # The chain check would refuse first; disable it to reach the rebuild's own gates.
+    monkeypatch.setattr(script, "_verify_ledger", lambda _objects: None)
+    if change == "repeat-load":
+        calls = []
+
+        class Repeating(script.HistoryProjector):
+            def load(self, reader):
+                result = super().load(reader)
+                calls.append(1)
+                if len(calls) == 2:
+                    return dataclasses.replace(result, loaded=(9,))
+                return result
+
+        monkeypatch.setattr(script, "HistoryProjector", Repeating)
+    else:
+        monkeypatch.setattr(
+            script, "APPROVED", dataclasses.replace(case.binding, **change)
         )
-    with contextlib.redirect_stderr(None):
-        args = ["--stage", "compare-snapshots", "--out-dir", str(out)]
-        assert script.main(args) == 2
+    out = tmp_path / "o"
+    code, err = _main(
+        script, monkeypatch, capsys, out, "rebuild", "--ledger-dir", str(ledger)
+    )
+    assert code == 2 and message in err
+    assert not (out / "rebuild.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        (None, None),
+        ("extra", "seven objects"),
+        ("missing", "seven objects"),
+        ("size", "seven objects"),
+        ("removed", "seven objects"),
+        ("changed", "seven objects"),
+        ("rerun-added", "rerun changed"),
+        ("rerun-changed", "rerun changed"),
+        ("multipart", "multipart"),
+        ("multipart-unknown", "multipart"),
+    ],
+)
+def test_compare_snapshots(cli, monkeypatch, capsys, tmp_path, fault, message):
+    script, case = cli
+    old = [{"key": "a", "size": 1, "etag": "x"}]
+    new = [{"key": PREFIX + o.key, "size": o.size} for o in case.binding.objects]
+    snapshots = {
+        label: {
+            "objects": copy.deepcopy(old if label == "before" else old + new),
+            "multipart_uploads_bucket_wide": 0,
+        }
+        for label in ("before", "after", "rerun")
+    }
+    after, rerun = snapshots["after"]["objects"], snapshots["rerun"]["objects"]
+    for objects in (after, rerun):
+        if fault == "extra":
+            objects.append({"key": "elsewhere", "size": 1})
+        elif fault == "missing":
+            objects.pop()
+        elif fault == "size":
+            objects[-1]["size"] += 1
+        elif fault == "removed":
+            objects.pop(0)
+        elif fault == "changed":
+            objects[0]["etag"] = "y"
+    if fault == "rerun-added":
+        rerun.append({"key": "n", "size": 1})
+    elif fault == "rerun-changed":
+        rerun[-1]["etag"] = "n"
+    elif fault and fault.startswith("multipart"):
+        snapshots["rerun"]["multipart_uploads_bucket_wide"] = (
+            None if fault.endswith("unknown") else 1
+        )
+    out = tmp_path / "o"
+    out.mkdir(mode=0o700)
+    for label, doc in snapshots.items():
+        (out / f"snapshot-{label}.json").write_text(json.dumps(doc))
+    code, err = _main(script, monkeypatch, capsys, out, "compare-snapshots")
+    assert code == (2 if fault else 0)
+    assert not message or message in err

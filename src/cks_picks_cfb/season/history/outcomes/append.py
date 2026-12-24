@@ -337,6 +337,9 @@ def append_approved(
         raise AppendStoppedError(
             f"approved objects out of order: {[o.key for o in present]}"
         )
+    if gone := sorted(n for n in confirmed if n > k):
+        # A receipted object vanished, or the receipts belong to another run.
+        raise AppendStoppedError(f"lock receipts {gone} exceed the prefix of {k}")
     _require_listing(reader, binding, original, k)
     live = {key: _read(reader, key, data) for key, data in original.items()}
     verify_original(binding, live)  # genesis verification of the live bytes
