@@ -479,6 +479,40 @@ def test_schedule_season_type_flows_into_forecast_and_coverage(cluster, db):
         ).fetchone() == (1,)
 
 
+def test_preview_migration_requires_empty_migrator_owned_history(cluster, db):
+    from pathlib import Path
+
+    from cks_picks_cfb.db.migrations import MigrationError, apply_migrations
+
+    with connect(cluster, db, user="postgres") as admin:
+        admin.execute("CREATE ROLE cks_preview_migrator LOGIN")
+        admin.execute("DROP SCHEMA history CASCADE")
+        admin.execute("DELETE FROM public.schema_migrations WHERE version = '0031'")
+        admin.execute(
+            "ALTER TABLE public.schema_migrations OWNER TO cks_preview_migrator"
+        )
+    with connect(cluster, db, user="cks_preview_migrator") as migrator:
+        url = migrator.info.dsn
+
+    def apply():
+        return apply_migrations(
+            url, Path("contracts/migrations"), preview_history_only=True
+        )
+
+    with pytest.raises(MigrationError, match="empty migrator-owned"):
+        apply()
+    with connect(cluster, db, user="postgres") as admin:
+        admin.execute("CREATE SCHEMA history AUTHORIZATION cks_preview_migrator")
+        admin.execute("CREATE TABLE history.unexpected (id int)")
+    with pytest.raises(MigrationError, match="not empty"):
+        apply()
+    with connect(cluster, db, user="postgres") as admin:
+        admin.execute("DROP TABLE history.unexpected")
+    assert apply() == ["0031"]
+    with connect(cluster, db, user=PIPELINE) as pipeline:
+        assert counts(pipeline) == (0, 0)
+
+
 def test_migration_is_idempotent_and_preserves_loaded_rows(cluster, db):
     from pathlib import Path
 

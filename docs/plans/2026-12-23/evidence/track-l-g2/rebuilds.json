@@ -1,0 +1,80 @@
+[
+  {
+    "catalog": {
+      "bundle_exceptions": 9,
+      "legacy_pointer_runs": 45,
+      "registered_bundles": 10,
+      "rows": {
+        "evidence_disposition": 60,
+        "ops.activation_history": 87,
+        "season_release_policies": 1,
+        "season_releases": 4
+      },
+      "snapshot_digests": {
+        "evidence_disposition": "ccf5454f8c151bb1fabd5640c4cd3ebdd60a535ec7501395da5268e27e330c86",
+        "ops.activation_history": "71715d49a9368b130af1f60cccc74f9ebd8f15db25bacaa837fa5d0e5b43e53d",
+        "season_release_policies": "d93ade86aaf67ec602b8b91d1307184bfb3aefc590c88c0612a6b647e5dac5ea",
+        "season_releases": "cc47fe5057fcc01704315838cf4b70a3cb86627675a59edba53e6353f7eabea2"
+      }
+    },
+    "events": 91567,
+    "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+    "head": [
+      6,
+      "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+    ],
+    "legacy": {
+      "counts_equal": true,
+      "physical_rows": {
+        "games": 1177,
+        "prediction_runs": 272,
+        "predictions": 3632
+      },
+      "tables": {
+        "games": "137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8",
+        "prediction_runs": "638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d",
+        "predictions": "336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c"
+      }
+    },
+    "seconds": 25.47
+  },
+  {
+    "catalog": {
+      "bundle_exceptions": 9,
+      "legacy_pointer_runs": 45,
+      "registered_bundles": 10,
+      "rows": {
+        "evidence_disposition": 60,
+        "ops.activation_history": 87,
+        "season_release_policies": 1,
+        "season_releases": 4
+      },
+      "snapshot_digests": {
+        "evidence_disposition": "ccf5454f8c151bb1fabd5640c4cd3ebdd60a535ec7501395da5268e27e330c86",
+        "ops.activation_history": "71715d49a9368b130af1f60cccc74f9ebd8f15db25bacaa837fa5d0e5b43e53d",
+        "season_release_policies": "d93ade86aaf67ec602b8b91d1307184bfb3aefc590c88c0612a6b647e5dac5ea",
+        "season_releases": "cc47fe5057fcc01704315838cf4b70a3cb86627675a59edba53e6353f7eabea2"
+      }
+    },
+    "events": 91567,
+    "hash": "ddc04c142db6404d8bef23957f33050c2b6229b9ccc4a21c1c74d1fd01940c9d",
+    "head": [
+      6,
+      "7e4966543e25287c9f026724d2c36431dc1dac31de257284914a06ddcba29861"
+    ],
+    "legacy": {
+      "counts_equal": true,
+      "physical_rows": {
+        "games": 1177,
+        "prediction_runs": 272,
+        "predictions": 3632
+      },
+      "tables": {
+        "games": "137a29be5cd46b9dbf6d088292b18980696b5d710a9432a8511e976659dd9ed8",
+        "prediction_runs": "638035fa1ad48bcfa4717f740da7442ace52bf554e14fdb39190f5841ffe464d",
+        "predictions": "336ac34ac572796966a6e39e9b199e0141e689e9065eb5ae628dabef2493eb4c"
+      }
+    },
+    "seconds": 25.41
+  }
+]

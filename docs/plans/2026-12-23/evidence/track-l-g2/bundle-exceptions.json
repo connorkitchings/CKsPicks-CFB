@@ -1,0 +1,38 @@
+{
+  "season-2026-0b05a41b44b750330074c196": {
+    "archive_manifest_sha256": "f4ecefb5a0f0771c10684721c9ddcd52c9a55f52d7d22f72d5a441ba3c93f15c",
+    "bundle_id": "bundle-2026-dc5af482d21b00c98b07c92c7cec5ee5"
+  },
+  "season-2026-125158328e025fb89c96ce0d": {
+    "archive_manifest_sha256": "f0c6d4b617b3dee266f24a32b08f68d6ffaae834deb8b176d4ef0c2f5c245cc9",
+    "bundle_id": "bundle-2026-6ef2d263737035c91e80eb9f40c900e3"
+  },
+  "season-2026-2cdf8916d915e21b3f25fa71": {
+    "archive_manifest_sha256": "b0d28b3168f8a68e97a09fafc244f351fd7650a45f41dfa6e7a91e2820ec3627",
+    "bundle_id": "bundle-2026-3eb5ba3cd1a4a6987ed08de745358880"
+  },
+  "season-2026-58b22e1d6b2ffc4d752b105f": {
+    "archive_manifest_sha256": "e41c806e2289ef56085591e947ba97d8160afb8ba16357c82dccc0548699b922",
+    "bundle_id": "bundle-2026-a1e7ceddbea718565fb674183e0325bc"
+  },
+  "season-2026-7a59b8a92d0f7a85ca0a377b": {
+    "archive_manifest_sha256": "adfe0f3e53ac9a5f60e58ceca72b7f92cb85ae5cac3f55d7762ffcad9fc68454",
+    "bundle_id": "bundle-2026-c768a8208aa45ff7d38e257dd14055ec"
+  },
+  "season-2026-a45c8f0d77eb46e0b5a7604c": {
+    "archive_manifest_sha256": "fa57dd764f5a256ad066d51ef2ec9068c7414c2856d6df7375c0021c46fee2ef",
+    "bundle_id": "bundle-2026-851fdc60fa24a1ff2ac0ba543af2fdfb"
+  },
+  "season-2026-ac3d6668440e1f3494ba92da": {
+    "archive_manifest_sha256": "23bb8e3503ad85f247918f0357a3d98cf6a9e27ff13d325ff48e0372eab9e22f",
+    "bundle_id": "bundle-2026-1e66fdd1eab306824d786f66a3bdd7a4"
+  },
+  "season-2026-b1e0ac13c88baf86b97ab213": {
+    "archive_manifest_sha256": "9fea97d9509f07a33b8957a926bfbc80f298a86a23dd1252a71298711c6ca8d9",
+    "bundle_id": "bundle-2026-1192a3ee0f6be2d2083bd08d711a8b48"
+  },
+  "season-2026-d0272a48d3a0252fd4196db3": {
+    "archive_manifest_sha256": "4edc40b50e901d260ac5add1218d121cf8b2824573ee19dab8ae8dfe8f888aa3",
+    "bundle_id": "bundle-2026-b90d191b8dfbcde394c4f617ec7ecced"
+  }
+}

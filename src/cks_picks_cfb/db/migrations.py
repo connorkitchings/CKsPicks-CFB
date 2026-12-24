@@ -100,9 +100,30 @@ def apply_migrations(
                     raise MigrationError(
                         "Preview migration history differs from reviewed state"
                     )
-                cur.execute("SELECT to_regnamespace('history')")
-                if cur.fetchone()[0] is not None:
-                    raise MigrationError("Unexpected existing history schema")
+                # The Preview owner can provision only this schema, without granting
+                # database-wide CREATE to the migrator. Reject any prior contents.
+                cur.execute("""
+                    SELECT pg_get_userbyid(n.nspowner) = current_user,
+                           NOT EXISTS (
+                               SELECT 1 FROM pg_depend d
+                               WHERE d.refclassid = 'pg_namespace'::regclass
+                                 AND d.refobjid = n.oid
+                           )
+                    FROM pg_namespace n WHERE n.nspname = 'history'
+                """)
+                schema = cur.fetchone()
+                if schema is not None and schema != (True, True):
+                    raise MigrationError(
+                        "Existing history schema is not empty and migrator-owned"
+                    )
+                if schema is None:
+                    cur.execute(
+                        "SELECT has_database_privilege(current_user, current_database(), 'CREATE')"
+                    )
+                    if not cur.fetchone()[0]:
+                        raise MigrationError(
+                            "Preview requires an empty migrator-owned history schema"
+                        )
             else:
                 cur.execute(CREATE_HISTORY_SQL)
             cur.execute("SELECT to_regclass('public.games')")
@@ -130,7 +151,18 @@ def apply_migrations(
                             f"Applied migration {migration.name} checksum changed"
                         )
                     continue
-                cur.execute(migration.sql)
+                sql_text = migration.sql
+                if preview_history_only and schema is not None:
+                    # PostgreSQL checks database CREATE even for IF NOT EXISTS.
+                    # The owner has already satisfied this one DDL statement.
+                    statement = "CREATE SCHEMA IF NOT EXISTS history;"
+                    if (
+                        migration.name != "0031_history_schema.sql"
+                        or sql_text.count(statement) != 1
+                    ):
+                        raise MigrationError("Unexpected history schema declaration")
+                    sql_text = sql_text.replace(statement, "", 1)
+                cur.execute(sql_text)
                 cur.execute(
                     "INSERT INTO schema_migrations (version, name, checksum) "
                     "VALUES (%s, %s, %s)",

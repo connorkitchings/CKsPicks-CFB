@@ -1,0 +1,34 @@
+{
+  "migrator": {
+    "bytes": 454705152,
+    "changed": [],
+    "extra": [],
+    "history": false,
+    "pending": [
+      "0031"
+    ],
+    "role": "cks_preview_migrator"
+  },
+  "migrator-rollback": {
+    "bytes": 454705152,
+    "changed": [],
+    "database_create": false,
+    "extra": [],
+    "history": false,
+    "pending": [
+      "0031"
+    ],
+    "role": "cks_preview_migrator"
+  },
+  "pipeline": {
+    "bytes": 454705152,
+    "changed": [],
+    "extra": [],
+    "history": false,
+    "pending": [
+      "0031"
+    ],
+    "role": "cks_preview_pipeline",
+    "serving_digest": "c208b1fe18deaf1a916024e5ae6053ac47f7ead7c4f6b42b4b9693bb2d45a309"
+  }
+}
