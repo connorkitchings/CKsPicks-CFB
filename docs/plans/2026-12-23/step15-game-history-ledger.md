@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); Track L Stage 5 complete, Stage 6 blocked at Preview migration 0031 ([evidence](evidence/track-l-g2/README.md)); Tracks O and W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); Track L Stages 5 and 6 complete through Preview, stopped at G3 ([evidence](evidence/track-l-g2/README.md)); Tracks O and W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -185,6 +185,11 @@ The owner approved the 160 MiB (167,772,160 byte) ledger limit, the A3 and A4 re
 - **Implementation log** `session_logs/2026-12-24/01-step15-track-l-g2.md`.
 
 
-### Stage 5 closure and Stage 6 handoff
+### Stage 5 closure and initial Stage 6 preflight
 
 The [G2 evidence](evidence/track-l-g2/README.md) supersedes the earlier stopping point. All 32 ledger objects and both probe objects were verified. The current head is sequence 6. Two independent R2-only restores matched the approved event hash, legacy counts and dated catalog evidence. The Preview migration failed on schema creation and rolled back. The verified Preview migrator lacks database CREATE. The proposed owner action is to provision an empty Preview history schema owned by the migrator. The guarded CLI verifies the schema and applies the remaining 0031 statements under the original checksum. Resume at Preview migration preflight after confirmation, then load and reconcile the verified projection. G3 awaits the completed Preview proof.
+
+
+### Stage 6 closure (2026-12-24)
+
+The owner provisioned the empty Preview schema. Migration 0031 and the six-manifest load succeeded. An independent readback matched all 91,567 events and the verified R2 head. A repeat load added zero rows. The [Preview evidence and proposed Production procedure](evidence/track-l-g2/README.md#stage-6-and-g3-decision) support the next owner decision. Stop at G3 for Production migration and load approval. The contract remains In Progress.
