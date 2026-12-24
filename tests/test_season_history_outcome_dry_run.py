@@ -404,7 +404,15 @@ def test_neon_then_lake_stage_wiring(script, monkeypatch, capsys, tmp_path, clus
         "assert_neon_identity",
         lambda conn, env: identities.append(env),
     )
-    monkeypatch.setattr(coverage_lake, "build_lake_client", lambda env: object())
+
+    class AbsentObjectError(Exception):
+        response = {"Error": {"Code": "404"}}
+
+    class EmptyBucket:
+        def head_object(self, **kw):
+            raise AbsentObjectError
+
+    monkeypatch.setattr(coverage_lake, "build_lake_client", lambda env: EmptyBucket())
     monkeypatch.setattr(script, "require_reviewed_commit", lambda sha: None)
     _write_ledger(tmp_path / "ledger", _schedule())
     monkeypatch.setattr(script, "load_population", lambda: POPULATION)
@@ -436,7 +444,9 @@ def test_neon_then_lake_stage_wiring(script, monkeypatch, capsys, tmp_path, clus
     assert script.main([*lake, str(stale)]) == 2
     assert script.main([*lake, good]) == 0, capsys.readouterr().err
     doc = json.loads((out / "lake.json").read_bytes())
-    assert doc["reason"] == "catalog_pin_not_validated"
+    assert doc["reason"] == "pinned_object_absent"
+    receipts = json.loads((out / "lake-receipts.json").read_bytes())
+    assert receipts["catalog_row"] == "absent"
     assert "object_last_modified" not in doc
 
     def refuse(conn, env):

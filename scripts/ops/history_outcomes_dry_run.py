@@ -249,6 +249,7 @@ def _lake(args: argparse.Namespace, out: Path) -> dict[str, Any]:
         "reason": result["reason"],
         "rows": len(result["rows"]),
         "skipped_versions": len(result["skipped_versions"]),
+        "catalog_row": result["catalog_row"],
     }
     _write_json(
         out / "lake-receipts.json",

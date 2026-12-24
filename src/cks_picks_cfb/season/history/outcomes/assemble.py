@@ -228,7 +228,8 @@ def _collect(
         as_of = _time(row["as_of"])
         order = (as_of,) if as_of else None
         completed = {"true": True, "false": False}.get(row["completed"])
-        c.result(row, "lake", completed, evidence, None, True, order)
+        # Without a catalog as_of the row is not verified and cannot order a correction.
+        c.result(row, "lake", completed, evidence, None, order is not None, order)
     for row in neon["season_release_prediction_grades"]:
         evidence, *context = _release_context(releases.get(row["release_id"]))
         evidence |= {

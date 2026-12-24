@@ -214,7 +214,7 @@ def test_lake_returns_only_authorized_rows_and_skips_other_versions(monkeypatch)
     reader = FakeReader(data)
     rows = [_catalog_row(pins.LAKE_2025["version_id"]), _catalog_row("later")]
     result = lake.read_lake_outcomes(reader, "bucket", _policy(), rows)
-    assert result["status"] == "READ"
+    assert (result["status"], result["catalog_row"]) == ("READ", "present")
     assert [
         (r["game_id"], r["completed"], r["home_points"]) for r in result["rows"]
     ] == [("1", "true", "21"), ("2", "false", None)]
@@ -222,10 +222,22 @@ def test_lake_returns_only_authorized_rows_and_skips_other_versions(monkeypatch)
     assert {uri for _, uri in reader.calls} == {f"s3://bucket/{pins.LAKE_2025['key']}"}
 
 
+def test_lake_reads_the_pin_without_a_catalog_row(monkeypatch):
+    data = _parquet()
+    monkeypatch.setitem(pins.LAKE_2025, "content_sha", hashlib.sha256(data).hexdigest())
+    result = lake.read_lake_outcomes(
+        FakeReader(data), "bucket", _policy(), [_catalog_row("later")]
+    )
+    assert (result["status"], result["catalog_row"]) == ("READ", "absent")
+    assert [(r["game_id"], r["as_of"]) for r in result["rows"]] == [
+        ("1", None),
+        ("2", None),
+    ]
+
+
 @pytest.mark.parametrize(
     "rows, provenance",
     [
-        ([_catalog_row("later")], pins.PROVENANCE),
         ([_catalog_row(pins.LAKE_2025["version_id"], state="staged")], None),
         ([_catalog_row(pins.LAKE_2025["version_id"], content_sha="0" * 64)], None),
         ([_catalog_row(pins.LAKE_2025["version_id"])], {}),

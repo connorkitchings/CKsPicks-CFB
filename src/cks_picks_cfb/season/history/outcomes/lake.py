@@ -50,9 +50,6 @@ def read_lake_outcomes(
         "skipped_versions": [],
         "object_last_modified": None,
     }
-    if not pins.provenance_established(provenance):
-        return result | {"reason": "provenance_not_established"}
-
     pinned_row = None
     for row in catalog_rows:
         if row["dataset"] != pin["dataset"]:
@@ -64,9 +61,15 @@ def read_lake_outcomes(
                 {"version_id": row["version_id"], "season_cause": "unpinned_version"}
             )
     result["skipped_versions"].sort(key=lambda v: v["version_id"])
-    if (
-        pinned_row is None
-        or pinned_row["state"] != "validated"
+    result["catalog_row"] = "absent" if pinned_row is None else "present"
+
+    if not pins.provenance_established(provenance):
+        return result | {"reason": "provenance_not_established"}
+
+    # A missing row is allowed (the pin and its provenance admit the object); a row
+    # that contradicts the pin is not.
+    if pinned_row is not None and (
+        pinned_row["state"] != "validated"
         or pinned_row["content_sha"] != pin["content_sha"]
     ):
         return result | {"reason": "catalog_pin_not_validated"}
@@ -97,7 +100,7 @@ def read_lake_outcomes(
             | {
                 "version_id": pin["version_id"],
                 "content_sha": pin["content_sha"],
-                "as_of": pinned_row["as_of"],
+                "as_of": pinned_row["as_of"] if pinned_row else None,
             }
         )
     result["rows"].sort(key=lambda r: int(r["game_id"]))

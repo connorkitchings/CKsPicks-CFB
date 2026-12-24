@@ -519,3 +519,23 @@ def test_plan_append_stages_verified_copy_and_refuses_over_budget(tmp_path):
         expected_seq=4,
     )
     assert again["objects"] == [] and again["new_head"] == plan["new_head"]
+
+
+def test_lake_rows_without_a_catalog_as_of_never_order_a_correction():
+    rows = [
+        {
+            "season": "2026",
+            "game_id": "2",
+            "completed": "true",
+            "home_points": home,
+            "away_points": "3",
+            "version_id": "v",
+            "content_sha": "c",
+            "as_of": None,
+        }
+        for home in ("10", "11")
+    ]
+    out, state = _run(_neon(), LAKE | {"status": "READ", "rows": rows})
+    assert CORRECTION not in _types(out)
+    assert state.conflicted_outcome_keys()
+    assert [e.payload["evidence"][0]["as_of"] for e in out.events] == [None, None]
