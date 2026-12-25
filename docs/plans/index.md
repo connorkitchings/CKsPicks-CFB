@@ -106,6 +106,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / resume gate |
 | --- | --- | --- |
+| [Step 1.5 migration 0032 and offline preparation](2026-12-25/step15-migration-0032.md) | Proposal for migration 0032, identity tooling and coverage certification requirements. Not approved; authorizes nothing. | Draft. Paused 2026-12-25 for a strategic project and roadmap review. |
 | [Mobile charts C: evaluation](2026-10-21/05-mobile-charts-c-evaluation.md) | Evaluate custom gestures/history only after inspector device evidence | Deferred; no gesture/history code authorized. |
 | [Data correctness backlog](../status.md#deferred-backlog) | EPA replacement, six quality follow-ups, scoring/descendant recertification, 2025 matchup backfill and non-monotonic scores | Separately scoped; not a weekly gate. |
 
