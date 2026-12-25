@@ -45,7 +45,7 @@ Real dependencies (everything else may proceed in parallel):
 
 - W3 reads outcome data only after migration `0032` is applied and verified on the branch it reads.
 - W3 shows reconstructed predictions only after a W2 methodology contract, certification and owner approval.
-- Phase 3 inputs for 2026 Weeks 9 to 12 come from R2 archives (W1 has preserved them).
+- Phase 3 may require inputs for 2026 Weeks 9 to 12, depending on the approved methodology. 30 sealed R2 objects are identified for them ([readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md), F3); their availability, integrity and suitability await separately authorized verification.
 - Phase 4 needs Phases 2 and 3. Phase 5 uses Phase 4 if it exists but **must not depend on it**: the 2027 forward registration happens before any 2027 outcome either way.
 - Pruning (Step 1.7) needs weekly archival (Step 1.6).
 
@@ -178,8 +178,10 @@ Local `dev` is hundreds of commits ahead of `origin/dev`, so the reviewed code, 
 6. **Validate** with `make check` and `make web-e2e` on the range to be pushed.
 7. **Fetch, then follow the repository rule** (`AGENTS.md`, Pushing `dev`): rebase onto `origin/dev`, re-check, push once. If `origin/dev` has diverged so that a rebase would rewrite commit SHAs that must be preserved, **stop and ask the owner** how to reconcile. No merge exception is pre-authorized.
 8. **CI** green, including PostgreSQL 16.
-9. **`dev` to `main`** release pull request later, merged with a merge commit, after Preview verification of web changes.
-10. **Worktree inventory** (branch, merged or not, unique files). Cleanup happens under a later, separate approval. Known unmerged: the `codex/cfp-*` branches and `worktree-connorkitchings-ypp-display`.
+9. **`dev` to `main`** release pull request later, under separate work, merged with a merge commit, after Preview verification of web changes.
+10. **Worktree inventory** (branch, merged or not, unique files). Cleanup happens later, under separate approval. Known unmerged: the `codex/cfp-*` branches and `worktree-connorkitchings-ypp-display`.
+
+**The checkpoint is complete** when `dev` is synchronized with `origin/dev`, critical references are recoverable, validation passes and CI is green. The `dev` to `main` release and worktree cleanup are separate work and are not prerequisites.
 
 The three private run directories under `~/cks-private/` stay preserved until a separate retention review (hash-manifest each, compare with committed receipts and each other, copy anything unique to durable storage) and one bounded deletion approval.
 
