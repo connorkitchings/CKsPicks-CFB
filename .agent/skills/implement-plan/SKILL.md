@@ -9,7 +9,7 @@ Use this skill only for a plan at `docs/plans/YYYY-MM-DD/<descriptive-slug>.md`.
 
 ## 1. Authorize and reconcile the contract
 
-1. Read the entire plan and its linked current-state documents before editing code.
+1. Read the entire plan and its linked current-state documents within the research access boundaries in `AGENTS.md` before editing code.
 2. Confirm the plan is `Approved`, or that the user has explicitly authorized implementation of this exact plan path.
 3. If an explicit user handoff authorizes a Draft plan, update its metadata to `Approved` and record the approval source before implementation.
 4. Inspect the branch and worktree. Preserve unrelated changes; do not broad-format, stage, discard, or commit them.
@@ -20,7 +20,7 @@ Use this skill only for a plan at `docs/plans/YYYY-MM-DD/<descriptive-slug>.md`.
 1. Mark the plan `In Progress` and record the implementation session log path.
 2. Perform implementation tasks sequentially and preserve all stated interfaces, constraints, and acceptance criteria.
 3. Run focused validation as each logical stage completes, including any explicit contract checks. Reserve repeated full-suite runs for changes affecting completed validation or required integration gates, and execute the contract's final gate at completion.
-4. Use normal implementation judgment for mechanical details only.
+4. Resolve mechanical issues, test failures and review findings within scope without another handoff. Continue to the next required approval or the contract's definition of done. Record unrelated improvements in the backlog.
 
 ## 3. Amend safely
 

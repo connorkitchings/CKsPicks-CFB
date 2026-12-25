@@ -13,12 +13,12 @@ theme:
 
 nav:
   - Home: index.md
+  - Project Roadmap: planning/project-roadmap.md
   - Current Status: status.md
   - V6:
-      - Project Roadmap: planning/project-roadmap.md
       - December 22 Project Review: planning/project-review-2026-12-22.md
       - Model Specification: planning/v6-model-specification.md
-      - Roadmap: planning/v6-roadmap.md
+      - Progress Log (Historical): planning/v6-roadmap.md
       - Matchups and Game Environment: planning/v6-matchup-and-game-environment.md
       - Inputs and Outputs: planning/v6-inputs-and-outputs.md
       - Research Checkpoints: planning/v6-checkpoints.md

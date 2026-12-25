@@ -10,7 +10,7 @@ Use this skill for the planning half of a substantial change. Do not implement p
 ## 1. Establish the planning baseline
 
 1. Read `AGENTS.md`, `.codex/QUICKSTART.md`, and relevant architecture or domain documents.
-2. Inspect the current branch, worktree, related code, tests, contracts, and the last three days of `session_logs/`.
+2. Inspect the current branch, worktree, related code, tests, contracts and recent logs within the access boundaries in `AGENTS.md`.
 3. Verify environment configuration only when the investigation needs it. Never expose secret values. Do not require the external data drive for documentation-only work.
 4. Identify assumptions that must be confirmed before an implementation decision is safe.
 
@@ -18,7 +18,9 @@ Use this skill for the planning half of a substantial change. Do not implement p
 
 In Plan Mode, investigate and present a decision-complete plan for review. After user approval, switch the same Sol task to Code mode only to persist the plan and planning session log; do not edit implementation files.
 
-Create `docs/plans/YYYY-MM-DD/<descriptive-slug>.md` from [the contract template](assets/implementation-contract-template.md). Use a date folder for chronological ordering and add a numeric prefix only when ordering among same-day plans matters.
+Keep one contract per deliverable. State the acceptance criteria and exclusions. For each new prerequisite, explain what would fail if deferred. Track optional improvements in the existing backlog.
+
+For a new contract, create `docs/plans/YYYY-MM-DD/<descriptive-slug>.md` from [the contract template](assets/implementation-contract-template.md). Use a date folder for chronological ordering and add a numeric prefix only when ordering among same-day plans matters.
 
 Set `Status: Draft` until either the user approves the plan or explicitly authorizes the exact plan path for implementation. Record the approval source, commit policy, and intended implementation log path.
 

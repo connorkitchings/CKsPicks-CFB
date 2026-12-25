@@ -16,7 +16,7 @@ Conflict rule: registered research rules win over this roadmap until a methodolo
 How sessions use this roadmap:
 
 - Consult it first and identify the workstream and its next deliverable.
-- The three workstreams (section 3) may advance in parallel. Within a workstream, advance the next deliverable before opening unrelated downstream work.
+- Default to one primary planning or implementation session at a time. Finish the selected deliverable before switching workstreams unless a blocker, an urgent operational need or owner direction changes the priority. Independent workers may handle bounded tasks within that session.
 - Do not create competing or redundant implementation plans. New work attaches to a row below and, where it changes pipeline, schema or Production behavior, gets its own contract in `docs/plans/`.
 
 ## 2. Owner direction
@@ -41,7 +41,7 @@ Phase and step IDs are unchanged, so existing references still resolve.
 | **W2 Model research** | Phases 2 to 5 | Methodology planning (starts now) |
 | **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Scoped after Step 1.5 is done |
 
-Real dependencies (everything else may proceed in parallel):
+The workstreams are independent except for the dependencies below. Choose the next deliverable by priority when several are ready.
 
 - W3 reads outcome data only after migration `0032` is applied and verified on the branch it reads.
 - W3 shows reconstructed predictions only after a W2 methodology contract, certification and owner approval.

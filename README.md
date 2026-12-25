@@ -1,8 +1,17 @@
 # Stratum CFB
 
-College-football spread and total forecasts from a Python V5 season engine, an immutable Cloudflare R2 lake, Neon Postgres and a Vercel web app.
+Stratum CFB forecasts college football spreads and totals and publishes team and game analytics. The Python V5 season engine uses an immutable Cloudflare R2 lake, Neon Postgres and a Vercel web app.
 
 The public product is **Stratum CFB**. Repository, package, infrastructure identifiers and the existing website address retain their technical names. See the [brand decision](docs/decisions/2026-10-27-stratum-cfb-brand.md).
+
+## Project objectives
+
+- Improve forecast accuracy and explain the football factors behind each prediction.
+- Compare models using only information available at each forecast cutoff. Preserve the inputs and published forecasts needed to reproduce and audit the results.
+- Prioritize the current season and clearly distinguish historical reconstructions from predictions published before kickoff.
+- Keep weekly releases reliable and affordable through automation that is straightforward to maintain.
+
+The [project roadmap](docs/planning/project-roadmap.md) sets priorities and defines when each deliverable is complete.
 
 ## Current status and operations
 
@@ -30,8 +39,8 @@ V5 Blitzkrieg is the only operational model. Research uses 2015â€“2019 and 2021â
 - [Weekly runbook](docs/ops/weekly_runbook.md)
 - [V5 status guide](docs/modeling/v5_status.md)
 - [Rating requirements](docs/modeling/rating_system_requirements.md) and [measurement catalog](docs/modeling/measurement_catalog.md)
-- [Project roadmap](docs/planning/project-roadmap.md) and [December 22 project review](docs/planning/project-review-2026-12-22.md)
-- [Research roadmap](docs/planning/data-first-football-forecasting-roadmap.md)
+- [Project roadmap](docs/planning/project-roadmap.md) for current priorities
+- Historical context from the [December 22 project review](docs/planning/project-review-2026-12-22.md) and [earlier research roadmap](docs/planning/data-first-football-forecasting-roadmap.md)
 - [Implementation contracts](docs/plans/index.md) and the [documentation archive](docs/archive.md)
 - [AI assistant guide](AGENTS.md)
 
@@ -44,7 +53,7 @@ make help     # every available target
 make check    # mirrors CI: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/tests/build
 ```
 
-The web app has four tabs: Games, Ratings, Graphs and Model. See [web development](web/README.md).
+The web app has four tabs: Games, Teams, Graphs and Model. See [web development](web/README.md).
 
 Use `CFB_STORAGE_BACKEND=r2` with the intended environment wrapper for lake operations. The local backend requires `CFB_STORAGE_BACKEND=local` and an accessible external `CFB_MODEL_DATA_ROOT`; never create repository-local `./data/`. Credentials come from the Keychain wrappers and must not appear in logs. See [web development](web/README.md) and the [quickstart](.codex/QUICKSTART.md).
 

@@ -5,10 +5,10 @@ Entry point for AI coding assistants working on CKsPicks-CFB (Claude Code, Copil
 ## Read order
 
 1. This file.
-2. [`docs/status.md`](docs/status.md): live release IDs, week state and scoreboard. Never copy run IDs elsewhere.
-3. [`docs/planning/project-roadmap.md`](docs/planning/project-roadmap.md): authoritative roadmap — identify your workstream and advance its next deliverable before opening unrelated downstream work. **V6 research sessions read the roadmap and the research documents but do not open `docs/status.md`** (it carries results inside the holdout population).
+2. **V6 research sessions skip `docs/status.md` and any logs or linked material that could expose held outcomes.** Start with W2 in the [project roadmap](docs/planning/project-roadmap.md) and the registered research rules. Other sessions read [current status](docs/status.md) for live release IDs, week state and the scoreboard. Never copy run IDs elsewhere.
+3. Use the [project roadmap](docs/planning/project-roadmap.md) to identify the next deliverable and its acceptance criteria. Resume the existing contract where applicable.
 4. [`.codex/QUICKSTART.md`](.codex/QUICKSTART.md): commands. [`.agent/CONTEXT.md`](.agent/CONTEXT.md): architecture. [`.codex/MAP.md`](.codex/MAP.md): file map.
-5. The last three logs in `session_logs/`, then code on demand.
+5. The last three eligible logs in `session_logs/`, then code on demand.
 
 Do not read automatically: `artifacts/**`, `.venv/**`, `scripts/research/**` (unless working there), files over 200 KB, or `session_logs/` older than three days.
 
@@ -44,6 +44,17 @@ Data flow: immutable R2 captures and reconciled Silver inputs, then a hash-pinne
 The web copies of `schema.ts` and `teams.ts` in `web/src/lib/` must match `contracts/` exactly (web-only team helpers live in `web/src/lib/team-routes.ts`); `make contracts-check` verifies this. Migrations run only through `scripts/pipeline/migrate_db.py --database-url <verified target>`; `make migrate-db` is disabled.
 
 Site: the 4-tab interface (Games `/`, Teams `/teams`, Graphs `/stats`, Model `/model`, plus `/matchup/[gameId]` and `/teams/[team]`). `/ratings` permanently redirects to `/teams`, preserving query parameters. Matchup pages are on unless `CFB_MATCHUP_ENABLED=0`; `CFB_UI_TEST_MODE=1` serves fixtures. Details in [`web/README.md`](web/README.md).
+
+## Execution principles
+
+Stratum CFB develops and evaluates defensible college football forecasts and publishes trustworthy analytics. Judge infrastructure by how well it supports those goals.
+
+- **Finish the selected deliverable.** Work through implementation, testing and fixes within the approved scope. Resolve routine issues without another handoff. Use the task's acceptance criteria to decide when to stop.
+- **Justify new prerequisites.** Name what would fail if the work waited. Send non-blocking improvements to the [existing backlog](docs/planning/offseason-2027-backlog.md). Document known limitations and close the deliverable when its criteria pass.
+- **Keep the solution simple.** Reuse existing tools and checks. Add automation or abstraction when it addresses a concrete risk or offers a measurable benefit.
+- **Respect settled decisions.** Reopen a decision when new evidence changes its assumptions. Use independent review at consequential integration, scientific, security and operational boundaries.
+
+All data integrity, security, reproducibility, research, validation and owner approval requirements still apply.
 
 ## Workflow
 

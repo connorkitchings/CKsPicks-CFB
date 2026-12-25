@@ -9,9 +9,9 @@ Prepare a work session before editing implementation files.
 
 ## 1. Load context
 
-1. Read `AGENTS.md`, then `docs/status.md` (live run IDs, week state, scoreboard), then `.codex/QUICKSTART.md`.
+1. Follow the read order in `AGENTS.md`. For V6 research, skip `docs/status.md` and any material that could expose held outcomes. Identify the selected roadmap deliverable, its acceptance criteria and the next concrete action.
 2. Read `.agent/CONTEXT.md` when the work involves architecture, data, modeling, or features.
-3. Review session logs from the last three days and inspect branch, worktree, and recent commits.
+3. Check the latest eligible handoff and inspect the branch, worktree and recent commits.
 4. Preserve all pre-existing worktree changes unless the user explicitly places them in scope.
 
 ## 2. Verify only the environment the task needs

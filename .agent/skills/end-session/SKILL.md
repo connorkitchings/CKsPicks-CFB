@@ -20,7 +20,7 @@ Close the active session without altering unrelated worktree changes.
 
 1. Run the validation required by the implementation contract plus `git diff --check`.
 2. Update the contract to `Implemented` only when its definition of done passes; otherwise leave it `In Progress` and record the blocker.
-3. Create a full implementation session log linking the plan, amendments, test results, and next step.
+3. Link the plan, amendments and test results in the session log. State which acceptance criteria passed. For unfinished work, name the unmet criterion, what blocks it and the shortest next action. Keep deferred improvements separate from blockers.
 
 ### Fast-path session
 
