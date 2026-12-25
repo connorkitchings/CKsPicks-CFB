@@ -86,6 +86,10 @@ def apply_migrations(
         return production_history.apply_production_history(
             conn_url, migrations, expected_active_release
         )
+    if preview_history_only:
+        from cks_picks_cfb.db import production_history
+
+        production_history.check_preview_url(conn_url, os.environ)
     with psycopg.connect(conn_url) as conn:
         with conn.cursor() as cur:
             if preview_history_only:

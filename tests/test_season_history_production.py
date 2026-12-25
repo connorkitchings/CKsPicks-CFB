@@ -194,6 +194,44 @@ def test_cli_requires_the_isolated_environment(cli, monkeypatch, name):
     assert error.value.code == 2
 
 
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        (URL.replace("ep-test-123", "ep-other-9"), "not the pinned Preview target"),
+        (URL.replace("/neondb", "/other"), "not the pinned Preview target"),
+        (BARE_URL, "URL must require SSL"),
+        (BARE_URL + "?sslmode=disable", "URL must require SSL"),
+        (BARE_URL + "?sslmode=prefer", "URL must require SSL"),
+    ],
+)
+def test_cli_preview_history_checks_the_url_before_connecting(
+    cli, monkeypatch, capsys, url, message
+):
+    digest = hashlib.sha256(f"{HOST}/neondb".encode()).hexdigest()
+    monkeypatch.setattr(guard, "PREVIEW_TARGET_DIGEST", digest)
+    monkeypatch.setattr(migrate_db, "apply_migrations", apply_migrations)
+    monkeypatch.setattr(psycopg, "connect", lambda *a, **k: pytest.fail("connected"))
+    monkeypatch.setenv("DATABASE_URL", url)
+    with pytest.raises(MigrationError, match=message) as error:
+        cli("--database-env", "DATABASE_URL", "--preview-history-only")
+    output = "".join(capsys.readouterr()) + str(error.value)
+    assert "secret" not in output and "neon" not in output
+
+
+def test_cli_preview_history_connects_to_the_pinned_target(cli, monkeypatch):
+    digest = hashlib.sha256(f"{HOST}/neondb".encode()).hexdigest()
+    monkeypatch.setattr(guard, "PREVIEW_TARGET_DIGEST", digest)
+    monkeypatch.setattr(migrate_db, "apply_migrations", apply_migrations)
+
+    def connect(url):
+        assert url == URL
+        raise ConnectionAbortedError
+
+    monkeypatch.setattr(psycopg, "connect", connect)
+    with pytest.raises(ConnectionAbortedError):
+        cli("--database-env", "DATABASE_URL", "--preview-history-only")
+
+
 # -- disposable database -----------------------------------------------------
 
 

@@ -479,11 +479,16 @@ def test_schedule_season_type_flows_into_forecast_and_coverage(cluster, db):
         ).fetchone() == (1,)
 
 
-def test_preview_migration_requires_empty_migrator_owned_history(cluster, db):
+def test_preview_migration_requires_empty_migrator_owned_history(
+    cluster, db, monkeypatch
+):
     from pathlib import Path
 
+    from cks_picks_cfb.db import production_history
     from cks_picks_cfb.db.migrations import MigrationError, apply_migrations
 
+    # The disposable cluster is socket-only; the target check has its own tests.
+    monkeypatch.setattr(production_history, "check_preview_url", lambda url, env: "")
     with connect(cluster, db, user="postgres") as admin:
         admin.execute("CREATE ROLE cks_preview_migrator LOGIN")
         admin.execute("DROP SCHEMA history CASCADE")
