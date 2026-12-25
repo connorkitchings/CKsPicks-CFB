@@ -1,6 +1,6 @@
 # Step 1.5 Track O: Preview projection request and remaining work
 
-Status (2026-12-24): **awaiting the owner's decision. No Neon write has been made for outcomes.** The R2 ledger is at sequence 8 ([evidence](evidence/track-o-g4b/README.md)); Preview and Production hold sequence 6.
+Status (2026-12-24): **approved and executed** ([amendment A10](../2026-12-23/step15-game-history-ledger.md), [evidence](evidence/track-o-preview/README.md)). The text below is the request as approved.
 
 ## Decision requested: Preview projection
 

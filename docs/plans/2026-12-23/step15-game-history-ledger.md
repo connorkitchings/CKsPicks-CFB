@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); **Track L complete** (Production projection loaded and verified under G3, 2026-12-24, [evidence](evidence/track-l-g3/README.md#results)); Track O outcomes are in the R2 ledger (G4b, 2026-12-24, [evidence](../2026-12-24/evidence/track-o-g4b/README.md)) and not yet loaded into Neon; Track W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); **Track L complete** (Production projection loaded and verified under G3, 2026-12-24, [evidence](evidence/track-l-g3/README.md#results)); Track O outcomes are in the R2 ledger (G4b) and on Preview (2026-12-24, [evidence](../2026-12-24/evidence/track-o-preview/README.md)), not yet on Production; Track W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -192,6 +192,12 @@ The owner approved appending the seven objects and SHA-256 digests in the [G4b r
 - **Scratch:** the G4a private directory is deleted only after independent verification and recovery succeed.
 
 **Result (2026-12-24).** Appended from reviewed commit `1ca0a3db`. Head sequence 8 (`b2b88fd9…1dac`), 102,815 events, 74,802,195 bytes, 39 ledger objects. Exactly the seven approved keys were added; the rerun sent no write request; a rebuild from the downloaded ledger matched and added nothing on a repeat load ([evidence](../2026-12-24/evidence/track-o-g4b/README.md)). Neon still holds sequence 6 on both branches. The [next request](../2026-12-24/step15-track-o-preview-request.md) covers the Preview load.
+
+### A10 (2026-12-24, owner, Track O Preview projection)
+
+The owner approved the [Preview request](../2026-12-24/step15-track-o-preview-request.md) at `3803aad4`: update the Preview tooling, verify the R2 ledger read only, and load sequences 7 and 8 into Preview only. Not authorized: Production connections, R2 writes, new outcome reads, migrations (0032 stays a draft), catalog or website changes, evaluation, pushes. The 0031 view defects block downstream use of outcome data. The private G4b directory is retained until Production is verified.
+
+**Result.** Loaded from reviewed commit `2b9a95c1`: 11,248 events, 102,815 total, head 8 and content hash equal to the G4b values, repeat load zero, serving metadata unchanged, growth 15,581,184 bytes ([evidence](../2026-12-24/evidence/track-o-preview/README.md)). The private target receipt from the sequence-6 load no longer existed, so Preview identity rested on the role, the committed serving digest and the Keychain entry. Next gate: [Production G3](../2026-12-24/step15-track-o-production-request.md).
 
 ## Handoff
 

@@ -1,6 +1,6 @@
 # Step 1.5 Track O: outcomes and published grades
 
-- **Status:** G4a and G4b complete (2026-12-24, [amendments A8 and A9](../2026-12-23/step15-game-history-ledger.md)). Outcomes are in the R2 ledger at sequence 8 ([evidence](evidence/track-o-g4b/README.md)). No Neon load yet; see the [Preview request](step15-track-o-preview-request.md). Migration 0032 stays a draft.
+- **Status:** G4a and G4b complete (2026-12-24, [amendments A8 and A9](../2026-12-23/step15-game-history-ledger.md)). Outcomes are in the R2 ledger at sequence 8 ([evidence](evidence/track-o-g4b/README.md)). Loaded on Preview ([evidence](evidence/track-o-preview/README.md)); Production awaits [G3](step15-track-o-production-request.md). Migration 0032 stays a draft.
 - **Parent:** [Step 1.5 contract](../2026-12-23/step15-game-history-ledger.md) (Stage 7).
 - **Comes after:** the Track L G3 decision. G4a is a separate later decision and is not part of the G3 request.
 
@@ -120,7 +120,7 @@ The ledger and projection design needs no other change. The projection is about 
 
 ## Known limitations of the 0031 views
 
-Migration 0031 wrote its result and grade views before the outcome events existed. Nothing outside the pipeline role can read them today. Resolve these before any consumer relies on them; draft 0032 is the candidate vehicle.
+Migration 0031 wrote its result and grade views before the outcome events existed. Nothing outside the pipeline role can read them today. **They block any downstream use of outcome data.** See the [proposed resolution](step15-track-o-view-defects-proposal.md).
 
 1. **Corrections:** `history.effective_events` applies a correction to every row sharing its event type and logical key, so conflicting originals under one key would all take the replacement.
 2. **Conflicts:** `history.result` and `history.grade` list conflicting records as if each were current.

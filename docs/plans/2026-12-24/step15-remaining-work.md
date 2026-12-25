@@ -1,0 +1,28 @@
+# Step 1.5: remaining work, Tracks O and W
+
+State (2026-12-24): R2 ledger and Preview at sequence 8; Production at sequence 6.
+
+## Track O
+
+- [ ] Production projection of sequences 7 and 8 ([request](step15-track-o-production-request.md), owner G3).
+- [ ] Verify it, then delete the two private run directories.
+- [ ] 0031 view defects and migration 0032 ([proposal](step15-track-o-view-defects-proposal.md)). Blocks every consumer of outcome data.
+- [ ] 140 schedule entries ([request](step15-track-o-schedule-identity-proposal.md)): identity reads, build, R2 append, two projections.
+- [ ] A general append tool for later increments; the existing commands are bound to specific objects.
+- [ ] 2015 to 2024 outcomes, lake only, one season at a time (separate read and append approvals).
+- [ ] 2026 Weeks 7 to 15 outcomes, held until Phase F releases them.
+- [ ] Decide on the unread sources (release bundles, serving CSV export, 2026 lake outcomes, 19 other lake versions); their content stays `NOT_VERIFIED`.
+- [ ] Measure `identity_unmatched`.
+- [ ] CFP: 8 identities unverified, outcomes excluded.
+- [ ] 2026 FBS-vs-FCS games are not in the ledger.
+
+## Track W and later stages
+
+- [ ] Gap closure, including any 2026 dataset (stage 8, gate G5).
+- [ ] Coverage certification report (stage 9).
+- [ ] Methodology contract for reconstructed 2025 forecasts, then `reconstruction_certification` events. 2025 forecasts stay hidden until then.
+- [ ] Website read access to `history` and publication (stage 10, gate G6).
+
+## Carried from Track L
+
+56 freeze attestations `NOT_VERIFIED`; 3 catalog records without publication evidence; 9 bundle-only exceptions; Preview-only evidence `NOT_VERIFIED`; 2015 to 2024 quote ingestion undecided.
