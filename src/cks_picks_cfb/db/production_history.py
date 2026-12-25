@@ -1,8 +1,8 @@
-"""Production guard for the ``history`` schema (migration 0031) and its state checks.
+"""Target guards and state checks for the ``history`` schema (migration 0031).
 
-Used by ``migrate_db.py --production-history-only`` and
-``scripts/ops/history_production.py``. The target is pinned here: no flag or
-environment variable changes it.
+Used by ``migrate_db.py --production-history-only`` and the Preview and Production
+history tools under ``scripts/ops``. Both targets are pinned here: no flag or
+environment variable changes them.
 """
 
 from __future__ import annotations
@@ -21,6 +21,10 @@ from cks_picks_cfb.db.migrations import Migration, MigrationError
 #: sha256 of the Production hostname (``-pooler.`` replaced by ``.``) plus path.
 PRODUCTION_TARGET_DIGEST = (
     "b44fa60c743e903c4df5570580aea69378b51425bd6b9be30523dece9b5bc218"
+)
+#: Same formula for the verified Preview target.
+PREVIEW_TARGET_DIGEST = (
+    "8e2305803e6afad387be99bfe60209407a2fb1f10c5ccce5411313d077c9126f"
 )
 MIGRATION_CHECKSUM = "a1dfa68d9a5b01d2ab735b0eebb63652878cea96faf67b5465c819588dd0bcfe"
 OWNER_ROLE = "neondb_owner"
@@ -119,10 +123,10 @@ def _require(ok: object, message: str) -> None:
         raise MigrationError(message)
 
 
-def check_production_url(url: str, environ: Mapping[str, str]) -> str:
-    """Return the target digest, or refuse before any connection is made.
+def _neon_url_digest(url: str, environ: Mapping[str, str]) -> str:
+    """Strict URL and TLS rules shared by both targets; returns the target digest.
 
-    Messages never carry the URL or the digest of an unexpected target.
+    Messages are fixed: they never carry the URL, a password or a digest.
     """
     _require(
         not any(key.startswith("PG") for key in environ),
@@ -152,10 +156,22 @@ def check_production_url(url: str, environ: Mapping[str, str]) -> str:
         "ambiguous database URL",
     )
     _require(libpq.get("sslmode") in _SSL_MODES, "URL must require SSL")
-    digest = hashlib.sha256(
+    return hashlib.sha256(
         (host.replace("-pooler.", ".") + parsed.path).encode()
     ).hexdigest()
+
+
+def check_production_url(url: str, environ: Mapping[str, str]) -> str:
+    """Return the Production target digest, or refuse before any connection."""
+    digest = _neon_url_digest(url, environ)
     _require(digest == PRODUCTION_TARGET_DIGEST, "not the pinned Production target")
+    return digest
+
+
+def check_preview_url(url: str, environ: Mapping[str, str]) -> str:
+    """Return the Preview target digest, or refuse before any connection."""
+    digest = _neon_url_digest(url, environ)
+    _require(digest == PREVIEW_TARGET_DIGEST, "not the pinned Preview target")
     return digest
 
 

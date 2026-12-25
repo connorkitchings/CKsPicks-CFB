@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Preview-only inspection and load from a verified local copy of the R2 chain."""
+"""Preview-only inspection and load from a verified local copy of the R2 chain.
+
+``DATABASE_URL`` must point at the pinned Preview target over TLS; this is checked
+before any connection, for the pipeline and the migrator login alike.
+"""
 
 import argparse
 import hashlib
@@ -21,7 +25,8 @@ enforce_credential_scope()
 import psycopg
 from history_ledger import LocalStore, require, write_json
 
-from cks_picks_cfb.db.migrations import discover_migrations
+from cks_picks_cfb.db import production_history as guard
+from cks_picks_cfb.db.migrations import MigrationError, discover_migrations
 from cks_picks_cfb.season.history.ledger import LedgerReader
 from cks_picks_cfb.season.history.projection import (
     HistoryProjector,
@@ -178,23 +183,27 @@ def load(conn, root, status):
     }
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--migrator", action="store_true")
     parser.add_argument("--load", action="store_true")
     parser.add_argument("--verify-rollback", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     require(
         os.environ.get(SCOPE_ENV_VAR) == "history-read",
         "isolated Preview scope required",
     )
     require(not (args.migrator and args.load), "migrator cannot load")
-    url = os.environ["DATABASE_URL"]
+    url = os.environ.get("DATABASE_URL", "")
+    try:  # the pinned Preview target, before any connection
+        digest = guard.check_preview_url(url, os.environ)
+    except MigrationError as exc:
+        raise SystemExit(str(exc)) from None
     role = "cks_preview_migrator" if args.migrator else "cks_preview_pipeline"
     with psycopg.connect(url, autocommit=True) as conn:
         status = state(conn, role)
-        status["target_digest"] = target(url)
+        status["target_digest"] = digest
         if not args.migrator and not args.load:
             status["serving_digest"] = serving_digest(conn)
         if args.load:
