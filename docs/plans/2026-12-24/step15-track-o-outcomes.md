@@ -1,6 +1,6 @@
 # Step 1.5 Track O: outcomes and published grades
 
-- **Status:** G4a and G4b complete (2026-12-24, [amendments A8 and A9](../2026-12-23/step15-game-history-ledger.md)). Outcomes are in the R2 ledger at sequence 8 ([evidence](evidence/track-o-g4b/README.md)). Loaded on Preview ([evidence](evidence/track-o-preview/README.md)); Production awaits [G3](step15-track-o-production-request.md). Migration 0032 stays a draft.
+- **Status:** G4a and G4b complete (2026-12-24, [amendments A8 and A9](../2026-12-23/step15-game-history-ledger.md)). Outcomes are in the R2 ledger at sequence 8 ([evidence](evidence/track-o-g4b/README.md)). Loaded on Preview ([evidence](evidence/track-o-preview/README.md)) and Production ([evidence](evidence/track-o-production/README.md)). Migration 0032 stays a draft.
 - **Parent:** [Step 1.5 contract](../2026-12-23/step15-game-history-ledger.md) (Stage 7).
 - **Comes after:** the Track L G3 decision. G4a is a separate later decision and is not part of the G3 request.
 

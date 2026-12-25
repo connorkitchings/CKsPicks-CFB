@@ -199,6 +199,12 @@ The owner approved the [Preview request](../2026-12-24/step15-track-o-preview-re
 
 **Result.** Loaded from reviewed commit `2b9a95c1`: 11,248 events, 102,815 total, head 8 and content hash equal to the G4b values, repeat load zero, serving metadata unchanged, growth 15,581,184 bytes ([evidence](../2026-12-24/evidence/track-o-preview/README.md)). The private target receipt from the sequence-6 load no longer existed, so Preview identity rested on the role, the committed serving digest and the Keychain entry. Next gate: [Production G3](../2026-12-24/step15-track-o-production-request.md).
 
+### A11 (2026-12-24, owner, Track O Production projection, G3)
+
+The owner approved the [Production request](../2026-12-24/step15-track-o-production-request.md) at `195f32ec`: resolve Preview identity first, fix all four Preview review findings, review and `make check`, load sequences 7 and 8 as `cks_prod_pipeline`, verify, check public health and keep consumers blocked. Added conditions: an independent Neon console confirmation of the Preview target before the load, a permanent Preview target guard, a weekly-run recheck immediately before the write and individual stage receipts. Not authorized: migrations, an owner connection, R2 writes, new outcome reads, held data, catalog or website changes, evaluation, a push.
+
+**Result.** Loaded from reviewed commit `6eb6dc54`: 11,248 events, 102,815 total, head 8 and content hash equal to the G4b values, repeat load zero, serving metadata and public health unchanged, growth 15,581,184 bytes ([evidence](../2026-12-24/evidence/track-o-production/README.md)). Migration 0032 stays a draft and outcome consumers stay blocked. Next: [next-session plan](../2026-12-24/step15-next-session-plan.md).
+
 ## Handoff
 
 Track P is complete. Track L Stages 1 to 4 are done, remediated under A4 and stopped at G2. The first dry run is kept as audit history and marked superseded ([original](evidence/track-l-dry-run/README.md)); the remediated run is in [evidence/track-l-dry-run-remediated](evidence/track-l-dry-run-remediated/README.md).

@@ -1,11 +1,11 @@
 # Step 1.5: remaining work, Tracks O and W
 
-State (2026-12-24): R2 ledger and Preview at sequence 8; Production at sequence 6.
+State (2026-12-24): R2 ledger, Preview and Production at sequence 8 ([next-session plan](step15-next-session-plan.md)).
 
 ## Track O
 
-- [ ] Production projection of sequences 7 and 8 ([request](step15-track-o-production-request.md), owner G3).
-- [ ] Verify it, then delete the two private run directories.
+- [x] Production projection of sequences 7 and 8, verified ([evidence](evidence/track-o-production/README.md)).
+- [ ] Delete the private run directories (retention condition met; owner to confirm).
 - [ ] 0031 view defects and migration 0032 ([proposal](step15-track-o-view-defects-proposal.md)). Blocks every consumer of outcome data.
 - [ ] 140 schedule entries ([request](step15-track-o-schedule-identity-proposal.md)): identity reads, build, R2 append, two projections.
 - [ ] A general append tool for later increments; the existing commands are bound to specific objects.

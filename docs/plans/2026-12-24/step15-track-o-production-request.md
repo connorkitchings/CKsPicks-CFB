@@ -1,6 +1,6 @@
 # Step 1.5 Track O: Production projection request (G3)
 
-Status (2026-12-24): **awaiting the owner's decision. Nothing has connected to Production for this step.** The [Preview projection is verified](evidence/track-o-preview/README.md).
+Status (2026-12-24): **approved and executed** ([amendment A11](../2026-12-23/step15-game-history-ledger.md), [evidence](evidence/track-o-production/README.md)). The text below is the request as approved.
 
 ## Decision requested
 
