@@ -47,7 +47,7 @@ V4 code was removed on 2026-10-22; see the [V4 retrospective](../docs/modeling/v
 | Path | Purpose |
 |---|---|
 | `contracts/schema.sql`, `schema.ts` | Canonical schema snapshot and Drizzle contract |
-| `contracts/migrations/` | Append-only upgrades through `0029_team_game_success_ot.sql` |
+| `contracts/migrations/` | Append-only upgrades through `0031_history_schema.sql` |
 | `contracts/teams.py`, `teams.ts`, `validation.py` | Shared team mappings and sync validation |
 | `src/cks_picks_cfb/db/migrations.py`, `scripts/pipeline/migrate_db.py` | Verified-target migration mechanism |
 | `web/src/lib/schema.ts`, `teams.ts` | Synchronized contract copies |
@@ -65,7 +65,7 @@ V4 code was removed on 2026-10-22; see the [V4 retrospective](../docs/modeling/v
 | `docs/ops/data_first_capture.md` | Isolated research capture workflow |
 | `docs/data/validation.md`, `docs/architecture/` | Data checks and architecture |
 | `docs/modeling/v5_status.md`, `record_methodology.md`, `v4_retrospective.md` | Accepted model, public record policy and historical V4 |
-| `docs/planning/project-roadmap.md` | Authoritative roadmap: active phase, execution order and next actions |
+| `docs/planning/project-roadmap.md` | Authoritative roadmap: workstreams, execution order and next actions |
 | `docs/planning/`, `docs/plans/index.md`, `docs/decisions/` | Strategy, implementation contracts and decisions |
 | `docs/archive/`, `docs/archive.md` | Superseded runbooks, V4-era process, experiments, reports and research; indexed in `docs/archive.md` |
 | `tests/`, `web/src/**/*.test.ts` | Python and web behavioral tests |

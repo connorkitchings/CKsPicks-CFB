@@ -1,5 +1,8 @@
 # Offseason 2027 backlog
 
+> **Ordering (2026-12-25):** the [project roadmap](project-roadmap.md) now runs three parallel workstreams, merges Steps 1.7 and 1.8 and moves items excluded from Step 1.5 (2015 to 2024 outcomes and quotes, gap closure, CFP identities, unread sources) to its section 8 table. Section G follows roadmap workstream W3.
+
+
 > **Status (2026-12-22):** This is a candidate backlog. The [project roadmap](project-roadmap.md) governs execution order. The Neon retention item now follows the archive and restore gate, and the [December 22 review](project-review-2026-12-22.md) proposes re-evaluating storage and pipeline architecture on Launch.
 
 Prepared 2026-11-11 as the single list of what to consider in the offseason. Owner decision 2026-11-14: model research starts after the 2026-12-13 final close (previously 2027-01-01), and the earlier order was set in the [direction document](direction-2026-11-14.md); the current order is in the [project roadmap](project-roadmap.md). It is a backlog, not a commitment: nothing here starts before the final close except the start-now work below, and each item that changes model behavior, data lineage, schemas or Production still needs its own contract (`docs/plans/`) and owner approval. Live release and week state stays in [Current Status](../status.md).

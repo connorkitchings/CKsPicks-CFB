@@ -1,5 +1,8 @@
 # Rating-System Requirements
 
+> **Six slates (2026-12-25):** the six-slate requirement in "Evaluation and promotion requirements" and the V4 comparisons belong to the original V5 successor experiment. Six slates are not a launch or promotion gate today, and V4 is historical. Future candidates follow the [project roadmap](../planning/project-roadmap.md), section 9.
+
+
 > **Authority (2026-09-13):** Current V5 semantics follow the
 > [methodology](possession_rating_methodology.md) and
 > [V5 common contract](../archive/v5-contracts/2026-09-13/v5-ratings-successor-roadmap-and-contracts.md).

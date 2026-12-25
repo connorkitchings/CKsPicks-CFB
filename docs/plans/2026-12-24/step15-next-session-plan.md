@@ -1,5 +1,8 @@
 # Step 1.5: next-session plan
 
+> **Superseded in part (2026-12-25):** the current scope and order are in the [project roadmap](../../planning/project-roadmap.md) (section 8), the [Draft 0032 contract](../2026-12-25/step15-migration-0032.md) and Step 1.5 amendment A12. The text below is kept as the dated record.
+
+
 Status (2026-12-24): **proposed. Nothing here is approved.** R2, Preview and Production all hold ledger sequence 8, 102,815 events ([Production evidence](evidence/track-o-production/README.md)).
 
 **Standing block:** no website, report, evaluation or certification may use outcome data until migration 0032 is applied and verified on the branch it reads.

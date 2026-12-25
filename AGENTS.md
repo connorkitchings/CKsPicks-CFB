@@ -6,7 +6,7 @@ Entry point for AI coding assistants working on CKsPicks-CFB (Claude Code, Copil
 
 1. This file.
 2. [`docs/status.md`](docs/status.md): live release IDs, week state and scoreboard. Never copy run IDs elsewhere.
-3. [`docs/planning/project-roadmap.md`](docs/planning/project-roadmap.md): authoritative roadmap — identify the active phase and advance its next deliverable before opening unrelated downstream work.
+3. [`docs/planning/project-roadmap.md`](docs/planning/project-roadmap.md): authoritative roadmap — identify your workstream and advance its next deliverable before opening unrelated downstream work. **V6 research sessions read the roadmap and the research documents but do not open `docs/status.md`** (it carries results inside the holdout population).
 4. [`.codex/QUICKSTART.md`](.codex/QUICKSTART.md): commands. [`.agent/CONTEXT.md`](.agent/CONTEXT.md): architecture. [`.codex/MAP.md`](.codex/MAP.md): file map.
 5. The last three logs in `session_logs/`, then code on demand.
 
@@ -36,7 +36,7 @@ The durable store is the Cloudflare R2 immutable lake (`CFB_STORAGE_BACKEND=r2`)
 | Season engine | `src/cks_picks_cfb/season/`, `scripts/pipeline/run_season.py` | Prepare, verify, release, rollback |
 | Research | `scripts/research/`, `conf/research/` | Isolated; see `scripts/research/README.md` |
 | Web app | `web/` | Next.js 16, React 19, Tailwind v4, npm; own `package.json` |
-| Contracts | `contracts/` | Canonical schema (`schema.sql`, `schema.ts`), team mapping (`teams.py`, `teams.ts`) and append-only migrations (latest 0029) |
+| Contracts | `contracts/` | Canonical schema (`schema.sql`, `schema.ts`), team mapping (`teams.py`, `teams.ts`) and append-only migrations (latest 0031) |
 | Durable data | Cloudflare R2 | Source of truth; Neon is derived serving state |
 
 Data flow: immutable R2 captures and reconciled Silver inputs, then a hash-pinned revision manifest, then `run_season.py prepare` (measurements, ratings, predictions, grades, verified projections), then Preview rehearsal, then an atomic Production release (automatic when every gate passes) in Neon, then Vercel reads the active release through Drizzle with ISR.

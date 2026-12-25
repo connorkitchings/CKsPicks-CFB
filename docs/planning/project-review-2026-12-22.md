@@ -1,5 +1,8 @@
 # Project review — December 22, 2026
 
+> **Dated evidence (2026-12-25):** prices and sizes below were checked or measured on 2026-12-22 and are not billed usage. The statement that the current roadmap phase order stays binding is superseded by the [realigned project roadmap](project-roadmap.md).
+
+
 ## Executive assessment
 
 Stratum CFB has a working V5 production system, immutable versioned football data, an atomic serving release process, and emerging archive and restoration tooling. The Neon Launch upgrade removes the former Free-plan storage bottleneck. It creates room to review retention and build a queryable historical product, but does not establish recovery of historical forecasts or the cost of keeping every release indefinitely.

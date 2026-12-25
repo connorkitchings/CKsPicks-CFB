@@ -1,5 +1,8 @@
 # V6 roadmap
 
+> **Current ordering (2026-12-25):** V6 work follows workstream W2 of the [project roadmap](project-roadmap.md): methodology planning and an outcome-blind audit come first. This page does not set the next action.
+
+
 > **Status (2026-12-21):** This page records V6 progress only through 2026-12-20 and contains stale or self-contradicting sentences: the "Approved sequence and proposed additions" text ("remains in force pending the December 19 proposal"), the E2 row marked "proposed" in the phase table (look 13 was scored 2026-12-20 and the interaction direction is closed), the "confirmation is blocked" and "D7" next-action statements (overtaken by the 2026-12-21 provenance remediation and the Phase F readiness review), and the "Next action, December 20, 2026" paragraph. Ordering now lives in the [project roadmap](project-roadmap.md); the 2026-12-21 state is in the [Phase F readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md).
 
 **What V6 is (December 14):** a predictive rating and forecasting system that expresses team strength in interpretable football points, explains where that strength comes from, and produces accurate, independently validated game predictions. Its four products are power ratings (`R = O + D`, with the standard neutral margin equal to `R_A − R_B`), team profiles, game projections, and probabilities. **The [V6 model specification](v6-model-specification.md) is the authoritative definition.** This roadmap records progress toward it.

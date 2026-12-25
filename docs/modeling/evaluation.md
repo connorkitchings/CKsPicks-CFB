@@ -1,5 +1,8 @@
 # Evaluation Policy
 
+> **Historical sections (2026-12-25):** "V4 benchmark", "Protected prospective 2026 policy" and "Promotion review" describe the pre-V5 program. Their six-slate and V4 comparison rules are not current gates. V6 and 2027 evaluation follow the offseason research protocol and the [project roadmap](../planning/project-roadmap.md), section 9.
+
+
 > **Status: historical.** This page records the V4-era evaluation policy and the protected shadow-evaluation design. Current V5 results, limits and record policy are in the [V5 status guide](v5_status.md) and [record methodology](record_methodology.md); V4 is [historical evidence](v4_retrospective.md).
 
 > **Authority note (2026-09-05):** V4 and existing frozen experiments retain

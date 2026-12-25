@@ -1,6 +1,6 @@
 # Step 1.5 game history ledger contract
 
-- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); **Track L complete** (Production projection loaded and verified under G3, 2026-12-24, [evidence](evidence/track-l-g3/README.md#results)); Track O outcomes are in the R2 ledger (G4b) and on Preview (2026-12-24, [evidence](../2026-12-24/evidence/track-o-preview/README.md)), not yet on Production; Track W not started. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
+- **Status:** In Progress (started 2026-12-23; approved revision 3). Track P accepted (P1 to P5 done 2026-12-23); **Track L complete** (Production projection loaded and verified under G3, 2026-12-24, [evidence](evidence/track-l-g3/README.md#results)); Track O outcomes are in the R2 ledger (G4b) and on Preview (2026-12-24, [evidence](../2026-12-24/evidence/track-o-preview/README.md)), and on Production (2026-12-24, [evidence](../2026-12-24/evidence/track-o-production/README.md)); Track W not started. Definition of done and query semantics: amendment A12. Baseline local `dev` `8b39dfaf`. Roadmap Phase 1, Step 1.5. Depends on Steps 1.3 and 1.4 (done); feeds Steps 1.6, 1.7, 1.8 and Phase 2.
 - **Owner decisions O1 to O4 (earlier sessions) stand:**
   - O1: the website is data-ready and gated.
   - O2: legacy 2025 forecasts are preserved and archival-only.
@@ -249,3 +249,10 @@ The owner approved G3 as documented at `a46cd53c`, including the 2,147,483,648 b
 - **Result:** migration 0031 applied, 91,567 events loaded and independently verified, repeat load added zero, serving digest and active release unchanged. Database 445,440,000 to 547,102,720 bytes. [Evidence](evidence/track-l-g3/README.md#results).
 - **Track L is complete.** Carried limitations: 56 freeze attestations `NOT_VERIFIED`, 2026 population coverage incomplete, 8 CFP identities unverified, 3 catalog records without publication evidence, 9 bundle-only exceptions, Preview-only evidence `NOT_VERIFIED`, 2015 to 2024 quote ingestion undecided.
 - **Not authorized:** outcome reads. The [G4a request](../2026-12-24/step15-track-o-g4a-request.md) proposes holding all of 2026 Weeks 7 to 15.
+
+### A12 (2026-12-25, owner, roadmap realignment; documentation only)
+
+- **Definition of done** replaces the open-ended remainder of section 12: usable result and grade queries; `0032` deployed and verified on Preview and Production; the 140 missing 2025 schedule identities; certification of the registered population with documented limitations; matching R2, Preview and Production; serving release and permissions unchanged. Excluded work and its prerequisites are listed in the [roadmap](../../planning/project-roadmap.md) (section 8).
+- **Query objects (section 7):** `history.result`, `history.grade` and `history.grades_for` are replaced by the objects in the [Draft 0032 contract](../2026-12-25/step15-migration-0032.md). There is no `grades_for` equivalent that can be aggregated by method alone; aggregates need an explicit selection and fail closed.
+- **Corrections (section 4):** a correction applies to the chain from the first original of a key and covers identical copies; a conflicted key cannot be corrected. A corrected result makes that game's grades ineligible for aggregates, and a later grade correction does not restore them.
+- **Not authorized:** implementation. The 0032 contract stays Draft.

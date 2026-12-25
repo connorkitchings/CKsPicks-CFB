@@ -69,15 +69,10 @@ Schema changes start in `contracts/` and append migrations under `contracts/migr
 
 ## Game history ledger
 
-Read-only check that the Production `history` projection matches the R2 ledger. `<root>` is a new private directory (`mktemp -d`).
-
-```bash
-uv run python scripts/ops/run_scoped.py --scope archive-read -- python scripts/ops/history_ledger.py --root <root> --download <root>/ledger
-zsh scripts/ops/with_production_pipeline_env.sh uv run python scripts/ops/run_scoped.py --scope history-read -- python scripts/ops/history_production.py --root <root> --verify
-```
+R2, Preview and Production hold ledger sequence 8. `history_production.py --load` and `--verify` are pinned to sequence 6 and refuse. The sequence-8 tools are `history_preview_outcomes.py` and `history_production_outcomes.py`; their `--verify` stage needs the receipts of the earlier stages of the same run, so there is no standalone read-only check at head 8 (see the [Production evidence](../docs/plans/2026-12-24/evidence/track-o-production/README.md) and the [Draft 0032 contract](../docs/plans/2026-12-25/step15-migration-0032.md)). Every live stage needs its own owner approval.
 
 ## Research
 
-Start from the [project roadmap](../docs/planning/project-roadmap.md) (authoritative; identify the active phase and its next deliverable). Then use `scripts/research/README.md`, the historical [data-first research roadmap](../docs/planning/data-first-football-forecasting-roadmap.md) and an approved task contract. Development evidence is 2015–2019 and 2021–2025; exclude 2020 and prevent future leakage. Market data is post-model comparison evidence. The original Phase 4B retained manifest is prohibited as a forecasting parent. Research cannot alter serving or public publication without separate promotion.
+Start from the [project roadmap](../docs/planning/project-roadmap.md) (authoritative; identify the workstream and its next deliverable; V6 research sessions do not open `docs/status.md`). Then use `scripts/research/README.md`, the historical [data-first research roadmap](../docs/planning/data-first-football-forecasting-roadmap.md) and an approved task contract. Development evidence is 2015–2019 and 2021–2025; exclude 2020 and prevent future leakage. Market data is post-model comparison evidence. The original Phase 4B retained manifest is prohibited as a forecasting parent. Research cannot alter serving or public publication without separate promotion.
 
 V4 code was removed on 2026-10-22. See the [V4 retrospective](../docs/modeling/v4_retrospective.md) for lineage and the recovery commit. Use Make for pipeline work and `npm --prefix web run ...` for web work.

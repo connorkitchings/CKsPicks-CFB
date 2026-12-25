@@ -19,8 +19,9 @@ ineligible for leans, grades, ROI, and model selection.
 
 ## 2026 production behavior
 
-- V5 is the serving model family (V4 is the rollback benchmark) and Vercel
-  publication uses the explicit fail-closed release policy.
+- V5 is the serving model family and Vercel publication uses the explicit
+  fail-closed release policy. Rollback reactivates a prior verified V5 season
+  release; V4 is [historical evidence](v4_retrospective.md).
 - Games with missing or stale timestamped prices may remain visible, but cannot
   produce market decisions or confidence claims.
 - Any pricing/edge display must retain prediction run, market timestamp,

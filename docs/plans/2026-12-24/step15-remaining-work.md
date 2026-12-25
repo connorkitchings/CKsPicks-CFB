@@ -1,5 +1,8 @@
 # Step 1.5: remaining work, Tracks O and W
 
+> **Superseded in part (2026-12-25):** the current scope and order are in the [project roadmap](../../planning/project-roadmap.md) (section 8), the [Draft 0032 contract](../2026-12-25/step15-migration-0032.md) and Step 1.5 amendment A12. The text below is kept as the dated record.
+
+
 State (2026-12-24): R2 ledger, Preview and Production at sequence 8 ([next-session plan](step15-next-session-plan.md)).
 
 ## Track O

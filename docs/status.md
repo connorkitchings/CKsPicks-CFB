@@ -106,6 +106,6 @@ Dated release, waiver, deployment and repair narratives moved to [status history
 
 ## Where to look next
 
-Current strategic phase: Phase 1, permanent data foundation — see the [project roadmap](planning/project-roadmap.md).
+Current strategic direction: three parallel workstreams, with Step 1.5 first on the data side — see the [project roadmap](planning/project-roadmap.md).
 
 - [Project roadmap](planning/project-roadmap.md) (authoritative strategy and next actions) · [Weekly runbook](ops/weekly_runbook.md) · [V5 status](modeling/v5_status.md) · [Record methodology](modeling/record_methodology.md) · [V4 retrospective](modeling/v4_retrospective.md) · [Implementation contracts](plans/index.md)

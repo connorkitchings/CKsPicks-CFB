@@ -2,6 +2,12 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-25: Three parallel workstreams and a bounded Step 1.5
+
+- **Decision:** The owner accepted an external strategic review. Data and operations, model research, and website and historical product run as parallel workstreams. Step 1.5 has a definition of done. Migration `0032` keeps one canonical migration history with new query-object names, and runs automatically only in a verified disposable bootstrap. Grades of a corrected result are excluded from aggregates; aggregates require an explicit selection and fail closed. V6 methodology and an outcome-blind audit precede any sealed recovery.
+- **Impact:** [Roadmap](../planning/project-roadmap.md), [realignment record](../plans/2026-12-25/project-roadmap-realignment.md) and [Draft 0032 contract](../plans/2026-12-25/step15-migration-0032.md). No implementation, live operation, research amendment or push is authorized.
+- **Source:** Owner approval, December 25, 2026; session log `session_logs/2026-12-25/02-roadmap-realignment.md`.
+
 ## 2026-12-22: Comprehensive architecture review and historical product direction
 
 - **Decision:** The owner approved a first-principles storage and pipeline review, with cost-efficient reliability. The website remains current-season-first and adds history one season at a time; the initial milestone is complete 2025 analytics with labeled point-in-time reconstructed forecasts and complete 2026-to-date coverage where evidence permits.

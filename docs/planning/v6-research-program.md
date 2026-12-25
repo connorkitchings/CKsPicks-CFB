@@ -1,5 +1,8 @@
 # V6 research program
 
+> **Current ordering (2026-12-25):** V6 work follows workstream W2 of the [project roadmap](project-roadmap.md): methodology planning and an outcome-blind audit come first. This page does not set the next action.
+
+
 **Status:** Owner decisions recorded 2026-11-24 (Section 9); family F5 and diagnostic G1 added 2026-11-29, owner decisions on F5 recorded 2026-11-29 (Section 10); the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.
 **Created:** 2026-11-24
 **Scope:** the historical model research program under the [direction memo](direction-2026-11-14.md). It covers the research tracks, the experiments, how statistical significance is judged, and how correlation is kept apart from causation.
