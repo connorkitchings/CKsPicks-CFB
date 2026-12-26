@@ -60,7 +60,7 @@ Not exercised anywhere: PostgreSQL 16 or 18, any live database or R2, and `read_
 
 ## Certification at sequence 9 (Step 1.5 closeout)
 
-Run 2026-12-26 at commit `df516ded`, read only, against [`certification_pin_seq9_v1.json`](../../../../../conf/history/certification_pin_seq9_v1.json): head `410db44f…c670`, 102,955 events, content hash `5cdcd7cb…055a`. A downloaded ledger copy, R2, Preview and Production gave byte-identical reports, SHA-256 `6cd10299d279b5a53416e8057f216be06b79426df95f43855eb26fa2c73c6259` ([report](certification-seq9.json)). Each source built the report twice identically and reconciled it by SQL; the Preview and Production runs were compared against the R2 report.
+Run 2026-12-26 at commit `df516ded`, read only, against `conf/history/certification_pin_seq9_v1.json`: head `410db44f…c670`, 102,955 events, content hash `5cdcd7cb…055a`. A downloaded ledger copy, R2, Preview and Production gave byte-identical reports, SHA-256 `6cd10299d279b5a53416e8057f216be06b79426df95f43855eb26fa2c73c6259` ([report](certification-seq9.json)). Each source built the report twice identically and reconciled it by SQL; the Preview and Production runs were compared against the R2 report.
 
 The ledger holds 1,717 `schedule_game`, 2,386 `result_recorded` and 8,862 `grade_recorded` events. The 2025 schedule is complete for the registered population: 762 FBS-vs-FBS regular, 126 FBS-vs-FCS regular and 46 postseason games (934).
 
