@@ -1,4 +1,4 @@
-"""``scripts/ops/history_outcomes_dry_run.py`` and the draft 0032 views (synthetic only)."""
+"""``scripts/ops/history_outcomes_dry_run.py`` (synthetic only)."""
 
 import contextlib
 import importlib.util
@@ -17,10 +17,7 @@ from cks_picks_cfb.season.archive.pg_disposable import (
     find_postgres_binaries,
 )
 from cks_picks_cfb.season.history.events import (
-    build_correction,
     build_forecast_recorded,
-    build_grade_recorded,
-    build_result_recorded,
     build_schedule_game,
     sha256_hex,
 )
@@ -35,7 +32,6 @@ from cks_picks_cfb.season.history.outcomes.population import (
     Population,
     load_population,
 )
-from cks_picks_cfb.season.history.projection import HistoryProjector
 from cks_picks_cfb.season.history.segments import segment_rel_path, split_segments
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/ops/history_outcomes_dry_run.py"
@@ -292,96 +288,8 @@ def test_assemble_then_project_end_to_end(
     doc = json.loads((out / "projection.json").read_bytes())
     assert doc["content_hash"] == doc["rebuild_hash"]
     assert doc["appended_manifests"] == [2, 3]
-    assert doc["views_draft_0032"]["result_record"] == {
-        "rows": 1,
-        "conflicted": 0,
-        "corrected": 1,
-    }
     for text in (printed, (out / "projection.json").read_text()):
         assert not any(value in text for value in ("7301", "7302", "7303"))
-
-
-def _result(game, family="release", home="10", source="a"):
-    return build_result_recorded(
-        season="2026",
-        game_id=game,
-        source_family=family,
-        values={"home_points": home, "away_points": "3", "completion_state": "c"},
-        evidence=[{"source_family": family, "source": source}],
-    )
-
-
-def test_draft_views(script, tmp_path, cluster):
-    corrected = _result("4")
-    grade = build_grade_recorded(
-        season="2026",
-        game_id="5",
-        target="spread",
-        forecast_id=None,
-        forecast_link="forecast_absent",
-        unlinked_run_ref="run",
-        grading_version="g",
-        market_snapshot_id=None,
-        market_quote_id=None,
-        values={"side": "s", "result": "r", "profit_units": "1"},
-        evidence=[{"source_family": "legacy"}],
-    )
-    events = [
-        *_schedule(),
-        _result("1", home="10"),  # conflict within one family
-        _result("1", home="11", source="b"),
-        _result("2", source="a"),  # same content, different evidence
-        _result("2", source="b"),
-        _result("3", family="release"),  # families disagree
-        _result("3", family="legacy", home="12"),
-        corrected,
-        build_correction(
-            head=corrected,
-            reason_code="source_corrected",
-            replacement=_result("4", home="13").payload,
-        ),
-        grade,
-    ]
-    _write_ledger(tmp_path, events)
-    name = cluster.create_database("views")
-    with cluster.connect(name, user="cks_owner") as conn:
-        HistoryProjector(conn).load(script._reader(tmp_path))
-        conn.execute(script.DRAFT_SQL.read_text())
-        conn.commit()
-
-        def query(sql):
-            return conn.execute(sql).fetchall()
-
-        assert query(
-            "SELECT game_id, families, conflicted, home_points"
-            " FROM history.game_result_current ORDER BY game_id"
-        ) == [
-            ("1", 1, True, None),
-            ("2", 1, False, "10"),
-            ("3", 2, True, None),
-            ("4", 1, False, "13"),
-        ]
-        assert query(
-            "SELECT game_id, conflicted, chain_length, home_points,"
-            " jsonb_array_length(evidence) FROM history.result_record"
-            " WHERE game_id IN ('1', '2', '4') ORDER BY game_id"
-        ) == [
-            ("1", True, 1, None, 2),
-            ("2", False, 1, "10", 2),
-            ("4", False, 2, "13", 1),
-        ]
-        assert query(
-            "SELECT kind, game_id FROM history.outcome_conflict ORDER BY game_id"
-        ) == [("result_recorded", "1"), ("cross_family_result", "3")]
-        assert query(
-            "SELECT season_type, games, result_present, result_conflicted,"
-            " grade_records FROM history.outcome_coverage ORDER BY season_type"
-        ) == [("UNKNOWN", 3, 1, 1, 1), ("regular", 4, 1, 1, 0)]
-        assert query(
-            "SELECT has_table_privilege('cks_pipeline', 'history.result_record',"
-            " 'SELECT'), has_table_privilege('cks_web', 'history.result_record',"
-            " 'SELECT')"
-        ) == [(True, False)]
 
 
 def test_neon_then_lake_stage_wiring(script, monkeypatch, capsys, tmp_path, cluster):
@@ -494,48 +402,3 @@ def test_project_refuses_a_rebuild_hash_mismatch(
     assert script.main(argv) == 2
     assert "rebuild hash differs" in capsys.readouterr().err
     assert not (out / "projection.json").exists()
-
-
-def test_draft_views_expose_no_value_of_a_conflicted_or_superseded_record(
-    script, tmp_path, cluster
-):
-    def result(game, points, source="a"):
-        return build_result_recorded(
-            season="2026",
-            game_id=game,
-            source_family="release",
-            values={
-                "home_points": points,
-                "away_points": points,
-                "completion_state": "completed",
-            },
-            evidence=[{"source_family": "release", "source": source}],
-        )
-
-    left, right = result("1", "zz-left"), result("1", "zz-right", source="b")
-    old, new = result("2", "zz-old"), result("2", "zz-new")
-    correction = build_correction(
-        head=old, reason_code="source_corrected", replacement=new.payload
-    )
-    _write_ledger(tmp_path, [left, right, old, correction])
-    name = cluster.create_database("exposure")
-    text = ""
-    with cluster.connect(name, user="cks_owner") as conn:
-        HistoryProjector(conn).load(script._reader(tmp_path))
-        conn.execute(script.DRAFT_SQL.read_text())
-        conn.commit()
-        for view in (
-            "outcome_record",
-            "result_record",
-            "grade_record",
-            "game_result_current",
-            "outcome_conflict",
-            "outcome_coverage",
-        ):
-            query = f"SELECT row_to_json(v)::text FROM history.{view} v"
-            text += "".join(row for (row,) in conn.execute(query).fetchall())
-    assert "zz-new" in text
-    for hidden in ("zz-left", "zz-right", "zz-old"):
-        assert hidden not in text
-    for event in (left, right, old):
-        assert event.payload["content_digest"] not in text

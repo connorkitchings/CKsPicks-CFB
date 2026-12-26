@@ -1,6 +1,10 @@
 import pytest
 
-from cks_picks_cfb.db.migrations import MigrationError, discover_migrations
+from cks_picks_cfb.db.migrations import (
+    MigrationError,
+    MigrationResult,
+    discover_migrations,
+)
 from scripts.pipeline import migrate_db
 
 
@@ -35,7 +39,7 @@ def test_migration_cli_uses_only_the_selected_environment(monkeypatch):
     monkeypatch.setattr(
         migrate_db,
         "apply_migrations",
-        lambda url, path: calls.append((url, path)) or [],
+        lambda url, path: calls.append((url, path)) or MigrationResult([], []),
     )
     migrate_db.main()
     assert calls[0][0] == "postgresql://preview.example/db"

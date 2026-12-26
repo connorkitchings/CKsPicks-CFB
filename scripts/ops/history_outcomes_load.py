@@ -69,6 +69,7 @@ from history_preview import serving_digest, state
 from psycopg.conninfo import conninfo_to_dict
 
 from cks_picks_cfb.db.migrations import MigrationError
+from cks_picks_cfb.db.production_history import history_version
 from cks_picks_cfb.season.history.finalize import PROBE_REL_PATH
 from cks_picks_cfb.season.history.ledger import LedgerReader
 from cks_picks_cfb.season.history.outcomes.append import (
@@ -262,6 +263,7 @@ def local_ledger(out: Path, expected: Expected) -> tuple[dict, list[Any]]:
         and ordered_hash((r[0], r[5], r[7]) for r in _rows(entries)) == expected.hash,
         "ledger head, event count or hash differs",
     )
+    verify_chain(objects)  # genesis replay over the full target
     _, report = verify_chain({k: objects[k] for k in expected.baseline_objects})
     seq = expected.baseline_head[0]
     rows = _rows(entries[:seq])
@@ -371,11 +373,7 @@ def inspect(
         "unexpected migration state",
     )
     with conn.transaction():
-        applied = conn.execute(
-            "SELECT version FROM public.schema_migrations"
-            " WHERE version IN ('0031', '0032')"
-        ).fetchall()
-        require(applied == [("0031",)], "0031 must be applied and 0032 absent")
+        version = history_version(conn)
         limit = production.neon_limit(conn)
         schema_facts = target.check_schema(conn, expected)
     head = compare_stored(conn, entries)
@@ -404,7 +402,7 @@ def inspect(
         "pending": status["pending"],
         "changed": status["changed"],
         "extra": status["extra"],
-        "migrations_0031_0032": [v for (v,) in applied],
+        "history_version": version,
         "database_bytes": status["bytes"],
         "capacity": gate,
         "serving_digest": digest,

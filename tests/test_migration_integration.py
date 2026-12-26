@@ -8,21 +8,29 @@ import pytest
 from cks_picks_cfb.data.game_venues import UPSERT_GAME_VENUE_SQL
 from cks_picks_cfb.data.team_stats import UPSERT_TEAM_STAT_SQL, to_upsert_records
 from cks_picks_cfb.db.migrations import apply_migrations
+from tests.pg_harness import disposable_database
+
+
+@pytest.fixture
+def database():
+    """A new empty, stamped database on the server named by ``TEST_DATABASE_URL``."""
+    with disposable_database(os.environ["TEST_DATABASE_URL"]) as created:
+        yield created
+
+
+def _migrate(database):
+    return apply_migrations(
+        database.url, Path("contracts/migrations"), bootstrap=database.bootstrap
+    ).applied
 
 
 @pytest.mark.skipif(
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_fresh_database_applies_snapshot_and_hardening_migration():
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("DROP SCHEMA IF EXISTS ops CASCADE")
-            cur.execute("DROP SCHEMA IF EXISTS catalog CASCADE")
-            cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    applied = apply_migrations(conn_url, Path("contracts/migrations"))
+def test_fresh_database_applies_snapshot_and_hardening_migration(database):
+    conn_url = database.url
+    applied = _migrate(database)
     assert "0006" in applied
     assert "0008" in applied
     with psycopg.connect(conn_url) as conn:
@@ -66,15 +74,9 @@ def test_fresh_database_applies_snapshot_and_hardening_migration():
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_v5_rating_manifest_required_but_v4_rollback_remains_valid():
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("DROP SCHEMA IF EXISTS ops CASCADE")
-            cur.execute("DROP SCHEMA IF EXISTS catalog CASCADE")
-            cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    applied = apply_migrations(conn_url, Path("contracts/migrations"))
+def test_v5_rating_manifest_required_but_v4_rollback_remains_valid(database):
+    conn_url = database.url
+    applied = _migrate(database)
     assert "0017" in applied
     insert = (
         "INSERT INTO prediction_runs "
@@ -101,10 +103,10 @@ def test_v5_rating_manifest_required_but_v4_rollback_remains_valid():
             cur.execute("DELETE FROM schema_migrations WHERE version = '0017'")
             cur.execute(insert, ("v5-old-null", "v5-live-2026", None))
     with pytest.raises(psycopg.errors.RaiseException, match="Migration 0017 blocked"):
-        apply_migrations(conn_url, Path("contracts/migrations"))
+        _migrate(database)
     with psycopg.connect(conn_url, autocommit=True) as conn:
         conn.execute("DELETE FROM prediction_runs WHERE run_id = 'v5-old-null'")
-    assert apply_migrations(conn_url, Path("contracts/migrations")) == ["0017"]
+    assert _migrate(database) == ["0017"]
     with psycopg.connect(conn_url, autocommit=True) as conn:
         with pytest.raises(psycopg.errors.CheckViolation):
             conn.execute(insert, ("v5-still-missing", "v5-live-2026", None))
@@ -114,16 +116,10 @@ def test_v5_rating_manifest_required_but_v4_rollback_remains_valid():
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_hardening_migration_upgrades_pre_hardening_schema():
+def test_hardening_migration_upgrades_pre_hardening_schema(database):
     """Exercise 0006 against a schema shaped exactly like the pre-0006 contract."""
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("DROP SCHEMA IF EXISTS ops CASCADE")
-            cur.execute("DROP SCHEMA IF EXISTS catalog CASCADE")
-            cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    apply_migrations(conn_url, Path("contracts/migrations"))
+    conn_url = database.url
+    _migrate(database)
     with psycopg.connect(conn_url) as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -170,14 +166,9 @@ def test_hardening_migration_upgrades_pre_hardening_schema():
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_game_venues_migration_creates_table_and_upsert_round_trips():
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            for schema in ("ops", "catalog", "public"):
-                cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    applied = apply_migrations(conn_url, Path("contracts/migrations"))
+def test_game_venues_migration_creates_table_and_upsert_round_trips(database):
+    conn_url = database.url
+    applied = _migrate(database)
     assert "0019" in applied
     with psycopg.connect(conn_url) as conn:
         with conn.cursor() as cur:
@@ -206,23 +197,18 @@ def test_game_venues_migration_creates_table_and_upsert_round_trips():
             cur.execute("SELECT city, state FROM game_venues WHERE game_id = 1")
             assert cur.fetchall() == [("Los Angeles", "CA")]
     # Re-applying migrations is a no-op.
-    assert apply_migrations(conn_url, Path("contracts/migrations")) == []
+    assert _migrate(database) == []
 
 
 @pytest.mark.skipif(
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_team_season_stats_migration_creates_table_and_upsert_round_trips():
+def test_team_season_stats_migration_creates_table_and_upsert_round_trips(database):
     import pandas as pd
 
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            for schema in ("ops", "catalog", "public"):
-                cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    applied = apply_migrations(conn_url, Path("contracts/migrations"))
+    conn_url = database.url
+    applied = _migrate(database)
     assert "0020" in applied
     frame = pd.DataFrame(
         [
@@ -265,21 +251,16 @@ def test_team_season_stats_migration_creates_table_and_upsert_round_trips():
             assert cur.fetchall() == [(versions,)]
             with pytest.raises(psycopg.errors.CheckViolation):
                 cur.execute(UPSERT_TEAM_STAT_SQL, {**records[0], "role": "special"})
-    assert apply_migrations(conn_url, Path("contracts/migrations")) == []
+    assert _migrate(database) == []
 
 
 @pytest.mark.skipif(
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_matchup_data_v2_migration_tables_constraints_and_grants():
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            for schema in ("ops", "catalog", "public"):
-                cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    applied = apply_migrations(conn_url, Path("contracts/migrations"))
+def test_matchup_data_v2_migration_tables_constraints_and_grants(database):
+    conn_url = database.url
+    applied = _migrate(database)
     assert "0021" in applied
     sha = "a" * 64
     with psycopg.connect(conn_url) as conn:
@@ -360,21 +341,16 @@ def test_matchup_data_v2_migration_tables_constraints_and_grants():
     assert len(grants) == 10
     assert {g[2] for g in grants if g[1] == "cks_web"} == {"SELECT"}
     assert {g[2] for g in grants if g[1] == "cks_pipeline"} == {"INSERT,SELECT,UPDATE"}
-    assert apply_migrations(conn_url, Path("contracts/migrations")) == []
+    assert _migrate(database) == []
 
 
 @pytest.mark.skipif(
     not os.getenv("TEST_DATABASE_URL"),
     reason="requires disposable PostgreSQL via TEST_DATABASE_URL",
 )
-def test_stage7a_migrations_guard_prospective_and_revocation_records():
-    conn_url = os.environ["TEST_DATABASE_URL"]
-    with psycopg.connect(conn_url, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            for schema in ("ops", "catalog", "public"):
-                cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-            cur.execute("CREATE SCHEMA public")
-    applied = apply_migrations(conn_url, Path("contracts/migrations"))
+def test_stage7a_migrations_guard_prospective_and_revocation_records(database):
+    conn_url = database.url
+    applied = _migrate(database)
     assert {"0023", "0024"} <= set(applied)
 
     # Reconstruct the logical 0022 boundary and confirm the two additions
@@ -390,7 +366,7 @@ def test_stage7a_migrations_guard_prospective_and_revocation_records():
             cur.execute(
                 "DELETE FROM schema_migrations WHERE version IN ('0023', '0024')"
             )
-    assert apply_migrations(conn_url, Path("contracts/migrations")) == ["0023", "0024"]
+    assert _migrate(database) == ["0023", "0024"]
 
     with psycopg.connect(conn_url, autocommit=True) as conn:
         with conn.cursor() as cur:

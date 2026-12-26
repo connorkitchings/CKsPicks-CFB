@@ -73,7 +73,6 @@ from cks_picks_cfb.season.history.projection import (
     reconcile,
 )
 
-DRAFT_SQL = ROOT / "contracts/drafts/0032_history_outcomes.sql"
 STAGE_SCOPE = {
     "verify": "offline",
     "neon": "history-read",
@@ -314,58 +313,6 @@ def _sizes(conn: Any) -> dict[str, Any]:
     return sizes
 
 
-def _rows(conn: Any, query: str) -> list[dict[str, Any]]:
-    cursor = conn.execute(query)
-    names = [column.name for column in cursor.description]
-    rows = [dict(zip(names, raw, strict=True)) for raw in cursor.fetchall()]
-    conn.rollback()
-    return rows
-
-
-def _existing_view_counts(conn: Any) -> dict[str, Any]:
-    """Whether the 0031 views alone give one current row per logical key."""
-    return {
-        view: _rows(
-            conn,
-            "SELECT COALESCE(sum(n), 0)::int AS rows,"
-            " count(*)::int AS distinct_logical_keys,"
-            " COALESCE(sum(n) FILTER (WHERE contents > 1), 0)::int"
-            " AS rows_in_conflicted_keys FROM (SELECT count(*) AS n,"
-            " count(DISTINCT payload ->> 'content_digest') AS contents"
-            f" FROM history.{view} GROUP BY logical_key) k",  # noqa: S608
-        )[0]
-        for view in ("result", "grade")
-    }
-
-
-def _draft_view_counts(conn: Any) -> dict[str, Any]:
-    counts: dict[str, Any] = {
-        view: _rows(
-            conn,
-            "SELECT count(*)::int AS rows,"
-            " count(*) FILTER (WHERE conflicted)::int AS conflicted,"
-            " count(*) FILTER (WHERE chain_length > 1)::int AS corrected"
-            f" FROM history.{view}",  # noqa: S608
-        )[0]
-        for view in ("result_record", "grade_record")
-    }
-    counts["game_result_current"] = _rows(
-        conn,
-        "SELECT count(*)::int AS rows,"
-        " count(*) FILTER (WHERE conflicted)::int AS conflicted"
-        " FROM history.game_result_current",
-    )[0]
-    counts["outcome_conflict"] = _rows(
-        conn,
-        "SELECT kind, count(*)::int AS rows FROM history.outcome_conflict"
-        " GROUP BY kind ORDER BY kind",
-    )
-    counts["outcome_coverage"] = _rows(
-        conn, "SELECT * FROM history.outcome_coverage ORDER BY season, season_type"
-    )
-    return counts
-
-
 def _project(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     from cks_picks_cfb.season.archive.pg_disposable import DisposablePgCluster
 
@@ -392,9 +339,6 @@ def _project(args: argparse.Namespace, out: Path) -> dict[str, Any]:
                 raise RefusedError(
                     "projection does not reconcile with the staged ledger"
                 )
-            existing = _existing_view_counts(conn)
-            conn.execute(DRAFT_SQL.read_text(encoding="utf-8"))
-            conn.commit()
             doc = {
                 "events_by_type": report.neon_counts,
                 "appended_manifests": list(appended),
@@ -403,9 +347,6 @@ def _project(args: argparse.Namespace, out: Path) -> dict[str, Any]:
                 "head": list(report.neon_head),
                 "sizes_original": before,
                 "sizes_appended": after,
-                "sizes_with_draft_views": _sizes(conn),
-                "views_0031": existing,
-                "views_draft_0032": _draft_view_counts(conn),
             }
     return {
         "projection_sha256": _write_json(out / "projection.json", doc),

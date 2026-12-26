@@ -11,6 +11,8 @@ R2 is authoritative; this module only copies committed manifests into PostgreSQL
   skips it, any other head aborts and rolls back.
 * **Ancestor rule.** The recorded Neon head must lie on the verified R2 chain; a head that
   is ahead of R2, or on another chain, is refused before anything is written.
+* **Replay before insert.** The whole verified chain is replayed from genesis first; a
+  replay-invalid ledger is refused before anything is written.
 * **Reconcile reports and never repairs.**
 """
 
@@ -28,6 +30,7 @@ from psycopg.types.json import Jsonb
 from cks_picks_cfb.season.history.errors import HistoryError
 from cks_picks_cfb.season.history.events import HistoryEvent
 from cks_picks_cfb.season.history.ledger import LedgerEntry, LedgerReader
+from cks_picks_cfb.season.history.replay import LedgerState
 
 #: Fixed transaction-level advisory lock key (first 8 bytes of SHA-256 of a constant).
 ADVISORY_LOCK_KEY: Final = int.from_bytes(
@@ -85,6 +88,18 @@ def _head(conn: psycopg.Connection) -> Head | None:
     return (row[0], row[1]) if row else None
 
 
+def replay_entries(entries: Iterable[LedgerEntry]) -> None:
+    """Genesis replay; raises on the first event the ledger rules refuse."""
+    state = LedgerState()
+    for entry in entries:
+        state.apply_all(
+            HistoryEvent.from_dict(
+                {k: v for k, v in e.items() if k != "ledger_position"}
+            )
+            for e in entry.events
+        )
+
+
 def ordered_hash(rows: Iterable[tuple[str, int, int]]) -> str:
     """SHA-256 over ``event_id``, manifest sequence and index, in ledger order."""
     digest = hashlib.sha256()
@@ -130,11 +145,14 @@ class HistoryProjector:
             raise ProjectionError("projection needs a connection outside a transaction")
         neon = self._recorded_chain()
         neon_head_seq = max(neon, default=0)
+        entries = list(reader.read())
+        if any(entry.seq > neon_head_seq for entry in entries):
+            replay_entries(entries)  # refuse a replay-invalid ledger before any insert
         matched = 0
         loaded: list[int] = []
         skipped: list[int] = []
         previous: Head | None = None
-        for entry in reader.read():
+        for entry in entries:
             here: Head = (entry.seq, entry.manifest_sha256)
             if entry.seq <= neon_head_seq:
                 if neon.get(entry.seq) != entry.manifest_sha256:

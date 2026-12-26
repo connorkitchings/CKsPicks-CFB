@@ -15,7 +15,12 @@ import psycopg
 import pytest
 
 from cks_picks_cfb.db import production_history as guard
-from cks_picks_cfb.db.migrations import MigrationError, apply_migrations
+from cks_picks_cfb.db.migrations import (
+    MigrationError,
+    MigrationResult,
+    apply_migrations,
+    discover_migrations,
+)
 from cks_picks_cfb.season.archive import (
     DisposablePgCluster,
     PgBinaryNotFoundError,
@@ -25,6 +30,7 @@ from cks_picks_cfb.season.history.projection import HistoryProjector, ordered_ha
 from scripts.ops import history_preview
 from scripts.ops import history_production as runner
 from scripts.pipeline import migrate_db
+from tests.history_schema_helpers import drop_history
 from tests.season_history_fixtures import PREFIX, Remote, batch
 
 try:
@@ -141,7 +147,7 @@ def cli(monkeypatch):
     monkeypatch.setattr(
         migrate_db,
         "apply_migrations",
-        lambda url, path, **kwargs: calls.append(kwargs) or [],
+        lambda url, path, **kwargs: calls.append(kwargs) or MigrationResult([], []),
     )
 
     def run(*args):
@@ -280,8 +286,7 @@ def db(cluster, monkeypatch):
     """A Production-like database at migration 0030, owned by neondb_owner."""
     name = cluster.create_database("prod")
     with cluster.connect(name, user="postgres") as admin:
-        admin.execute("DROP SCHEMA history CASCADE")
-        admin.execute("DELETE FROM public.schema_migrations WHERE version = '0031'")
+        drop_history(admin)
         admin.execute(f"ALTER TABLE public.schema_migrations OWNER TO {OWNER}")
         admin.execute(f"GRANT CREATE ON DATABASE {name} TO {OWNER}")
         admin.execute(f"GRANT SELECT ON public.season_releases TO {OWNER}")
@@ -304,7 +309,21 @@ def migrate(
         directory,
         production_history_only=True,
         expected_active_release=release,
-    )
+    ).applied
+
+
+def upgrade(cluster, db):
+    """0031 through the Production path, then 0032 through the restricted core."""
+    migrate(cluster, db)
+    with cluster.connect(db, user=OWNER, autocommit=True) as conn:
+        guard.apply_restricted(
+            conn,
+            discover_migrations(MIGRATIONS),
+            "0032",
+            owner=OWNER,
+            pipeline=PIPELINE,
+            ledger=None,
+        )
 
 
 def untouched(cluster, db):
@@ -484,7 +503,7 @@ DRIFT = {
     ),
     "argument default": (
         "DO $do$ BEGIN EXECUTE replace("
-        "pg_get_functiondef('history.result_as_of(bigint)'::regprocedure),"
+        "pg_get_functiondef('history.result_record_as_of(bigint)'::regprocedure),"
         " 'DEFAULT NULL::bigint', 'DEFAULT 1'); END $do$",
         "functions",
     ),
@@ -549,7 +568,7 @@ OWNER_CASES = {"extra table", "extra type"}
 @needs_pg
 @pytest.mark.parametrize("case", DRIFT)
 def test_recovery_refuses_a_changed_schema(cluster, db, case):
-    migrate(cluster, db)
+    upgrade(cluster, db)
     statement, message = DRIFT[case]
     # New objects must be owner-created, or the ownership check would fire first.
     sql(cluster, db, statement, user=OWNER if case in OWNER_CASES else "postgres")

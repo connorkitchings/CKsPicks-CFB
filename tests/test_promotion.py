@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
-from pathlib import Path
 
 import psycopg
 import pytest
@@ -19,7 +18,7 @@ from cks_picks_cfb.data.promotion import (
 )
 from cks_picks_cfb.data.storage.base import StorageSettings
 from cks_picks_cfb.data.storage.local import LocalStorage
-from cks_picks_cfb.db.migrations import apply_migrations
+from tests.pg_harness import migrated_database
 
 SOURCE = os.getenv("TEST_DATABASE_URL")
 TARGET = os.getenv("TEST_DATABASE_URL_TARGET")
@@ -30,12 +29,11 @@ needs_db = pytest.mark.skipif(
 NOW = datetime(2026, 9, 27, 15, tzinfo=timezone.utc)
 
 
-def _reset(url: str) -> None:
-    with psycopg.connect(url, autocommit=True) as conn, conn.cursor() as cur:
-        for schema in ("ops", "catalog", "public"):
-            cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-        cur.execute("CREATE SCHEMA public")
-    apply_migrations(url, Path("contracts/migrations"))
+@pytest.fixture
+def urls():
+    """A new source and target database per test."""
+    with migrated_database(SOURCE) as source, migrated_database(TARGET) as target:
+        yield source, target
 
 
 def _settings(bucket="b", account="a", endpoint="e"):
@@ -52,7 +50,7 @@ def test_different_bucket_is_refused():
         assert_same_bucket(_settings(bucket=None), _settings(bucket=None))
 
 
-def _seed_source(tmp_path):
+def _seed_source(tmp_path, source_url):
     storage = LocalStorage(str(tmp_path))
     capture = SourceCapture(
         capture_id="cap-1",
@@ -66,7 +64,7 @@ def _seed_source(tmp_path):
         uri="lake/bronze/x.parquet",
         row_count=1,
     )
-    register_source_capture(SOURCE, capture)
+    register_source_capture(source_url, capture)
     parent, parent_manifest = build_dataset_version(
         storage,
         build=BuildRequest(
@@ -94,43 +92,42 @@ def _seed_source(tmp_path):
         records=[{"game_id": 1}],
         partitions={"seasons": [2026]},
     )
-    register_dataset_version(SOURCE, parent, parent_manifest)
-    register_dataset_version(SOURCE, child, child_manifest)
+    register_dataset_version(source_url, parent, parent_manifest)
+    register_dataset_version(source_url, child, child_manifest)
     return storage, parent, child
 
 
 @needs_db
-def test_promotion_registers_lineage_and_is_idempotent(tmp_path):
-    _reset(SOURCE)
-    _reset(TARGET)
-    storage, parent, child = _seed_source(tmp_path)
-    assert resolve_version(SOURCE, "byplay", 2026) == child.version_id
-    assert resolve_version(SOURCE, "byplay", 2026, child.version_id[:8]) == (
+def test_promotion_registers_lineage_and_is_idempotent(tmp_path, urls):
+    source, target = urls
+    storage, parent, child = _seed_source(tmp_path, source)
+    assert resolve_version(source, "byplay", 2026) == child.version_id
+    assert resolve_version(source, "byplay", 2026, child.version_id[:8]) == (
         child.version_id
     )
 
     dry = promote(
-        source_url=SOURCE,
-        target_url=TARGET,
+        source_url=source,
+        target_url=target,
         storage=storage,
         root_versions=[child.version_id],
         dry_run=True,
     )
     assert [v["dataset"] for v in dry.versions] == ["teams", "byplay"]
     assert len(dry.new_versions) == 2 and dry.captures_to_register == ["cap-1"]
-    with psycopg.connect(TARGET) as conn, conn.cursor() as cur:
+    with psycopg.connect(target) as conn, conn.cursor() as cur:
         cur.execute("SELECT count(*) FROM catalog.dataset_versions")
         assert cur.fetchone() == (0,)
 
     real = promote(
-        source_url=SOURCE,
-        target_url=TARGET,
+        source_url=source,
+        target_url=target,
         storage=storage,
         root_versions=[child.version_id],
         dry_run=False,
     )
     assert len(real.new_versions) == 2
-    with psycopg.connect(TARGET) as conn, conn.cursor() as cur:
+    with psycopg.connect(target) as conn, conn.cursor() as cur:
         cur.execute("SELECT dataset FROM catalog.dataset_versions ORDER BY dataset")
         assert cur.fetchall() == [("byplay",), ("teams",)]
         cur.execute("SELECT parent_version_id FROM catalog.dataset_dependencies")
@@ -139,8 +136,8 @@ def test_promotion_registers_lineage_and_is_idempotent(tmp_path):
         assert cur.fetchall() == [("cap-1",)]
 
     again = promote(
-        source_url=SOURCE,
-        target_url=TARGET,
+        source_url=source,
+        target_url=target,
         storage=storage,
         root_versions=[child.version_id],
         dry_run=False,
@@ -149,20 +146,19 @@ def test_promotion_registers_lineage_and_is_idempotent(tmp_path):
 
 
 @needs_db
-def test_corrupt_object_is_not_promoted(tmp_path):
-    _reset(SOURCE)
-    _reset(TARGET)
-    storage, _, child = _seed_source(tmp_path)
+def test_corrupt_object_is_not_promoted(tmp_path, urls):
+    source, target = urls
+    storage, _, child = _seed_source(tmp_path, source)
     (tmp_path / child.uri).write_bytes(b"tampered")
     with pytest.raises(PromotionError, match="hash mismatch"):
         promote(
-            source_url=SOURCE,
-            target_url=TARGET,
+            source_url=source,
+            target_url=target,
             storage=storage,
             root_versions=[child.version_id],
             dry_run=False,
         )
-    with psycopg.connect(TARGET) as conn, conn.cursor() as cur:
+    with psycopg.connect(target) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM catalog.dataset_versions WHERE dataset='byplay'"
         )

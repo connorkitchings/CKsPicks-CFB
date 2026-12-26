@@ -57,7 +57,7 @@ from cks_picks_cfb.season.projection_common import (
 )
 from scripts.pipeline import check_epa_parity, run_season
 from scripts.pipeline.run_season import _sealed_candidate
-from tests.pg_harness import PgCluster, find_pg_bin
+from tests.pg_harness import PgCluster, disposable_database, find_pg_bin
 from tests.season_candidates import (
     POLICY,
     as_resume_v2,
@@ -96,6 +96,7 @@ MIGRATION_0028 = MIGRATIONS / "0028_team_resume.sql"
 MIGRATION_0029 = MIGRATIONS / "0029_team_game_success_ot.sql"
 MIGRATION_0030 = MIGRATIONS / "0030_team_epa_serving.sql"
 MIGRATION_0031 = MIGRATIONS / "0031_history_schema.sql"
+MIGRATION_0032 = MIGRATIONS / "0032_history_outcomes.sql"
 SNAPSHOT_MARKER = "-- Additive season releases."
 
 OWNER = "cks_owner"
@@ -450,7 +451,7 @@ def owner_insert_release(
 # --------------------------------------------------------------------------
 
 
-def test_snapshot_tail_is_migrations_0025_to_0031_verbatim_matches():
+def test_snapshot_tail_is_migrations_0025_to_0032_verbatim_matches():
     schema = (ROOT / "contracts" / "schema.sql").read_text()
 
     tail = schema[schema.index(SNAPSHOT_MARKER) :]
@@ -465,6 +466,7 @@ def test_snapshot_tail_is_migrations_0025_to_0031_verbatim_matches():
             MIGRATION_0029,
             MIGRATION_0030,
             MIGRATION_0031,
+            MIGRATION_0032,
         )
     )
 
@@ -477,16 +479,13 @@ def test_shipped_0025_applies_to_pre0025_database_succeeds(cluster, pre0025_db):
 def test_migration_runner_bootstraps_empty_database_succeeds(cluster, make_db):
     from cks_picks_cfb.db.migrations import apply_migrations
 
-    with cluster.connect(autocommit=True) as conn:
-        conn.execute(f"CREATE DATABASE empty_bootstrap OWNER {OWNER}")
-    try:
+    with disposable_database(cluster.conninfo(), owner=OWNER) as database:
         applied = apply_migrations(
-            cluster.conninfo("empty_bootstrap", OWNER), MIGRATIONS
-        )
+            cluster.conninfo(database.name, OWNER),
+            MIGRATIONS,
+            bootstrap=database.bootstrap,
+        ).applied
         assert "0025" in applied
-    finally:
-        with cluster.connect(autocommit=True) as conn:
-            conn.execute("DROP DATABASE IF EXISTS empty_bootstrap WITH (FORCE)")
 
 
 def test_0025_applies_with_all_tables_and_leaves_legacy_untouched(cluster, pre0025_db):

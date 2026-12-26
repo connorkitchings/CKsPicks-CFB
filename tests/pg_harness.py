@@ -8,14 +8,23 @@ TCP port: clients reach it only through a Unix socket in a private directory.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import signal
 import subprocess
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
+
+from cks_picks_cfb.db.disposable import (
+    DisposableDatabase,
+    create_disposable_database,
+    drop_database,
+)
+from cks_picks_cfb.db.migrations import apply_migrations
 
 _PG_BIN_CANDIDATES = (
     "/opt/homebrew/opt/postgresql@14/bin",
@@ -150,3 +159,24 @@ class PgCluster:
         self, dbname: str = "postgres", user: str | None = None, **kwargs
     ) -> psycopg.Connection:
         return psycopg.connect(self.conninfo(dbname, user), **kwargs)
+
+
+MIGRATIONS = Path(__file__).resolve().parents[1] / "contracts/migrations"
+
+
+@contextlib.contextmanager
+def disposable_database(server_url: str, **kwargs) -> Iterator[DisposableDatabase]:
+    """A new empty, stamped database on a local server, dropped afterwards."""
+    database = create_disposable_database(server_url, **kwargs)
+    try:
+        yield database
+    finally:
+        drop_database(server_url, database.name)
+
+
+@contextlib.contextmanager
+def migrated_database(server_url: str) -> Iterator[str]:
+    """``disposable_database`` bootstrapped with every migration; yields its URL."""
+    with disposable_database(server_url) as database:
+        apply_migrations(database.url, MIGRATIONS, bootstrap=database.bootstrap)
+        yield database.url

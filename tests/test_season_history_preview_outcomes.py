@@ -14,7 +14,11 @@ import psycopg
 import pytest
 
 from cks_picks_cfb.db import production_history as guard
-from cks_picks_cfb.db.migrations import MigrationError, apply_migrations
+from cks_picks_cfb.db.migrations import (
+    MigrationError,
+    apply_migrations,
+    discover_migrations,
+)
 from cks_picks_cfb.season.archive import (
     DisposablePgCluster,
     PgBinaryNotFoundError,
@@ -33,6 +37,7 @@ from scripts.ops import (
     history_preview_outcomes,
     history_production_outcomes,
 )
+from tests.history_schema_helpers import drop_history
 from tests.season_history_fixtures import PREFIX, Remote, batch
 from tests.test_season_history_outcome_append import _outcomes
 from tests.test_season_history_production import MIGRATIONS, add_release
@@ -205,15 +210,29 @@ def cluster():
         with running.connect(name, user="postgres", autocommit=True) as admin:
             admin.execute(f"CREATE ROLE {OWNER} LOGIN")
             admin.execute("CREATE ROLE cks_prod_web LOGIN IN ROLE cks_web")
+            admin.execute(f"CREATE ROLE {guard.PREVIEW_OWNER_ROLE} LOGIN")
         running.drop_database(name)
         yield running
+
+
+def _as_preview(cluster, db):
+    """``history`` recreated by the Preview path, owned by cks_preview_migrator."""
+    migrator = guard.PREVIEW_OWNER_ROLE
+    with cluster.connect(db, user="postgres", autocommit=True) as admin:
+        drop_history(admin)
+        admin.execute(f"ALTER TABLE public.schema_migrations OWNER TO {migrator}")
+        admin.execute(f"CREATE SCHEMA history AUTHORIZATION {migrator}")
+    with cluster.connect(db, user=migrator) as conn:
+        dsn = conn.info.dsn
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(guard, "check_preview_url", lambda url, env: "digest")
+        apply_migrations(dsn, MIGRATIONS, preview_history_only=True)
 
 
 def _as_production(cluster, db):
     """``history`` recreated by the Production migration path, owned by neondb_owner."""
     with cluster.connect(db, user="postgres", autocommit=True) as admin:
-        admin.execute("DROP SCHEMA history CASCADE")
-        admin.execute("DELETE FROM public.schema_migrations WHERE version = '0031'")
+        drop_history(admin)
         admin.execute(f"ALTER TABLE public.schema_migrations OWNER TO {OWNER}")
         admin.execute(f"GRANT CREATE ON DATABASE {db} TO {OWNER}")
         admin.execute(f"GRANT SELECT ON public.season_releases TO {OWNER}")
@@ -315,6 +334,8 @@ def case(request, cluster, tmp_path, monkeypatch):
     if target == "production":
         _as_production(cluster, db)
         expected = dataclasses.replace(expected, active_release=RELEASE)
+    else:
+        _as_preview(cluster, db)
     role = ENTRY[target].TARGET.role
     # The database starts at the sequence-6 (here 2) baseline.
     baseline = {k: remote.bucket.objects[PREFIX + k] for k in expected.baseline_objects}
@@ -675,15 +696,33 @@ def test_database_gates_stop_the_load(case, capsys, statement, message):
 
 
 @needs_pg
-def test_0032_applied_is_refused_even_when_the_file_exists(case, capsys, monkeypatch):
+def test_fake_0032_row_is_refused_by_the_state_check(case, capsys, monkeypatch):
     case.ok("download", "check")
     case.sql(
         "INSERT INTO public.schema_migrations (version, name, checksum)"
         " VALUES ('0032', 'x', repeat('a', 64))"
     )
-    # As if the repository carried 0032, so the history comparison accepts it.
+    # Even if the repository comparison accepted it.
     monkeypatch.setattr(loader.production, "migration_problems", lambda status: [])
-    _refused(case, capsys, "preflight", "0032 absent")
+    _refused(case, capsys, "preflight", "unreviewed checksum")
+
+
+@needs_pg
+def test_gates_pass_on_an_applied_0032(case):
+    owner = guard.PREVIEW_OWNER_ROLE if case.target == "preview" else OWNER
+    with case.cluster.connect(case.db, user=owner, autocommit=True) as conn:
+        assert guard.apply_restricted(
+            conn,
+            discover_migrations(MIGRATIONS),
+            "0032",
+            owner=owner,
+            pipeline=case.role,
+            ledger=None,
+        ) == ["0032"]
+    _ready(case)
+    assert case.read("preflight.json")["history_version"] == "0032"
+    case.ok("load", "verify")
+    assert case.counts() == (16, 4)
 
 
 @needs_pg

@@ -17,7 +17,6 @@ from cks_picks_cfb.season.archive import (
     find_postgres_binaries,
 )
 from cks_picks_cfb.season.history import (
-    LedgerReader,
     build_forecast_recorded,
     build_market_snapshot_recorded,
     build_schedule_game,
@@ -31,6 +30,7 @@ from cks_picks_cfb.season.history.projection import (
     measure_history_size,
     reconcile,
 )
+from tests.history_schema_helpers import drop_history
 from tests.season_history_fixtures import Remote, attestation, batch, forecast, game
 
 try:
@@ -180,34 +180,31 @@ def test_neon_on_another_chain_is_refused(cluster, db):
             HistoryProjector(conn).load(other.reader())
 
 
-def test_stale_head_inside_transaction_aborts_and_rolls_back(cluster, db):
+def test_stale_head_inside_transaction_aborts_and_rolls_back(cluster, db, monkeypatch):
     remote = Remote()
     ledger(remote, batch(1), batch(1, start=2))
-    entries = list(remote.reader().read())
+    first = next(iter(remote.reader().read()))
+    load_manifest = HistoryProjector._load_manifest
 
-    class Racing(LedgerReader):
-        """Yields the verified chain, but another loader advances Neon in between."""
-
-        def __init__(self):
-            pass
-
-        def read(self, as_of_seq=None):
-            yield entries[0]
+    def racing(self, entry, previous):
+        """Another loader advances Neon between this loader's two manifests."""
+        if entry.seq == 2:
             with connect(cluster, db) as other:
                 other.execute(
                     "INSERT INTO history.manifest_head VALUES (2, %s, %s, 1)",
-                    ("e" * 64, entries[0].manifest_sha256),
+                    ("e" * 64, first.manifest_sha256),
                 )
                 other.execute(
                     "INSERT INTO history.event VALUES (%s, 'schedule_game', 1, 'k',"
                     " '{}', 2, 0, %s)",
                     ("f" * 64, "e" * 64),
                 )
-            yield entries[1]
+        return load_manifest(self, entry, previous)
 
+    monkeypatch.setattr(HistoryProjector, "_load_manifest", racing)
     with connect(cluster, db) as conn:
         with pytest.raises(ProjectionHeadMismatchError):
-            HistoryProjector(conn).load(Racing())
+            HistoryProjector(conn).load(remote.reader())
         assert counts(conn) == (4, 2)  # manifest 1 plus the other loader's row only
 
 
@@ -464,16 +461,14 @@ def test_conflicting_forecasts_under_one_key_are_not_displayable(cluster, db):
         assert rows == [(True, False), (True, False)]
 
 
-def test_outcome_views_are_empty_placeholders_without_outcome_columns(cluster, db):
+def test_outcome_views_are_empty_without_outcome_events_or_columns(cluster, db):
     remote = Remote()
     ledger(remote, batch(1))
     with connect(cluster, db) as conn:
         HistoryProjector(conn).load(remote.reader())
-        assert conn.execute("SELECT count(*) FROM history.result").fetchone() == (0,)
-        assert conn.execute("SELECT count(*) FROM history.grade").fetchone() == (0,)
-        assert conn.execute(
-            "SELECT count(*) FROM history.grades_for('ats')"
-        ).fetchone() == (0,)
+        for view in ("result_record", "game_result", "grade_audit", "outcome_conflict"):
+            query = f"SELECT count(*) FROM history.{view}"
+            assert conn.execute(query).fetchone() == (0,)
         cols = {
             c
             for (c,) in conn.execute(
@@ -514,8 +509,7 @@ def test_preview_migration_requires_empty_migrator_owned_history(
     monkeypatch.setattr(production_history, "check_preview_url", lambda url, env: "")
     with connect(cluster, db, user="postgres") as admin:
         admin.execute("CREATE ROLE cks_preview_migrator LOGIN")
-        admin.execute("DROP SCHEMA history CASCADE")
-        admin.execute("DELETE FROM public.schema_migrations WHERE version = '0031'")
+        drop_history(admin)
         admin.execute(
             "ALTER TABLE public.schema_migrations OWNER TO cks_preview_migrator"
         )
@@ -536,19 +530,26 @@ def test_preview_migration_requires_empty_migrator_owned_history(
         apply()
     with connect(cluster, db, user="postgres") as admin:
         admin.execute("DROP TABLE history.unexpected")
-    assert apply() == ["0031"]
+    result = apply()
+    assert (result.applied, result.held) == (["0031"], ["0032"])
     with connect(cluster, db, user=PIPELINE) as pipeline:
         assert counts(pipeline) == (0, 0)
 
 
-def test_migration_is_idempotent_and_preserves_loaded_rows(cluster, db):
+def test_migrations_rerun_in_order_and_preserve_loaded_rows(cluster, db):
     from pathlib import Path
 
-    sql = Path("contracts/migrations/0031_history_schema.sql").read_text()
+    from cks_picks_cfb.db import production_history
+
     remote = Remote()
     ledger(remote, batch(1))
     with connect(cluster, db) as conn:
         HistoryProjector(conn).load(remote.reader())
-        conn.execute(sql)
+        for name in ("0031_history_schema", "0032_history_outcomes"):
+            conn.execute(Path(f"contracts/migrations/{name}.sql").read_text())
         conn.commit()
         assert counts(conn) == (3, 1)
+        assert (
+            production_history.history_fingerprint(conn)
+            == production_history.FINGERPRINTS["0032"]
+        )

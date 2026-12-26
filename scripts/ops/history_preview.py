@@ -26,7 +26,11 @@ import psycopg
 from history_ledger import LocalStore, require, write_json
 
 from cks_picks_cfb.db import production_history as guard
-from cks_picks_cfb.db.migrations import MigrationError, discover_migrations
+from cks_picks_cfb.db.migrations import (
+    RESTRICTED,
+    MigrationError,
+    discover_migrations,
+)
 from cks_picks_cfb.season.history.ledger import LedgerReader
 from cks_picks_cfb.season.history.projection import (
     HistoryProjector,
@@ -71,7 +75,8 @@ def state(conn, role):
             m.version: m.checksum
             for m in discover_migrations(ROOT / "contracts/migrations")
         }
-        pending = sorted(files.keys() - versions.keys())
+        # A held restricted migration is neither pending nor extra.
+        pending = sorted(files.keys() - versions.keys() - RESTRICTED.keys())
         changed = sorted(
             k for k in files.keys() & versions.keys() if files[k] != versions[k]
         )

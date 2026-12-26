@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import json
 import os
-from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
@@ -21,8 +20,8 @@ from test_matchup_data import (
 from cks_picks_cfb.data import matchup_data as md
 from cks_picks_cfb.data import matchup_publish as mp
 from cks_picks_cfb.data.data_first_phase2d import signed_payload
-from cks_picks_cfb.db.migrations import apply_migrations
 from cks_picks_cfb.ratings.possession_intended_update import CANDIDATE_ID
+from tests.pg_harness import migrated_database
 
 GAMES = {"Alpha", "Beta", "Hawai'i"}
 
@@ -220,12 +219,11 @@ TEST_URL = os.getenv("TEST_DATABASE_URL")
 needs_db = pytest.mark.skipif(not TEST_URL, reason="requires disposable PostgreSQL")
 
 
-def fresh_db():
-    with psycopg.connect(TEST_URL, autocommit=True) as conn, conn.cursor() as cur:
-        for schema in ("ops", "catalog", "public"):
-            cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-        cur.execute("CREATE SCHEMA public")
-    apply_migrations(TEST_URL, Path("contracts/migrations"))
+@pytest.fixture
+def db_url():
+    """A new database per test, on the server named by ``TEST_DATABASE_URL``."""
+    with migrated_database(TEST_URL) as url:
+        yield url
 
 
 def project_snapshots(cur, built, *, shift=0.0):
@@ -259,11 +257,10 @@ def project_snapshots(cur, built, *, shift=0.0):
 
 
 @needs_db
-def test_db_gates_write_verify_idempotency_stale_and_conflicts(monkeypatch):
-    fresh_db()
+def test_db_gates_write_verify_idempotency_stale_and_conflicts(monkeypatch, db_url):
     art, built = built_from_store(monkeypatch)
     payload_sha = md.payload_sha256(built.payload.records())
-    with psycopg.connect(TEST_URL) as conn, conn.cursor() as cur:
+    with psycopg.connect(db_url) as conn, conn.cursor() as cur:
         # Ratings not projected yet: the FK-forcing gate fails, with a count.
         monkeypatch.setattr(
             mp, "selected_rating_source", lambda c, s: art.rating_sha256

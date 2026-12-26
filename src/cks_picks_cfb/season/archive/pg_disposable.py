@@ -39,7 +39,9 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 
+from cks_picks_cfb.db.disposable import create_disposable_database
 from cks_picks_cfb.db.migrations import (
+    DisposableBootstrap,
     MigrationError,
     apply_migrations,
     discover_migrations,
@@ -639,18 +641,7 @@ class DisposablePgCluster:
             ) as su_conn:
                 self._assert_superuser_provenance(su_conn)
                 self._provision_roles(su_conn)
-                su_conn.execute(
-                    sql.SQL("CREATE DATABASE {} OWNER {}").format(
-                        sql.Identifier(DISPOSABLE_TEMPLATE_DB),
-                        sql.Identifier(DISPOSABLE_OWNER_ROLE),
-                    )
-                )
-                su_conn.execute(
-                    sql.SQL("COMMENT ON DATABASE {} IS {}").format(
-                        sql.Identifier(DISPOSABLE_TEMPLATE_DB),
-                        sql.Literal(self.comment_sentinel),
-                    )
-                )
+            self._create_stamped_database(DISPOSABLE_TEMPLATE_DB)
 
             applied = self._apply_canonical_migrations(DISPOSABLE_TEMPLATE_DB)
             self._catalog_audit = self.verify_migrated_catalog(
@@ -696,8 +687,12 @@ class DisposablePgCluster:
         conninfo = self._make_conninfo(dbname, user=DISPOSABLE_OWNER_ROLE)
         try:
             with _stripped_pg_env():
-                applied = apply_migrations(conninfo, self._migrations_dir)
-            return tuple(applied)
+                result = apply_migrations(
+                    conninfo,
+                    self._migrations_dir,
+                    bootstrap=DisposableBootstrap(self.comment_sentinel),
+                )
+            return tuple(result.applied)
         except (MigrationError, psycopg.Error, OSError, ValueError) as err:
             raise ArchiveRestoreSchemaError(
                 f"failed to apply canonical migrations to disposable DB {dbname!r}: {err}"
@@ -821,20 +816,21 @@ class DisposablePgCluster:
             "postgres", user=DISPOSABLE_SUPERUSER, autocommit=True
         ) as su_conn:
             self._assert_superuser_provenance(su_conn)
-            su_conn.execute(
-                sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                    sql.Identifier(dbname),
-                    sql.Identifier(DISPOSABLE_OWNER_ROLE),
-                    sql.Identifier(DISPOSABLE_TEMPLATE_DB),
-                )
-            )
-            su_conn.execute(
-                sql.SQL("COMMENT ON DATABASE {} IS {}").format(
-                    sql.Identifier(dbname),
-                    sql.Literal(self.comment_sentinel),
-                )
-            )
+        self._create_stamped_database(dbname, template=DISPOSABLE_TEMPLATE_DB)
         return dbname
+
+    def _create_stamped_database(
+        self, dbname: str, *, template: str | None = None
+    ) -> None:
+        server = self._make_conninfo("postgres", user=DISPOSABLE_SUPERUSER)
+        with _stripped_pg_env():
+            create_disposable_database(
+                server,
+                name=dbname,
+                owner=DISPOSABLE_OWNER_ROLE,
+                template=template,
+                token=self.comment_sentinel,
+            )
 
     def drop_database(self, dbname: str) -> None:
         """Force-drop a disposable database inside this cluster."""

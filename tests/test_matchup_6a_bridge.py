@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 
 import pandas as pd
 import psycopg
@@ -22,8 +21,8 @@ from test_publish_matchup_data import MemoryStorage, parquet, sha
 from cks_picks_cfb.data import matchup_data as md
 from cks_picks_cfb.data import matchup_publish as mp
 from cks_picks_cfb.data.data_first_phase2d import signed_payload
-from cks_picks_cfb.db.migrations import apply_migrations
 from cks_picks_cfb.ratings.possession_intended_update import CANDIDATE_ID
+from tests.pg_harness import migrated_database
 
 GAMES = {"Alpha", "Beta", "Hawai'i"}
 SIX_A_RUN_ID = "6a-test-r1"
@@ -321,12 +320,11 @@ TEST_URL = os.getenv("TEST_DATABASE_URL")
 needs_db = pytest.mark.skipif(not TEST_URL, reason="requires disposable PostgreSQL")
 
 
-def fresh_db():
-    with psycopg.connect(TEST_URL, autocommit=True) as conn, conn.cursor() as cur:
-        for schema in ("ops", "catalog", "public"):
-            cur.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-        cur.execute("CREATE SCHEMA public")
-    apply_migrations(TEST_URL, Path("contracts/migrations"))
+@pytest.fixture
+def db_url():
+    """A new database per test, on the server named by ``TEST_DATABASE_URL``."""
+    with migrated_database(TEST_URL) as url:
+        yield url
 
 
 def log_rows(cur):
@@ -338,15 +336,14 @@ def log_rows(cur):
 
 
 @needs_db
-def test_scoped_write_preserves_other_lineage_rows(monkeypatch):
+def test_scoped_write_preserves_other_lineage_rows(monkeypatch, db_url):
     from test_publish_matchup_data import built_from_store, project_snapshots
 
-    fresh_db()
     art, built = built_from_store(monkeypatch)
     full_sha = md.payload_sha256(built.payload.records())
     _, bart, bbuilt = bridge_built()
     bridge_sha = md.payload_sha256(bbuilt.payload.records())
-    with psycopg.connect(TEST_URL) as conn, conn.cursor() as cur:
+    with psycopg.connect(db_url) as conn, conn.cursor() as cur:
         project_snapshots(cur, built)
         project_snapshots(cur, bbuilt)
         mp.write_payload(

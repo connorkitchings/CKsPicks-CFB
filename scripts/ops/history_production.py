@@ -29,7 +29,11 @@ from history_ledger import LocalStore, require, write_json
 from history_preview import serving_digest, state
 
 from cks_picks_cfb.db import production_history as guard
-from cks_picks_cfb.db.migrations import MigrationError, discover_migrations
+from cks_picks_cfb.db.migrations import (
+    RESTRICTED,
+    MigrationError,
+    discover_migrations,
+)
 from cks_picks_cfb.season.archive.errors import SeasonArchiveError
 from cks_picks_cfb.season.history.ledger import LedgerReader
 from cks_picks_cfb.season.history.projection import (
@@ -191,6 +195,8 @@ def migration_problems(status):
     problems = []
     if checksums.get("0031") != guard.MIGRATION_CHECKSUM:
         problems.append("0031 file differs from the reviewed migration")
+    if any(checksums.get(v) != sha for v, sha in RESTRICTED.items()):
+        problems.append("a restricted migration file differs from the reviewed one")
     if set(status["pending"]) - {"0031"} or status["changed"] or status["extra"]:
         problems.append("unexpected migration state")
     return problems

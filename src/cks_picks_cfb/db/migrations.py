@@ -5,10 +5,29 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
+
+#: Migrations that never run implicitly: version -> reviewed sha256. They run only inside a
+#: verified disposable bootstrap or through ``production_history.apply_restricted``.
+RESTRICTED: dict[str, str] = {
+    "0032": "2f9582b4f364acbd75d0ed398325a98c0745a2966512f3d21a8c706a52b86194",
+}
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+#: libpq variables that could redirect a connection away from the reviewed target.
+_REDIRECTING_ENV = (
+    "PGHOST",
+    "PGHOSTADDR",
+    "PGPORT",
+    "PGDATABASE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+    "PGOPTIONS",
+)
 
 MIGRATION_RE = re.compile(r"^(?P<version>\d{4})_[a-z0-9_]+\.sql$")
 
@@ -23,6 +42,109 @@ class Migration:
     name: str
     checksum: str
     sql: str
+
+
+@dataclass(frozen=True)
+class MigrationResult:
+    """What one run did: ``held`` versions are on disk but were deliberately not run."""
+
+    applied: list[str]
+    held: list[str]
+
+
+@dataclass(frozen=True)
+class DisposableBootstrap:
+    """Proof that the caller created the target database (see ``db/disposable.py``).
+
+    ``token`` must equal the database comment. It is a code argument only: no environment
+    variable or ``.env`` value supplies it, and a connection option cannot set it.
+    """
+
+    token: str
+
+
+def require_local_target(conn_url: str, environ: Mapping[str, str]) -> None:
+    """Refuse unless the connection can only reach a Unix socket or loopback host."""
+    present = [name for name in _REDIRECTING_ENV if name in environ]
+    if present:
+        raise MigrationError(f"{', '.join(present)} must be unset for a local target")
+    try:
+        parameters = conninfo_to_dict(conn_url)
+    except psycopg.Error:
+        raise MigrationError("unreadable database URL") from None
+    host = str(parameters.get("host", ""))
+    if (
+        "hostaddr" in parameters
+        or "service" in parameters
+        or "," in host
+        or not (host.startswith("/") or host in _LOOPBACK_HOSTS)
+    ):
+        raise MigrationError("target must be an explicit Unix socket or loopback host")
+
+
+def verify_restricted(directory: Path, migrations: list[Migration]) -> None:
+    """Every restricted file, and its copy in ``schema.sql``, is the reviewed one."""
+    for migration in migrations:
+        if RESTRICTED.get(migration.version, migration.checksum) != migration.checksum:
+            raise MigrationError(
+                f"{migration.name} differs from the reviewed restricted migration"
+            )
+    snapshot = directory.parent / "schema.sql"
+    if not snapshot.is_file():
+        return
+    text = snapshot.read_text(encoding="utf-8")
+    on_disk = {m.version for m in migrations}
+    for version, checksum in RESTRICTED.items():
+        begin = f"-- BEGIN restricted migration {version}\n"
+        end = f"-- END restricted migration {version}\n"
+        if version not in on_disk and begin not in text:
+            continue
+        start, stop = text.find(begin), text.find(end)
+        block = text[start : stop + len(end)] if 0 <= start < stop else ""
+        if (
+            text.count(begin) != 1
+            or hashlib.sha256(block.encode("utf-8")).hexdigest() != checksum
+        ):
+            raise MigrationError(
+                f"schema.sql does not carry the reviewed restricted migration {version}"
+            )
+
+
+def _require_disposable(
+    cursor: psycopg.Cursor, conn_url: str, bootstrap: DisposableBootstrap | None
+) -> None:
+    refusal = "Refusing to bootstrap an unverified empty database"
+    if bootstrap is None or len(bootstrap.token) < 32:
+        raise MigrationError(f"{refusal}: no disposable bootstrap context")
+    require_local_target(conn_url, os.environ)
+    cursor.execute(
+        "SELECT pg_catalog.shobj_description(oid, 'pg_database')"
+        " FROM pg_database WHERE datname = current_database()"
+    )
+    if cursor.fetchone()[0] != bootstrap.token:
+        raise MigrationError(f"{refusal}: database comment does not match the context")
+
+
+def _is_empty_database(cursor: psycopg.Cursor) -> bool:
+    """True for an empty database, False for an initialized one; refuse anything between."""
+    cursor.execute(
+        "SELECT to_regclass('public.games') IS NOT NULL,"
+        " to_regclass('public.schema_migrations') IS NOT NULL,"
+        " to_regnamespace('history') IS NOT NULL"
+    )
+    games, ledger, history = cursor.fetchone()
+    rows = False
+    if ledger:
+        cursor.execute("SELECT EXISTS (SELECT 1 FROM public.schema_migrations)")
+        rows = cursor.fetchone()[0]
+    if not (games or rows or history):
+        return True
+    if not (games and rows):
+        raise MigrationError(
+            "Refusing a partial database: public.games, schema_migrations rows and"
+            " the history schema disagree"
+        )
+    return False
 
 
 def discover_migrations(directory: Path) -> list[Migration]:
@@ -65,15 +187,22 @@ def apply_migrations(
     preview_history_only: bool = False,
     production_history_only: bool = False,
     expected_active_release: str | None = None,
-) -> list[str]:
+    bootstrap: DisposableBootstrap | None = None,
+) -> MigrationResult:
     """Apply migrations or bootstrap an empty database from the current snapshot.
 
     ``contracts/schema.sql`` is a reconstructed snapshot for new databases;
     ``contracts/migrations`` remains the append-only upgrade history for existing
     databases.  Both paths record checksums in ``schema_migrations``.
+
+    An empty database is bootstrapped only with a verified ``bootstrap`` context. On any
+    other target the run commits the migrations before the first unrecorded restricted
+    one and returns it, with everything behind it, as held.
     """
     applied: list[str] = []
+    held: list[str] = []
     migrations = discover_migrations(directory)
+    verify_restricted(directory, migrations)
     if production_history_only:
         # Imported here: the guard module imports this one.
         from cks_picks_cfb.db import production_history
@@ -109,7 +238,12 @@ def apply_migrations(
                 )
                 cur.execute("SELECT version, checksum FROM public.schema_migrations")
                 installed = dict(cur.fetchall())
-                expected = {m.version: m.checksum for m in migrations}
+                # A held restricted version is neither expected nor extra.
+                expected = {
+                    m.version: m.checksum
+                    for m in migrations
+                    if m.version not in RESTRICTED or m.version in installed
+                }
                 if (
                     set(expected) - set(installed) != {"0031"}
                     or set(installed) - set(expected) - {"0000"}
@@ -146,10 +280,12 @@ def apply_migrations(
                         raise MigrationError(
                             "Preview requires an empty migrator-owned history schema"
                         )
+                is_empty = False
             else:
+                is_empty = _is_empty_database(cur)
+                if is_empty:
+                    _require_disposable(cur, conn_url, bootstrap)
                 cur.execute(CREATE_HISTORY_SQL)
-            cur.execute("SELECT to_regclass('public.games')")
-            is_empty = cur.fetchone()[0] is None
             if is_empty:
                 snapshot = directory.parent / "schema.sql"
                 if not snapshot.is_file():
@@ -166,7 +302,19 @@ def apply_migrations(
                 )
             cur.execute("SELECT version, checksum FROM schema_migrations")
             existing = dict(cur.fetchall())
-            for migration in migrations:
+            for index, migration in enumerate(migrations):
+                # ``is_empty`` here means a verified disposable bootstrap.
+                if (
+                    migration.version in RESTRICTED
+                    and migration.version not in existing
+                    and not is_empty
+                ):
+                    held = [
+                        m.version
+                        for m in migrations[index:]
+                        if m.version not in existing
+                    ]
+                    break
                 if migration.version in existing:
                     if existing[migration.version] != migration.checksum:
                         raise MigrationError(
@@ -192,4 +340,4 @@ def apply_migrations(
                 )
                 applied.append(migration.version)
         conn.commit()
-    return applied
+    return MigrationResult(applied, held)

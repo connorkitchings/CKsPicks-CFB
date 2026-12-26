@@ -1,22 +1,33 @@
-"""Target guards and state checks for the ``history`` schema (migration 0031).
+"""Target guards, state checks and the restricted apply for the ``history`` schema.
 
-Used by ``migrate_db.py --production-history-only`` and the Preview and Production
-history tools under ``scripts/ops``. Both targets are pinned here: no flag or
-environment variable changes them.
+Used by ``migrate_db.py`` and the Preview and Production history tools under
+``scripts/ops``. Targets, roles, fingerprints and the reviewed ledger values are pinned
+here: no flag or environment variable changes them.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from cks_picks_cfb.db.migrations import Migration, MigrationError
+from cks_picks_cfb.db.migrations import (
+    RESTRICTED,
+    Migration,
+    MigrationError,
+    MigrationResult,
+    discover_migrations,
+    require_local_target,
+    verify_restricted,
+)
 
 #: sha256 of the Production hostname (``-pooler.`` replaced by ``.``) plus path.
 PRODUCTION_TARGET_DIGEST = (
@@ -29,6 +40,23 @@ PREVIEW_TARGET_DIGEST = (
 MIGRATION_CHECKSUM = "a1dfa68d9a5b01d2ab735b0eebb63652878cea96faf67b5465c819588dd0bcfe"
 OWNER_ROLE = "neondb_owner"
 PIPELINE_ROLE = "cks_prod_pipeline"
+PREVIEW_OWNER_ROLE = "cks_preview_migrator"
+PREVIEW_PIPELINE_ROLE = "cks_preview_pipeline"
+
+
+@dataclass(frozen=True)
+class LedgerPin:
+    """The projected ledger a restricted apply was reviewed against."""
+
+    seq: int
+    manifest_sha256: str
+    events: int
+
+
+#: Sequence 8, the state of R2, Preview and Production at the 0032 approval.
+REVIEWED_LEDGER = LedgerPin(
+    8, "b2b88fd93081f84f440e5beac7fa773532313c076abab6c21013c7e21aa41dac", 102_815
+)
 _QUERY_KEYS = {"sslmode", "channel_binding", "connect_timeout", "application_name"}
 _SSL_MODES = ("require", "verify-ca", "verify-full")
 _WEB_ROLES = ("cks_web", "cks_prod_web")
@@ -44,6 +72,16 @@ PINNED_FINGERPRINT: dict[str, str] = {
     "inherits": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "other": "a45c9d45bbc196cfd40c1d4f7fe7107acf25202cdd74182c0908bb4c2266a785",
 }
+
+#: The same facts for the schema after 0032.
+PINNED_FINGERPRINT_0032: dict[str, str] = PINNED_FINGERPRINT | {
+    "relations": "efa64a4d92320120f09cb56ab0fdc89223806300702e369df465cf45d6d5b660",
+    "columns": "7ef1482fc61945c7cc5a95fb61969d12fb00fea2db689daa5991ae39686bc4ad",
+    "functions": "2a9beb261a2931f1b646c710d2c9ca11666dfee2eb65e201667e09e3c56fff17",
+    "other": "5568b8f248d878382fbbbcb497db416323410bf52b8fa4b4e14d887a20c42812",
+}
+#: Recorded version -> pinned fingerprint.
+FINGERPRINTS = {"0031": PINNED_FINGERPRINT, "0032": PINNED_FINGERPRINT_0032}
 
 _IN_HISTORY = "n.nspname = 'history'"
 _FINGERPRINT_QUERIES = {
@@ -178,7 +216,8 @@ def check_preview_url(url: str, environ: Mapping[str, str]) -> str:
 def history_fingerprint(conn: psycopg.Connection) -> dict[str, str]:
     """One SHA-256 per section over version-stable facts about schema ``history``."""
     result = {}
-    with conn.transaction():
+    # Rolled back so that SET LOCAL never leaks into an enclosing transaction.
+    with conn.transaction(force_rollback=True):
         # Keeps schema qualification in constraint and type text independent of role.
         conn.execute("SET LOCAL search_path = pg_catalog")
         for section, query in _FINGERPRINT_QUERIES.items():
@@ -190,7 +229,7 @@ def history_fingerprint(conn: psycopg.Connection) -> dict[str, str]:
     return result
 
 
-def _check_ownership(conn: psycopg.Connection) -> None:
+def _check_ownership(conn: psycopg.Connection, owner: str) -> None:
     owners = conn.execute(
         """
         SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'history'
@@ -202,9 +241,7 @@ def _check_ownership(conn: psycopg.Connection) -> None:
           WHERE t.typnamespace = to_regnamespace('history')
         """
     ).fetchall()
-    _require(
-        owners == [(OWNER_ROLE,)], f"history objects not all owned by {OWNER_ROLE}"
-    )
+    _require(owners == [(owner,)], f"history objects not all owned by {owner}")
 
 
 def _check_views(conn: psycopg.Connection) -> None:
@@ -213,7 +250,7 @@ def _check_views(conn: psycopg.Connection) -> None:
     Definition text differs between PostgreSQL versions (14 qualifies each column
     with the function alias, later ones do not), so it is normalized, not hashed.
     """
-    with conn.transaction():
+    with conn.transaction(force_rollback=True):
         conn.execute("SET LOCAL search_path = pg_catalog")
         views = conn.execute(
             """
@@ -267,7 +304,7 @@ _ACL_OBJECTS = """
 
 
 def _check_grants(conn: psycopg.Connection) -> None:
-    """The exact ACL set: the owner's own rights plus what 0031 grants cks_pipeline."""
+    """The exact ACL set: the owner's own rights plus what 0031/0032 grant cks_pipeline."""
     found = set(
         conn.execute(
             f"""
@@ -309,7 +346,7 @@ def _check_grants(conn: psycopg.Connection) -> None:
     )
 
 
-def _check_privileges(conn: psycopg.Connection) -> None:
+def _check_privileges(conn: psycopg.Connection, owner: str, pipeline: str) -> None:
     def one(query: str, *params: object) -> bool:
         return conn.execute(query, params).fetchone()[0]
 
@@ -317,7 +354,7 @@ def _check_privileges(conn: psycopg.Connection) -> None:
         return one("SELECT has_schema_privilege(%s, 'history', %s)", role, privilege)
 
     _require(
-        schema(PIPELINE_ROLE, "USAGE") and not schema(PIPELINE_ROLE, "CREATE"),
+        schema(pipeline, "USAGE") and not schema(pipeline, "CREATE"),
         "unexpected pipeline schema privileges",
     )
     for table in ("history.event", "history.manifest_head"):
@@ -332,14 +369,14 @@ def _check_privileges(conn: psycopg.Connection) -> None:
         ):
             held = one(
                 "SELECT has_table_privilege(%s, %s, %s)",
-                PIPELINE_ROLE,
+                pipeline,
                 table,
                 privilege,
             )
             if privilege in ("UPDATE", "REFERENCES"):  # also grantable per column
                 held = held or one(
                     "SELECT has_any_column_privilege(%s, %s, %s)",
-                    PIPELINE_ROLE,
+                    pipeline,
                     table,
                     privilege,
                 )
@@ -352,7 +389,7 @@ def _check_privileges(conn: psycopg.Connection) -> None:
     _require("cks_web" in roles, "role cks_web is missing")
     for role in sorted(roles):
         # MEMBER covers NOINHERIT memberships, which SET ROLE can still use.
-        for group in ("cks_pipeline", PIPELINE_ROLE, OWNER_ROLE):
+        for group in ("cks_pipeline", pipeline, owner):
             _require(
                 not one("SELECT pg_has_role(%s, %s, 'MEMBER')", role, group),
                 f"{role} is a member of {group}",
@@ -387,20 +424,53 @@ def existing_roles(conn: psycopg.Connection, names: tuple[str, ...]) -> set[str]
     return {row[0] for row in rows}
 
 
-def check_history_state(conn: psycopg.Connection) -> None:
-    """Refuse unless ``history`` is exactly what 0031 creates, with its privileges."""
+def history_version(conn: psycopg.Connection) -> str:
+    """``0031`` or ``0032`` as recorded in ``schema_migrations``, checksums verified."""
+    recorded = dict(
+        conn.execute(
+            "SELECT version, checksum FROM public.schema_migrations"
+            " WHERE version IN ('0031', '0032')"
+        ).fetchall()
+    )
+    _require(
+        recorded.get("0031") == MIGRATION_CHECKSUM,
+        "0031 is not recorded with the reviewed checksum",
+    )
+    if "0032" not in recorded:
+        return "0031"
+    _require(
+        recorded["0032"] == RESTRICTED["0032"],
+        "0032 is recorded with an unreviewed checksum",
+    )
+    return "0032"
+
+
+def check_history_state(
+    conn: psycopg.Connection,
+    *,
+    owner: str = OWNER_ROLE,
+    pipeline: str = PIPELINE_ROLE,
+) -> str:
+    """Refuse unless ``history`` is exactly what the recorded version creates.
+
+    Checks ownership, fingerprint, view definitions, privileges and grants; returns the
+    version (``0031`` or ``0032``).
+    """
     with conn.transaction():
         _require(
             conn.execute("SELECT to_regnamespace('history') IS NOT NULL").fetchone()[0],
             "history schema is missing",
         )
-        _check_ownership(conn)
+        version = history_version(conn)
+        _check_ownership(conn, owner)
         found = history_fingerprint(conn)
-        differing = [k for k in found if found[k] != PINNED_FINGERPRINT.get(k)]
+        pinned = FINGERPRINTS[version]
+        differing = [k for k in found if found[k] != pinned.get(k)]
         _require(not differing, f"history schema differs in: {', '.join(differing)}")
         _check_views(conn)
-        _check_privileges(conn)
+        _check_privileges(conn, owner, pipeline)
         _check_grants(conn)
+    return version
 
 
 def active_production_release(conn: psycopg.Connection) -> str:
@@ -414,7 +484,7 @@ def active_production_release(conn: psycopg.Connection) -> str:
 
 def apply_production_history(
     conn_url: str, migrations: list[Migration], expected_active_release: str
-) -> list[str]:
+) -> MigrationResult:
     """Apply only 0031 to Production, or re-verify it; one transaction either way."""
     files = {m.version: m for m in migrations}
     _require(
@@ -448,7 +518,9 @@ def apply_production_history(
         _require(
             not set(installed) - set(files) - {"0000"}
             and all(
-                installed.get(v) == m.checksum for v, m in files.items() if v != "0031"
+                installed.get(v) == m.checksum
+                for v, m in files.items()
+                if v != "0031" and (v not in RESTRICTED or v in installed)
             )
             and installed.get("0031", MIGRATION_CHECKSUM) == MIGRATION_CHECKSUM,
             "Production migration history differs from reviewed state",
@@ -468,4 +540,136 @@ def apply_production_history(
             )
             applied.append(migration.version)
         check_history_state(conn)
-    return applied
+    held = [v for v in files if v in RESTRICTED and v not in installed]
+    return MigrationResult(applied, held)
+
+
+def apply_restricted(
+    conn: psycopg.Connection,
+    migrations: list[Migration],
+    version: str,
+    *,
+    owner: str | None,
+    pipeline: str,
+    ledger: LedgerPin | None,
+    expected_active_release: str | None = None,
+    lock_timeout: str = "10s",
+) -> list[str]:
+    """Apply one restricted migration in one transaction, or re-verify it.
+
+    The connection-level core shared by real targets and the disposable rehearsal; the
+    caller has already checked the target. ``owner`` None means the login itself. The
+    ledger pin and active release gate the apply only, so a rerun verifies the schema
+    alone and still passes after later manifests.
+    """
+    # Imported here: the history package imports the archive package, which imports
+    # the migration runner.
+    from cks_picks_cfb.season.history.projection import ADVISORY_LOCK_KEY
+
+    files = {m.version: m for m in migrations}
+    _require(
+        version in RESTRICTED
+        and version in files
+        and files[version].checksum == RESTRICTED[version],
+        f"{version} is not the reviewed restricted migration",
+    )
+    _require(
+        conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE,
+        "restricted apply needs a connection outside a transaction",
+    )
+    with conn.transaction():
+        session, current = conn.execute("SELECT session_user, current_user").fetchone()
+        owner = owner or session
+        _require(
+            (session, current) == (owner, owner), f"migration requires role {owner}"
+        )
+        conn.execute("SELECT set_config('lock_timeout', %s, true)", (lock_timeout,))
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (ADVISORY_LOCK_KEY,))
+        conn.execute("LOCK TABLE public.schema_migrations IN SHARE ROW EXCLUSIVE MODE")
+        installed = dict(
+            conn.execute(
+                "SELECT version, checksum FROM public.schema_migrations"
+            ).fetchall()
+        )
+        _require(
+            not set(installed) - set(files) - {"0000"}
+            and all(installed[v] == files[v].checksum for v in installed if v in files)
+            and all(
+                v in installed for v in files if v < version and v not in RESTRICTED
+            ),
+            "migration history differs from reviewed state",
+        )
+        if version in installed:
+            check_history_state(conn, owner=owner, pipeline=pipeline)
+            return []
+        _require(
+            check_history_state(conn, owner=owner, pipeline=pipeline) == "0031",
+            "target is not at 0031",
+        )
+        if ledger is not None:
+            head = conn.execute(
+                "SELECT seq, manifest_sha256 FROM history.manifest_head"
+                " ORDER BY seq DESC LIMIT 1"
+            ).fetchone()
+            events = conn.execute("SELECT count(*) FROM history.event").fetchone()[0]
+            _require(
+                head == (ledger.seq, ledger.manifest_sha256)
+                and events == ledger.events,
+                "ledger head or event count differs from the reviewed approval",
+            )
+        if expected_active_release is not None:
+            _require(
+                active_production_release(conn) == expected_active_release,
+                "active Production release differs from the expected one",
+            )
+        migration = files[version]
+        conn.execute(migration.sql)
+        conn.execute(
+            "INSERT INTO public.schema_migrations (version, name, checksum)"
+            " VALUES (%s, %s, %s)",
+            (migration.version, migration.name, migration.checksum),
+        )
+        check_history_state(conn, owner=owner, pipeline=pipeline)
+    return [version]
+
+
+def apply_restricted_target(
+    conn_url: str,
+    directory: Path,
+    version: str,
+    target: str,
+    *,
+    expected_active_release: str | None = None,
+) -> list[str]:
+    """Check the URL of ``preview``, ``production`` or ``local``, then apply."""
+    migrations = discover_migrations(directory)
+    verify_restricted(directory, migrations)
+    if target == "preview":
+        check_preview_url(conn_url, os.environ)
+        owner, pipeline, ledger = (
+            PREVIEW_OWNER_ROLE,
+            PREVIEW_PIPELINE_ROLE,
+            REVIEWED_LEDGER,
+        )
+    elif target == "production":
+        _require(
+            expected_active_release, "Production requires the expected active release"
+        )
+        check_production_url(conn_url, os.environ)
+        owner, pipeline, ledger = OWNER_ROLE, PIPELINE_ROLE, REVIEWED_LEDGER
+    else:
+        _require(target == "local", f"unknown restricted target: {target}")
+        require_local_target(conn_url, os.environ)
+        owner, pipeline, ledger = None, "cks_pipeline", None
+    with psycopg.connect(conn_url, autocommit=True) as conn:
+        return apply_restricted(
+            conn,
+            migrations,
+            version,
+            owner=owner,
+            pipeline=pipeline,
+            ledger=ledger,
+            expected_active_release=expected_active_release
+            if target == "production"
+            else None,
+        )

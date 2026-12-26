@@ -3,7 +3,8 @@
 
 ``DATABASE_URL`` must be the ``cks_preview_pipeline`` URL of the pinned Preview target.
 The database must show the Preview serving and activation digest committed at the Track L
-load, and the 0031 privileges and triggers for the current role.
+load, and the full 0031 or 0032 state check (owner ``cks_preview_migrator``), plus the
+privileges and triggers of the current role.
 """
 
 from __future__ import annotations
@@ -84,9 +85,8 @@ def _privileges(conn: Any) -> None:
 
 def check_schema(conn: Any, expected: loader.Expected) -> dict[str, Any]:
     _privileges(conn)
-    loader.require(
-        guard.history_fingerprint(conn) == guard.PINNED_FINGERPRINT,
-        "history schema differs from 0031",
+    guard.check_history_state(
+        conn, owner=guard.PREVIEW_OWNER_ROLE, pipeline=guard.PREVIEW_PIPELINE_ROLE
     )
     return {}
 
