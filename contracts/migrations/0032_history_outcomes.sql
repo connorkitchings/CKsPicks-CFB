@@ -29,6 +29,10 @@ DROP FUNCTION IF EXISTS history.game_result_as_of(BIGINT);
 DROP FUNCTION IF EXISTS history.result_record_as_of(BIGINT);
 DROP FUNCTION IF EXISTS history.outcome_record_as_of(BIGINT);
 
+-- The planner estimates a handful of rows out of the aggregated record sets and would pick
+-- nested loops (re-running a whole record set per row), so the functions that join them
+-- turn nested loops off.
+
 -- Internal. One row per (event_type, logical_key) that has an original. `evidence` is what
 -- the effective record carries; `record_evidence` unites every original and correction.
 CREATE FUNCTION history.outcome_record_as_of(as_of BIGINT DEFAULT NULL)
@@ -36,7 +40,7 @@ RETURNS TABLE (
     event_type TEXT, logical_key TEXT, payload JSONB, conflicted BOOLEAN,
     corrected BOOLEAN, chain_length INTEGER, evidence JSONB, record_evidence JSONB,
     manifest_seq BIGINT
-) LANGUAGE sql STABLE AS $$
+) LANGUAGE sql STABLE SET enable_nestloop = off AS $$
     WITH original AS MATERIALIZED (
         SELECT e.event_id, e.event_type, e.logical_key, e.payload, e.manifest_seq,
                ARRAY[e.manifest_seq, e.event_index::BIGINT] AS position
@@ -177,7 +181,7 @@ RETURNS TABLE (
     profit_units TEXT, evidence JSONB, result_status TEXT, result_conflict BOOLEAN,
     result_corrected BOOLEAN, grade_conflict BOOLEAN, corrected BOOLEAN,
     chain_length INTEGER, manifest_seq BIGINT
-) LANGUAGE sql STABLE AS $$
+) LANGUAGE sql STABLE SET enable_nestloop = off AS $$
     WITH game AS MATERIALIZED (
         SELECT * FROM history.game_result_as_of(as_of)
     ),
@@ -204,7 +208,7 @@ $$;
 
 CREATE FUNCTION history.outcome_conflict_as_of(as_of BIGINT DEFAULT NULL)
 RETURNS TABLE (kind TEXT, season TEXT, game_id TEXT, logical_key TEXT)
-LANGUAGE sql STABLE AS $$
+LANGUAGE sql STABLE SET enable_nestloop = off AS $$
     WITH record AS MATERIALIZED (
         SELECT * FROM history.outcome_record_as_of(as_of)
     )
@@ -251,7 +255,8 @@ CREATE VIEW history.outcome_conflict AS
 CREATE FUNCTION history.grade_selection(
     season TEXT, grading_versions TEXT[], source_family TEXT, selector_ids TEXT[],
     picks JSONB DEFAULT NULL, as_of BIGINT DEFAULT NULL
-) RETURNS SETOF history.grade_audit LANGUAGE plpgsql STABLE AS $$
+) RETURNS SETOF history.grade_audit
+LANGUAGE plpgsql STABLE SET enable_nestloop = off AS $$
 DECLARE
     selected history.grade_audit[];
     found_ids TEXT[];

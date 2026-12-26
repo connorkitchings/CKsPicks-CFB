@@ -15,7 +15,7 @@ from psycopg.conninfo import conninfo_to_dict
 #: Migrations that never run implicitly: version -> reviewed sha256. They run only inside a
 #: verified disposable bootstrap or through ``production_history.apply_restricted``.
 RESTRICTED: dict[str, str] = {
-    "0032": "2f9582b4f364acbd75d0ed398325a98c0745a2966512f3d21a8c706a52b86194",
+    "0032": "7f8b2cd75a8cf177b858de2e3248e7a2ad751b1e35289b5eac60a8b5a54b785f",
 }
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 #: libpq variables that could redirect a connection away from the reviewed target.

@@ -77,7 +77,7 @@ PINNED_FINGERPRINT: dict[str, str] = {
 PINNED_FINGERPRINT_0032: dict[str, str] = PINNED_FINGERPRINT | {
     "relations": "efa64a4d92320120f09cb56ab0fdc89223806300702e369df465cf45d6d5b660",
     "columns": "7ef1482fc61945c7cc5a95fb61969d12fb00fea2db689daa5991ae39686bc4ad",
-    "functions": "2a9beb261a2931f1b646c710d2c9ca11666dfee2eb65e201667e09e3c56fff17",
+    "functions": "3cc82cd77437afb701068aa7c48ec065eb38cd9a4250eee0caf62d25a33b2b96",
     "other": "5568b8f248d878382fbbbcb497db416323410bf52b8fa4b4e14d887a20c42812",
 }
 #: Recorded version -> pinned fingerprint.
