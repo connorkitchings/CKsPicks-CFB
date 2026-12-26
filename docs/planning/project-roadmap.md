@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-25 ([realignment](../plans/2026-12-25/project-roadmap-realignment.md)). Next data deliverable: the Step 1.5 offline package ([Draft contract](../plans/2026-12-25/step15-migration-0032.md), awaiting approval).
+Status: Authoritative strategic roadmap. Last updated 2026-12-25 ([realignment](../plans/2026-12-25/project-roadmap-realignment.md)). Step 1.5 completed 2026-12-26. Next deliverable: the W2 Phase 2 evaluation methodology contract (section 9).
 
 ## 1. Purpose and authority
 
@@ -37,7 +37,7 @@ Phase and step IDs are unchanged, so existing references still resolve.
 
 | Workstream | Contains | First deliverable |
 |---|---|---|
-| **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.5 closeout |
+| **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.6 contract |
 | **W2 Model research** | Phases 2 to 5 | Methodology planning (starts now) |
 | **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Scoped after Step 1.5 is done |
 
@@ -105,15 +105,15 @@ Status values: complete, partial, outstanding.
 | 1.2 | N1d live backfill | **Done** 2026-12-21: 10 of 10 eligible bundles archived and restored (`session_logs/2026-12-21/n1d-04c-canonical-backfill-remaining.md`). |
 | 1.3 | Classify every retained historical release | **Done** 2026-12-21: [disposition register](../plans/2026-12-20/n1d-release-disposition-register.md), 27 runs and 42 bindings. |
 | 1.4 | Coverage inventory | **Done** 2026-12-23: [FBS-involved report](../plans/2026-12-21/game-coverage-report-fbs-involved.md) under the [contract](../plans/2026-12-21/game-coverage-inventory.md). |
-| 1.5 | Game-level history ledger | **Partial.** [Contract](../plans/2026-12-23/step15-game-history-ledger.md). See below. |
+| 1.5 | Game-level history ledger | **Done** 2026-12-26: [certification](../plans/2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout), [contract](../plans/2026-12-23/step15-game-history-ledger.md). See below. |
 | 1.6 | Ledger increments and weekly archival | Outstanding. See below. New contract. |
 | 1.7 + 1.8 | Capacity, retention, recovery and pruning preconditions (merged) | Outstanding. See below. New contract. |
 
 #### Step 1.5: definition of done
 
-Already true: forecasts, market quotes, schedule, results and published grades are in the R2 ledger (sequence 8, 102,815 events) and projected to Preview and Production.
+Met 2026-12-26: the R2 ledger (sequence 9, 102,955 events) is projected to Preview and Production, and all three certify identically with [documented limitations](../plans/2026-12-25/evidence/step15-0032/README.md#coverage-and-limitations).
 
-Done means all of:
+Done meant all of:
 
 1. Result and grade queries are usable: per-source and per-game results, grade audit, conflicts, and a fail-closed aggregate selection.
 2. Migration `0032` is deployed and verified on Preview and Production.
@@ -252,14 +252,14 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Repository synchronization checkpoint | done (`7c176cef`, CI passed) | None | None |
 | W1 | Steps 1.1 to 1.4 | done | None | None |
 | W1 | Step 1.5 offline package (`0032`, identity tooling, certification) | done (`103db63d`, PostgreSQL 16 CI passed 2026-12-26) | None | [Contract](../plans/2026-12-25/step15-migration-0032.md) |
-| W1 | Step 1.5 live stages (Preview, Production, identity reads, manifest 9) | in progress: `0032` applied to Preview and Production, sequence 8 certified, 140 identities built and reviewed (2026-12-26) | Manifest 9 append and projection approval; then sequence 9 certification | [Live gates](../plans/2026-12-25/step15-live-gates.md) |
+| W1 | Step 1.5 live stages (Preview, Production, identity reads, manifest 9) | done (sequence 9 certified identically from R2, Preview and Production, 2026-12-26) | None | [Certification](../plans/2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout) |
 | W1 | Step 1.6 increments and weekly archival | not started | Step 1.5 | Write contract |
 | W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
-| W2 | Methodology contract | planning may start | Owner approval before any registration | Planning session |
+| W2 | Methodology contract | **next deliverable**; planning may start | Owner approval before any registration | Planning session |
 | W2 | V6 declaration and scoring | blocked | Sequence in section 9 | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
-| W3 | Certified historical read models | not started | Step 1.5 done | Scope contract |
+| W3 | Certified historical read models | not started | None (Step 1.5 done) | Scope contract |
 
 ## 12. Workflow
 

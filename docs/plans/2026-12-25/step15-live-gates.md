@@ -1,6 +1,6 @@
 # Step 1.5 live gates: four approval packages
 
-- **Status:** Prepared, not approved (2026-12-25 work session). **This document authorizes nothing.** Each package needs its own approval.
+- **Status:** Implemented 2026-12-26. Each package was approved separately and completed; [sequence 9 certification](evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout) closed Step 1.5. Prepared 2026-12-25; the text below is the procedure as prepared. **This document authorizes nothing.**
 - **Built by:** the [offline contract](step15-migration-0032.md). Nothing here has run against a live database or R2.
 
 ## Before any package

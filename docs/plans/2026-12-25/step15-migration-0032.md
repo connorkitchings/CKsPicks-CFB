@@ -1,6 +1,6 @@
 # Step 1.5 offline package: migration 0032, restricted-migration gate, identity and certification tooling
 
-- **Status:** Implemented (offline, 2026-12-26). The owner approved this contract for **offline implementation only** on 2026-12-25, after the synchronization checkpoint closed at `7c176cef`. It authorizes no live operation.
+- **Status:** Implemented (offline, 2026-12-26). The owner approved this contract for **offline implementation only** on 2026-12-25, after the synchronization checkpoint closed at `7c176cef`. It authorizes no live operation. The [live gates](step15-live-gates.md) were approved separately and completed on 2026-12-26 with [sequence 9 certification](evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout).
 - **Implementation log:** `session_logs/2026-12-25/05-step15-0032-implementation.md`. Commit locally and integrate into local `dev`; no push.
 - **Parent:** [Step 1.5 contract](../2026-12-23/step15-game-history-ledger.md) (amendment A12). Roadmap: [W1, Step 1.5](../../planning/project-roadmap.md).
 - **Implemented from it:** A to D, their tests, the [rehearsal evidence](evidence/step15-0032/README.md) and the [four approval packages](step15-live-gates.md). Nothing has run against a live database or R2.
