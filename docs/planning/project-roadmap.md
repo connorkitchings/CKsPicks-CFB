@@ -249,9 +249,9 @@ Rules: the official public record stays separate from reconstructed results; rea
 
 | Workstream | Deliverable | Status | Blocker | Next action |
 |---|---|---|---|---|
-| W1 | Repository synchronization checkpoint | `dev` synchronized; complete when CI passes | CI on `dev` | Session log `session_logs/2026-12-25/03-repository-synchronization.md` |
+| W1 | Repository synchronization checkpoint | done (`7c176cef`, CI passed) | None | None |
 | W1 | Steps 1.1 to 1.4 | done | None | None |
-| W1 | Step 1.5 offline package (`0032`, identity tooling, certification) | Draft contract | Owner approval | [Contract](../plans/2026-12-25/step15-migration-0032.md) |
+| W1 | Step 1.5 offline package (`0032`, identity tooling, certification) | in progress (approved for offline work) | None | [Contract](../plans/2026-12-25/step15-migration-0032.md) |
 | W1 | Step 1.5 live stages (Preview, Production, identity reads, manifest 9) | not started | Offline package; one approval per gate | Approval packages |
 | W1 | Step 1.6 increments and weekly archival | not started | Step 1.5 | Write contract |
 | W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
