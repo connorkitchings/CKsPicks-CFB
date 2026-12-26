@@ -54,9 +54,37 @@ For the repository's Preview branch, use the Keychain wrapper described in the
 [weekly runbook](../docs/ops/weekly_runbook.md). `make migrate-db` is disabled
 because `ENV=preview` never selected a database for that target.
 
-An empty database is bootstrapped from the reconstructed `schema.sql` snapshot.
 An existing database applies each checksummed migration exactly once and rejects
-edited migration history.
+edited migration history. A database that is only partly initialized (tables,
+`schema_migrations` rows and the `history` schema disagreeing) is refused.
+
+### Restricted migrations
+
+`0032_history_outcomes.sql` is restricted: `db/migrations.py` pins its sha256
+(`RESTRICTED`), and both the file and its copy in `schema.sql` must match on every
+run. The ordinary command (and both history-only commands) commits the migrations
+before it, then stops and reports it as held. It exits non-zero only when an
+unrestricted migration is waiting behind it.
+
+An empty database is bootstrapped from the reconstructed `schema.sql` snapshot only
+inside a verified disposable bootstrap (`db/disposable.py`: a database the helper
+created on a socket or loopback server and stamped with a token). Any other empty
+target is refused before anything is written.
+
+| Command (add to `scripts/pipeline/migrate_db.py`) | Effect |
+|---|---|
+| `--database-url <local server> --bootstrap-local NAME` | Creates database `NAME` on a local server and bootstraps it |
+| `--database-url <local db> --restricted 0032 --target local` | Upgrades a local database already at `0031`; no ledger pins |
+| `--database-env DATABASE_URL --restricted 0032 --target preview` | Reviewed apply to the pinned Preview target (isolated migrator environment, own approval) |
+| `... --restricted 0032 --target production --expected-active-release <id>` | Same for Production |
+
+A real apply is one transaction: role, projector lock, installed checksums, full
+`0031` state, the reviewed ledger head and event count, apply, record, full `0032`
+state. A rerun only re-verifies the schema. Rollback after commit is a forward
+`0033` (views and functions only).
+
+**Limitation:** a new or rebuilt Neon database cannot be bootstrapped by the
+ordinary command. It needs a reviewed change that pins the new target.
 
 ### Import in Python scripts
 
