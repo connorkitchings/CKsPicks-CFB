@@ -25,7 +25,7 @@ zsh scripts/ops/with_preview_env.sh zsh -c 'DATABASE_URL="$PREVIEW_DATABASE_URL"
 
 Expected: exit 2, `refused: target is not at 0032`. Any other refusal stops the package. Preview's grants have never been checked this strictly, because its schema was provisioned by hand.
 
-Step 2, apply (migrator login), then step 3, run the same command again to verify:
+Step 2, apply with the migrator login. Step 3, run this same apply command a second time to re-verify the schema:
 
 ```
 zsh scripts/ops/with_preview_env.sh uv run --no-sync python scripts/ops/run_scoped.py --scope history-read -- python scripts/pipeline/migrate_db.py --database-env DATABASE_URL --restricted 0032 --target preview
