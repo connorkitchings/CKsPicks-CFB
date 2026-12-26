@@ -1,0 +1,103 @@
+{
+  "applied": [
+    "0032"
+  ],
+  "counts": {
+    "game_result": 1263,
+    "game_result_conflicted": 0,
+    "grade_audit": 8862,
+    "grade_audit_before_outcomes": 0,
+    "grade_audit_grade_columns_non_null": 8862,
+    "grade_audit_grade_conflict": 0,
+    "grade_audit_result_absent": 0,
+    "grade_audit_result_conflict": 0,
+    "grade_audit_result_corrected": 0,
+    "outcome_conflict": {},
+    "result_record": 2386,
+    "result_record_conflicted": 0,
+    "result_record_corrected": 0
+  },
+  "fingerprint_0031": {
+    "columns": "caf44dce0a3ee2b710d6fbc23ce663348cde2c6588a7df119cf341a284b7dccf",
+    "constraints": "e69c65d429c50576899dab113ccc1b0c356167b136fba6c31eb53a4efb9591bf",
+    "functions": "fea720b575ea80410a30ec231fac5f177671ac11202ffc4ca194a4afb603477d",
+    "indexes": "032f7162b11db8ed0d565332ba418a64eede327fa1a1e96120ccab61646242c6",
+    "inherits": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "other": "a45c9d45bbc196cfd40c1d4f7fe7107acf25202cdd74182c0908bb4c2266a785",
+    "relations": "f5ab0626d6e83698c6850ec84891c0e628e23b5f6863a0e733672b0360ae886e",
+    "triggers": "d5ad74cd783cb47c8a04659936dc30a2cab20210ca18a9fd3e75bb25b0491938"
+  },
+  "fingerprint_0032": {
+    "columns": "7ef1482fc61945c7cc5a95fb61969d12fb00fea2db689daa5991ae39686bc4ad",
+    "constraints": "e69c65d429c50576899dab113ccc1b0c356167b136fba6c31eb53a4efb9591bf",
+    "functions": "3cc82cd77437afb701068aa7c48ec065eb38cd9a4250eee0caf62d25a33b2b96",
+    "indexes": "032f7162b11db8ed0d565332ba418a64eede327fa1a1e96120ccab61646242c6",
+    "inherits": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "other": "5568b8f248d878382fbbbcb497db416323410bf52b8fa4b4e14d887a20c42812",
+    "relations": "efa64a4d92320120f09cb56ab0fdc89223806300702e369df465cf45d6d5b660",
+    "triggers": "d5ad74cd783cb47c8a04659936dc30a2cab20210ca18a9fd3e75bb25b0491938"
+  },
+  "ledger": {
+    "events": 102815,
+    "head_seq": 8,
+    "head_sha256": "b2b88fd93081f84f440e5beac7fa773532313c076abab6c21013c7e21aa41dac",
+    "objects": 39,
+    "projection_hash": "a2974a96cca7bc93fe721b405c076164fca4b51d48f3c0778fe475ef0e0bb47c"
+  },
+  "migration_sha256": "7f8b2cd75a8cf177b858de2e3248e7a2ad751b1e35289b5eac60a8b5a54b785f",
+  "postgresql": "14.25",
+  "rerun_applied": [],
+  "selection_smoke": {
+    "rows": 651,
+    "season": "2026",
+    "status": "returned"
+  },
+  "unchanged_objects": {
+    "after": {
+      "coverage_matrix": {
+        "rows": 13,
+        "sha256": "148cf826240bf8c508bac8c5f093c239cab1bd880af8d0d95b1c85468107ad03"
+      },
+      "forecast": {
+        "rows": 26492,
+        "sha256": "a69882decf3ab0caa54ae7b6451fa19e63d7dfb3d4cb1db70e7d40f455f4d216"
+      },
+      "forecast_attestation": {
+        "rows": 53719,
+        "sha256": "53d2c4c90f390346164caba2af3a28414776e197c1597c84e818ff8e4bebfed7"
+      },
+      "market_at": {
+        "rows": 74,
+        "sampled_game_targets": 100,
+        "sha256": "abf5c9f6cac8ed24e9a00644fd396a8243f545a5d9382fa255e2512859bd2e43"
+      },
+      "market_snapshot": {
+        "rows": 9775,
+        "sha256": "0c579ea11e3bada25b9bc4175c1974e65a21af5baca71707ea278b0776710276"
+      }
+    },
+    "before": {
+      "coverage_matrix": {
+        "rows": 13,
+        "sha256": "148cf826240bf8c508bac8c5f093c239cab1bd880af8d0d95b1c85468107ad03"
+      },
+      "forecast": {
+        "rows": 26492,
+        "sha256": "a69882decf3ab0caa54ae7b6451fa19e63d7dfb3d4cb1db70e7d40f455f4d216"
+      },
+      "forecast_attestation": {
+        "rows": 53719,
+        "sha256": "53d2c4c90f390346164caba2af3a28414776e197c1597c84e818ff8e4bebfed7"
+      },
+      "market_at": {
+        "rows": 74,
+        "sampled_game_targets": 100,
+        "sha256": "abf5c9f6cac8ed24e9a00644fd396a8243f545a5d9382fa255e2512859bd2e43"
+      },
+      "market_snapshot": {
+        "rows": 9775,
+        "sha256": "0c579ea11e3bada25b9bc4175c1974e65a21af5baca71707ea278b0776710276"
+      }
+    }
+  }
+}
