@@ -731,7 +731,7 @@
     },
     "seq": 8
   },
-  "content_hash": null,
+  "content_hash": "5cdcd7cb80d955e76bd14aaf45d5661c4f5efb5f0f89de421d35a4995a6c055a",
   "distinctions": {
     "events_by_type_and_family": {
       "grade_recorded/legacy": 6234,
@@ -769,16 +769,32 @@
     "schedule_game": 1717,
     "source_attestation": 53719
   },
-  "events_sha256": null,
+  "events_sha256": "ea7e3c60986471f83b75a59053f51d84b5e3a9e5c3a6eb0029a2f49d3f1e2217",
   "growth_bytes": 2000000,
   "head_seq": 9,
-  "head_sha256": null,
+  "head_sha256": "410db44fa547eaf70f2b975d84aa99974c28ecb7ddd0581304636e44f906c670",
   "name": "manifest-0009-schedule-identity",
-  "objects": null,
+  "objects": [
+    {
+      "key": "ledger/segments/sha256/ea7e3c60986471f83b75a59053f51d84b5e3a9e5c3a6eb0029a2f49d3f1e2217",
+      "sha256": "ea7e3c60986471f83b75a59053f51d84b5e3a9e5c3a6eb0029a2f49d3f1e2217",
+      "size": 81729
+    },
+    {
+      "key": "ledger/manifests/00000009.json",
+      "sha256": "410db44fa547eaf70f2b975d84aa99974c28ecb7ddd0581304636e44f906c670",
+      "size": 257
+    },
+    {
+      "key": "ledger/manifests/00000009.final.json",
+      "sha256": "1da88dc74409f9df3739861f45841f77335556eec93b796e09ee5a89421f3858",
+      "size": 151
+    }
+  ],
   "review": {
-    "reference": null,
-    "status": "unbuilt"
+    "reference": "Owner approval of Package D1, 2026-12-26; candidate SHA-256 1eac68d30aab63a7405e1f459a1ae777e3b80d737dc4b76d2ff4f96ece446d4d",
+    "status": "reviewed"
   },
   "schema_version": 1,
-  "total_bytes": null
+  "total_bytes": 74884332
 }
