@@ -25,6 +25,7 @@ from cks_picks_cfb.season.history.events import (
     sha256_hex,
 )
 from cks_picks_cfb.season.history.finalize import COMMITTED, build_final_bytes
+from cks_picks_cfb.season.history.increment import Increment
 from cks_picks_cfb.season.history.ledger import (
     LedgerEntry,
     LedgerReader,
@@ -35,6 +36,7 @@ from cks_picks_cfb.season.history.manifest import (
     final_rel_path,
     manifest_rel_path,
 )
+from cks_picks_cfb.season.history.projection import ordered_hash
 from cks_picks_cfb.season.history.replay import LedgerState
 from cks_picks_cfb.season.history.segments import segment_rel_path, split_segments
 
@@ -101,18 +103,23 @@ def plan_append(
     budget: int = BUDGET,
     expected_head: str = EXPECTED_HEAD,
     expected_seq: int = EXPECTED_SEQ,
+    allowed_types: Sequence[str] = _BATCH_ORDER,
 ) -> dict[str, Any]:
-    """Stage ``ledger_dir`` plus the new manifests into a new ``staging_dir``."""
+    """Stage ``ledger_dir`` plus the new manifests into a new ``staging_dir``.
+
+    One manifest per event type, in ``allowed_types`` order. The defaults are those of
+    the completed outcome increment; new increments go through :func:`plan_increment`.
+    """
     state, report = _verify(ledger_dir)
     if (report.head_seq, report.head_sha256) != (expected_seq, expected_head):
         raise LedgerIntegrityError("ledger head differs from the expected head")
     new = list({e.event_id: e for e in events if e.event_id not in state}.values())
-    if other := {e.event_type for e in new} - set(_BATCH_ORDER):
+    if other := {e.event_type for e in new} - set(allowed_types):
         raise LedgerIntegrityError(f"unplanned event types: {sorted(other)}")
 
     added: dict[str, bytes] = {}
     seq, head = report.head_seq, report.head_sha256
-    for kind in _BATCH_ORDER:
+    for kind in allowed_types:
         batch = [e for e in new if e.event_type == kind]
         if not batch:
             continue
@@ -168,3 +175,73 @@ def plan_append(
         "new_head_seq": seq,
         "events_by_type": dict(sorted(Counter(e.event_type for e in new).items())),
     }
+
+
+def plan_increment(
+    ledger_dir: Path,
+    events: Sequence[HistoryEvent],
+    staging_dir: Path,
+    increment: Increment,
+    *,
+    budget: int = BUDGET,
+) -> dict[str, Any]:
+    """:func:`plan_append` with head, types and counts from ``increment``, plus the
+    digests an unbuilt increment lacks. A built increment must be reproduced exactly.
+    """
+    state, report = _verify(ledger_dir)
+    if (report.head_sha256, state.event_count) != (
+        increment.base_head,
+        increment.base_events,
+    ):
+        raise LedgerIntegrityError("ledger differs from the increment base")
+    plan = plan_append(
+        ledger_dir,
+        events,
+        staging_dir,
+        budget=budget,
+        expected_head=increment.base_head,
+        expected_seq=increment.base_seq,
+        allowed_types=increment.allowed_event_types,
+    )
+    if (
+        plan["events_by_type"] != dict(increment.added_by_type)
+        or plan["new_head_seq"] != increment.head_seq
+    ):
+        raise LedgerIntegrityError("planned counts differ from the increment")
+    rows, counts = [], Counter()
+    for entry in LedgerReader(_LocalStore(staging_dir)).read():
+        for event in entry.events:
+            rows.append((event["event_id"], *event["ledger_position"]))
+            counts[event["event_type"]] += 1
+    if len(rows) != increment.events or counts != increment.events_by_type:
+        raise LedgerIntegrityError("appended totals differ from the increment")
+    stream = b"".join(
+        (staging_dir / o["key"]).read_bytes()
+        for o in plan["objects"]
+        if "/segments/" in o["key"]
+    )
+    built = {
+        "head_sha256": plan["new_head"],
+        "content_hash": ordered_hash(rows),
+        "events_sha256": sha256_hex(stream),
+        "total_bytes": plan["total_bytes"],
+        "objects": [
+            {"key": o["key"], "size": o["bytes"], "sha256": o["sha256"]}
+            for o in plan["objects"]
+        ],
+    }
+    if increment.built and (
+        built["head_sha256"],
+        built["content_hash"],
+        built["events_sha256"],
+        built["total_bytes"],
+        tuple(built["objects"]),
+    ) != (
+        increment.head_sha256,
+        increment.content_hash,
+        increment.events_sha256,
+        increment.total_bytes,
+        increment.objects,
+    ):
+        raise LedgerIntegrityError("build differs from the increment digests")
+    return plan | {"built": built}

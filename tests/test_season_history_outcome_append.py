@@ -687,7 +687,7 @@ def test_rebuild_refusals(cli, monkeypatch, capsys, tmp_path, change, message):
     script, case = cli
     ledger = _tree(tmp_path / "ledger", {**case.original, **case.bundle})
     # The chain check would refuse first; disable it to reach the rebuild's own gates.
-    monkeypatch.setattr(script, "_verify_ledger", lambda _objects: None)
+    monkeypatch.setattr(script, "_verify_ledger", lambda *_: None)
     if change == "repeat-load":
         calls = []
 
@@ -716,11 +716,11 @@ def test_rebuild_refusals(cli, monkeypatch, capsys, tmp_path, change, message):
     ("fault", "message"),
     [
         (None, None),
-        ("extra", "seven objects"),
-        ("missing", "seven objects"),
-        ("size", "seven objects"),
-        ("removed", "seven objects"),
-        ("changed", "seven objects"),
+        ("extra", "approved objects"),
+        ("missing", "approved objects"),
+        ("size", "approved objects"),
+        ("removed", "approved objects"),
+        ("changed", "approved objects"),
         ("rerun-added", "rerun changed"),
         ("rerun-changed", "rerun changed"),
         ("multipart", "multipart"),

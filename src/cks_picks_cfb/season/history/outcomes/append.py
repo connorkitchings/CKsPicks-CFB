@@ -1,4 +1,7 @@
-"""The owner-approved (G4b) append of seven fixed objects to the R2 game-history ledger.
+"""Append of exactly the approved objects to the R2 game-history ledger.
+
+:data:`APPROVED` is the completed owner-approved (G4b) append of seven objects. Later
+appends bind a built and reviewed increment (:func:`binding_from_increment`).
 
 ``LedgerWriter.commit`` and ``recover`` are not used: they write probe objects. Every
 PUT here targets one of the approved keys, either as a create-only write or as the
@@ -23,6 +26,7 @@ from cks_picks_cfb.season.archive.r2_store import (
 )
 from cks_picks_cfb.season.history.events import HistoryEvent, sha256_hex
 from cks_picks_cfb.season.history.finalize import PROBE_REL_PATH, finalize_once
+from cks_picks_cfb.season.history.increment import Increment, require_ready
 from cks_picks_cfb.season.history.ledger import (
     LedgerEntry,
     LedgerReader,
@@ -134,6 +138,33 @@ APPROVED = Binding(
         ("v1", 1522),
     ),
 )
+
+
+def binding_from_increment(increment: Increment) -> Binding:
+    """The append binding of a built and reviewed increment; anything less refuses."""
+    ready = require_ready(increment)
+
+    def counts(name: str) -> tuple[tuple[str, int], ...]:
+        return tuple(sorted(ready.distinctions[name].items()))
+
+    return Binding(
+        objects=tuple(
+            ApprovedObject(o["key"], o["size"], o["sha256"]) for o in ready.objects
+        ),
+        original_seq=ready.base_seq,
+        original_head=ready.base_head,
+        original_bytes=ready.base_bytes,
+        original_objects=len(ready.base_objects),
+        new_seq=ready.head_seq,
+        new_head=ready.head_sha256,
+        total_bytes=ready.total_bytes,
+        events_by_type=tuple(sorted(ready.added_by_type.items())),
+        events_sha256=ready.events_sha256,
+        total_events=ready.events,
+        content_hash=ready.content_hash,
+        events_by_type_and_family=counts("events_by_type_and_family"),
+        grades_by_grading_version=counts("grades_by_grading_version"),
+    )
 
 
 class DictStore:
@@ -273,7 +304,9 @@ def _require_listing(
             for key in live.keys() | expected.keys()
             if live.get(key) != expected.get(key)
         )
-        raise AppendStoppedError(f"unexpected ledger state after {k} of 7: {differing}")
+        raise AppendStoppedError(
+            f"unexpected ledger state after {k} of {len(binding.objects)}: {differing}"
+        )
 
 
 def _read(reader: R2ArchiveStoreReader, key: str, data: bytes) -> bytes:
@@ -384,7 +417,7 @@ def append_approved(
 def download(
     binding: Binding, reader: R2ArchiveStoreReader, original: Mapping[str, bytes]
 ) -> dict[str, bytes]:
-    """The complete live ledger, required to be the original plus all seven objects."""
+    """The complete live ledger, required to be the original plus all bound objects."""
     verify_original(binding, original)
     _require_listing(reader, binding, original, len(binding.objects))
     sizes = _sizes(binding, original, len(binding.objects))

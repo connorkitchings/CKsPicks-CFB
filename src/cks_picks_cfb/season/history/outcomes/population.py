@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from cks_picks_cfb.season.history.errors import HistoryForbiddenReadError
+from cks_picks_cfb.season.history.increment import Increment
 
 CONFIG_PATH: Final = (
     Path(__file__).resolve().parents[5] / "conf/history/g4a_population_v1.json"
@@ -133,10 +134,41 @@ def _set_digest(keys: set[tuple[int, int]]) -> str:
     return hashlib.sha256(json.dumps(sorted(keys)).encode()).hexdigest()
 
 
+def _expected_schedule_2025(
+    population: Population, increment: Increment | None, head: tuple[int, str] | None
+) -> set[tuple[int, int]]:
+    """Without an increment, the G4a-time ledger (forecast games only).
+
+    With one, ``head`` says which side of it the ledger is: at its new head every
+    pinned 2025 game has a schedule identity, at its base head every one except those
+    the increment adds. Any other head refuses.
+    """
+    games = [g for g in population.games if g.season == 2025]
+    if increment is None:
+        return {(g.season, g.game_id) for g in games if g.inventory_forecast}
+    pinned = {(g.season, g.game_id) for g in games}
+    added = {k for k in increment.added_schedule_keys if k[0] == 2025}
+    if added - pinned:
+        raise _refuse("increment_population_mismatch")
+    if head == (increment.base_seq, increment.base_head):
+        return pinned - added
+    if increment.head_sha256 and head == (increment.head_seq, increment.head_sha256):
+        return pinned
+    raise _refuse("ledger_head_not_of_increment")
+
+
 def verify_against_ledger(
-    population: Population, events: Iterable[Mapping[str, Any]]
+    population: Population,
+    events: Iterable[Mapping[str, Any]],
+    *,
+    increment: Increment | None = None,
+    head: tuple[int, str] | None = None,
 ) -> dict[str, Any]:
-    """Require the ledger's schedule identities to agree with the pinned lists."""
+    """Require the ledger's schedule identities to agree with the pinned lists.
+
+    ``events`` come from a ledger at ``head``; see :func:`_expected_schedule_2025`.
+    """
+    expected_2025 = _expected_schedule_2025(population, increment, head)
     schedule_2025: set[tuple[int, int]] = set()
     regular_2026: set[tuple[int, int]] = set()
     cfp_2026: set[tuple[int, int]] = set()
@@ -160,13 +192,9 @@ def verify_against_ledger(
                 weeks_2026[key] = fields.get("week")
 
     expected = {
-        "schedule_2025_forecast": (
+        "schedule_2025_forecast" if increment is None else "schedule_2025": (
             schedule_2025,
-            {
-                (g.season, g.game_id)
-                for g in population.games
-                if g.season == 2025 and g.inventory_forecast
-            },
+            expected_2025,
         ),
         "schedule_2026_regular": (
             regular_2026,

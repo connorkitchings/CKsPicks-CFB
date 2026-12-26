@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Owner-approved (G4b) append of seven fixed objects to the game-history ledger.
+"""Append of exactly the approved objects to the game-history ledger.
 
-The approved keys, sizes, digests, heads and event stream are constants in
-``outcomes/append.py``; no flag or environment variable changes them. Each stage is its
+Without ``--increment`` this is the completed owner-approved (G4b) append, whose keys,
+sizes, digests, heads and event stream are constants in ``outcomes/append.py``. With
+``--increment NAME`` they come from the committed ``conf/history/increments/NAME.json``,
+which must be built and reviewed or every stage refuses. No environment variable
+changes either. For an increment, ``check`` takes ``--plan-dir`` (the output of
+``history_identity.py --stage plan``, or its like) and ``--original`` in place of
+``--g4a-dir``. Each stage is its
 own process under ``run_scoped.py --scope``, and ``CKS_CREDENTIAL_SCOPE`` is required.
 
 1. ``--stage check`` (``offline``; ``--g4a-dir``): verifies the retained G4a material
@@ -68,12 +73,15 @@ from cks_picks_cfb.season.archive.r2_store import (
     validate_reader_writer_pair,
 )
 from cks_picks_cfb.season.history.events import sha256_hex
+from cks_picks_cfb.season.history.increment import IncrementError, load_increment
 from cks_picks_cfb.season.history.ledger import LedgerReader
 from cks_picks_cfb.season.history.outcomes.append import (
     APPROVED,
     AppendStoppedError,
+    Binding,
     DictStore,
     append_approved,
+    binding_from_increment,
     download,
     load_dir,
     verify_append,
@@ -147,7 +155,36 @@ def _write_tree(root: Path, objects: dict[str, bytes]) -> None:
 # --------------------------------------------------------------------------- stages
 
 
+def _write_check(
+    binding: Binding, out: Path, original: dict[str, bytes], bundle: dict[str, bytes]
+) -> dict[str, Any]:
+    _write_tree(out / "bundle", bundle)
+    doc = {
+        "objects": {o.key: o.sha256 for o in binding.objects},
+        "original_head": binding.original_head,
+        "new_head": binding.new_head,
+        "events_sha256": binding.events_sha256,
+    }
+    return {"check_sha256": _write_json(out / "check.json", doc), **doc}
+
+
+def _check_increment(args: argparse.Namespace, out: Path) -> dict[str, Any]:
+    binding = args.binding
+    staged = load_dir(args.plan_dir / "plan-ledger")
+    original = load_dir(args.original)
+    keys = {o.key for o in binding.objects}
+    if set(staged) != set(original) | keys:
+        raise RefusedError("staged ledger is not the original plus the approved keys")
+    if any(staged[key] != data for key, data in original.items()):
+        raise RefusedError("staged ledger changes an original object")
+    bundle = {o.key: staged[o.key] for o in binding.objects}
+    verify_append(binding, original, bundle)
+    return _write_check(binding, out, original, bundle)
+
+
 def _check(args: argparse.Namespace, out: Path) -> dict[str, Any]:
+    if args.increment:
+        return _check_increment(args, out)
     g4a = args.g4a_dir
     committed = _read_json(EVIDENCE / "determinism.json")
     if committed["differences"] or _read_json(g4a / "compare/determinism.json") != (
@@ -176,14 +213,7 @@ def _check(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     stream = b"".join(data for key, data in bundle.items() if "/segments/" in key)
     if stream != (g4a / "passA/events.jsonl").read_bytes():
         raise RefusedError("approved segments differ from events.jsonl")
-    _write_tree(out / "bundle", bundle)
-    doc = {
-        "objects": {o.key: o.sha256 for o in APPROVED.objects},
-        "original_head": APPROVED.original_head,
-        "new_head": APPROVED.new_head,
-        "events_sha256": APPROVED.events_sha256,
-    }
-    return {"check_sha256": _write_json(out / "check.json", doc), **doc}
+    return _write_check(APPROVED, out, original, bundle)
 
 
 def _snapshot(args: argparse.Namespace, out: Path) -> dict[str, Any]:
@@ -199,9 +229,10 @@ def _snapshot(args: argparse.Namespace, out: Path) -> dict[str, Any]:
 
 
 def _append(args: argparse.Namespace, out: Path) -> dict[str, Any]:
+    binding = args.binding
     original, bundle = load_dir(args.original), load_dir(args.bundle)
     confirmed = set()
-    for position, obj in enumerate(APPROVED.objects, 1):
+    for position, obj in enumerate(binding.objects, 1):
         path = out / f"lock-{position}.json"
         if path.exists():
             doc = _read_json(path)
@@ -228,7 +259,7 @@ def _append(args: argparse.Namespace, out: Path) -> dict[str, Any]:
             return requests.get("PutObject", 0)
 
         result = append_approved(
-            APPROVED,
+            binding,
             reader,
             writer,
             original,
@@ -240,30 +271,31 @@ def _append(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     run = 1
     while (out / f"append-final-{run}.json").exists():
         run += 1
-    doc = result | {"head": APPROVED.new_head, "objects": len(APPROVED.objects)}
+    doc = result | {"head": binding.new_head, "objects": len(binding.objects)}
     return {"receipt_sha256": _write_json(out / f"append-final-{run}.json", doc), **doc}
 
 
 def _readback(args: argparse.Namespace, out: Path) -> dict[str, Any]:
+    binding = args.binding
     with open_reader() as reader:
-        live = download(APPROVED, reader, load_dir(args.original))
+        live = download(binding, reader, load_dir(args.original))
     _write_tree(out / "ledger", live)
-    _verify_ledger(load_dir(out / "ledger"))  # again, from the bytes on disk
+    _verify_ledger(binding, load_dir(out / "ledger"))  # again, from the bytes on disk
     doc = {
-        "head_seq": APPROVED.new_seq,
-        "head": APPROVED.new_head,
+        "head_seq": binding.new_seq,
+        "head": binding.new_head,
         "objects": len(live),
         "bytes": sum(map(len, live.values())),
-        "created_objects": {o.key: o.sha256 for o in APPROVED.objects},
+        "created_objects": {o.key: o.sha256 for o in binding.objects},
     }
     return {"readback_sha256": _write_json(out / "readback.json", doc), **doc}
 
 
-def _verify_ledger(objects: dict[str, bytes]) -> None:
+def _verify_ledger(binding: Binding, objects: dict[str, bytes]) -> None:
     """A complete ledger directory: the original objects plus exactly the approved ones."""
-    new = {o.key for o in APPROVED.objects}
+    new = {o.key for o in binding.objects}
     verify_append(
-        APPROVED,
+        binding,
         {k: v for k, v in objects.items() if k not in new},
         {k: v for k, v in objects.items() if k in new},
     )
@@ -273,8 +305,13 @@ def _label(evidence: list[dict[str, Any]], name: str) -> str:
     return "+".join(sorted({str(e.get(name)) for e in evidence}))
 
 
-def _distinctions(conn: Any) -> dict[str, Counter[str]]:
-    """Counts of provenance labels on the rebuilt outcome events; no values."""
+def _distinctions(
+    conn: Any, *, corrections_allowed: bool = False
+) -> dict[str, Counter[str]]:
+    """Counts of provenance labels on the rebuilt outcome events; no values.
+
+    An outcome correction refuses unless the increment being applied allows them.
+    """
     counts: dict[str, Counter[str]] = {
         name: Counter()
         for name in (
@@ -290,7 +327,11 @@ def _distinctions(conn: Any) -> dict[str, Counter[str]]:
     )
     for kind, payload in cursor:
         if kind == "correction":
-            if payload["target_event_type"] in ("result_recorded", "grade_recorded"):
+            outcome = payload["target_event_type"] in (
+                "result_recorded",
+                "grade_recorded",
+            )
+            if outcome and not corrections_allowed:
                 raise RefusedError("unapproved outcome correction in the ledger")
             continue
 
@@ -314,8 +355,9 @@ def _distinctions(conn: Any) -> dict[str, Counter[str]]:
 def _rebuild(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     from cks_picks_cfb.season.archive.pg_disposable import DisposablePgCluster
 
+    binding = args.binding
     objects = load_dir(args.ledger_dir)
-    _verify_ledger(objects)
+    _verify_ledger(binding, objects)
     reader = LedgerReader(DictStore(objects))
     with DisposablePgCluster() as cluster:
         database = cluster.create_database("history")
@@ -328,21 +370,23 @@ def _rebuild(args: argparse.Namespace, out: Path) -> dict[str, Any]:
             conn.rollback()
             digest = content_hash(conn)
             conn.rollback()
-            counts = _distinctions(conn)
+            counts = _distinctions(
+                conn, corrections_allowed="correction" in dict(binding.events_by_type)
+            )
     events = sum(report.neon_counts.values())
     if not report.in_sync or report.pending_seqs:
         raise RefusedError("projection does not reconcile with the ledger")
     if (events, report.neon_head, digest) != (
-        APPROVED.total_events,
-        (APPROVED.new_seq, APPROVED.new_head),
-        APPROVED.content_hash,
+        binding.total_events,
+        (binding.new_seq, binding.new_head),
+        binding.content_hash,
     ):
         raise RefusedError("rebuilt total, head or content hash differs")
     if added or again.neon_counts != report.neon_counts or again.neon_hash != digest:
         raise RefusedError("repeat load changed the projection")
     for name in ("events_by_type_and_family", "grades_by_grading_version"):
-        if tuple(sorted(counts[name].items())) != getattr(APPROVED, name):
-            raise RefusedError(f"{name} differs from the G4a coverage totals")
+        if tuple(sorted(counts[name].items())) != getattr(binding, name):
+            raise RefusedError(f"{name} differs from the approved coverage totals")
     doc = {
         "events": events,
         "events_by_type": report.neon_counts,
@@ -358,7 +402,7 @@ def _compare_snapshots(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     before, after, rerun = (_read_json(out / f"snapshot-{n}.json") for n in LABELS)
     delta = diff_bucket_snapshots(before, after)
     expected = {
-        f"{GAME_HISTORY_ARCHIVE_PREFIX}/{o.key}": o.size for o in APPROVED.objects
+        f"{GAME_HISTORY_ARCHIVE_PREFIX}/{o.key}": o.size for o in args.binding.objects
     }
     added = {
         o["key"]: o["size"] for o in after["objects"] if o["key"] in delta["added"]
@@ -366,7 +410,7 @@ def _compare_snapshots(args: argparse.Namespace, out: Path) -> dict[str, Any]:
     repeat = diff_bucket_snapshots(after, rerun)
     problems = []
     if not delta["clean"] or added != expected:
-        problems.append("before/after differ by more or less than the seven objects")
+        problems.append("before/after differ by more or less than the approved objects")
     if not repeat["clean"] or repeat["added"]:
         problems.append("rerun changed the bucket")
     if any(s["multipart_uploads_bucket_wide"] != 0 for s in (before, after, rerun)):
@@ -397,6 +441,8 @@ _STAGES = {
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--stage", required=True, choices=sorted(STAGE_SCOPE))
+    p.add_argument("--increment", help="name under conf/history/increments/")
+    p.add_argument("--plan-dir", type=Path, help="check with --increment: plan output")
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--reviewed-commit", help="R2 stages: the reviewed HEAD SHA")
     p.add_argument("--g4a-dir", type=Path, help="check: retained G4a directory")
@@ -408,7 +454,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _run(args: argparse.Namespace, out: Path) -> dict[str, Any]:
-    if missing := [a for a in STAGE_ARGS[args.stage] if getattr(args, a) is None]:
+    required = STAGE_ARGS[args.stage]
+    if args.increment and args.stage == "check":
+        required = ("plan_dir", "original")
+    if missing := [a for a in required if getattr(args, a) is None]:
         names = ", ".join("--" + a.replace("_", "-") for a in missing)
         raise RefusedError(f"stage {args.stage} requires {names}")
     if "reviewed_commit" in STAGE_ARGS[args.stage]:
@@ -418,6 +467,11 @@ def _run(args: argparse.Namespace, out: Path) -> dict[str, Any]:
         outputs = (f"snapshot-{args.label}.json",)
     if present := [n for n in outputs if (out / n).exists()]:
         raise RefusedError(f"refusing to overwrite existing outputs: {present}")
+    args.binding = (
+        binding_from_increment(load_increment(args.increment))
+        if args.increment
+        else APPROVED
+    )
     return _STAGES[args.stage](args, out)
 
 
@@ -443,7 +497,7 @@ def main(argv: list[str] | None = None) -> int:
             warnings.simplefilter("ignore")
             out = prepare_out_dir(args.out_dir)
             summary = _run(args, out)
-    except (RefusedError, AppendStoppedError) as exc:
+    except (RefusedError, AppendStoppedError, IncrementError) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
     except BaseException as exc:  # noqa: BLE001 - never echo a message or a value

@@ -1,9 +1,12 @@
-"""Shared loader for ledger manifests 7 and 8 (Track O outcomes) and its proof.
+"""Shared loader for appended ledger manifests and its proof.
 
 Run through an entry point that binds one :class:`Target`:
-``history_preview_outcomes.py`` or ``history_production_outcomes.py``. The baseline,
-database target, object set and counts are constants; no flag or environment variable
-changes them. Each stage is its own process under ``run_scoped.py --scope``:
+``history_preview_outcomes.py`` or ``history_production_outcomes.py``. Without
+``--increment`` the baseline, object set and counts are those of the completed Track O
+load (manifests 7 and 8, constants). With ``--increment NAME`` they come from the
+committed ``conf/history/increments/NAME.json``, which must be built and reviewed. The
+database target, serving digest and active release stay the entry point's constants;
+no environment variable changes any of these. Each stage is its own process under ``run_scoped.py --scope``:
 
 1. ``--stage download`` (``archive-read``): read-only fetch into ``<out>/ledger``.
 2. ``--stage check`` (``offline``): the download is exactly the pinned objects, both
@@ -33,6 +36,7 @@ exception types and code locations, never messages or values.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import logging
@@ -71,6 +75,12 @@ from psycopg.conninfo import conninfo_to_dict
 from cks_picks_cfb.db.migrations import MigrationError
 from cks_picks_cfb.db.production_history import history_version
 from cks_picks_cfb.season.history.finalize import PROBE_REL_PATH
+from cks_picks_cfb.season.history.increment import (
+    Increment,
+    IncrementError,
+    load_increment,
+    require_ready,
+)
 from cks_picks_cfb.season.history.ledger import LedgerReader
 from cks_picks_cfb.season.history.outcomes.append import (
     APPROVED,
@@ -190,6 +200,30 @@ def pinned(serving: str) -> Expected:
         serving_digest=serving,
         growth_bytes=15_600_000,
         ceiling_bytes=2_147_483_648,
+    )
+
+
+def from_increment(target_expected: Expected, increment: Increment) -> Expected:
+    """``target_expected`` (serving digest, release, ceiling) with the increment's chain."""
+    ready = require_ready(increment)
+    baseline = {k: dict(v) for k, v in ready.base_objects.items()}
+    added = {
+        o["key"]: {"size": o["size"], "sha256": o["sha256"]} for o in ready.objects
+    }
+    return dataclasses.replace(
+        target_expected,
+        baseline_objects=baseline,
+        objects=baseline | added,
+        baseline_head=(ready.base_seq, ready.base_head),
+        baseline_events=ready.base_events,
+        baseline_hash=ready.base_hash,
+        head=(ready.head_seq, ready.head_sha256),
+        events=ready.events,
+        hash=ready.content_hash,
+        added_by_type=dict(ready.added_by_type),
+        distinctions={k: dict(v) for k, v in ready.distinctions.items()},
+        events_by_type=dict(ready.events_by_type),
+        growth_bytes=ready.growth_bytes,
     )
 
 
@@ -480,7 +514,9 @@ def _check(args, out: Path, expected: Expected, target: Target) -> dict[str, Any
                 "rebuilt target head or hash differs",
             )
             require(not projector.load(full).loaded, "repeat load wrote rows")
-            counts = _distinctions(conn)
+            counts = _distinctions(
+                conn, corrections_allowed="correction" in expected.added_by_type
+            )
     require(counts == expected.distinctions, "provenance counts differ")
     doc = {
         "objects": len(objects),
@@ -574,7 +610,9 @@ def _neon(args, out: Path, expected: Expected, target: Target) -> dict[str, Any]
         elif stage == "verify":
             _require_target_state(found, expected, target)
             conn.autocommit = False  # its statements then run READ ONLY
-            counts = _distinctions(conn)
+            counts = _distinctions(
+                conn, corrections_allowed="correction" in expected.added_by_type
+            )
             conn.autocommit = True
             require(counts == expected.distinctions, "provenance counts differ")
             loaded_receipt = _read_json(out / f"{target.prefix}loaded.json")
@@ -600,6 +638,7 @@ def build_parser(target: Target) -> argparse.ArgumentParser:
     p.add_argument("--stage", required=True, choices=sorted(STAGE_SCOPE))
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--reviewed-commit", help="all but check: the reviewed HEAD SHA")
+    p.add_argument("--increment", help="name under conf/history/increments/")
     return p
 
 
@@ -657,8 +696,17 @@ def main(
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             out = prepare_out_dir(args.out_dir)
-            summary = _run(args, out, expected(), target)
-    except (RefusedError, AppendStoppedError, MigrationError, SystemExit) as exc:
+            chain = expected()
+            if args.increment:
+                chain = from_increment(chain, load_increment(args.increment))
+            summary = _run(args, out, chain, target)
+    except (
+        RefusedError,
+        AppendStoppedError,
+        IncrementError,
+        MigrationError,
+        SystemExit,
+    ) as exc:
         # SystemExit: the shared helpers' fixed gate messages.
         print(f"refused: {exc}", file=sys.stderr)
         return 2
