@@ -220,7 +220,7 @@ def test_compute_look_equals_the_supplement_record_for_procedure_e_on_the_same_s
     }
     signals = sup.signal_table(s, calibration)
     record, _ = sup.simulate_supplement(
-        s, calibration, signals, scenario, 1, oracle_draws=1, procedures=("E",)
+        s, calibration, signals, scenario, 1, oracle_draws=2, procedures=("E",)
     )
     mean = (
         s.arrays["blend"]

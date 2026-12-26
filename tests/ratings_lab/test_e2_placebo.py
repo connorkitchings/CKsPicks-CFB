@@ -428,6 +428,9 @@ def test_diagnostics_report_exact_marginal_for_verified_identical_week_strata(
     assert_no_candidate_metric_keys(rep)
 
 
+@pytest.mark.filterwarnings(
+    "ignore:ks_2samp. Exact calculation unsuccessful:RuntimeWarning"
+)
 def test_diagnostics_drop_exact_claim_when_a_team_varies_across_kickoffs(structure):
     profiles = profiles_for(structure, vary_team="T03")
     rep = ep.derangement_diagnostics(ep.derange(structure, 1, side="defense"), profiles)

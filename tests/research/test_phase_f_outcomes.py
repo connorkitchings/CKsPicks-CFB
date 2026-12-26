@@ -1,6 +1,7 @@
 """Phase F outcome loader: synthetic parquet only, never the real lab or lake."""
 
 import hashlib
+from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
@@ -198,6 +199,6 @@ def test_guard_no_test_resolves_real_lab_or_lake(tmp_path, monkeypatch):
     assert e.path.is_relative_to(tmp_path)
     assert FINALS_URI.startswith("synthetic://")
     source = po.__file__
-    text = open(source).read()
+    text = Path(source).read_text()
     for token in ("CFB_MODEL_DATA_ROOT", "CFB_R2", "boto3", "os.environ"):
         assert token not in text
