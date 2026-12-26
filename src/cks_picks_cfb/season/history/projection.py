@@ -164,9 +164,13 @@ class HistoryProjector:
         """Write one manifest; False when a concurrent loader already did."""
         with self._conn.transaction():
             self._conn.execute("SELECT pg_advisory_xact_lock(%s)", (ADVISORY_LOCK_KEY,))
-            recorded = _head(self._conn)
-            if recorded == (entry.seq, entry.manifest_sha256):
+            existing = self._conn.execute(
+                "SELECT manifest_sha256 FROM history.manifest_head WHERE seq = %s",
+                (entry.seq,),
+            ).fetchone()
+            if existing and existing[0] == entry.manifest_sha256:
                 return False
+            recorded = _head(self._conn)
             if recorded != previous:
                 raise ProjectionHeadMismatchError(
                     f"recorded head {recorded} is not the expected {previous}"

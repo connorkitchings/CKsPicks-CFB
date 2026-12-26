@@ -391,6 +391,10 @@ def make_db(cluster):
         opened.append((name, conn))
         if seeded:
             seed(conn)
+            if conn.info.server_version >= 150000:
+                # Publish the seeding statistics before discovery reads them.
+                conn.execute("SELECT pg_stat_force_next_flush()")
+                conn.commit()
         return conn
 
     yield factory

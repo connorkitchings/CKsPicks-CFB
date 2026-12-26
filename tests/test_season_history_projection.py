@@ -235,6 +235,29 @@ def test_concurrent_loaders_load_each_manifest_exactly_once(cluster, db):
         assert counts(conn) == (18, 6)
 
 
+@pytest.mark.parametrize("conflicting", [False, True], ids=["same", "conflicting"])
+def test_loader_with_stale_snapshot_far_behind(cluster, db, monkeypatch, conflicting):
+    # Another loader committed several manifests after this one read the head.
+    remote, other = Remote(), Remote()
+    ledger(remote, *[batch(1, start=n) for n in range(1, 4)])
+    ledger(other, *[batch(1, start=n) for n in range(4, 7)])
+    with connect(cluster, db, PIPELINE) as conn:
+        HistoryProjector(conn).load((other if conflicting else remote).reader())
+    with connect(cluster, db) as conn:
+        before = content_hash(conn), counts(conn)
+    with connect(cluster, db, PIPELINE) as conn:
+        late = HistoryProjector(conn)
+        monkeypatch.setattr(late, "_recorded_chain", lambda: {})
+        if conflicting:
+            with pytest.raises(ProjectionHeadMismatchError):
+                late.load(remote.reader())
+        else:
+            result = late.load(remote.reader())
+            assert (result.loaded, result.skipped) == ((), (1, 2, 3))
+    with connect(cluster, db) as conn:
+        assert (content_hash(conn), counts(conn)) == before
+
+
 def test_reconcile_reports_drift_and_never_repairs(cluster, db):
     remote = Remote()
     ledger(remote, batch(1), batch(1, start=2))

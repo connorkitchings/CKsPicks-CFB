@@ -87,6 +87,8 @@ Recovery backup from the 2026-10-28 worktree cleanup (owner decision 2026-11-11:
 - Automation commits made with `GITHUB_TOKEN` do not trigger CI; add an in-workflow post-commit verification step (`contracts/validation.py` + focused season/manifest pytest checks) in `weekly-season-update.yml`, and add refusal guards to legacy `Makefile` targets (`team-stats`, `matchup-data`, `prepare-week`, `promote-silver`).
 - Unused market-quotes catalog version and other small cleanups listed under Open items in the status page.
 
+- **Dependency audit findings** (CI on `55f7b3db`, 2026-12-26, non-blocking jobs): the Python audit reports `pillow` 13.0.0 (`CVE-2026-137940`), new since the December 16 run; the web audit was already failing then and includes a critical `cross-spawn` advisory (Windows only). Review and upgrade as separate work.
+
 ## G. Site and product
 
 - **Initial historical coverage milestone (owner direction, 2026-12-22):** keep the current season as the default; support complete 2025 football analytics with clearly labeled point-in-time reconstructed predictions and complete 2026-to-date coverage where verified. Add earlier seasons incrementally. The game coverage inventory, methodology and certification gates precede the historical publication contract. See the [project review](project-review-2026-12-22.md). The implementation schedule remains subject to the roadmap and owner approval.
