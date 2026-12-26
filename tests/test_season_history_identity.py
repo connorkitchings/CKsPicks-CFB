@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -354,6 +355,11 @@ def test_identity_increment_end_to_end(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(script, "require_reviewed_commit", lambda _sha: None)
     monkeypatch.setattr(script, "open_reader", remote.reader_store)
     monkeypatch.setattr(script, "open_lake", lambda: (Lake(data), BUCKET))
+
+    # The stages refuse foreign credentials, whatever the caller's shell holds.
+    for variable in list(os.environ):
+        if variable in script.DATABASE_URL_VARS or variable.startswith("CFB_R2_"):
+            monkeypatch.delenv(variable)
 
     def run(module, stage, out, *args):
         monkeypatch.setenv("CKS_CREDENTIAL_SCOPE", module.STAGE_SCOPE[stage])
