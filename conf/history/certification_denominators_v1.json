@@ -1,0 +1,16 @@
+{
+  "games": {
+    "cfp_unverified": 8,
+    "held_2026": 446,
+    "season_2025": 934,
+    "season_2026_weeks_0_6": 329
+  },
+  "population": {
+    "path": "conf/history/g4a_population_v1.json",
+    "sha256": "cab0ee3593951e835bf6e5498e4e21d7ff8d2d17b04b103e19bf424b2a90b45a"
+  },
+  "reference_only": {
+    "phase_f_games": 445
+  },
+  "schema_version": 1
+}
