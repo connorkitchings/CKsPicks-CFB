@@ -52,10 +52,19 @@ def _document(name=NAME):
     return json.loads((increments.INCREMENT_DIR / f"{name}.json").read_bytes())
 
 
+def _unbuilt(doc):
+    """In memory only: the built fields nulled and the review unbuilt, whatever the file holds."""
+    return (
+        doc
+        | {"review": {"status": "unbuilt", "reference": None}}
+        | dict.fromkeys(increments.BUILT_FIELDS)
+    )
+
+
 # -- the committed increment --------------------------------------------------
 
 
-def test_committed_increment_states_the_target_and_is_unbuilt():
+def test_committed_increment_states_the_target():
     spec = increments.load_increment(NAME)
     population = load_population()
     assert (spec.base_seq, spec.base_head) == (
@@ -73,11 +82,11 @@ def test_committed_increment_states_the_target_and_is_unbuilt():
     assert spec.allowed_event_types == ("schedule_game",)
     assert spec.added_by_type == {"schedule_game": 140}
     assert spec.added_schedule_keys == set(identity.missing_games(population))
-    assert not spec.built and spec.review_status == "unbuilt"
 
 
 def test_unbuilt_increment_fails_closed_everywhere():
-    spec = increments.load_increment(NAME)
+    spec = increments.parse_increment(_unbuilt(_document()))
+    assert not spec.built and spec.review_status == "unbuilt"
     with pytest.raises(increments.IncrementError, match="not built and reviewed"):
         increments.require_ready(spec)
     with pytest.raises(increments.IncrementError, match="not built and reviewed"):
@@ -106,10 +115,10 @@ def _filled(doc, status="unbuilt"):
 
 
 def test_filled_but_unreviewed_increment_is_not_ready():
-    spec = increments.parse_increment(_filled(_document()))
+    spec = increments.parse_increment(_filled(_unbuilt(_document())))
     with pytest.raises(increments.IncrementError, match="not built and reviewed"):
         increments.require_ready(spec)
-    reviewed = increments.parse_increment(_filled(_document(), "reviewed"))
+    reviewed = increments.parse_increment(_filled(_unbuilt(_document()), "reviewed"))
     assert increments.require_ready(reviewed) is reviewed
 
 
@@ -128,7 +137,7 @@ def test_filled_but_unreviewed_increment_is_not_ready():
 )
 def test_inconsistent_increment_is_refused(change):
     with pytest.raises(increments.IncrementError):
-        increments.parse_increment(_document() | change)
+        increments.parse_increment(_unbuilt(_document()) | change)
 
 
 def test_increment_is_loaded_by_name_only():

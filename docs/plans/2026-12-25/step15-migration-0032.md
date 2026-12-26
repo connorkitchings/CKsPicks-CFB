@@ -176,3 +176,15 @@ Retire `contracts/drafts/0032_history_outcomes.sql` and the draft-view step of `
 ## Review record
 
 Two static independent reviews; no SQL was executed in either. The first covered the first decision-complete design: no blocker, must-fix items folded in. The second covered the 2026-12-25 refinements (restricted gate, `grade_selection`, stale grades): five must-fix findings (history-only path, shared-database resets, targets with no path to `0032`, overlapping releases, silently partial selections) and six minor ones, all folded in above. Those last edits were not re-reviewed; implementation ends with its own independent review. Not checked: the `scripts/ops` guard touch points against code, CI runner environment variables, and release membership in real data.
+
+## Implementation amendments (2026-12-25/26)
+
+Mechanical; architecture, interfaces, scope and acceptance are unchanged.
+
+1. `outcome_record_as_of`, `grade_audit_as_of`, `outcome_conflict_as_of` and `grade_selection` carry `SET enable_nestloop = off`. On the full ledger `grade_selection` otherwise did not finish. No result, privilege or ownership changes; the setting is restored on return.
+2. Each selector id and grading version must match a grade inside the combined selection, not merely somewhere in the season (stricter).
+3. The stale-head race test injects the competing write between manifest loads, because the projector now reads the whole chain first.
+4. `history_outcomes_load.py`: receipt key `migrations_0031_0032` became `history_version`, and `local_ledger` replays the full ledger.
+5. The dry run no longer counts the dropped `result` and `grade` views.
+6. The reviewed ledger pin for applying `0032` is a code constant.
+7. The CI database job's timeout rose from 20 to 30 minutes.

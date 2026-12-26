@@ -89,6 +89,8 @@ Recovery backup from the 2026-10-28 worktree cleanup (owner decision 2026-11-11:
 
 - **Dependency audit findings** (CI on `55f7b3db`, 2026-12-26, non-blocking jobs): the Python audit reports `pillow` 13.0.0 (`CVE-2026-137940`), new since the December 16 run; the web audit was already failing then and includes a critical `cross-spawn` advisory (Windows only). Review and upgrade as separate work.
 
+- **History follow-ups from the `0032` work** (2026-12-26, none blocking): the `0031` views `history.forecast` and `history.coverage_matrix` take minutes on the full ledger and need rework before any consumer reads them; `--restricted 0032 --target local` trusts any loopback host, so consider refusing owner or migrator logins; `binding_from_increment` does not recheck appended games against the increment's schedule keys (the plan stage does); disposable clusters print a harmless libpq `password file "/dev/null"` warning.
+
 ## G. Site and product
 
 - **Initial historical coverage milestone (owner direction, 2026-12-22):** keep the current season as the default; support complete 2025 football analytics with clearly labeled point-in-time reconstructed predictions and complete 2026-to-date coverage where verified. Add earlier seasons incrementally. The game coverage inventory, methodology and certification gates precede the historical publication contract. See the [project review](project-review-2026-12-22.md). The implementation schedule remains subject to the roadmap and owner approval.

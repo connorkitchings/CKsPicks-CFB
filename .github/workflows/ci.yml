@@ -183,7 +183,7 @@ jobs:
   database:
     name: Python database integration
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       COVERAGE_FILE: .coverage.database
       CFBD_API_KEY: ci-placeholder

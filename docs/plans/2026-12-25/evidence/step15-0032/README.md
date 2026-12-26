@@ -40,3 +40,20 @@ Row counts and digests were identical before and after `0032`.
 The first run exposed planner-chosen nested loops: `grade_selection` re-read the record set once per grade and did not finish in minutes. `0032` now sets `enable_nestloop = off` on the functions that join record sets; the count queries then took under 3 s together.
 
 The existing `0031` `history.forecast` and `coverage_matrix` views take minutes each on the full ledger. `0032` does not change them.
+
+## Certification rehearsal
+
+`history_certification.py --source ledger-dir` on the same read-only ledger copy: 29 seconds, two byte-identical builds, SQL reconciled with the replay. Report: [certification-seq8-offline.json](certification-seq8-offline.json), SHA-256 `f0559f2a258b0ec915994b2aba9dfd6e44876e39100c7e067fc31d3796c3449b` (counts and status labels only).
+
+## Independent review
+
+A separate reviewer read `6eed9dbd..11d0b8b9` against the contract: **no must-fix finding**. It compared `grade_selection` with an independent implementation on 60 synthetic ledgers at every as-of prefix (3,600 comparisons, all matching). Four should-fix findings:
+
+| Finding | Disposition |
+|---|---|
+| Filling the reviewed manifest 9 spec would turn tests red mid-operation | Fixed in the tests |
+| Preview's full grant check has never passed on the real database | Read-only probe added as the first Preview step |
+| Without `--compare`, certification does not prove the sources agree | `--compare` required in the package |
+| The CI database job might exceed 20 minutes | Timeout raised to 30 |
+
+Not exercised anywhere: PostgreSQL 16 or 18, any live database or R2, and `read_projection` over the full ledger.
