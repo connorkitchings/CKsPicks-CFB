@@ -16,7 +16,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
-| [Step 1.5 offline package: migration 0032](2026-12-25/step15-migration-0032.md) | Migration `0032`, restricted-migration gate, identity and increment tooling, certification. | Draft 2026-12-25 (revised). Awaiting implementation approval; authorizes nothing. |
+| [Step 1.5 offline package: migration 0032](2026-12-25/step15-migration-0032.md) | Migration `0032`, restricted-migration gate, identity and increment tooling, certification. | Implemented offline 2026-12-26. Next: push for PostgreSQL 16 CI, then the [live gates](2026-12-25/step15-live-gates.md). |
 | [Roadmap realignment](2026-12-25/project-roadmap-realignment.md) | Three workstreams, bounded Step 1.5, documentation reconciliation. | Implemented 2026-12-25. |
 | [2026 CFP enhanced experience & interactive bracket](2026-12-20/cfp-enhanced-experience.md) | Upgrade CFP Games cards, add interactive 12-team bracket (`Games \| Bracket`) and in-page matchup drawer on frozen Week 15 V5 state. | Implemented 2026-12-20 and integrated into local `dev` (`4c3083a4`); full `make check` and `make web-e2e` (561 passed) passed on `dev`; worktree cleaned up; awaiting owner push/release PR. |
 | [2026 CFP coverage](2026-12-20/cfp-coverage.md) | Publish a separate V5 playoff slate and record using final regular-season ratings. | In Progress; local implementation and verification. |
