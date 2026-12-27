@@ -1,6 +1,6 @@
 # V6 Phase F offline implementation and synthetic rehearsal (Decision D)
 
-**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); reviewed and merged into local `dev`, not pushed. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
+**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); reviewed and merged into local `dev`, not pushed. Validation reconciled in [section 11](#11-closeout-2026-12-27); closeout awaits the owner's acceptance of the recorded laboratory read. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
 
 ## Context
 
@@ -259,3 +259,50 @@ Completion gate, on local `dev` after the merge: `$RUN make check > "$LOG/check.
 ## 10. Proposed Decision D approval
 
 > Approved: Decision D only. Implement the amendment 25 Phase F machinery as described in this contract, tested on synthetic data, with decisions 1 to 4 as recommended. Work offline and without credentials in a worktree, change only the files in section 5, commit locally, merge into local `dev` after the independent reviews, and do not push. The protocol, `protocol.yaml`, `src/`, frozen forecasts, fits, inputs, the real laboratory and the real ledger are not changed or read. Decision E (declaration, schedule-pin read), Decision F (scoring, outcome retrieval), any remote operation, laboratory backup, push, publication and promotion are not authorized.
+
+## 11. Closeout (2026-12-27)
+
+### Owner decision on the laboratory limitation
+
+No laboratory path check is added. The single-laboratory limitation in section 8 is accepted: binding a filesystem path gives incomplete protection against restoration and restricts portability. Locking, attempt markers, ledger verification, retrieval receipts and recovery rules are unchanged. **The authoritative laboratory must be used for the eventual evaluation. Copies and restored backups must never be scored.**
+
+### Validation
+
+`make check` passed as one command (exit 0) at `f09cc792`, in a fresh local clone with no `.env` file, an emptied environment, an empty home folder, outside network access blocked and `CFBD_API_KEY=ci-placeholder`, the value CI uses. Locked dependencies came from the local cache; `web/node_modules` was copied from the main checkout (same lockfile).
+
+| `make check` step | Result |
+| --- | --- |
+| Ruff format and lint | Passed |
+| Contracts and quality registry | Passed |
+| `pytest tests -n 4` | 6,886 passed, 53 skipped, 0 failed |
+| `mkdocs build --strict` | Passed |
+| Web lint, typecheck | Passed |
+| Publication tests | 586 passed, 0 failed |
+| Ordinary `next build` (no fixture mode) | Passed |
+| `ops/noon-dispatch` tests | 14 passed |
+
+The 53 skips: 31 Phase E rehearsal tests and 1 historical scorecard test need a ratings laboratory; 11 need a PostgreSQL URL; 4 need cfbfastR reference files; 6 need other local inputs or are skipped by design.
+
+The Phase F tests also pass with warnings as errors (483 passed), ignoring only the matrix-multiplication warning. CI itself has not run: it uses Linux, runs the whole suite with warnings as errors and runs the database suites against PostgreSQL.
+
+The 16 failures in the earlier gate on the main checkout came only from the offline scope removing `CFBD_API_KEY`.
+
+### Departure: the earlier gate read the real laboratory
+
+Section 10 says the real laboratory is not read. The first `make check` on the main checkout (offline scope, real home folder) ran 32 tests that open `~/cfb_ratings_lab_v6` when it exists: the Phase E rehearsal tests (they copy stage outputs to a temporary folder) and the historical scorecard reproduction test (2,998 historical games). That run skipped 32 fewer tests than the isolated run, which accounts for them. The tests are written to read only, and the run passed them. The laboratory was not inspected afterwards. No 2026 outcome is known to have been read: these tests are built on historical inputs.
+
+### Numerical warnings
+
+They are spurious floating-point flags from Apple's Accelerate library in matrix multiplication (section 1). Capturing warnings around `decide` and `report` on two synthetic 445-game cases showed none, so they do not reach the registered decisions.
+
+### Review findings and remaining risks
+
+Every confirmed defect from the independent reviews is fixed. The last fix commit, `92ec1cea` (the `verify` hash check, the full team alias map and a registered-values test), had no independent review. Accepted as they stand:
+
+- A copied or restored laboratory can be scored again (owner decision above).
+- A removed lock file lets a second process start; the exclusive marker still allows one evaluation.
+- Writes are not atomic or flushed to disk; a power loss or full disk could leave a partial file.
+- `readout` needs the scoring receipt, and `verify` cannot check a run without one. A readout rerun at a later commit is not compared with the first.
+- The look-13 hash and the lineage audit table are taken as found at declaration. Team ids and neutral flags in the frame rest on the committed file and the schedule alignment.
+- Three declaration checks have no test of their own: the forecast-manifest file list, the forecast-to-inputs link and a declaration file outside the repository.
+- The section 8 risks about finals content, recovery, real storage and reproducibility on one machine still apply.

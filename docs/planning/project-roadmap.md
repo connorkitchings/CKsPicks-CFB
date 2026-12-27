@@ -263,7 +263,7 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
 | W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
 | W2 | Register amendment 25 | done 2026-12-27 ([amendment](../plans/2026-11-12/02-offseason-research-protocol.md)) | None | None |
-| W2 | Offline implementation | reviewed and merged into local `dev`, not pushed ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | Owner decision on the laboratory-copy risk | Decision E (declaration), not authorized |
+| W2 | Offline implementation | reviewed and merged into local `dev`, not pushed ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | Owner acceptance of the closeout report | Decision E (declaration), not authorized |
 | W2 | V6 declaration | not started | Separate approval, including the schedule-pin read | Hold |
 | W2 | V6 scoring | not started | Declaration; separate authorization | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
