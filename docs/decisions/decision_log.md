@@ -2,6 +2,12 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-26: Evaluate V6 against V5 on equal point-in-time information
+
+- **Decision:** Owner approved the equal-information, point-in-time comparator as the preferred Phase F methodology and accepted its limitations and prior exposures. The amendment 24 as-served evaluation is preserved, unchanged and blocked. Thresholds, controls, multiplicity, eligibility and the 445-game population are unchanged. The result will not be a clean prospective evaluation or evidence of publication. V5 stays the operational default, and the 2027 strategy does not depend on the 2026 result.
+- **Impact:** [Methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) with draft amendment 25. **Not decided:** registration, implementation and scoring. No protocol, YAML, code, data or release change.
+- **Source:** Owner approval, December 26, 2026; session log `session_logs/2026-12-26/03-v6-evaluation-methodology.md`.
+
 ## 2026-12-25: Three parallel workstreams and a bounded Step 1.5
 
 - **Decision:** The owner accepted an external strategic review. Data and operations, model research, and website and historical product run as parallel workstreams. Step 1.5 has a definition of done. Migration `0032` keeps one canonical migration history with new query-object names, and runs automatically only in a verified disposable bootstrap. Grades of a corrected result are excluded from aggregates; aggregates require an explicit selection and fail closed. V6 methodology and an outcome-blind audit precede any sealed recovery.
