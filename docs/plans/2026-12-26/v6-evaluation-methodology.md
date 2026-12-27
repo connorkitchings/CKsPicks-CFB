@@ -202,6 +202,8 @@ This contract authorizes no code change, registration, remote read or outcome re
 
 1. Register amendment 25 in the protocol with clause markers and mirror it in `protocol.yaml`.
 
+Registration alone fails three tests in `tests/research/test_phase_f_comparator_binding.py`, which pin the protocol Markdown and YAML hashes. The C approval therefore has to cover updating the two `EXPECTED_PROTOCOL_*` constants and that test (which must also set the new YAML block aside when checking that no threshold changed), or explicitly accept a failing `dev` until D.
+
 **Under D (offline implementation):**
 
 2. In `scripts/research/phase_f_machinery.py`: move `comparator_binding` to the new clause, state the comparator in `decision_rules`, update the `EXPECTED_*` protocol and clause hashes, and add the lineage record amendment 19 requires.
