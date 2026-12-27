@@ -1,6 +1,8 @@
 """E2 look 13 runner: ordering, refusals, resume, declaration drift, receipts, preflight.
 
-Fakes and temporary labs only; no real lab, outcome file or ledger is touched.
+Fakes and temporary labs, except two tests that read one stored summary from a real
+lab when the run opts in (see `tests/real_lab.py`). No outcome file or ledger is
+touched.
 """
 
 from __future__ import annotations
@@ -26,18 +28,19 @@ from scripts.research import e2_look13 as look13
 from scripts.research import e2_look13_scoring as scoring
 from scripts.research import e2_synthetic_worker as core
 from scripts.research import simple_benchmarks as benchmarks
+from tests import real_lab
 
 COMMIT = "a" * 40
-LAB = Path("/Users/connorkitchings/cfb_ratings_lab_v6")
-REAL_SUMMARY = next(
-    iter(
-        LAB.glob(
+REAL_SUMMARY = None
+if real_lab.ROOT:
+    REAL_SUMMARY = next(
+        real_lab.ROOT.glob(
             "output/ratings-lab/v1/runs/"
             "e2-feasibility-synthetic-supplement-summary-5b4440cb9f5b/summary.json"
-        )
-    ),
-    None,
-)
+        ),
+        None,
+    )
+NO_LAB = "no real lab: set CKS_REAL_LAB_TESTS=1 and CFB_LAB_LOCAL_ROOT"
 PROTOCOL = b"protocol_id: test-protocol\n"
 SEASONS = (2018, 2019, 2021, 2022, 2023, 2024, 2025)
 MODULES = ("mod_a.py", "mod_b.py")
@@ -432,7 +435,7 @@ def test_verify_stages_pin_mismatch_is_refused(real_stages):
 
 
 # ------------------------------------------------------------------ power disclosure
-@pytest.mark.skipif(REAL_SUMMARY is None, reason="lab absent")
+@pytest.mark.skipif(REAL_SUMMARY is None, reason=NO_LAB)
 def test_power_disclosure_quotes_the_corrected_fixed_fold_figures():
     summary = json.loads(REAL_SUMMARY.read_text())
     disclosure = look13.derive_power_disclosure(summary)
@@ -458,7 +461,7 @@ def test_power_disclosure_quotes_the_corrected_fixed_fold_figures():
     )
 
 
-@pytest.mark.skipif(REAL_SUMMARY is None, reason="lab absent")
+@pytest.mark.skipif(REAL_SUMMARY is None, reason=NO_LAB)
 def test_power_disclosure_refuses_a_summary_that_disagrees_with_the_results():
     summary = json.loads(REAL_SUMMARY.read_text())
     summary["by_interaction_level"]["eq|0.4"]["F"]["fitted_rms"]["int_add"][

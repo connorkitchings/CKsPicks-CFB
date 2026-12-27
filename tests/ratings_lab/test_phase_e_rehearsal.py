@@ -3,14 +3,14 @@
 The branch tests run the `small` scale of `scripts/research/phase_e_rehearsal.py`
 (a seeded quarter of the FBS-vs-FBS rows) through `declare`, `score`, `report` and
 `export` inside a temporary lab. They read the real pregame structure from the
-canonical lab (read only) and are skipped when it is not mounted. The `full` scale
-is command-line only and is never collected here.
+canonical lab (read only) and are skipped unless the run opts in to it (see
+`tests/real_lab.py`). The `full` scale is command-line only and is never collected
+here.
 """
 
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -18,14 +18,14 @@ import pytest
 
 from scripts.research import phase_e_distributions as runner
 from scripts.research import phase_e_rehearsal as rehearsal
+from tests import real_lab
 
-CANONICAL_ROOT = Path(
-    os.environ.get("CFB_LAB_LOCAL_ROOT") or Path.home() / "cfb_ratings_lab_v6"
-).expanduser()
-needs_lab = pytest.mark.skipif(
-    not (CANONICAL_ROOT / "output" / runner.RUNS).is_dir(),
-    reason="the canonical ratings lab (pregame structure) is not mounted",
+CANONICAL_ROOT = real_lab.ROOT
+LAB_MOUNTED = (
+    CANONICAL_ROOT is not None and (CANONICAL_ROOT / "output" / runner.RUNS).is_dir()
 )
+NO_LAB = "no canonical lab: set CKS_REAL_LAB_TESTS=1 and CFB_LAB_LOCAL_ROOT"
+needs_lab = pytest.mark.skipif(not LAB_MOUNTED, reason=NO_LAB)
 CASES = {case.number: case for case in rehearsal.CASES}
 
 
@@ -164,8 +164,8 @@ def test_the_rehearsal_never_builds_the_production_environment():
 # ------------------------------------------------------------------ synthetic world
 @pytest.fixture(scope="module")
 def world(tmp_path_factory):
-    if not (CANONICAL_ROOT / "output" / runner.RUNS).is_dir():
-        pytest.skip("the canonical ratings lab is not mounted")
+    if not LAB_MOUNTED:
+        pytest.skip(NO_LAB)
     canonical = rehearsal.Canonical.of(CANONICAL_ROOT)
     root = tmp_path_factory.mktemp("world")
     for pin in runner.PHASE_D_STAGES.values():
@@ -267,8 +267,8 @@ def test_the_guard_refuses_real_outcome_frames(world):
 # ------------------------------------------------------------------ the ten cases (small)
 @pytest.fixture(scope="module")
 def session(tmp_path_factory):
-    if not (CANONICAL_ROOT / "output" / runner.RUNS).is_dir():
-        pytest.skip("the canonical ratings lab is not mounted")
+    if not LAB_MOUNTED:
+        pytest.skip(NO_LAB)
     store = tmp_path_factory.mktemp("store")
     return rehearsal.Session(
         store, "small", CANONICAL_ROOT, rehearsal.Canonical.of(CANONICAL_ROOT)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +17,7 @@ from cks_picks_cfb.epa.sequence import (
     REQUIRED_COLUMNS,
 )
 from cks_picks_cfb.epa.state import build_states
+from tests import real_lab
 
 FIXTURES = REPO_ROOT / "tests/fixtures/epa"
 SEASON = 2021
@@ -415,10 +415,12 @@ def test_end_to_end_matches_cfbfastr_with_recovered_clock(
 
 
 def _lab_reference(relative: str) -> Path:
-    root = os.environ.get("CFB_LAB_LOCAL_ROOT")
-    directory = Path(root).expanduser() / relative if root else None
+    directory = real_lab.ROOT / relative if real_lab.ROOT else None
     if directory is None or not (directory / "epa_sequences_expected.csv").is_file():
-        pytest.skip(f"local cfbfastR reference {relative} not available")
+        pytest.skip(
+            f"no cfbfastR reference {relative}: "
+            "set CKS_REAL_LAB_TESTS=1 and CFB_LAB_LOCAL_ROOT"
+        )
     return directory
 
 

@@ -18,6 +18,15 @@ benchmark compatibility entry points. New program commands must use the
 `artifacts/research/data-first-football-v1/` artifact namespace and the
 `conf/research/data_first_football_v1/` configuration root.
 
+## Tests that read a real laboratory
+
+Tests skip anything that needs a real ratings laboratory unless both `CKS_REAL_LAB_TESTS=1` and `CFB_LAB_LOCAL_ROOT` are set; a path alone does nothing and there is no default path. An authorized run:
+
+```zsh
+uv run python scripts/ops/run_scoped.py --scope offline -- \
+  env CKS_REAL_LAB_TESTS=1 CFB_LAB_LOCAL_ROOT=<lab-root> uv run pytest <chosen test files>
+```
+
 ## Probabilistic probes
 
 `CFB_LAB_LOCAL_ROOT=<lab-root> uv run python scripts/research/run_probabilistic_probes.py` runs read-only win-probability and score-distribution probes (P1 to P4, P6) on the Operational V5 replay and writes a JSON report under `<lab-root>/output/probabilistic-probes-2026-11-29/`. `--check` verifies the input hash and reproduces margin MAE 13.34; `--p5` (through `scripts/ops/with_preview_env.sh`) reads the Preview lake read-only. See the [probabilistic modeling research](../../docs/research/probabilistic-modeling-2026-11.md).

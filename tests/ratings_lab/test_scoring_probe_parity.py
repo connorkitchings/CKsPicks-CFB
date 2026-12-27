@@ -1,7 +1,8 @@
 """Reproduce the recorded P1/P6 probe values with the shared scoring module.
 
-Skipped unless CFB_LAB_LOCAL_ROOT holds the probe inputs and recorded report. The
-frozen probe script is imported read-only; it is never modified.
+Skipped unless the run opts in to a real lab (see ``tests/real_lab.py``) that holds
+the probe inputs and recorded report. The frozen probe script is imported read-only;
+it is never modified.
 """
 
 from __future__ import annotations
@@ -9,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -18,6 +18,7 @@ import pandas as pd
 import pytest
 
 from cks_picks_cfb.ratings_lab import scoring as sc
+from tests import real_lab
 
 PROBE_PATH = (
     Path(__file__).resolve().parents[2] / "scripts/research/run_probabilistic_probes.py"
@@ -27,8 +28,7 @@ REPORT = "output/probabilistic-probes-2026-11-29/probe_report.json"
 SEED, EPS, N_P6, N_PROBE = 20261129, 1e-9, 2264, 2998
 ABS = 1e-12
 
-_value = os.environ.get("CFB_LAB_LOCAL_ROOT")
-ROOT = Path(_value).expanduser() if _value else None
+ROOT = real_lab.ROOT
 
 
 def _inputs_present() -> bool:
@@ -49,7 +49,8 @@ def test_probe_file_is_frozen():
 
 
 pytestmark_lab = pytest.mark.skipif(
-    not _inputs_present(), reason="CFB_LAB_LOCAL_ROOT probe inputs not available"
+    not _inputs_present(),
+    reason="no probe inputs: set CKS_REAL_LAB_TESTS=1 and CFB_LAB_LOCAL_ROOT",
 )
 
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +10,7 @@ import pandas as pd
 import pytest
 
 from scripts.research import historical_scorecard as hs
+from tests import real_lab
 
 SEASONS = hs.SEASONS
 WEEKS = (1, 2, 5)
@@ -424,12 +424,12 @@ def test_declare_refuses_to_overwrite(lab):
 
 
 # ------------------------------------------------------------------ real lab
-REAL = Path(os.path.expanduser("~/cfb_ratings_lab_v6/output"))
+REAL = real_lab.ROOT / "output" if real_lab.ROOT else None
 
 
 @pytest.mark.skipif(
-    not (REAL / hs.RUNS / hs.INPUTS["look13"][0]).exists(),
-    reason="the V6 lab is not on this machine",
+    REAL is None or not (REAL / hs.RUNS / hs.INPUTS["look13"][0]).exists(),
+    reason="no V6 lab: set CKS_REAL_LAB_TESTS=1 and CFB_LAB_LOCAL_ROOT",
 )
 def test_real_lab_reproduces_every_anchor():
     env = hs.Env(storage_root=REAL)
