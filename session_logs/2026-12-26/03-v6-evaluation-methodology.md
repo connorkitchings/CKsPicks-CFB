@@ -7,7 +7,7 @@
 - **Plan Contract:** [`docs/plans/2026-12-26/v6-evaluation-methodology.md`](../../docs/plans/2026-12-26/v6-evaluation-methodology.md)
 - **Approval / Status:** Owner approved decisions A and B on 2026-12-26; amendment 25 not registered.
 - **Blockers:** None for the documentation.
-- **Next:** Outcome-blind feasibility audit, then the registration and implementation decision.
+- **Next:** Registration and offline implementation decision. The [feasibility audit](../../docs/plans/2026-12-26/v6-feasibility-audit.md) passed.
 
 **tags:** ["v6", "methodology", "phase-f"]
 
@@ -34,9 +34,9 @@
 
 ## Amendments and Blockers
 
-- None
+- Departure: `build_teams_frame` ran twice with its default reader and read nine schedule pins from Preview R2 (read-only, identity columns only), once after remote operations were ruled out. See the audit.
 
 ## Handoff Notes
 
-- **Resume at:** the outcome-blind feasibility audit.
+- **Resume at:** the registration and implementation decision.
 - **Watch out for:** `evaluate` runs on the frozen V5 column; there is no `score` command or real outcome reader yet.

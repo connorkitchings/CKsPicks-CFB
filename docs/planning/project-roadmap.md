@@ -256,7 +256,7 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Step 1.6 increments and weekly archival | not started | Step 1.5 | Write contract |
 | W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
-| W2 | Methodology contract | **approved** 2026-12-26, not registered ([contract](../plans/2026-12-26/v6-evaluation-methodology.md)) | Owner approval before registration | Feasibility audit, then registration decision |
+| W2 | Methodology contract | **approved** 2026-12-26, not registered ([contract](../plans/2026-12-26/v6-evaluation-methodology.md)) | Owner approval before registration | [Audit](../plans/2026-12-26/v6-feasibility-audit.md) passed; registration decision |
 | W2 | V6 declaration and scoring | blocked | Sequence in section 9 | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
 | W3 | Certified historical read models | not started | None (Step 1.5 done) | Scope contract |

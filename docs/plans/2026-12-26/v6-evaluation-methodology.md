@@ -1,6 +1,6 @@
 # V6 evaluation methodology contract (W2 Phase 2)
 
-- **Status:** Approved methodology (2026-12-26, [owner decisions](#owner-decisions) A and B, with refinements). **Not registered:** amendment 25 is a draft, and no code change, declaration or scoring is authorized.
+- **Status:** Approved methodology (2026-12-26, [owner decisions](#owner-decisions) A and B, with refinements). **Not registered:** amendment 25 is a draft, and no code change, declaration or scoring is authorized. The pre-registration [feasibility audit](v6-feasibility-audit.md) (2026-12-26) found no blocker.
 - **Created:** 2026-12-26
 - **Scope:** how V6 is evaluated against V5 on 2026, and what that means for 2027. No infrastructure work is proposed.
 - **Unchanged by this draft:** the [research protocol](../2026-11-12/02-offseason-research-protocol.md) and amendments 1 to 24, `protocol.yaml`, code, frozen forecasts, the ledger and the 445-game population.
