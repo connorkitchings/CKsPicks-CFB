@@ -5,7 +5,7 @@ This log records architectural and product decisions, newest first. Older entrie
 ## 2026-12-26: Evaluate V6 against V5 on equal point-in-time information
 
 - **Decision:** Owner approved the equal-information, point-in-time comparator as the preferred Phase F methodology and accepted its limitations and prior exposures. The amendment 24 as-served evaluation is preserved, unchanged and blocked. Thresholds, controls, multiplicity, eligibility and the 445-game population are unchanged. The result will not be a clean prospective evaluation or evidence of publication. V5 stays the operational default, and the 2027 strategy does not depend on the 2026 result.
-- **Impact:** [Methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) with draft amendment 25. **Not decided:** registration, implementation and scoring. No protocol, YAML, code, data or release change.
+- **Impact:** [Methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) with draft amendment 25. **Not decided:** registration, implementation, declaration and scoring, each a separate approval. No protocol, YAML, code, data or release change.
 - **Source:** Owner approval, December 26, 2026; session log `session_logs/2026-12-26/03-v6-evaluation-methodology.md`.
 
 ## 2026-12-25: Three parallel workstreams and a bounded Step 1.5

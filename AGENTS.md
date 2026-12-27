@@ -14,9 +14,16 @@ Do not read automatically: `artifacts/**`, `.venv/**`, `scripts/research/**` (un
 
 ## Critical rules
 
+### Credentials and remote access
+
+- **Credential-free by default.** Run documentation work and offline research without credentials: `uv run python scripts/ops/run_scoped.py --scope offline -- <command>`. A plain `uv run` is not credential-free: `cks_picks_cfb.data.base` calls `load_dotenv()` at import, and a worktree reaches the main checkout's `.env`. Never open or read `.env`.
+- **Remote reads need explicit owner authorization** (the request, an approved contract or a runbook operation that names the read). This includes indirect access through existing utilities, such as default readers, storage factories and data loaders.
+- **Inspect unfamiliar data-loading code before running it:** where it reads from, what it loads and what it caches.
+- **Projection is not authorization.** Decoding only some columns, filtering rows or printing only counts does not authorize retrieving a restricted object, because the whole object is retrieved.
+
 ### Data root
 
-The durable store is the Cloudflare R2 immutable lake (`CFB_STORAGE_BACKEND=r2`). The local backend (`CFB_STORAGE_BACKEND=local`) reads and writes the external drive named by `CFB_MODEL_DATA_ROOT`. Before any data operation confirm the backend matches the task, the matching credentials (`CFB_R2_*` or `CFB_R2_PREVIEW_*`) or mounted drive are present, and never print secrets. Load paths from the environment and fail loudly when unset; never create or read `./data/` in the repository root and never hardcode `/Users/...` or `/Volumes/...` paths.
+The durable store is the Cloudflare R2 immutable lake (`CFB_STORAGE_BACKEND=r2`). The local backend (`CFB_STORAGE_BACKEND=local`) reads and writes the external drive named by `CFB_MODEL_DATA_ROOT`. Before an authorized data operation confirm the backend matches the task and the matching credentials (`CFB_R2_*` or `CFB_R2_PREVIEW_*`, checked by name) or mounted drive are present, and never print secrets. Load paths from the environment and fail loudly when unset; never create or read `./data/` in the repository root and never hardcode `/Users/...` or `/Volumes/...` paths.
 
 ### Modeling guardrails
 
@@ -63,7 +70,7 @@ All data integrity, security, reproducibility, research, validation and owner ap
 - **Local push gate:** run `make hooks` once (sets `core.hooksPath` to `.githooks`, shared by every worktree) and `make web-install` once per clone or worktree. The `pre-push` hook then runs `make pre-push` on pushes of `dev`: ruff, contracts, quality registry, pytest and `mkdocs --strict` always, plus the CI `Web` job sequence (lint, build, typecheck, publication test, `make web-e2e`) when the pushed range touches `web/`, `contracts/teams.ts`, `contracts/schema.ts`, `contracts/projection_sets.json`, `Makefile` or `.github/workflows/ci.yml`. A web-gated push leaves a `CFB_UI_TEST_MODE=1` fixture build in `web/.next` (gitignored); never serve it as real data. The hook also warns when a weekly run is in progress. Use `--no-verify` only with the owner's explicit OK.
 - **Substantial work** (architecture, data/model lineage, schemas or migrations, production behavior, security, multi-subsystem) uses Sol planning, then Terra implementation: plan with `.agent/skills/plan-session/`, persist the approved contract at `docs/plans/YYYY-MM-DD/<slug>.md`, then implement in a fresh task with `.agent/skills/implement-plan/`. Localized changes use the fast path. Lifecycle rules are in [`docs/plans/index.md`](docs/plans/index.md); strategic roadmaps stay in `docs/planning/`.
 - **Weekly update:** follow the [weekly runbook](docs/ops/weekly_runbook.md), the sole operational authority (it also covers the unattended GitHub Actions run, `weekly-season-update.yml`, and its gates): `make season-close-week` (the incremental rollover), `season-prepare`, `season-release`, `season-rollback`. `season-revision` is the full-history repair path and refuses to run without `FULL_HISTORY=1`. Reconcile the full FBS schedule against fresh spread and total coverage; prior null lines do not prove the provider lacks lines. Commit pinned inputs before preparing from a clean tree and do not commit between prepare and the last release. Production rollback needs the owner credential. Legacy `weekly`, `publish-week`, `freeze-week` and `close-week` targets refuse execution.
-- **Start a session:** verify only the storage the task needs.
+- **Start a session:** documentation and offline research need no credentials; otherwise verify only the storage the authorized task needs.
 - **End a session:** write `session_logs/YYYY-MM-DD/NN-slug.md` from [`session_logs/TEMPLATE.md`](session_logs/TEMPLATE.md); run validation scoped to the change; do not broad-format a dirty worktree; update docs and the implementation contract when behavior changed and `docs/status.md` when week state changed; commit locally on `dev`, and push only when the owner says it is ready (see Pushing `dev` above); Production database changes, Production releases and rollback still need the owner's explicit go-ahead.
 - **Skills:** [`.agent/skills/CATALOG.md`](.agent/skills/CATALOG.md) (start-session, plan-session, implement-plan, end-session).
 

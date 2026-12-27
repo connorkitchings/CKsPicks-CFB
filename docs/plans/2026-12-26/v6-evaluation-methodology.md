@@ -150,6 +150,8 @@ None can be undone.
 - V5's public 2026 record.
 - The Week 15 game's final score and cumulative V5 spread and total records, printed from `docs/status.md` on 2026-12-21 ([readiness review](../2026-12-21/v6-phase-f-readiness-review.md#disclosures)). The same lines were in scope of the 2026-12-25 strategic review.
 
+- On 2026-12-26 the nine weekly schedule pins, which carry earlier weeks' scores, were downloaded in full from Preview R2 in two runs, one after remote operations had been ruled out. Only identity columns were decoded and no score was seen ([audit](v6-feasibility-audit.md#departure-from-the-bounds-remote-reads)).
+
 All of these follow the forecast freeze of 2026-12-20 or concern the incumbent only. No candidate result on Weeks 7 to 15 has been computed.
 
 ## 2027 strategy
@@ -177,8 +179,12 @@ B follows its own probability result. B uses the blend's mean, so the registrati
 |---|---|---|
 | **A** | Adopt the equal-information, point-in-time comparator as the preferred methodology | **Approved** 2026-12-26 |
 | **B** | Accept the documented limitations and prior exposures | **Approved** 2026-12-26, with the refinements below |
-| **C** | Register amendment 25 and implement offline | Not decided |
-| **D** | Score Phase F (exact text `Authorized: score Phase F.`) | Not decided; separate from C |
+| **C** | Register amendment 25 | Not decided. **Next** |
+| **D** | Implement offline, tested on synthetic data | Not decided |
+| **E** | Build the declaration, including the read of the nine schedule pins | Not decided |
+| **F** | Score Phase F (exact text `Authorized: score Phase F.`), including the outcome reads | Not decided |
+
+Each of C to F needs its own approval. None implies the next.
 
 Refinements attached to B, all incorporated above:
 
@@ -190,10 +196,17 @@ Refinements attached to B, all incorporated above:
 
 ## Implementation after approval
 
-This contract authorizes no code change, registration or outcome read. Under decision C:
+This contract authorizes no code change, registration, remote read or outcome read.
 
-1. Register amendment 25 in the protocol with clause markers, mirror it in `protocol.yaml`.
-2. In `scripts/research/phase_f_machinery.py`: move `comparator_binding` to the new clause, state the comparator in `decision_rules`, and update the `EXPECTED_*` protocol and clause hashes.
+**Under C (registration):**
+
+1. Register amendment 25 in the protocol with clause markers and mirror it in `protocol.yaml`.
+
+**Under D (offline implementation):**
+
+2. In `scripts/research/phase_f_machinery.py`: move `comparator_binding` to the new clause, state the comparator in `decision_rules`, update the `EXPECTED_*` protocol and clause hashes, and add the lineage record amendment 19 requires.
 3. In `scripts/research/phase_f_forecasts.py`: stop `cmd_declare` requiring the served gate for this evaluation. The gate script and the amendment 24 clause stay.
-4. Add what does not exist yet: a `score` command and a real outcome reader (the default reader refuses).
-5. Rehearse on synthetic outcomes, commit the declaration, then wait for the authorization text.
+4. Add what does not exist yet: a `score` command, a real outcome reader (the default reader refuses), the sensitivity readout, and an explicit schedule-pin reader in place of the ambient `.env` default.
+5. Rehearse on synthetic outcomes, with credentials removed.
+
+**Under E:** read the nine schedule pins (remote, or from a local mirror whose creation is itself an authorized read) and commit the declaration. **Under F:** wait for the authorization text, then score once.

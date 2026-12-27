@@ -2,7 +2,7 @@
 
 - **Status:** Complete 2026-12-26. **Ready for registration.** Sealed historical recovery is **not needed** for the equal-information question.
 - **Contract:** [evaluation methodology](v6-evaluation-methodology.md) (owner decisions A and B).
-- **Bounds:** existing local evidence; no outcome examined, `docs/status.md` not opened, the legacy Week 7 run not touched; no protocol, YAML, code or frozen-file change; no registration, scoring or push. One departure is [recorded below](#departure-from-the-bounds-remote-reads).
+- **Bounds:** existing local evidence; no score decoded or examined, `docs/status.md` not opened, the legacy Week 7 run not touched; no protocol, YAML, code or frozen-file change; no registration, scoring or push. One departure is [recorded below](#departure-from-the-bounds-remote-reads).
 
 ## Result
 
@@ -42,13 +42,22 @@ The same V5 model bundle (`v5-intended-update-corrected-w5-r1`) was read for all
 
 ## Departure from the bounds: remote reads
 
-`build_teams_frame` in `scripts/research/phase_f_teams_frame.py` has a default reader that loads the main checkout's `.env` and reads the nine weekly schedule pins from **Preview R2**. It ran twice in this session with that default: once while the methodology contract was being written, and once after the owner had ruled out remote operations (to count neutral-site games by week).
+`build_teams_frame` in `scripts/research/phase_f_teams_frame.py` has a default reader that loads the main checkout's `.env` and reads the nine weekly schedule pins from **Preview R2**. It ran twice in this session with that default.
 
-- Both runs were read-only and hash-checked; nothing was written remotely.
-- Only identity columns (game, week, team ids, names, neutral flag) were loaded and only counts and a hash prefix were printed. No score was loaded or seen.
-- The pins for Weeks 9 to 12 are also on the readiness review's list of objects to be handled as sealed, because the files carry earlier weeks' scores.
-- The audit's other checks were run with credentials removed (`scripts/ops/run_scoped.py --scope offline`).
-- The contract's neutral-site block count (9 games in 4 weeks) comes from the second read.
+| Run | When | Printed |
+|---|---|---|
+| 1 | While the methodology contract was being written | Game count, neutral-site count, hash prefix |
+| 2 | After the owner had ruled out remote operations | Neutral-site games by week |
+
+- **Credentials:** both processes loaded the `.env` credentials.
+- **Retrieval:** each of the nine objects was downloaded **in full** (`get_object`), so every column, including the scores of earlier weeks, was in process memory.
+- **Projection:** only identity columns (game, week, team ids and names, neutral flag) were decoded. The whole-object SHA-256 matched the revision manifest. No score was decoded, printed or inspected.
+- **Writes:** nothing was written remotely, and the R2 read path keeps no disk cache.
+- **Restricted objects:** the Weeks 9 to 12 pins are the same objects the readiness review listed for sealed handling. Decoding only identity columns did not authorize retrieving them.
+- The audit's other checks ran with credentials removed (`scripts/ops/run_scoped.py --scope offline`).
+- The contract's neutral-site block count (9 games in 4 weeks) comes from run 2.
+
+`AGENTS.md` and the start-session skill now require credential-free execution by default.
 
 ## Conclusion
 
@@ -56,5 +65,6 @@ No blocker to the scientific claim. The frozen forecasts answer the equal-inform
 
 Items for the next approvals:
 
-1. **Offline implementation** must add the lineage record to the declaration, a `score` command with a real outcome reader, the sensitivity readout, and an explicit pin reader in place of the ambient `.env` default.
-2. **Declaration and scoring** need a read of the nine schedule pins, remote or from a local mirror, and scoring needs the outcome objects. Each needs explicit authorization.
+1. **Registration** of amendment 25 is next and needs no remote read.
+2. **Offline implementation** must add the lineage record to the declaration, a `score` command with a real outcome reader, the sensitivity readout, and an explicit pin reader in place of the ambient `.env` default.
+3. **Declaration** needs a read of the nine schedule pins, remote or from a local mirror. **Scoring** needs that and the outcome objects. Each needs its own authorization.

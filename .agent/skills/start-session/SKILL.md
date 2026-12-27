@@ -14,13 +14,13 @@ Prepare a work session before editing implementation files.
 3. Check the latest eligible handoff and inspect the branch, worktree and recent commits.
 4. Preserve all pre-existing worktree changes unless the user explicitly places them in scope.
 
-## 2. Verify only the environment the task needs
+## 2. Stay credential-free unless the task is authorized to use storage
 
-Read `.env` without printing secrets.
+Follow "Credentials and remote access" in `AGENTS.md`. Do not open or read `.env`.
 
-- For `CFB_STORAGE_BACKEND=local`, confirm that `CFB_MODEL_DATA_ROOT` is set and accessible before any data I/O.
-- For `CFB_STORAGE_BACKEND=r2`, confirm that the relevant source or preview R2 bucket, account ID, access key, and secret key variables are present before cloud data I/O. Use the `CFB_R2_SOURCE_*` or `CFB_R2_PREVIEW_*` set selected by the task.
-- For documentation-only work, record unavailable data storage but continue; never create a local `./data/` fallback.
+- For documentation and offline research, load no credentials and verify none. Run project code through `uv run python scripts/ops/run_scoped.py --scope offline -- <command>`.
+- Before any remote read, including one made indirectly by an existing utility, obtain explicit authorization. Inspect unfamiliar data-loading code first.
+- For an authorized storage task, verify only what it needs, by variable name and never by value, using the narrowest `run_scoped.py` scope or environment wrapper that covers it. Local storage needs `CFB_MODEL_DATA_ROOT` set and accessible; never create a `./data/` fallback.
 
 ## 3. Choose the session path
 
@@ -34,6 +34,6 @@ Use the fast path for a localized fix, test, or documentation edit with an estab
 
 - [ ] Critical project context and recent logs reviewed.
 - [ ] Git branch, status, and recent commits inspected.
-- [ ] Required storage configuration checked without exposing secrets.
+- [ ] Credential-free execution confirmed, or the authorized storage checked by name only.
 - [ ] Session routed to `plan-session`, `implement-plan`, or fast path.
 - [ ] Validation and approval expectations stated before implementation.

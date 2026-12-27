@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-25 ([realignment](../plans/2026-12-25/project-roadmap-realignment.md)). Step 1.5 completed 2026-12-26. Next deliverable: the W2 Phase 2 evaluation methodology contract (section 9).
+Status: Authoritative strategic roadmap. Last updated 2026-12-26. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Next deliverable: the owner's decision to register amendment 25 (section 9).
 
 ## 1. Purpose and authority
 
@@ -38,14 +38,14 @@ Phase and step IDs are unchanged, so existing references still resolve.
 | Workstream | Contains | First deliverable |
 |---|---|---|
 | **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.6 contract |
-| **W2 Model research** | Phases 2 to 5 | Methodology planning (starts now) |
+| **W2 Model research** | Phases 2 to 5 | Registration decision for amendment 25 |
 | **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Scoped after Step 1.5 is done |
 
 The workstreams are independent except for the dependencies below. Choose the next deliverable by priority when several are ready.
 
 - W3 reads outcome data only after migration `0032` is applied and verified on the branch it reads.
-- W3 shows reconstructed predictions only after a W2 methodology contract, certification and owner approval.
-- Phase 3 may require inputs for 2026 Weeks 9 to 12, depending on the approved methodology. 30 sealed R2 objects are identified for them ([readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md), F3); their availability, integrity and suitability await separately authorized verification.
+- W3 shows reconstructed predictions only after a separate 2025 reconstruction methodology contract (the V6 evaluation contract does not cover it), certification and owner approval.
+- The approved methodology needs no recovery of 2026 Weeks 9 to 12. The 30 sealed R2 objects identified for them ([readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md), F3) stay sealed; only the as-served evaluation would need them.
 - Phase 4 needs Phases 2 and 3. Phase 5 uses Phase 4 if it exists but **must not depend on it**: the 2027 forward registration happens before any 2027 outcome either way.
 - Pruning (Step 1.7) needs weekly archival (Step 1.6).
 
@@ -65,7 +65,7 @@ An option to evaluate, not an instruction. Any use is subject to strict point-in
 
 - In principle a whole season can be rebuilt with frozen V5 and historical point-in-time data.
 - The Phase F question registered in amendments 19 to 24 is "does V6 beat V5 as served", which needs exact served-forecast provenance (see the [readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md)).
-- A revised question, "does V6 beat V5 on equivalent point-in-time boundaries", is under investigation only. It may not require exact reconstruction of every historically served release. It would be a separate evaluation, with its relation to the public record audited through class A.
+- The revised question, "does V6 beat V5 on equivalent point-in-time boundaries", is the approved methodology (2026-12-26), not yet registered. It is a separate evaluation that needs no reconstruction of served releases, with its relation to the public record audited through class A.
 - Amendment 24 stays preserved as registered, as do all registered rules, until a methodology contract explicitly changes them.
 - "189 of 445" measures how many games have verified served-publication evidence. It is not a V6 completion percentage.
 
@@ -78,11 +78,11 @@ These restate existing rules; they do not create new ones. Sources: `AGENTS.md`,
 - No retrospective data corrections that were unavailable at the cutoff.
 - No target-aware transformations.
 - Market lines stay out of measurements, ratings, forecast generation and selection. They join after forecasting, for comparison and grading.
-- PROPOSED clarification for Phase 2: a missing line affects betting-evaluation eligibility, not raw-forecast eligibility. Today `record_methodology.md` leaves a game-target with a missing line ungraded; the proposal would not change that grading rule.
+- Approved for the Phase F evaluation in the Phase 2 methodology: a missing line affects betting-evaluation eligibility, not raw-forecast eligibility. Today `record_methodology.md` leaves a game-target with a missing line ungraded; the proposal would not change that grading rule.
 
 ## 7. Team identity and neutral sites
 
-Requirements, proposed for the Phase 2 methodology contract:
+Requirements, adopted in the Phase 2 methodology:
 
 - Stable team identifiers across schedule revisions. Partly implemented: the Phase F team frame and identity-keyed outcome alignment.
 - Outcome alignment independent of the administrative home/away label.
@@ -133,7 +133,7 @@ Not part of Step 1.5 (moved out, with prerequisites):
 | 2026 Weeks 7 to 15 outcomes (446 games, held) | W2 releases them, W1 appends | Phase F releases the hold |
 | Gap closure, 2026 datasets (gate G5), 2026 FBS-vs-FCS games, 8 CFP identities | Backlog | Separate approval per catalog write |
 | Unread sources (release bundles, serving CSV export, 2026 lake outcomes, 19 lake versions) | Backlog | Own read approval; content stays `NOT_VERIFIED` |
-| Reconstructed 2025 forecasts and their certification | W2 then W3 | Methodology contract and approval |
+| Reconstructed 2025 forecasts and their certification | W2 then W3 | A 2025 reconstruction methodology contract and approval |
 | Website read access to `history` and publication (stage 10, gate G6) | W3 | `0032` verified; certification |
 | Grade re-adjudication after a result correction | Backlog | Only if a correction ever appears |
 
@@ -191,31 +191,30 @@ V5 is the operational model. Nothing in W2 changes serving behavior without a se
 
 ### Phase 2: Evaluation methodology
 
-**Status.** Partial; the [methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) adopts the equal-information evaluation (owner approved 2026-12-26); the as-served evaluation stays blocked, and nothing is registered.
+**Status.** Complete 2026-12-26, pending registration.
 
-- Complete: the record methodology for the published V5 record; protocol amendments 1 to 24 governing V6 Phase F; point-in-time and market-boundary rules.
-- Outstanding: a methodology contract covering the three evidence classes; the evaluation question and its interaction with amendment 24; market-grading and missing-line policy; neutral-site and identity requirements; an append-only correction rule; a mapping to existing amendments and a decision on readiness-review items D1 to D6.
-- Held, not registered: D1, D2, D4 and D5; amendments 25 to 28 and the 443-game mask. D6's accidental exposure disclosure stays documented as fact.
-- Amendment 24 blocks the declaration as written: two Week 7 games were never served.
-- A 57-row legacy Week 7 run is noted as a possible publication source. It has not been accessed.
+- Approved: the [methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) (evidence classes, the equal-information question, rules, amendment map, D1 to D6, 2027 strategy) and its draft amendment 25. The [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) found no blocker.
+- The as-served evaluation of amendment 24 stays registered and blocked as written: two Week 7 games were never served. It does not govern the equal-information evaluation.
+- Not needed: D1 to D5 and sealed recovery. D6 is recorded as a disclosure. The unregistered drafts numbered 25 to 28 and the 443-game mask are dropped when amendment 25 is registered.
 
-**Exposures to disclose** (none can be undone): 2026 Weeks 0 to 6 (amendment 22); the public V5 record; the Week 15 score and cumulative V5 records in long header lines of `status.md` (readiness review); the same lines were in scope of the December 25 strategic review. V6 research sessions do not open `status.md`.
+**Exposures to disclose** (none can be undone): 2026 Weeks 0 to 6 (amendment 22); the public V5 record; the Week 15 score and cumulative V5 records in long header lines of `status.md` (readiness review), which were also in scope of the December 25 strategic review; and the December 26 full-object reads of the nine schedule pins, with only identity columns decoded ([audit](../plans/2026-12-26/v6-feasibility-audit.md#departure-from-the-bounds-remote-reads)). V6 research sessions do not open `status.md`.
 
 ### Dependency sequence
 
-1. Methodology planning.
-2. Outcome-blind feasibility and evidence audit.
-3. Decide whether sealed input recovery is necessary at all. An equal-information historical evaluation may remove the need to reconstruct every historically served release.
-4. Approve and register the applicable methodology and recovery rules. This precedes any recovery that opens protected inputs.
-5. Separately authorized sealed recovery, if required.
-6. Dataset verification and declaration.
-7. Explicit held-outcome and scoring authorization.
-8. One registered evaluation (ledger look 14).
-9. Eligibility assessment and the 2027 strategy.
+| Step | State |
+|---|---|
+| 1. Methodology planning | Done 2026-12-26 |
+| 2. Outcome-blind feasibility and evidence audit | Done 2026-12-26 |
+| 3. Decide whether sealed input recovery is necessary | Done: not necessary |
+| 4. Register amendment 25 | **Next decision** |
+| 5. Offline implementation and synthetic rehearsal | Separate approval |
+| 6. Declaration, including the schedule-pin read | Separate approval |
+| 7. One registered evaluation (ledger look 14) | Separate scoring authorization |
+| 8. Eligibility assessment and the 2027 strategy | After step 7; the 2027 registration does not wait for it |
 
 ### Phase 3: V6 evaluation dataset
 
-**Status.** Partial. 445 frozen forecasts are preserved with fit and input manifests, the 13-entry ledger, the team frame and outcome-blind gate v2. Served-publication evidence covers 189 games. Outstanding work depends on steps 2 to 5.
+**Status.** Forecasts ready; not declared. 445 frozen forecasts are preserved with fit and input manifests and the 13-entry ledger, and the audit reproduced them. The declaration depends on steps 4 to 6.
 
 ### Phase 4: V6 evaluation
 
@@ -239,7 +238,7 @@ Choose production and shadow candidates and register the class C forward evaluat
 **Status.** Not started beyond the approved direction. Priorities, in order:
 
 1. 2025 football analytics.
-2. Explicitly labelled reconstructed 2025 predictions (needs a W2 methodology contract, certification and approval).
+2. Explicitly labelled reconstructed 2025 predictions (needs a 2025 reconstruction methodology contract, certification and approval).
 3. 2026 to date, under the research holds.
 4. Earlier seasons, one by one.
 
@@ -256,8 +255,11 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Step 1.6 increments and weekly archival | not started | Step 1.5 | Write contract |
 | W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
-| W2 | Methodology contract | **approved** 2026-12-26, not registered ([contract](../plans/2026-12-26/v6-evaluation-methodology.md)) | Owner approval before registration | [Audit](../plans/2026-12-26/v6-feasibility-audit.md) passed; registration decision |
-| W2 | V6 declaration and scoring | blocked | Sequence in section 9 | Hold |
+| W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
+| W2 | Register amendment 25 | **next decision** | Owner approval | Decide |
+| W2 | Offline implementation | not started | Registration; separate approval | Hold |
+| W2 | V6 declaration | not started | Implementation; separate approval, including the schedule-pin read | Hold |
+| W2 | V6 scoring | not started | Declaration; separate authorization | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
 | W3 | Certified historical read models | not started | None (Step 1.5 done) | Scope contract |
 

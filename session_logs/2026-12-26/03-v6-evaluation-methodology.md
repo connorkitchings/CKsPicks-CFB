@@ -7,7 +7,7 @@
 - **Plan Contract:** [`docs/plans/2026-12-26/v6-evaluation-methodology.md`](../../docs/plans/2026-12-26/v6-evaluation-methodology.md)
 - **Approval / Status:** Owner approved decisions A and B on 2026-12-26; amendment 25 not registered.
 - **Blockers:** None for the documentation.
-- **Next:** Registration and offline implementation decision. The [feasibility audit](../../docs/plans/2026-12-26/v6-feasibility-audit.md) passed.
+- **Next:** Owner decision to register amendment 25; implementation, declaration and scoring are approved separately. The [feasibility audit](../../docs/plans/2026-12-26/v6-feasibility-audit.md) passed.
 
 **tags:** ["v6", "methodology", "phase-f"]
 
@@ -25,18 +25,21 @@
 - `docs/plans/index.md` — contract row
 - `docs/planning/project-roadmap.md` — Phase 2 status and dashboard row
 - `docs/decisions/decision_log.md` — owner decisions A and B
+- `docs/plans/2026-12-26/v6-feasibility-audit.md` — audit record
+- `AGENTS.md`, `.agent/skills/start-session/SKILL.md` — credential-free default
 
 ## Validation
 
-- [x] Frozen forecast hashes, 13-entry ledger, week evidence hash, 445 games and 9 neutral games rechecked; no outcome or `docs/status.md` opened
+- [x] Frozen forecast hashes, 13-entry ledger, week evidence hash, 445 games and 9 neutral games rechecked; no score decoded and `docs/status.md` not opened; see the remote reads below
 - [x] `uv run mkdocs build --strict`
 - [x] `git diff --check`
 
 ## Amendments and Blockers
 
-- Departure: `build_teams_frame` ran twice with its default reader and read nine schedule pins from Preview R2 (read-only, identity columns only), once after remote operations were ruled out. See the audit.
+- Departure: `build_teams_frame` ran twice with its default reader, which loaded `.env` and downloaded nine schedule pins in full from Preview R2 (read-only, no disk cache), once after remote operations were ruled out. Only identity columns were decoded. Weeks 9 to 12 are objects listed for sealed handling. See the [audit](../../docs/plans/2026-12-26/v6-feasibility-audit.md#departure-from-the-bounds-remote-reads).
+- Guidance: `AGENTS.md` and the start-session skill now default to credential-free execution.
 
 ## Handoff Notes
 
-- **Resume at:** the registration and implementation decision.
+- **Resume at:** the registration decision for amendment 25.
 - **Watch out for:** `evaluate` runs on the frozen V5 column; there is no `score` command or real outcome reader yet.
