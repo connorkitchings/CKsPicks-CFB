@@ -1,51 +1,51 @@
-"""Phase F forecast, scoring and one-time receipt machinery (amendment 19).
+"""Phase F forecast, evaluation and declaration machinery (amendments 19 and 25).
 
-Pure, outcome-blind forecast construction from the frozen fits, then a scoring path that
-can run exactly once. Nothing here reads a 2026 value on its own: the verified-week set
-and the gate options arrive as a `PhaseFSpec` (amendment 22 and the verified-weeks
-evidence fill it in Task 5b), 2026 inputs arrive as frames, and 2026 outcomes arrive only
-through `PhaseFEnvironment.outcome_loader`, which `real()` sets to a loader that refuses.
+Pure, outcome-blind forecast construction from the frozen fits, pure decision functions,
+and the declaration that binds everything a scoring run may use. Nothing here reads a
+2026 outcome.
 
     forecast(spec, frozen, team_rows) -> (team forecasts, game forecasts)   outcome-blind
     decide(spec, games, outcomes, ...) -> (decisions, sample)                pure
     report(sample) -> the reports that decide nothing                        pure
-    build_declaration(...)  /  check_declaration(...)                        outcome-blind
-    score(env, declaration, team_forecasts, game_forecasts, text=...)        one time
-    verify_receipt(env, ...)                                                 reads the receipt
+    build_declaration(sources, reader, authorization=...) -> declaration     reads nine pins
+    check_declaration(declaration, sources) -> (team, games)                 reads no pin
+    verify_declaration(path, sources) -> (declaration, team, games)          before scoring
 
-`score` refuses unless the authorization text is exactly "Authorized: score Phase F.",
-verifies the whole declaration (fits, forecasts, machinery, loader and protocol hashes,
-decision rules, outcome source), refuses if any receipt for this run already exists or the
-ledger does not hold 13 looks, runs a key-only outcome preflight, and only then writes a
-create-once started marker, appends the ledger look and loads the outcomes. A refusal
-therefore never spends look 14, and a crash after the loader still blocks a second run.
+`build_declaration` needs the exact text "Authorized: read Phase F schedule pins." and
+reads only the nine weekly schedule pins, through the reader it is given. Every other
+bound item is checked before the first pin is read. `check_declaration` has no reader:
+it re-derives every field from committed files and the lab, and checks the recorded team
+frame against its hash and the inputs files. `verify_declaration` also requires a clean
+tree, a declaration file identical to HEAD and no loaded module outside the closure.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass
+import subprocess
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from cks_picks_cfb.ratings_lab import e2_layer, ledger, multiple_comparisons, scoring
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import ResearchStorage, sha256
 from scripts.research import e2_feasibility as e2
+from scripts.research import phase_f_binding as binding
 from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
+from scripts.research import phase_f_outcomes as outcome_loader
 from scripts.research import phase_f_teams_frame as teams_frame
 from scripts.research.expected_score_selection import SEASON_LIMIT
 from scripts.research.phase_e_distributions import TOL as MAE_TOL
 
-if TYPE_CHECKING:
-    from scripts.research.phase_f_outcomes import OutcomeSource
-
 AUTHORIZATION_TEXT = "Authorized: score Phase F."
+DECLARE_AUTHORIZATION_TEXT = "Authorized: read Phase F schedule pins."
+DECLARATION_SCHEMA = 2
 FAMILY = "v6_phase_f_confirmation"
 ARM = "phase_f_stack_blend_b"
 EXPECTED_LOOK = 14
@@ -80,14 +80,11 @@ TEAM_COLUMNS = (
 OUTCOME_COLUMNS = ("season", "game_id", "home_points", "away_points")
 TEAM_ID_COLUMNS = ("game_id", "home_team", "away_team")
 FORECAST_FILES = ("team_forecasts.parquet", "game_forecasts.parquet")
-MACHINERY_PATH = "scripts/research/phase_f_machinery.py"
-OUTCOME_LOADER_PATH = "scripts/research/phase_f_outcomes.py"
 PROTOCOL_YAML_PATH = "conf/research/offseason_2027/protocol.yaml"
 PROTOCOL_MD_PATH = "docs/plans/2026-11-12/02-offseason-research-protocol.md"
 CLAUSE_START = "<!-- amendment-24-clause:start -->"
 CLAUSE_END = "<!-- amendment-24-clause:end -->"
-#: Registered hashes the declare command asserts; scoring compares the declaration with
-#: what it re-hashes and never consults these.
+#: Registered protocol hashes; the declaration refuses any other bytes.
 EXPECTED_PROTOCOL_YAML_SHA256 = (
     "d4880b2a69afdc406878af409b129eeae415f4e5b6a5b84f9116f6af6e47f7a0"
 )
@@ -130,10 +127,22 @@ OPERATIONAL_STATUS = {
     "note": "V5 remains operational pending a separate promotion contract and "
     "owner approval",
 }
-MODULES = (
-    "scripts/research/phase_f_machinery.py",
-    "scripts/research/phase_f_fits.py",
-    "scripts/research/phase_f_anchors.py",
+#: Amendment 20 descriptive tables, produced after the registered look.
+READOUT_DEFINITIONS = (
+    {"table": "v5_verified_as_served", "games": 189, "interval": "95% block"},
+    {
+        "table": "without_listed_games",
+        "games": 441,
+        "excluded_game_ids": [401871053, 401871054, 401871067, 401871068],
+        "interval": "95% block",
+    },
+    {"table": "without_neutral_site", "games": 436, "interval": "95% block"},
+    {"table": "neutral_site_only", "games": 9, "interval": None},
+    {
+        "table": "each_week",
+        "games_per_week": list(POPULATION_GAMES_PER_WEEK_2026),
+        "interval": None,
+    },
 )
 
 
@@ -208,12 +217,37 @@ def population_spec(**overrides) -> PhaseFSpec:
 
 @dataclass(frozen=True)
 class Registration:
-    """The registered scored population. `REGISTERED` is the only real one; only tests
-    inject another."""
+    """Every registered value. `REGISTERED` is the only real one; only tests inject
+    another. The first three fields are the scored population."""
 
     weeks: tuple[int, ...]
     games_per_week: tuple[int, ...]
     excluded_game_ids: tuple[int, ...] = ()
+    #: The claim the forecasts were built under.
+    spec: PhaseFSpec = field(default_factory=population_spec)
+    input_sha256: Mapping[str, str] = field(
+        default_factory=lambda: dict(REGISTERED_INPUT_SHA256)
+    )
+    #: (repository path, SHA-256)
+    timing_evidence: tuple[str, str] = (
+        "docs/plans/2026-12-20/evidence/holdout-week-evidence-2026-12-20.json",
+        "2d0ec58aa60983096b3f24f91416d94d9c3680dbae855addf202bafab2563c7f",
+    )
+    served_equality_evidence: tuple[tuple[str, str], ...] = (
+        (
+            "docs/plans/2026-12-21/evidence/served-parity-gate-v2-2026-12-21.json",
+            "0d753a823f19defac9fe61ba8f235c888c9e0287f61cf0a8f28b8ef99dfc34c0",
+        ),
+        (
+            "docs/plans/2026-12-21/evidence/week14-parity-audit-2026-12-21.json",
+            "bd4aa1b90ca031eed7e4b0694101e0b2e80d7646a05e629356a4cc766c6db5d2",
+        ),
+    )
+    lineage_audit_path: str = "docs/plans/2026-12-26/v6-feasibility-audit.md"
+    training_seasons: tuple[int, ...] = fits.STACK_TRAIN_SEASONS
+    final_close_manifest: str = "w16_v1"
+    prior_looks: int = EXPECTED_LOOK - 1
+    command_module: str = "scripts.research.phase_f_cli"
 
 
 REGISTERED = Registration(
@@ -715,76 +749,6 @@ def _probability(spec, frame, margin, blocks, index, label, err) -> dict:
     }
 
 
-# ------------------------------------------------------------------ environment
-def _refusing_outcome_reader(uri: str) -> bytes:
-    raise PermissionError(
-        "no real outcome reader is wired; one is supplied only after the exact text "
-        f'"{AUTHORIZATION_TEXT}"'
-    )
-
-
-@dataclass(frozen=True)
-class IdentitySource:
-    """Where the declared team-identity frame is re-derived from: the inputs run's
-    directory (manifest plus `inputs_weekNN.parquet`), the lab root, an optional pin
-    reader (`read_bytes(uri)`; None uses the real storage) and the revision manifests."""
-
-    inputs_dir: Path
-    lab_root: Path | str
-    reader: object | None = None
-    revision_dir: Path = teams_frame.REVISION_DIR
-
-
-@dataclass(frozen=True)
-class PhaseFEnvironment:
-    """Everything `score` reads from the outside world, injected explicitly.
-
-    `outcome_reader(uri) -> bytes` is the only route to 2026 outcomes (through
-    `phase_f_outcomes`); the default refuses. `repo_root` locates the hashed code files,
-    `forecast_dir` the forecast manifest written by the forecast command.
-    """
-
-    storage: ResearchStorage
-    commit: Callable[[], str]
-    protocol_reader: Callable[[str], bytes]
-    protocol_id: Callable[[], str]
-    frozen_prefix: str
-    controls_prefix: str
-    outcome_source: OutcomeSource | None = None
-    outcome_reader: Callable[[str], bytes] = _refusing_outcome_reader
-    repo_root: Path = ledger.REPO_ROOT
-    forecast_dir: Path | None = None
-    identity: IdentitySource | None = None
-    registration: Registration = REGISTERED
-
-    @classmethod
-    def real(
-        cls,
-        frozen_prefix: str,
-        controls_prefix: str,
-        outcome_source: OutcomeSource | None = None,
-        forecast_dir: Path | None = None,
-        identity: IdentitySource | None = None,
-    ) -> PhaseFEnvironment:
-        import yaml
-
-        from scripts.research import simple_benchmarks as benchmarks
-
-        return cls(
-            storage=benchmarks._local_storage(),
-            commit=benchmarks._require_clean,
-            protocol_reader=ledger.git_protocol_reader,
-            protocol_id=lambda: yaml.safe_load(
-                (ledger.REPO_ROOT / ledger.PROTOCOL_PATH).read_bytes()
-            )["protocol_id"],
-            frozen_prefix=frozen_prefix,
-            controls_prefix=controls_prefix,
-            outcome_source=outcome_source,
-            forecast_dir=forecast_dir,
-            identity=identity,
-        )
-
-
 # ------------------------------------------------------------------ declaration
 def decision_rules(spec: PhaseFSpec) -> dict:
     """The registered decision rules, bound into the declaration as text."""
@@ -898,8 +862,6 @@ def comparator_clause_text(
 
 def _protocol_documents(repo_root: Path) -> tuple[bytes, dict]:
     """The Markdown protocol bytes and the parsed yaml mirror."""
-    import yaml
-
     root = Path(repo_root)
     try:
         markdown_bytes = (root / PROTOCOL_MD_PATH).read_bytes()
@@ -953,30 +915,6 @@ def equal_information_binding(repo_root: Path) -> dict:
     }
 
 
-def derive_identity(identity: IdentitySource | None) -> tuple[pd.DataFrame, dict]:
-    """Rebuild the identity frame and read the nine schedule pins it verified."""
-    if identity is None:
-        raise DeclarationError("no identity source is declared")
-    inputs_dir, revision_dir = Path(identity.inputs_dir), Path(identity.revision_dir)
-    try:
-        frame = teams_frame.build_teams_frame(
-            inputs_dir,
-            identity.lab_root,
-            reader=identity.reader,
-            revision_dir=revision_dir,
-        )
-        manifest = json.loads((inputs_dir / "manifest.json").read_bytes())
-        pins = {}
-        for week in teams_frame.WEEKS:
-            name = manifest["pins"][str(week)]["manifest"]
-            path = revision_dir / f"revision_manifest_{name}.json"
-            ref = json.loads(path.read_bytes())["inputs"]["schedule"]
-            pins[str(week)] = {"uri": ref["uri"], "sha256": ref["sha256"]}
-    except (teams_frame.TeamsFrameError, OSError, KeyError, ValueError) as error:
-        raise DeclarationError(f"team identity cannot be derived: {error}") from error
-    return frame, pins
-
-
 def frame_records(frame: pd.DataFrame) -> list[dict]:
     """The frame as canonical JSON-able records, ordered by game id."""
     return [
@@ -1027,281 +965,347 @@ def comparator_release_table(rows, game_ids) -> list[dict] | None:
     return sorted(table, key=lambda r: r["game_id"])
 
 
-def _require_inputs_manifest(identity: IdentitySource | None, expected) -> None:
-    if identity is None:
-        raise DeclarationError("no identity source is declared")
+# ------------------------------------------------------------------ declaration, schema 2
+@dataclass(frozen=True)
+class DeclarationSources:
+    """Where one declaration is derived from: the checkout (protocol, evidence, revision
+    manifests, code), the lab (frozen fits and ledger), and the forecast and inputs
+    directories. Nothing here is a registered value."""
+
+    repo_root: Path
+    storage: ResearchStorage
+    frozen_prefix: str
+    controls_prefix: str
+    forecast_dir: Path
+    inputs_dir: Path
+
+
+def _read(path: Path) -> bytes:
     try:
-        raw = (Path(identity.inputs_dir) / "manifest.json").read_bytes()
+        return Path(path).read_bytes()
     except OSError as error:
-        raise DeclarationError(f"inputs manifest is unreadable: {error}") from error
+        raise DeclarationError(f"{path} is unreadable: {error}") from error
+
+
+def _registered_file(root: Path, path: str, expected: str) -> bytes:
+    raw = _read(root / path)
     if sha256(raw) != expected:
-        raise DeclarationError(
-            "identity inputs differ from the forecast inputs manifest"
+        raise DeclarationError(f"{path} differs from its registered SHA-256")
+    return raw
+
+
+def _require_equal(name: str, got, expected) -> None:
+    if got != expected:
+        raise DeclarationError(f"{name} differs from the registration")
+
+
+def _load_forecasts(forecast_dir: Path, registration: Registration):
+    """(team, games, manifest, hashes) from forecast bytes equal to the registered ones."""
+    raw = {
+        key: _read(Path(forecast_dir) / name)
+        for key, name in (
+            ("team_forecasts_sha256", FORECAST_FILES[0]),
+            ("game_forecasts_sha256", FORECAST_FILES[1]),
+            ("forecast_manifest_sha256", "manifest.json"),
         )
+    }
+    hashes = {key: sha256(data) for key, data in raw.items()}
+    for key, value in hashes.items():
+        _require_equal(key, value, registration.input_sha256[key])
+    manifest = json.loads(raw["forecast_manifest_sha256"])
+    listed = {
+        FORECAST_FILES[0]: hashes["team_forecasts_sha256"],
+        FORECAST_FILES[1]: hashes["game_forecasts_sha256"],
+    }
+    if manifest.get("files") != listed:
+        raise DeclarationError(
+            "forecast manifest file hashes differ from the forecasts"
+        )
+    team_raw, games_raw = raw["team_forecasts_sha256"], raw["game_forecasts_sha256"]
+    hashes["forecast_sha256"] = sha256(team_raw + games_raw)
+    team = pd.read_parquet(pd.io.common.BytesIO(team_raw))
+    games = pd.read_parquet(pd.io.common.BytesIO(games_raw))
+    return team, games, manifest, hashes
 
 
-def _declared(
-    spec: PhaseFSpec,
-    frozen: Mapping,
-    control_fits: Mapping,
-    team: pd.DataFrame,
-    games: pd.DataFrame,
-    repo_root: Path,
-    source: OutcomeSource | None,
-    identity: IdentitySource | None,
-    comparator_releases,
-) -> dict:
-    """Every declaration field that can be re-derived at scoring time."""
-    if source is None:
-        raise DeclarationError("no outcome source is declared")
-    frame, pins = derive_identity(identity)
-    if set(frame.game_id) != set(games.game_id) or len(frame) != len(games):
-        raise DeclarationError("identity frame games differ from the forecast games")
+def _protocol_fields(root: Path) -> dict:
+    fields = equal_information_binding(root)
+    fields["protocol_yaml_sha256"] = sha256(_read(root / PROTOCOL_YAML_PATH))
+    for key, expected in (
+        ("protocol_md_sha256", EXPECTED_PROTOCOL_MD_SHA256),
+        ("protocol_yaml_sha256", EXPECTED_PROTOCOL_YAML_SHA256),
+        ("comparator_clause_sha256", EXPECTED_COMPARATOR_CLAUSE_SHA256),
+    ):
+        _require_equal(key, fields[key], expected)
+    return fields
 
-    def file_hash(path: str) -> str:
-        try:
-            return sha256((Path(repo_root) / path).read_bytes())
-        except FileNotFoundError as error:
-            raise DeclarationError(f"{path} is missing") from error
 
+def _evidence_fields(root: Path, registration: Registration) -> dict:
+    path, expected = registration.timing_evidence
+    evidence = json.loads(_registered_file(root, path, expected))
+    weeks = {int(w["week"]): w for w in evidence["weeks"]}
+    for week in registration.weeks:
+        entry = weeks.get(week, {})
+        if entry.get("determination") != "verified" or entry.get("unproven_inputs"):
+            raise DeclarationError(f"Week {week} input timing is not verified")
+    served = []
+    for served_path, served_sha in registration.served_equality_evidence:
+        _registered_file(root, served_path, served_sha)
+        served.append({"path": served_path, "sha256": served_sha})
     return {
+        "timing_evidence": {
+            "path": path,
+            "sha256": expected,
+            "verified_weeks": list(registration.weeks),
+        },
+        "served_equality_evidence": served,
+    }
+
+
+def _shared_components(markdown: str) -> list[dict]:
+    """The rows of the feasibility audit's "Shared components" table."""
+    _, found, rest = markdown.partition("\n## Shared components\n")
+    cells = [
+        [c.strip() for c in line.strip().strip("|").split("|")]
+        for line in rest.split("\n## ")[0].splitlines()
+        if line.startswith("|")
+    ]
+    rows = cells[2:]  # after the header and separator
+    if not found or not rows or any(len(r) != 2 for r in rows):
+        raise DeclarationError("the audit holds no shared-component table")
+    return [{"component": c, "appears_in": where} for c, where in rows]
+
+
+def _lineage_audit(
+    root: Path, registration: Registration, frozen: Mapping, control_fits: Mapping
+) -> dict:
+    """Amendment 19: shared components, with each used fit's training seasons and the
+    modules each fit manifest recorded checked against this checkout."""
+    seasons = list(registration.training_seasons)
+    for name, record in (
+        ("stack", frozen["stack"]),
+        ("f3a", frozen["f3a"]),
+        ("b_scale", frozen["b_scale"]),
+        ("p_a", control_fits["p_a"]),
+    ):
+        _require_equal(f"{name} training seasons", record["training_seasons"], seasons)
+    modules = {}
+    for name, loaded in (("candidate", frozen), ("control", control_fits)):
+        recorded = loaded["manifest"].get("module_sha256")
+        if not recorded:
+            raise DeclarationError(f"{name} fit manifest records no module hashes")
+        for path, digest in recorded.items():
+            if sha256(_read(root / path)) != digest:
+                raise DeclarationError(f"{path} differs from the {name} fit manifest")
+        modules[name] = dict(recorded)
+    audit = _read(root / registration.lineage_audit_path).decode()
+    return {
+        "source": registration.lineage_audit_path,
+        "shared_components": _shared_components(audit),
+        "training_seasons": seasons,
+        "fit_module_sha256": modules,
+    }
+
+
+def _population(games: pd.DataFrame, registration: Registration) -> dict:
+    require_registered_population(games, registration)
+    scored = games.loc[games.population.eq("fbs_fbs")]
+    ids = sorted(int(g) for g in scored.game_id)
+    if len(set(ids)) != len(ids):
+        raise DeclarationError("a scored game is repeated")
+    return {
+        "games": len(ids),
+        "game_ids_sha256": sha256(fits.canonical_bytes(ids)),
+        "games_per_week": {
+            str(w): n
+            for w, n in zip(
+                registration.weeks, registration.games_per_week, strict=True
+            )
+        },
+        "excluded_game_ids": list(registration.excluded_game_ids),
+    }
+
+
+def _outcome_source(root: Path, registration: Registration) -> dict:
+    """The finals and schedule pins of the final-close manifest; nothing is typed."""
+    name = registration.final_close_manifest
+    raw = _read(root / teams_frame.REVISION_DIR_PATH / f"revision_manifest_{name}.json")
+    source = outcome_loader.OutcomeSource.from_manifest(json.loads(raw), name)
+    return {**source.to_dict(), "manifest_sha256": sha256(raw)}
+
+
+def _ledger(
+    storage: ResearchStorage, protocol_id: str, registration: Registration
+) -> dict:
+    looks = ledger.read_all(storage, protocol_id)
+    if any(e["family"] == FAMILY for e in looks):
+        raise DeclarationError(f"{FAMILY} already has a ledger look")
+    _require_equal("the ledger look count", len(looks), registration.prior_looks)
+    return {
+        "protocol_id": protocol_id,
+        "prior_looks": len(looks),
+        "last_look_sha256": sha256(fits.canonical_bytes(looks[-1])),
+    }
+
+
+def _derive(sources: DeclarationSources, registration: Registration):
+    """Every declaration field except the team frame, with the forecast tables. Reads no
+    pin, finals or schedule object."""
+    root, spec = Path(sources.repo_root), registration.spec
+    protocol = _protocol_fields(root)
+    frozen = fits.load_frozen(sources.storage, sources.frozen_prefix)
+    control_fits = controls.load_controls(sources.storage, sources.controls_prefix)
+    team, games, manifest, hashes = _load_forecasts(sources.forecast_dir, registration)
+    inputs_raw = _read(Path(sources.inputs_dir) / "manifest.json")
+    inputs = {
+        **{k: v for k, v in hashes.items() if k != "forecast_sha256"},
+        "inputs_manifest_sha256": sha256(inputs_raw),
+        "frozen_fits_manifest_sha256": frozen["manifest_sha256"],
+        "control_fits_manifest_sha256": control_fits["manifest_sha256"],
+    }
+    for key, expected in registration.input_sha256.items():
+        _require_equal(key, inputs[key], expected)
+    _require_equal(
+        "the forecast's inputs manifest",
+        manifest.get("inputs_manifest_sha256"),
+        inputs["inputs_manifest_sha256"],
+    )
+    pins = teams_frame.schedule_pin_refs(
+        json.loads(inputs_raw), root / teams_frame.REVISION_DIR_PATH
+    )
+    source = _outcome_source(root, registration)
+    restricted = {source["finals_uri"], source["schedule_uri"]}
+    if restricted & {p["uri"] for p in pins.values()}:
+        raise DeclarationError("a weekly pin is a final-close object")
+    closure = binding.import_closure(registration.command_module, root)
+    mirror = _protocol_documents(root)[1]
+    fields = {
+        "schema": DECLARATION_SCHEMA,
         "family": FAMILY,
         "arm": ARM,
         "expected_look": EXPECTED_LOOK,
         "spec": spec.to_dict(),
+        "thresholds": {
+            "gain_floor_log_loss": pl.FLOOR_LOGLOSS,
+            "gain_floor_crps": pl.FLOOR_CRPS,
+            "mae_tolerance": MAE_TOL,
+            "season_limit": SEASON_LIMIT,
+            "recalibration_slope": [0.85, 1.15],
+            "coverage": [0.87, 0.93],
+        },
         "decision_rules": decision_rules(spec),
-        "frozen_fits_manifest_sha256": frozen["manifest_sha256"],
-        "frozen_fit_files": frozen["manifest"]["files"],
+        "readouts": list(READOUT_DEFINITIONS),
+        **protocol,
+        "input_sha256": inputs,
+        "forecast_sha256": hashes["forecast_sha256"],
         "control": CONTROL,
-        "control_fits_manifest_sha256": control_fits["manifest_sha256"],
-        "control_fit_files": control_fits["manifest"]["files"],
         "families_without_control": {"stack": NO_CONTROL_LABEL, "b": NO_CONTROL_LABEL},
-        "forecast_sha256": forecast_sha256(team, games),
-        "forecast_data_sha256": forecast_file_hashes(team, games),
-        "forecast_games": int(len(games)),
-        "machinery_sha256": file_hash(MACHINERY_PATH),
-        "outcome_loader_sha256": file_hash(OUTCOME_LOADER_PATH),
-        "protocol_yaml_sha256": file_hash(PROTOCOL_YAML_PATH),
-        **comparator_binding(repo_root),
-        "outcome_source": source.to_dict(),
-        "teams_frame": frame_records(frame),
-        "teams_frame_sha256": teams_frame.frame_sha256(frame),
-        "schedule_pins": pins,
+        **_evidence_fields(root, registration),
+        "population": _population(games, registration),
         "alias_table": dict(teams_frame.ALIASES),
-        "comparator_releases": comparator_release_table(
-            comparator_releases, frame.game_id
-        ),
+        "schedule_pins": pins,
+        "outcome_source": source,
+        "lineage_audit": _lineage_audit(root, registration, frozen, control_fits),
+        "ledger": _ledger(sources.storage, mirror["protocol_id"], registration),
+        **closure,
+        "numeric_self_check_sha256": binding.numeric_self_check(),
         "authorization_text_required": AUTHORIZATION_TEXT,
     }
+    return json.loads(json.dumps(fields, allow_nan=False)), team, games
+
+
+def _require_same_games(frame: pd.DataFrame, games: pd.DataFrame) -> None:
+    if set(frame.game_id) != set(games.game_id) or len(frame) != len(games):
+        raise DeclarationError("teams frame games differ from the forecast games")
 
 
 def build_declaration(
-    spec: PhaseFSpec,
-    frozen: Mapping,
-    control_fits: Mapping,
-    team: pd.DataFrame,
-    games: pd.DataFrame,
+    sources: DeclarationSources,
+    reader: teams_frame.PinReader,
     *,
-    repo_root: Path,
-    outcome_source: OutcomeSource,
-    identity: IdentitySource,
-    inputs_manifest_sha256: str,
-    forecast_manifest_sha256: str,
-    comparator_releases=None,
+    authorization: str,
+    registration: Registration = REGISTERED,
 ) -> dict:
-    """`comparator_releases` is the passing served-parity gate's per-game rows."""
-    if len(games) != (sum(spec.games_per_week) if spec.games_per_week else len(games)):
-        raise DeclarationError(
-            "forecast game count differs from the declared population"
+    """The declaration. `reader.read_bytes(uri)` is called once per weekly schedule pin,
+    after every other bound item has been checked; it is the only retrieval."""
+    if authorization != DECLARE_AUTHORIZATION_TEXT:
+        raise AuthorizationError(
+            f'declaring needs the exact text "{DECLARE_AUTHORIZATION_TEXT}"'
         )
-    _require_inputs_manifest(identity, inputs_manifest_sha256)
+    fields, _, games = _derive(sources, registration)
+    frame = teams_frame.build_teams_frame(
+        sources.inputs_dir,
+        reader=reader,
+        revision_dir=Path(sources.repo_root) / teams_frame.REVISION_DIR_PATH,
+    )
+    _require_same_games(frame, games)
     return {
-        **_declared(
-            spec,
-            frozen,
-            control_fits,
-            team,
-            games,
-            repo_root,
-            outcome_source,
-            identity,
-            comparator_releases,
-        ),
-        "inputs_manifest_sha256": inputs_manifest_sha256,
-        "forecast_manifest_sha256": forecast_manifest_sha256,
+        **fields,
+        "teams_frame": frame_records(frame),
+        "teams_frame_sha256": teams_frame.frame_sha256(frame),
     }
+
+
+def declaration_bytes(declaration: Mapping) -> bytes:
+    """The bytes of the declaration file that gets committed."""
+    return json.dumps(declaration, sort_keys=True, indent=1).encode() + b"\n"
 
 
 def check_declaration(
     declaration: Mapping,
-    spec: PhaseFSpec,
-    frozen: Mapping,
-    control_fits: Mapping,
-    team: pd.DataFrame,
-    games: pd.DataFrame,
+    sources: DeclarationSources,
     *,
-    repo_root: Path,
-    outcome_source: OutcomeSource | None,
-    identity: IdentitySource | None,
-    forecast_manifest: bytes,
-) -> None:
-    """Re-derive and re-hash everything; any difference from the declaration refuses.
-
-    The per-game comparator table comes from the served-parity gate and cannot be
-    re-derived here: it is re-validated (coverage and tiers) and bound by the hash."""
-    manifest = json.loads(forecast_manifest)
-    _require_inputs_manifest(identity, manifest.get("inputs_manifest_sha256"))
-    observed = {
-        **_declared(
-            spec,
-            frozen,
-            control_fits,
-            team,
-            games,
-            repo_root,
-            outcome_source,
-            identity,
-            declaration.get("comparator_releases"),
-        ),
-        "inputs_manifest_sha256": manifest.get("inputs_manifest_sha256"),
-        "forecast_manifest_sha256": sha256(forecast_manifest),
-    }
-    for key, value in observed.items():
+    registration: Registration = REGISTERED,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Re-derive every field and refuse any difference; returns the verified (team, games)
+    forecasts. It takes no reader, so it cannot retrieve anything."""
+    fields, team, games = _derive(sources, registration)
+    for key, value in fields.items():
         if declaration.get(key) != value:
             raise DeclarationError(f"{key} differs from the declaration")
-    if set(declaration) != set(observed):
-        raise DeclarationError("the declaration holds unexpected fields")
-    if manifest.get("files") != observed["forecast_data_sha256"]:
-        raise DeclarationError(
-            "forecast manifest file hashes differ from the forecasts"
-        )
+    if set(declaration) != {*fields, "teams_frame", "teams_frame_sha256"}:
+        raise DeclarationError("the declaration's fields are not the expected ones")
+    frame = declared_teams(declaration)
+    teams_frame.check_frame(
+        frame, declaration["teams_frame_sha256"], sources.inputs_dir
+    )
+    _require_same_games(frame, games)
+    return team, games
 
 
-# ------------------------------------------------------------------ the one scoring
+def _git(repo_root: Path, *args: str) -> bytes:
+    run = subprocess.run(["git", *args], cwd=repo_root, capture_output=True)
+    if run.returncode:
+        raise DeclarationError(f"git {args[0]} failed: {run.stderr.decode().strip()}")
+    return run.stdout
+
+
+def require_committed(repo_root: Path, path: Path) -> bytes:
+    """The declaration file's bytes, if the tree is clean and HEAD holds the same bytes."""
+    root = Path(repo_root).resolve()
+    if _git(root, "status", "--porcelain", "--untracked-files=all").strip():
+        raise DeclarationError("the working tree is not clean")
+    raw = _read(Path(path))
+    resolved = Path(path).resolve()
+    if not resolved.is_relative_to(root):
+        raise DeclarationError("the declaration file is outside the repository")
+    if _git(root, "show", f"HEAD:{resolved.relative_to(root).as_posix()}") != raw:
+        raise DeclarationError("the declaration file differs from HEAD")
+    return raw
+
+
+def verify_declaration(
+    path: Path,
+    sources: DeclarationSources,
+    *,
+    registration: Registration = REGISTERED,
+) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
+    """Every check a scoring run makes on its declaration, all before any retrieval."""
+    declaration = json.loads(require_committed(sources.repo_root, path))
+    team, games = check_declaration(declaration, sources, registration=registration)
+    binding.require_loaded_in_closure(declaration["code"]["files"], sources.repo_root)
+    return declaration, team, games
+
+
 def run_id(declaration: Mapping) -> str:
     return f"phase-f-{declaration['forecast_sha256'][:12]}"
-
-
-def _exists(storage: ResearchStorage, key: str) -> bool:
-    try:
-        storage.output.read(key)
-    except FileNotFoundError:
-        return False
-    return True
-
-
-def _json(value) -> bytes:
-    return fits.canonical_bytes(json.loads(json.dumps(value, default=float)))
-
-
-def score(
-    env: PhaseFEnvironment,
-    declaration: Mapping,
-    spec: PhaseFSpec,
-    team: pd.DataFrame,
-    games: pd.DataFrame,
-    *,
-    text: str,
-) -> dict:
-    """Score once. Every refusal, including the key-only outcome preflight, happens
-    before the started marker, so a refusal never spends look 14."""
-    from scripts.research import phase_f_outcomes as outcome_loader
-
-    if text != AUTHORIZATION_TEXT:
-        raise AuthorizationError(f'score needs the exact text "{AUTHORIZATION_TEXT}"')
-    frozen = fits.load_frozen(env.storage, env.frozen_prefix)
-    control_fits = controls.load_controls(env.storage, env.controls_prefix)
-    if env.forecast_dir is None:
-        raise DeclarationError("no forecast directory to verify the manifest against")
-    check_declaration(
-        declaration,
-        spec,
-        frozen,
-        control_fits,
-        team,
-        games,
-        repo_root=env.repo_root,
-        outcome_source=env.outcome_source,
-        identity=env.identity,
-        forecast_manifest=(Path(env.forecast_dir) / "manifest.json").read_bytes(),
-    )
-    require_registered_population(games, env.registration)
-    rid = run_id(declaration)
-    started, done = (f"{PHASE_F_ROOT}/{rid}/{n}.json" for n in ("started", "scoring"))
-    if _exists(env.storage, started) or _exists(env.storage, done):
-        raise RepeatEvaluationError(f"{rid} already started or completed its scoring")
-    pid = env.protocol_id()
-    looks = ledger.read_all(env.storage, pid)
-    if any(e["family"] == FAMILY for e in looks):
-        raise RepeatEvaluationError(f"{FAMILY} already has a ledger look")
-    if len(looks) != EXPECTED_LOOK - 1:
-        raise PhaseFError(
-            f"expected {EXPECTED_LOOK - 1} earlier looks, found {len(looks)}"
-        )
-    game_ids = games.game_id.tolist()
-    outcome_loader.preflight_keys(
-        spec, env.outcome_source, env.outcome_reader, game_ids
-    )
-    # outcome-blind identity preflight: the final-close schedule must align with the
-    # declared frame (no points are involved; zeros stand in for them)
-    declared = declared_teams(declaration)
-    schedule = outcome_loader.load_schedule_identity(
-        env.outcome_source, env.outcome_reader
-    )
-    outcome_loader.align_outcomes(
-        pd.DataFrame({"game_id": game_ids, "home_points": 0, "away_points": 0}),
-        schedule,
-        declared,
-    )
-    commit = env.commit()
-    env.storage.write(
-        key=started,
-        data=_json({"run_id": rid, "commit": commit, "declaration": declaration}),
-    )  # create-once marker, before the ledger look and before any outcome
-    ledger.append(
-        env.storage,
-        ledger.LedgerEntry(
-            run_id=rid,
-            commit=commit,
-            protocol_hash=sha256(env.protocol_reader(commit)),
-            family=FAMILY,
-            arm=ARM,
-            look_count=EXPECTED_LOOK,
-            protocol_id=pid,
-            metadata={"declaration_sha256": sha256(_json(declaration))},
-        ),
-        protocol_reader=env.protocol_reader,
-    )
-    outcomes = outcome_loader.load_outcomes(  # first and only outcome access
-        spec, env.outcome_source, env.outcome_reader, game_ids
-    )
-    aligned = outcome_loader.align_outcomes(outcomes, schedule, declared)
-    result = evaluate(
-        spec,
-        games,
-        aligned.points.assign(season=spec.season),
-        declaration,
-        aligned.swapped_game_ids,
-        registration=env.registration,
-    )
-    receipt = {
-        "run_id": rid,
-        "commit": commit,
-        "look_count": EXPECTED_LOOK,
-        "declaration_sha256": sha256(_json(declaration)),
-        "result_sha256": sha256(_json(result)),
-        "outcome": result["scientific_confirmation"]["label"],
-    }
-    env.storage.write(key=f"{PHASE_F_ROOT}/{rid}/result.json", data=_json(result))
-    env.storage.write(key=done, data=_json(receipt))
-    return {**receipt, "result": result}
-
-
-def verify_receipt(env: PhaseFEnvironment, declaration: Mapping) -> dict:
-    """Read the completed receipt and its result and check their hashes; no outcome access."""
-    rid = run_id(declaration)
-    receipt = json.loads(env.storage.output.read(f"{PHASE_F_ROOT}/{rid}/scoring.json"))
-    result = env.storage.output.read(f"{PHASE_F_ROOT}/{rid}/result.json")
-    if sha256(result) != receipt["result_sha256"]:
-        raise PhaseFError("stored result does not match its receipt")
-    return receipt

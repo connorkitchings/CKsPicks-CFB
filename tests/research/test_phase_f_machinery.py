@@ -1,9 +1,8 @@
-"""Phase F frozen fits, machinery receipt and synthetic rehearsal (behavior tests)."""
+"""Phase F frozen fits, forecasts, decisions and synthetic rehearsal (behavior tests)."""
 
 from __future__ import annotations
 
 import ast
-import dataclasses
 import json
 from pathlib import Path
 
@@ -11,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cks_picks_cfb.ratings_lab import ledger, multiple_comparisons
+from cks_picks_cfb.ratings_lab import multiple_comparisons
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
 from scripts.research import phase_f_rehearsal as rehearsal
@@ -34,26 +33,6 @@ def lab(tmp_path):
 @pytest.fixture
 def world(tmp_path):
     return rehearsal.build_world(tmp_path)
-
-
-def run(w, text=machinery.AUTHORIZATION_TEXT, *, env=None, games=None, decl=None):
-    return machinery.score(
-        env or w["env"],
-        decl or w["declaration"],
-        w["spec"],
-        w["team"],
-        w["games"] if games is None else games,
-        text=text,
-    )
-
-
-def looks(w):
-    return len(ledger.read_all(w["env"].storage, rehearsal.PROTOCOL_ID))
-
-
-def marker_written(w):
-    key = f"{machinery.PHASE_F_ROOT}/{machinery.run_id(w['declaration'])}/started.json"
-    return machinery._exists(w["env"].storage, key)
 
 
 def outcomes_of(w):
@@ -159,184 +138,15 @@ def test_verified_weeks_are_an_input_not_a_constant(world):
 
 
 def test_synthetic_rehearsal_passes_end_to_end(world):
-    result = run(world)
-    confirmation = result["result"]["scientific_confirmation"]
-    assert result["look_count"] == machinery.EXPECTED_LOOK
-    assert result["outcome"] == confirmation["label"]
+    result = rehearsal.evaluate_synthetic(world, world["declaration"], world["games"])
+    confirmation = result["scientific_confirmation"]
     # the planted truth equals the blend, so the blend must beat the noisy V5
     assert confirmation["candidate_passes"]["blend"] == {"margin": True, "total": True}
-    assert (
-        machinery.verify_receipt(world["env"], world["declaration"])["outcome"]
-        == result["outcome"]
-    )
-    eligibility = result["result"]["adoption_eligibility"]
+    eligibility = result["adoption_eligibility"]
     assert eligibility["control"] == "blend_pa_v5"
     assert not eligibility["stack"]["eligible"] and not eligibility["b"]["eligible"]
-    assert result["result"]["operational_status"] == machinery.OPERATIONAL_STATUS
-    assert {"outcome", "adoption"}.isdisjoint(result["result"])
-
-
-def test_repeat_evaluation_is_refused(world):
-    run(world)
-    with pytest.raises(machinery.RepeatEvaluationError):
-        run(world)
-    assert looks(world) == 14
-
-
-def test_a_crash_after_the_outcome_access_still_blocks_a_rerun(world):
-    calls = []
-    real_reader = world["env"].outcome_reader
-
-    def explode_on_the_load(uri):
-        if uri != world["env"].outcome_source.finals_uri:
-            return real_reader(uri)  # the schedule pin carries identity only
-        calls.append(uri)
-        if len(calls) > 1:  # the first call is the key-only preflight
-            raise RuntimeError("crash after the outcome loader was reached")
-        return real_reader(uri)
-
-    crashing = dataclasses.replace(world["env"], outcome_reader=explode_on_the_load)
-    with pytest.raises(RuntimeError):
-        run(world, env=crashing)
-    with pytest.raises(machinery.RepeatEvaluationError):
-        run(world)
-    assert len(calls) == 2
-
-
-def test_wrong_authorization_text_is_refused_before_any_write(world):
-    with pytest.raises(machinery.AuthorizationError):
-        run(world, text="Authorized: score Phase F")
-    assert looks(world) == 13 and not marker_written(world)
-
-
-def test_declaration_drift_is_refused_and_leaves_no_marker(world):
-    tampered = world["games"].assign(stack_margin=world["games"].stack_margin + 0.5)
-    with pytest.raises(machinery.DeclarationError):
-        run(world, games=tampered)
-    other = machinery.PhaseFSpec(verified_weeks=WEEKS, early_week_max=9)
-    with pytest.raises(machinery.DeclarationError):
-        machinery.score(
-            world["env"],
-            world["declaration"],
-            other,
-            world["team"],
-            world["games"],
-            text=machinery.AUTHORIZATION_TEXT,
-        )
-    assert looks(world) == 13 and not marker_written(world)
-
-
-TAMPERS = {
-    "rules_text": lambda d: {
-        **d,
-        "decision_rules": {**d["decision_rules"], "candidate_gate": "any pass"},
-    },
-    "outcome_table": lambda d: {
-        **d,
-        "decision_rules": {**d["decision_rules"], "outcome_table": []},
-    },
-    "spec": lambda d: {**d, "spec": {**d["spec"], "alpha": 0.2}},
-    "frozen_manifest": lambda d: {**d, "frozen_fits_manifest_sha256": "0" * 64},
-    "control_manifest": lambda d: {**d, "control_fits_manifest_sha256": "0" * 64},
-    "forecast_hash": lambda d: {**d, "forecast_sha256": "0" * 64},
-    "forecast_data": lambda d: {
-        **d,
-        "forecast_data_sha256": {k: "0" * 64 for k in d["forecast_data_sha256"]},
-    },
-    "machinery_hash": lambda d: {**d, "machinery_sha256": "0" * 64},
-    "loader_hash": lambda d: {**d, "outcome_loader_sha256": "0" * 64},
-    "protocol_hash": lambda d: {**d, "protocol_yaml_sha256": "0" * 64},
-    "outcome_source": lambda d: {
-        **d,
-        "outcome_source": {**d["outcome_source"], "finals_sha256": "0" * 64},
-    },
-    "inputs_manifest": lambda d: {**d, "inputs_manifest_sha256": "0" * 64},
-    "forecast_manifest": lambda d: {**d, "forecast_manifest_sha256": "0" * 64},
-    "extra_field": lambda d: {**d, "note": "added"},
-}
-
-
-@pytest.mark.parametrize("name", sorted(TAMPERS))
-def test_a_tampered_declaration_is_refused_without_a_marker(world, name):
-    tampered = TAMPERS[name](world["declaration"])
-    with pytest.raises(machinery.DeclarationError):
-        run(world, decl=tampered)
-    assert looks(world) == 13 and not marker_written(world)
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        machinery.MACHINERY_PATH,
-        machinery.OUTCOME_LOADER_PATH,
-        machinery.PROTOCOL_YAML_PATH,
-    ],
-)
-def test_a_changed_hashed_file_is_refused_without_a_marker(world, path):
-    target = world["env"].repo_root / path
-    target.write_text(target.read_text() + "# edited after the declaration\n")
-    with pytest.raises(machinery.DeclarationError):
-        run(world)
-    assert looks(world) == 13 and not marker_written(world)
-
-
-def test_a_different_outcome_source_or_missing_source_is_refused(world):
-    env = world["env"]
-    swapped = dataclasses.replace(
-        env,
-        outcome_source=dataclasses.replace(env.outcome_source, finals_uri="elsewhere"),
-    )
-    with pytest.raises(machinery.DeclarationError):
-        run(world, env=swapped)
-    with pytest.raises(machinery.DeclarationError):
-        run(world, env=dataclasses.replace(env, outcome_source=None))
-    assert looks(world) == 13 and not marker_written(world)
-
-
-def test_the_default_outcome_reader_refuses_and_names_the_authorization(world):
-    default = machinery.PhaseFEnvironment.__dataclass_fields__["outcome_reader"].default
-    with pytest.raises(PermissionError, match="Authorized: score Phase F."):
-        default("any-uri")
-    real_like = dataclasses.replace(world["env"], outcome_reader=default)
-    with pytest.raises(PermissionError):
-        run(world, env=real_like)
-    assert looks(world) == 13 and not marker_written(world)
-
-
-def test_a_failing_key_preflight_spends_no_look(world):
-    corrupt = dataclasses.replace(world["env"], outcome_reader=lambda _uri: b"junk")
-    with pytest.raises(RuntimeError):
-        run(world, env=corrupt)
-    assert looks(world) == 13 and not marker_written(world)
-
-
-def test_an_existing_started_marker_blocks_scoring(world):
-    rid = machinery.run_id(world["declaration"])
-    world["env"].storage.write(
-        key=f"{machinery.PHASE_F_ROOT}/{rid}/started.json", data=b"{}"
-    )
-    with pytest.raises(machinery.RepeatEvaluationError):
-        run(world)
-    assert looks(world) == 13
-
-
-def test_a_ledger_without_thirteen_looks_is_refused_without_a_marker(world):
-    ledger.append(
-        world["env"].storage,
-        ledger.LedgerEntry(
-            run_id="rehearsal-14",
-            commit=rehearsal.REHEARSAL_COMMIT,
-            protocol_hash=machinery.sha256(rehearsal.PROTOCOL_BYTES),
-            family="unrelated_family",
-            arm="rehearsal",
-            look_count=14,
-            protocol_id=rehearsal.PROTOCOL_ID,
-        ),
-        protocol_reader=lambda _c: rehearsal.PROTOCOL_BYTES,
-    )
-    with pytest.raises(machinery.PhaseFError):
-        run(world)
-    assert not marker_written(world)
+    assert result["operational_status"] == machinery.OPERATIONAL_STATUS
+    assert {"outcome", "adoption"}.isdisjoint(result)
 
 
 def test_no_phase_f_module_references_a_2026_outcome_source():
@@ -357,7 +167,7 @@ def test_early_week_gate_is_a_spec_input(world):
     spec = world["spec"]
     outcomes = outcomes_of(world)
     decl = world["declaration"]
-    reg = world["env"].registration
+    reg = world["registration"]
     none = machinery.evaluate(spec, world["games"], outcomes, decl, registration=reg)
     assert none["gates"]["blend_margin"]["early_weeks_not_worse"] is None
     early = machinery.PhaseFSpec(
@@ -407,7 +217,7 @@ def test_the_control_is_scored_on_its_own_forecast_and_in_the_substituted_family
         world["games"],
         outcomes_of(world),
         world["declaration"],
-        registration=world["env"].registration,
+        registration=world["registration"],
     )
     for t in machinery.POINT_TARGETS:
         assert result["gates"][f"blend_pa_v5_{t}"]["pooled_mae"]["blend_pa_v5"] > 0
@@ -429,14 +239,8 @@ def test_rehearsal_driver_reports_refusals(tmp_path):
     result = rehearsal.rehearse(tmp_path)
     assert result["declaration_verified"] and result["synthetic_only"]
     assert not result["adoption_eligibility"]["stack"]["eligible"]
-    assert result["ledger_looks_after_refusals"] == 13
-    assert result["ledger_looks_in_temporary_lab"] == 14
-    assert set(result["refusals"]) == {
-        "wrong_authorization",
-        "declaration_drift",
-        "refusing_outcome_reader",
-        "repeat_scoring",
-    }
+    assert result["pin_reads"] == 9
+    assert set(result["refusals"]) == {"wrong_authorization", "declaration_drift"}
     json.dumps(result)
 
 

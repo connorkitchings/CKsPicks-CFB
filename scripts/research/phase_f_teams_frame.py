@@ -3,7 +3,10 @@
 The frame is read from the nine pre-cutoff schedule pins (one `dataset=games` pin per week,
 named by that week's revision manifest and hash-checked against it), projected to identity
 columns only, and cross-checked game by game against the `inputs_weekNN.parquet` files of the
-inputs run. No score, points, result, final or winner column is ever projected.
+inputs run. No score, points, result, final or winner column is ever projected. The pins are
+read only through the reader the caller supplies; there is no default.
+
+`check_frame` re-checks an already built frame without reading any pin.
 """
 
 from __future__ import annotations
@@ -11,7 +14,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -20,7 +22,8 @@ import pyarrow.parquet as pq
 
 REPO = Path(__file__).resolve().parents[2]
 WEEKS = tuple(range(7, 16))
-REVISION_DIR = REPO / "conf/season/2026"
+REVISION_DIR_PATH = "conf/season/2026"
+REVISION_DIR = REPO / REVISION_DIR_PATH
 PIN_PREFIX = "lake/silver/dataset=games/"
 
 TEAM_FRAME_COLUMNS = (
@@ -59,34 +62,59 @@ class PinReader(Protocol):
     def read_bytes(self, uri: str) -> bytes: ...
 
 
-def _default_reader() -> PinReader:
-    from dotenv import load_dotenv
-
-    from cks_picks_cfb.data.storage import get_storage
-
-    main = os.environ.get("CFB_REPO_MAIN")
-    load_dotenv(Path(main) / ".env" if main else None)
-    return get_storage(environment="preview")
-
-
 def _resolves(pin_name: str, inputs_name: str) -> bool:
     return pin_name == inputs_name or ALIASES.get(pin_name) == inputs_name
 
 
-def _week_pin(
-    week: int, entry: dict, revision_dir: Path, reader: PinReader
-) -> pd.DataFrame:
-    path = revision_dir / f"revision_manifest_{entry['manifest']}.json"
-    ref = json.loads(path.read_bytes())["inputs"]["schedule"]
-    uri = ref["uri"]
-    if not uri.startswith(PIN_PREFIX) or uri not in entry["pins_read"]:
-        raise TeamsFrameError(f"Week {week} schedule pin is not a pin the inputs read")
-    raw = reader.read_bytes(uri)
+def schedule_pin_refs(manifest: dict, revision_dir: str | Path) -> dict:
+    """`{week: {uri, sha256}}` of the nine schedule pins, from the revision manifests the
+    inputs manifest names. No pin is read."""
+    refs = {}
+    for week in WEEKS:
+        entry = manifest["pins"][str(week)]
+        path = Path(revision_dir) / f"revision_manifest_{entry['manifest']}.json"
+        ref = json.loads(path.read_bytes())["inputs"]["schedule"]
+        uri = ref["uri"]
+        if not uri.startswith(PIN_PREFIX) or uri not in entry["pins_read"]:
+            raise TeamsFrameError(
+                f"Week {week} schedule pin is not a pin the inputs read"
+            )
+        refs[str(week)] = {"uri": uri, "sha256": ref["sha256"]}
+    return refs
+
+
+def _week_inputs(inputs_dir: Path, manifest: dict) -> dict[int, pd.DataFrame]:
+    """The identity columns of every week's inputs file, each hash-checked."""
+    out = {}
+    for week in WEEKS:
+        name = f"inputs_week{week:02d}.parquet"
+        raw = (inputs_dir / name).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != manifest["files"][name]:
+            raise TeamsFrameError(f"{name} differs from its manifest hash")
+        table = pq.read_table(io.BytesIO(raw), columns=list(INPUT_COLUMNS))
+        out[week] = table.to_pandas()
+    return out
+
+
+def _read_pin(week: int, ref: dict, reader: PinReader) -> pd.DataFrame:
+    raw = reader.read_bytes(ref["uri"])
     if hashlib.sha256(raw).hexdigest() != ref["sha256"]:
         raise TeamsFrameError(
             f"Week {week} schedule pin differs from its manifest hash"
         )
     return pq.read_table(io.BytesIO(raw), columns=list(PIN_COLUMNS)).to_pandas()
+
+
+def _check_one_to_one(frame: pd.DataFrame) -> None:
+    """Every team name has one id and every id one name across the frame."""
+    sides = [
+        frame[[f"{side}_team", f"{side}_id"]].set_axis(["name", "id"], axis=1)
+        for side in ("home", "away")
+    ]
+    pairs = pd.concat(sides, ignore_index=True).drop_duplicates()
+    for column in ("name", "id"):
+        if bad := sorted(set(pairs.loc[pairs[column].duplicated(), column])):
+            raise TeamsFrameError(f"team {column} {bad[:5]} is not one-to-one")
 
 
 def _check_week(week: int, pin: pd.DataFrame, inputs: pd.DataFrame) -> pd.DataFrame:
@@ -127,25 +155,21 @@ def _check_week(week: int, pin: pd.DataFrame, inputs: pd.DataFrame) -> pd.DataFr
 
 def build_teams_frame(
     inputs_dir: str | Path,
-    lab_root: str | Path,
     *,
-    reader: PinReader | None = None,
+    reader: PinReader,
     revision_dir: str | Path = REVISION_DIR,
 ) -> pd.DataFrame:
-    """Identity frame (`TEAM_FRAME_COLUMNS`), one row per game, sorted by `game_id`."""
+    """Identity frame (`TEAM_FRAME_COLUMNS`), one row per game, sorted by `game_id`.
+
+    Every inputs file and pin reference is checked before the first pin is read."""
     inputs_dir = Path(inputs_dir)
     manifest = json.loads((inputs_dir / "manifest.json").read_bytes())
-    os.environ.setdefault("CFB_LAB_LOCAL_ROOT", str(lab_root))
-    reader = reader or _default_reader()
-    parts = []
-    for week in WEEKS:
-        name = f"inputs_week{week:02d}.parquet"
-        raw = (inputs_dir / name).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != manifest["files"][name]:
-            raise TeamsFrameError(f"{name} differs from its manifest hash")
-        inputs = pq.read_table(io.BytesIO(raw), columns=list(INPUT_COLUMNS)).to_pandas()
-        pin = _week_pin(week, manifest["pins"][str(week)], Path(revision_dir), reader)
-        parts.append(_check_week(week, pin, inputs))
+    inputs = _week_inputs(inputs_dir, manifest)
+    refs = schedule_pin_refs(manifest, revision_dir)
+    parts = [
+        _check_week(week, _read_pin(week, refs[str(week)], reader), inputs[week])
+        for week in WEEKS
+    ]
     frame = pd.concat(parts, ignore_index=True)
     if frame.game_id.duplicated().any():
         raise TeamsFrameError("a game appears in more than one week")
@@ -156,7 +180,25 @@ def build_teams_frame(
     for col in ("game_id", "week", "home_id", "away_id"):
         frame[col] = frame[col].astype("int64")
     frame["neutral_site"] = frame.neutral_site.astype(bool)
+    _check_one_to_one(frame)
     return frame[list(TEAM_FRAME_COLUMNS)].sort_values("game_id").reset_index(drop=True)
+
+
+def check_frame(
+    frame: pd.DataFrame, expected_sha256: str, inputs_dir: str | Path
+) -> None:
+    """Refuse unless a committed frame matches its hash, holds exactly the games, weeks,
+    names and home/away sides of the hash-pinned inputs files, and maps names to ids one
+    to one. The caller verifies the inputs manifest itself. No pin is read."""
+    if frame_sha256(frame) != expected_sha256:
+        raise TeamsFrameError("the teams frame differs from its hash")
+    inputs_dir = Path(inputs_dir)
+    manifest = json.loads((inputs_dir / "manifest.json").read_bytes())
+    for week, inputs in _week_inputs(inputs_dir, manifest).items():
+        _check_week(week, frame[frame.week == week], inputs)
+    if len(frame) != manifest["total_games"] or set(frame.week) - set(WEEKS):
+        raise TeamsFrameError("the teams frame holds games the inputs do not")
+    _check_one_to_one(frame)
 
 
 def frame_sha256(frame: pd.DataFrame) -> str:

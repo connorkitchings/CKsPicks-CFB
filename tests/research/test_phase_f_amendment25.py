@@ -22,7 +22,7 @@ import pytest
 from cks_picks_cfb.ratings_lab import e2_layer, multiple_comparisons, scoring
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from scripts.research import phase_f_machinery as machinery
-from scripts.research.phase_f_outcomes import OutcomeSource, load_outcomes
+from scripts.research.phase_f_outcomes import load_outcomes
 
 REPO = Path(__file__).resolve().parents[2]
 EPS = 1e-6
@@ -230,8 +230,7 @@ def test_an_excluded_game_in_the_finals_is_ignored():
     spec, games, outcomes, _ = crafted({})
     finals = pd.concat([outcomes, outcomes.iloc[[0]].assign(game_id=401874049)])
     raw = finals.to_parquet(index=False)
-    source = OutcomeSource("m", "finals", hashlib.sha256(raw).hexdigest(), "s", "s")
-    loaded = load_outcomes(spec, source, lambda _: raw, games.game_id)
+    loaded = load_outcomes(spec, raw, games.game_id)
     assert len(loaded) == 445 and 401874049 not in set(loaded.game_id)
 
 

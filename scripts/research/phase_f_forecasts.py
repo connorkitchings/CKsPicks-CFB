@@ -1,23 +1,14 @@
-"""Phase F Task 5b: outcome-blind 2026 forecasts and the (not yet run) declaration.
+"""Phase F Task 5b: outcome-blind 2026 forecasts.
 
     uv run python -m scripts.research.phase_f_forecasts forecast --lab-root LAB \\
         --inputs-dir DIR --inputs-manifest-sha256 H --frozen-prefix P \\
         --controls-prefix Q --output-dir OUT
-    uv run python -m scripts.research.phase_f_forecasts declare --lab-root LAB \\
-        --forecast-dir OUT --forecast-manifest-sha256 H --inputs-manifest-sha256 I \\
-        --inputs-dir DIR --served-gate GATE.json \\
-        --outcome-manifest-name N --finals-uri U --finals-sha256 F \\
-        --schedule-uri SU --schedule-sha256 SF \\
-        --frozen-prefix P --controls-prefix Q --output DECL.json
 
 `forecast` reads only the hash-pinned pregame input files (no outcome column exists in
 them), applies the frozen candidate fits (stack, blend, B) and the frozen `p_a` control fit
 (to the placebo files, giving `blend_pa_v5`), and writes the team and game forecast
-tables with a manifest. It refuses to overwrite and refuses a dirty working tree.
-`declare` builds the declaration from those files, the two frozen-fit manifests, the team
-identity frame re-derived from the inputs run (`--inputs-dir`; the lab root also comes from
-`CFB_LAB_ROOT`) and the passing served-parity gate's per-game comparator releases
-(`--served-gate`); it is run only after the owner approves finalization.
+tables with a manifest. It refuses to overwrite and refuses a dirty working tree. The
+declaration is built by `phase_f_machinery.build_declaration`.
 """
 
 from __future__ import annotations
@@ -37,7 +28,6 @@ from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_inputs as inputs_mod
 from scripts.research import phase_f_machinery as machinery
-from scripts.research.phase_f_outcomes import OutcomeSource
 
 SCHEMA = "phase_f_task5b_forecasts_v1"
 FORECAST_FILES = ("team_forecasts.parquet", "game_forecasts.parquet")
@@ -235,125 +225,19 @@ def cmd_forecast(args) -> dict:
     return write_forecasts(Path(args.output_dir), built, provenance)
 
 
-def cmd_declare(args) -> dict:
-    """Build the declaration from written forecasts. Not run in Task 5b."""
-    storage = _storage(args.lab_root)
-    frozen, control_fits = _fit_manifests(
-        storage, args.frozen_prefix, args.controls_prefix
-    )
-    out = Path(args.forecast_dir)
-    raw_manifest = (out / "manifest.json").read_bytes()
-    manifest = json.loads(raw_manifest)
-    for name, given, expected in (
-        (
-            "forecast manifest",
-            args.forecast_manifest_sha256,
-            machinery.EXPECTED_FORECAST_MANIFEST_SHA256,
-        ),
-        (
-            "inputs manifest",
-            args.inputs_manifest_sha256,
-            machinery.EXPECTED_INPUTS_MANIFEST_SHA256,
-        ),
-    ):
-        if given != expected:
-            raise ForecastError(f"{name} SHA-256 differs from the registered value")
-    if sha256(raw_manifest) != args.forecast_manifest_sha256:
-        raise ForecastError("forecast manifest differs from the expected SHA-256")
-    if manifest["inputs_manifest_sha256"] != args.inputs_manifest_sha256:
-        raise ForecastError("forecast manifest records a different inputs manifest")
-    tables = []
-    for name in FORECAST_FILES:
-        data = (out / name).read_bytes()
-        if sha256(data) != manifest["files"][name]:
-            raise ForecastError(f"{name} differs from its manifest hash")
-        tables.append(pd.read_parquet(pd.io.common.BytesIO(data)))
-    team, games = tables
-    spec = machinery.population_spec()
-    repo_root = Path(__file__).resolve().parents[2]
-    source = OutcomeSource(
-        args.outcome_manifest_name,
-        args.finals_uri,
-        args.finals_sha256,
-        args.schedule_uri,
-        args.schedule_sha256,
-    )
-    identity = machinery.IdentitySource(Path(args.inputs_dir), args.lab_root)
-    gate = json.loads(Path(args.served_gate).read_bytes())
-    if not gate["summary"]["gate_passed"]:
-        raise ForecastError("the served-parity gate has not passed")
-    declaration = machinery.build_declaration(
-        spec,
-        frozen,
-        control_fits,
-        team,
-        games,
-        repo_root=repo_root,
-        outcome_source=source,
-        identity=identity,
-        inputs_manifest_sha256=args.inputs_manifest_sha256,
-        forecast_manifest_sha256=args.forecast_manifest_sha256,
-        comparator_releases=gate["games"],
-    )
-    machinery.check_declaration(
-        declaration,
-        spec,
-        frozen,
-        control_fits,
-        team,
-        games,
-        repo_root=repo_root,
-        outcome_source=source,
-        identity=identity,
-        forecast_manifest=raw_manifest,
-    )
-    if declaration["protocol_yaml_sha256"] != machinery.EXPECTED_PROTOCOL_YAML_SHA256:
-        raise ForecastError("protocol.yaml differs from the registered SHA-256")
-    for key, expected in (
-        ("protocol_md_sha256", machinery.EXPECTED_PROTOCOL_MD_SHA256),
-        ("comparator_clause_sha256", machinery.EXPECTED_COMPARATOR_CLAUSE_SHA256),
-    ):
-        if declaration[key] != expected:
-            raise ForecastError(f"{key} differs from the registered SHA-256")
-    if declaration["forecast_sha256"] != manifest["forecast_sha256"]:
-        raise ForecastError(
-            "declaration forecast hash differs from the forecast manifest"
-        )
-    raw = json.dumps(declaration, sort_keys=True, indent=1).encode() + b"\n"
-    target = Path(args.output)
-    if target.exists():
-        raise FileExistsError(target)
-    target.write_bytes(raw)
-    return {"declaration_sha256": sha256(raw), **declaration}
-
-
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     lab_root = os.environ.get("CFB_LAB_ROOT")
-    for name in ("forecast", "declare"):
-        p = sub.add_parser(name)
-        p.add_argument("--lab-root", required=lab_root is None, default=lab_root)
-        p.add_argument("--frozen-prefix", required=True)
-        p.add_argument("--controls-prefix", required=True)
-    f = sub.choices["forecast"]
+    f = sub.add_parser("forecast")
+    f.add_argument("--lab-root", required=lab_root is None, default=lab_root)
+    f.add_argument("--frozen-prefix", required=True)
+    f.add_argument("--controls-prefix", required=True)
     f.add_argument("--inputs-dir", required=True)
     f.add_argument("--inputs-manifest-sha256", required=True)
     f.add_argument("--output-dir", required=True)
-    d = sub.choices["declare"]
-    d.add_argument("--forecast-dir", required=True)
-    d.add_argument("--forecast-manifest-sha256", required=True)
-    d.add_argument("--inputs-manifest-sha256", required=True)
-    d.add_argument("--outcome-manifest-name", required=True)
-    d.add_argument("--finals-uri", required=True)
-    d.add_argument("--finals-sha256", required=True)
-    d.add_argument("--schedule-uri", required=True)
-    d.add_argument("--schedule-sha256", required=True)
-    d.add_argument("--inputs-dir", required=True)
-    d.add_argument("--served-gate", required=True)
-    d.add_argument("--output", required=True)
     args = parser.parse_args(argv)
-    result = (cmd_forecast if args.command == "forecast" else cmd_declare)(args)
+    result = cmd_forecast(args)
     print(json.dumps(result, indent=1, sort_keys=True, default=str))
 
 

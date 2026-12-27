@@ -1,5 +1,6 @@
 import ast
 import hashlib
+import inspect
 import io
 import json
 import re
@@ -19,7 +20,7 @@ REAL_ALIASES = dict(tf.ALIASES)
 GAMES = {
     w: [
         (w * 100 + 1, w * 10 + 1, w * 10 + 2, f"H{w}", f"A{w}"),
-        (w * 100 + 2, w * 10 + 3, w * 10 + 4, "UTSA", f"B{w}"),
+        (w * 100 + 2, 3, w * 10 + 4, "UTSA", f"B{w}"),
     ]
     for w in tf.WEEKS
 }
@@ -115,9 +116,7 @@ def make(tmp_path, *, mutate_pin=None, mutate_inputs=None, bad_hash_week=None):
 
 def build(tmp_path, **kw):
     inputs_dir, rev_dir, reader = make(tmp_path, **kw)
-    return tf.build_teams_frame(
-        inputs_dir, tmp_path, reader=reader, revision_dir=rev_dir
-    )
+    return tf.build_teams_frame(inputs_dir, reader=reader, revision_dir=rev_dir)
 
 
 def test_teams_frame_happy_path_projects_identity_only(tmp_path):
@@ -198,6 +197,36 @@ def test_teams_frame_sha256_is_deterministic_and_order_free(tmp_path):
     changed = frame.copy()
     changed.loc[0, "home_id"] += 1
     assert tf.frame_sha256(changed) != tf.frame_sha256(frame)
+
+
+def test_teams_frame_has_no_default_reader(tmp_path):
+    reader = inspect.signature(tf.build_teams_frame).parameters["reader"]
+    assert reader.default is inspect.Parameter.empty
+    inputs_dir, rev_dir, _ = make(tmp_path)
+    with pytest.raises(TypeError, match="reader"):
+        tf.build_teams_frame(inputs_dir, revision_dir=rev_dir)
+    text = SOURCE.read_text()
+    for token in ("dotenv", "get_storage", "os.environ"):
+        assert token not in text
+
+
+def test_a_name_with_two_ids_refuses(tmp_path):
+    def mutate(w, pin):
+        return pin.assign(home_id=pin.home_id.replace(3, 4)) if w == 9 else pin
+
+    with pytest.raises(tf.TeamsFrameError, match="one-to-one"):
+        build(tmp_path, mutate_pin=mutate)
+
+
+def test_check_frame_accepts_the_built_frame_and_refuses_a_dropped_game(tmp_path):
+    inputs_dir, rev_dir, reader = make(tmp_path)
+    frame = tf.build_teams_frame(inputs_dir, reader=reader, revision_dir=rev_dir)
+    tf.check_frame(frame, tf.frame_sha256(frame), inputs_dir)
+    short = frame.iloc[1:]
+    with pytest.raises(tf.TeamsFrameError):
+        tf.check_frame(short, tf.frame_sha256(short), inputs_dir)
+    with pytest.raises(tf.TeamsFrameError, match="hash"):
+        tf.check_frame(short, tf.frame_sha256(frame), inputs_dir)
 
 
 def test_teams_frame_reads_no_outcome_column():

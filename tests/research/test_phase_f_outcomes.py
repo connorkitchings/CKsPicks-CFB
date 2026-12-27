@@ -10,8 +10,6 @@ import pytest
 from scripts.research import phase_f_outcomes as po
 
 SPEC = SimpleNamespace(season=2026)
-FINALS_URI = "synthetic://finals.parquet"
-EXCEPTIONS_URI = "synthetic://exceptions.json"
 
 
 def write(tmp_path, rows, name="finals.parquet"):
@@ -34,21 +32,6 @@ def rows(ids=(3, 1, 2), season=2026):
     ]
 
 
-class Env:
-    def __init__(self, path, pinned_sha=None):
-        self.raw = path.read_bytes()
-        self.path = path
-        self.calls = []
-        self.source = po.OutcomeSource(
-            "m", FINALS_URI, pinned_sha or hashlib.sha256(self.raw).hexdigest()
-        )
-
-    def reader(self, uri):
-        self.calls.append(uri)
-        assert uri == FINALS_URI
-        return self.raw
-
-
 @pytest.fixture
 def column_spy(monkeypatch):
     seen = []
@@ -62,113 +45,141 @@ def column_spy(monkeypatch):
     return seen
 
 
-@pytest.fixture(autouse=True)
-def no_real_storage(monkeypatch, tmp_path):
-    for name in ("CFB_MODEL_DATA_ROOT", "CFB_STORAGE_BACKEND"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.delenv("CFB_R2_BUCKET", raising=False)
-    assert str(tmp_path).startswith(str(tmp_path))
+def raw(data) -> bytes:
+    return pd.DataFrame(data).to_parquet()
 
 
-def env(tmp_path, data, **kw):
-    return Env(write(tmp_path, data), **kw)
+def load(data, ids):
+    return po.load_outcomes(SPEC, raw(data), ids)
 
 
-def test_declared_games_load_sorted_int64_with_exact_columns(tmp_path):
-    e = env(tmp_path, rows())
-    out = po.load_outcomes(SPEC, e.source, e.reader, [1, 2, 3])
+def test_declared_games_load_sorted_int64_with_exact_columns():
+    out = load(rows(), [1, 2, 3])
     assert list(out.columns) == list(po.OUTCOME_COLUMNS)
     assert out.game_id.tolist() == [1, 2, 3]
     assert out.home_points.tolist() == [21, 22, 23]
     assert all(str(t) == "int64" for t in out.dtypes)
 
 
-def test_hash_mismatch_is_refused(tmp_path):
-    e = env(tmp_path, rows(), pinned_sha="0" * 64)
+def test_bytes_that_differ_from_the_pin_are_refused():
+    data = raw(rows())
+    po.verify_bytes(data, hashlib.sha256(data).hexdigest(), "finals")
     with pytest.raises(po.PhaseFOutcomeError, match="hash"):
-        po.load_outcomes(SPEC, e.source, e.reader, [1])
-    with pytest.raises(po.PhaseFOutcomeError, match="hash"):
-        po.preflight_keys(SPEC, e.source, e.reader, [1])
+        po.verify_bytes(data, "0" * 64, "finals")
 
 
-def test_duplicate_game_is_refused(tmp_path):
-    e = env(tmp_path, rows((1, 2, 2)))
+def test_duplicate_game_is_refused():
+    data = raw(rows((1, 2, 2)))
     with pytest.raises(po.PhaseFOutcomeError, match="duplicate"):
-        po.load_outcomes(SPEC, e.source, e.reader, [1, 2])
+        po.load_outcomes(SPEC, data, [1, 2])
     with pytest.raises(po.PhaseFOutcomeError, match="duplicate"):
-        po.preflight_keys(SPEC, e.source, e.reader, [1, 2])
+        po.preflight_keys(SPEC, data, [1, 2])
 
 
-def test_missing_game_is_refused_by_preflight_without_points(tmp_path, column_spy):
-    data = [{"season": 2026, "game_id": g} for g in (1, 2)]
-    e = env(tmp_path, data)
+def test_missing_game_is_refused_by_preflight_without_points(column_spy):
+    data = raw([{"season": 2026, "game_id": g} for g in (1, 2)])
     with pytest.raises(po.PhaseFOutcomeError, match="absent"):
-        po.preflight_keys(SPEC, e.source, e.reader, [1, 2, 3])
-    po.preflight_keys(SPEC, e.source, e.reader, [1, 2])
+        po.preflight_keys(SPEC, data, [1, 2, 3])
+    po.preflight_keys(SPEC, data, [1, 2])
 
 
-def test_wrong_season_is_refused(tmp_path):
-    e = env(tmp_path, rows(season=2025))
+def test_wrong_season_is_refused():
     with pytest.raises(po.PhaseFOutcomeError, match="season"):
-        po.load_outcomes(SPEC, e.source, e.reader, [1])
+        load(rows(season=2025), [1])
 
 
-def test_null_points_are_refused(tmp_path):
+def test_null_points_are_refused():
     data = rows()
     data[0]["home_points"] = None
-    e = env(tmp_path, data)
     with pytest.raises(po.PhaseFOutcomeError, match="null"):
-        po.load_outcomes(SPEC, e.source, e.reader, [1, 2, 3])
+        load(data, [1, 2, 3])
 
 
-def test_null_points_of_undeclared_games_do_not_matter(tmp_path):
+def test_null_points_of_undeclared_games_do_not_matter():
     data = rows() + [{"season": 2026, "game_id": 9, "home_points": None}]
-    e = env(tmp_path, data)
-    out = po.load_outcomes(SPEC, e.source, e.reader, [1, 2])
-    assert out.game_id.tolist() == [1, 2]
+    assert load(data, [1, 2]).game_id.tolist() == [1, 2]
 
 
-def test_fractional_points_are_refused_but_whole_floats_accepted(tmp_path):
+def test_fractional_points_are_refused_but_whole_floats_accepted():
     bad = rows()
     bad[0]["away_points"] = 10.5
-    e = env(tmp_path, bad)
     with pytest.raises(po.PhaseFOutcomeError, match="non-integer"):
-        po.load_outcomes(SPEC, e.source, e.reader, [1, 2, 3])
+        load(bad, [1, 2, 3])
     good = [dict(r, home_points=float(r["home_points"])) for r in rows()]
-    e2 = env(tmp_path, good)
-    out = po.load_outcomes(SPEC, e2.source, e2.reader, [1, 2, 3])
-    assert out.home_points.tolist() == [21, 22, 23]
+    assert load(good, [1, 2, 3]).home_points.tolist() == [21, 22, 23]
 
 
-def test_non_numeric_points_are_refused(tmp_path):
+def test_non_numeric_points_are_refused():
     bad = [dict(r, home_points="20") for r in rows()]
-    e = env(tmp_path, bad)
     with pytest.raises(po.PhaseFOutcomeError, match="not numeric"):
-        po.load_outcomes(SPEC, e.source, e.reader, [1, 2, 3])
+        load(bad, [1, 2, 3])
 
 
-def test_extra_games_in_file_are_ignored_and_not_leaked(tmp_path):
-    e = env(tmp_path, rows((1, 2, 3, 4, 5)))
-    out = po.load_outcomes(SPEC, e.source, e.reader, [2, 4])
+def test_extra_games_in_file_are_ignored_and_not_leaked():
+    out = load(rows((1, 2, 3, 4, 5)), [2, 4])
     assert out.game_id.tolist() == [2, 4]
-    assert len(out) == 2
 
 
-def test_only_allowed_columns_are_requested(tmp_path, column_spy):
-    e = env(tmp_path, rows())
-    po.preflight_keys(SPEC, e.source, e.reader, [1])
-    po.load_outcomes(SPEC, e.source, e.reader, [1])
+def test_only_allowed_columns_are_requested(column_spy):
+    data = raw(rows())
+    po.preflight_keys(SPEC, data, [1])
+    po.load_outcomes(SPEC, data, [1])
     assert column_spy == [("season", "game_id"), po.OUTCOME_COLUMNS]
     with pytest.raises(po.PhaseFOutcomeError, match="allowlist"):
-        po._read_columns(e.raw, ("season", "week"))
+        po._read_columns(data, ("season", "week"))
 
 
-def test_only_the_finals_uri_is_ever_read(tmp_path):
-    e = env(tmp_path, rows())
-    po.preflight_keys(SPEC, e.source, e.reader, [1])
-    po.load_outcomes(SPEC, e.source, e.reader, [1])
-    assert set(e.calls) == {FINALS_URI}
-    assert EXCEPTIONS_URI not in e.calls
+def schedule_rows():
+    return [
+        {
+            "game_id": 1,
+            "season": 2026,
+            "home_id": 10,
+            "away_id": 20,
+            "neutral_site": False,
+        }
+    ]
+
+
+def test_schema_checks_accept_the_expected_types_without_reading_data(monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("values must not be read")
+
+    finals, schedule = raw(rows()), raw(schedule_rows())
+    for name in ("read_parquet",):
+        monkeypatch.setattr(po.pd, name, refuse)
+    monkeypatch.setattr(po.pq, "read_table", refuse)
+    monkeypatch.setattr(po.pq, "read_metadata", refuse)
+    po.check_finals_schema(finals)
+    po.check_schedule_schema(schedule)
+
+
+@pytest.mark.parametrize(
+    "check, data, message",
+    [
+        (po.check_finals_schema, [{"season": 2026, "game_id": 1}], "home_points"),
+        (
+            po.check_finals_schema,
+            [dict(rows()[0], home_points="20")],
+            "home_points has type",
+        ),
+        (po.check_finals_schema, [dict(rows()[0], game_id="1")], "game_id has type"),
+        (
+            po.check_schedule_schema,
+            [dict(schedule_rows()[0], neutral_site="no")],
+            "neutral_site has type",
+        ),
+        (po.check_schedule_schema, rows(), "home_id"),
+    ],
+)
+def test_a_wrong_schema_is_refused(check, data, message):
+    with pytest.raises(po.PhaseFOutcomeError, match=message):
+        check(raw(data))
+
+
+def test_junk_bytes_are_not_a_parquet_object():
+    with pytest.raises(po.PhaseFOutcomeError, match="not a parquet"):
+        po.check_finals_schema(b"junk")
 
 
 def test_source_from_manifest_reads_the_finals_pin_without_data():
@@ -190,15 +201,7 @@ def test_source_from_manifest_reads_the_finals_pin_without_data():
         po.OutcomeSource.from_manifest({"inputs": {}}, "final")
 
 
-def test_guard_no_test_resolves_real_lab_or_lake(tmp_path, monkeypatch):
-    import os
-
-    for name in ("CFB_MODEL_DATA_ROOT", "CFB_R2_BUCKET"):
-        assert name not in os.environ
-    e = env(tmp_path, rows())
-    assert e.path.is_relative_to(tmp_path)
-    assert FINALS_URI.startswith("synthetic://")
-    source = po.__file__
-    text = Path(source).read_text()
+def test_the_loader_reaches_no_storage_or_environment():
+    text = Path(po.__file__).read_text()
     for token in ("CFB_MODEL_DATA_ROOT", "CFB_R2", "boto3", "os.environ"):
         assert token not in text

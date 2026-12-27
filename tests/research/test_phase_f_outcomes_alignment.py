@@ -1,6 +1,5 @@
 """Synthetic tests for same-revision team-identity alignment of final scores."""
 
-import hashlib
 import io
 from pathlib import Path
 
@@ -106,18 +105,12 @@ def test_extra_outcome_game_refuses():
         po.align_outcomes(pts(POINTS + [(99, 1, 2)]), sched(SCHEDULE), DECLARED)
 
 
-def test_schedule_identity_loader_verifies_hash_and_projects_allowlist(tmp_path):
+def test_schedule_identity_loader_projects_the_allowlist():
     df = sched(SCHEDULE).assign(home_score=[1, 2], winner="h")
     buf = io.BytesIO()
     df.to_parquet(buf)
-    raw = buf.getvalue()
-    good = hashlib.sha256(raw).hexdigest()
-    source = po.OutcomeSource("m", "f", "x", "s://sched", good)
-    got = po.load_schedule_identity(source, lambda uri: raw)
+    got = po.load_schedule_identity(buf.getvalue())
     assert list(got.columns) == list(po.IDENTITY_COLUMNS)
-    bad = po.OutcomeSource("m", "f", "x", "s://sched", "0" * 64)
-    with pytest.raises(po.PhaseFOutcomeError, match="hash"):
-        po.load_schedule_identity(bad, lambda uri: raw)
 
 
 def test_source_round_trips_with_schedule_pin():

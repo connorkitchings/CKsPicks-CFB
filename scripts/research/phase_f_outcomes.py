@@ -5,9 +5,14 @@ the pinned sha256, projects only the allowlisted columns and selects exactly the
 game ids. It never opens data at construction: `OutcomeSource.from_manifest` only reads a
 manifest dict that is already parsed.
 
-Reader protocol: `reader(uri: str) -> bytes` returns the whole object. The hash can only
-be verified over the whole object, so column limiting happens after verification, in
-`_read_columns`, which is the only place a parquet frame is built.
+Every function takes bytes already in memory and performs no read. The caller retrieves
+an object once, checks it with `verify_bytes`, then passes the same bytes to the schema
+check and the loaders. Column limiting happens in `_read_columns`, which is the only place
+a finals frame is built. The schema checks read the parquet footer's column names and
+types, never statistics or values.
+
+The finals and schedule URIs and hashes come from the final-close revision manifest
+(`OutcomeSource.from_manifest`), never from typed input.
 
 Selection rule: the declared ids are selected and every other game in the file is ignored.
 Declared ids that are absent, duplicated, or carried under another season refuse.
@@ -16,18 +21,19 @@ Points must be non-null whole numbers. Whole-valued floats (a pandas artifact of
 parquet) are accepted and cast to int64; any fraction, null or non-numeric value refuses.
 
 Exception handling: score-reconciliation exceptions are play-by-play feed defects. The
-official finals are used as published. This module does not read the exceptions pin and
-the reader is only ever called with the finals uri.
+official finals are used as published. This module does not read the exceptions pin.
 """
 
 from __future__ import annotations
 
 import hashlib
 import io
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 OUTCOME_COLUMNS = ("season", "game_id", "home_points", "away_points")
 KEY_COLUMNS = ("season", "game_id")
@@ -40,8 +46,6 @@ SCHEDULE_PIN = "schedule"
 #: identity and venue flag. No score, result, grade or postgame field is ever allowed.
 IDENTITY_COLUMNS = ("game_id", "season", "home_id", "away_id", "neutral_site")
 ALLOWED_IDENTITY_COLUMNS = frozenset(IDENTITY_COLUMNS)
-
-Reader = Callable[[str], bytes]
 
 
 class PhaseFOutcomeError(RuntimeError):
@@ -111,14 +115,53 @@ def _read_columns(raw: bytes, columns: tuple[str, ...]) -> pd.DataFrame:
         ) from error
 
 
-def _verified_bytes(source: OutcomeSource, reader: Reader) -> bytes:
-    raw = reader(source.finals_uri)
+def verify_bytes(raw: bytes, expected_sha256: str, what: str) -> None:
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != source.finals_sha256:
+    if digest != expected_sha256:
         raise PhaseFOutcomeError(
-            f"finals hash {digest} differs from the pinned {source.finals_sha256}"
+            f"{what} hash {digest} differs from the pinned {expected_sha256}"
         )
-    return raw
+
+
+def _check_schema(raw: bytes, what: str, types: dict) -> None:
+    try:
+        schema = pq.read_schema(io.BytesIO(raw))
+    except Exception as error:
+        raise PhaseFOutcomeError(f"{what} is not a parquet object") from error
+    for column, allowed in types.items():
+        if schema.names.count(column) != 1:
+            raise PhaseFOutcomeError(f"{what} lacks one column {column}")
+        found = schema.field(column).type
+        if not any(check(found) for check in allowed):
+            raise PhaseFOutcomeError(f"{what} column {column} has type {found}")
+
+
+_INTEGER = (pa.types.is_integer,)
+_NUMBER = (pa.types.is_integer, pa.types.is_floating)
+
+
+def check_finals_schema(raw: bytes) -> None:
+    """Column names and types from the footer only."""
+    _check_schema(
+        raw,
+        "finals",
+        {c: _INTEGER for c in KEY_COLUMNS} | {c: _NUMBER for c in POINT_COLUMNS},
+    )
+
+
+def check_schedule_schema(raw: bytes) -> None:
+    """Column names and types from the footer only."""
+    _check_schema(
+        raw,
+        "schedule",
+        {
+            "game_id": _INTEGER,
+            "season": _INTEGER,
+            "home_id": _NUMBER,
+            "away_id": _NUMBER,
+            "neutral_site": (pa.types.is_boolean,),
+        },
+    )
 
 
 def _declared_rows(
@@ -139,12 +182,9 @@ def _declared_rows(
     return rows
 
 
-def preflight_keys(
-    spec, source: OutcomeSource, reader: Reader, game_ids: Iterable[int]
-) -> None:
+def preflight_keys(spec, raw: bytes, game_ids: Iterable[int]) -> None:
     """Refuse unless every declared game appears exactly once; reads no points."""
-    frame = _read_columns(_verified_bytes(source, reader), KEY_COLUMNS)
-    _declared_rows(frame, spec.season, game_ids)
+    _declared_rows(_read_columns(raw, KEY_COLUMNS), spec.season, game_ids)
 
 
 def _whole_int(series: pd.Series, name: str) -> pd.Series:
@@ -157,12 +197,10 @@ def _whole_int(series: pd.Series, name: str) -> pd.Series:
     return series.astype("int64")
 
 
-def load_outcomes(
-    spec, source: OutcomeSource, reader: Reader, game_ids: Iterable[int]
-) -> pd.DataFrame:
+def load_outcomes(spec, raw: bytes, game_ids: Iterable[int]) -> pd.DataFrame:
     """The declared games' final scores, sorted by game_id, int64 columns."""
     game_ids = list(game_ids)
-    frame = _read_columns(_verified_bytes(source, reader), OUTCOME_COLUMNS)
+    frame = _read_columns(raw, OUTCOME_COLUMNS)
     rows = _declared_rows(frame, spec.season, game_ids).copy()
     for column in POINT_COLUMNS:
         rows[column] = _whole_int(rows[column], column)
@@ -174,19 +212,12 @@ def load_outcomes(
     return out
 
 
-def _verified_identity_bytes(source: OutcomeSource, reader: Reader) -> bytes:
-    if not source.schedule_uri or not source.schedule_sha256:
-        raise PhaseFOutcomeError("the outcome source carries no schedule pin")
-    raw = reader(source.schedule_uri)
-    digest = hashlib.sha256(raw).hexdigest()
-    if digest != source.schedule_sha256:
-        raise PhaseFOutcomeError(
-            f"schedule hash {digest} differs from the pinned {source.schedule_sha256}"
-        )
-    return raw
+def load_schedule_identity(raw: bytes) -> pd.DataFrame:
+    """The same-revision final-close schedule, identity columns only.
 
-
-def _read_identity_columns(raw: bytes) -> pd.DataFrame:
+    Not narrowed to the declared games: `align_outcomes` projects first, so an unrelated
+    extra game in a broader schedule cannot invalidate the declared population.
+    """
     columns = list(IDENTITY_COLUMNS)
     if not set(columns) <= ALLOWED_IDENTITY_COLUMNS:
         raise PhaseFOutcomeError("identity columns outside the allowlist")
@@ -196,15 +227,6 @@ def _read_identity_columns(raw: bytes) -> pd.DataFrame:
         raise PhaseFOutcomeError(
             f"schedule lacks columns {columns}: {error}"
         ) from error
-
-
-def load_schedule_identity(source: OutcomeSource, reader: Reader) -> pd.DataFrame:
-    """The same-revision final-close schedule, identity columns only (hash verified).
-
-    Not narrowed to the declared games: `align_outcomes` projects first, so an unrelated
-    extra game in a broader schedule cannot invalidate the declared population.
-    """
-    return _read_identity_columns(_verified_identity_bytes(source, reader))
 
 
 @dataclass(frozen=True)
