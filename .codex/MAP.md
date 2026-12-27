@@ -2,6 +2,8 @@
 
 Use [current status](../docs/status.md) for live release/week state and the [weekly runbook](../docs/ops/weekly_runbook.md) for operations. V5 is the only operational model; [V4](../docs/modeling/v4_retrospective.md) is historical evidence.
 
+V6 research sessions: follow the research restriction in [`AGENTS.md`](../AGENTS.md); do not open `docs/status.md`.
+
 ## Entrypoints and tooling
 
 | Path | Purpose |
@@ -28,6 +30,17 @@ Use [current status](../docs/status.md) for live release/week state and the [wee
 
 Use `make season-revision`, `season-prepare`, `season-release` and `season-rollback` as specified in the runbook. Legacy publish/freeze/close Make targets refuse execution.
 
+## Release archive and game history
+
+Manual tools, not part of the weekly path; see [architecture](../docs/architecture/data_platform_2026.md#release-archive-and-game-history-ledger).
+
+| Path | Purpose |
+|---|---|
+| `src/cks_picks_cfb/season/archive/` | Release archive, restore and verification |
+| `src/cks_picks_cfb/season/history/` | Game history ledger, Neon projection and certification |
+| `scripts/ops/history_*` | Ledger build, load, verify and certification tools |
+| `conf/history/` | Certification pins, denominators and increment specs |
+
 ## Football data and research
 
 | Path | Purpose |
@@ -47,7 +60,7 @@ V4 code was removed on 2026-10-22; see the [V4 retrospective](../docs/modeling/v
 | Path | Purpose |
 |---|---|
 | `contracts/schema.sql`, `schema.ts` | Canonical schema snapshot and Drizzle contract |
-| `contracts/migrations/` | Append-only upgrades through `0031_history_schema.sql` |
+| `contracts/migrations/` | Append-only upgrades through `0032_history_outcomes.sql` (restricted) |
 | `contracts/teams.py`, `teams.ts`, `validation.py` | Shared team mappings and sync validation |
 | `src/cks_picks_cfb/db/migrations.py`, `scripts/pipeline/migrate_db.py` | Verified-target migration mechanism |
 | `web/src/lib/schema.ts`, `teams.ts` | Synchronized contract copies |

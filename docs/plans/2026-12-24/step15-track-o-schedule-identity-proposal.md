@@ -1,5 +1,7 @@
 # Step 1.5 Track O: identity-only approval request for 140 schedule entries
 
+> **Executed (recorded 2026-12-27):** these 140 schedule identities were appended as ledger manifest 9. Step 1.5 closed 2026-12-26 ([certification](../2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout)). The request below is kept as the dated record.
+
 Status (2026-12-24): **awaiting the owner's decision. Nothing has been read, built or written.**
 
 ## Gap

@@ -5,7 +5,7 @@ Entry point for AI coding assistants working on CKsPicks-CFB (Claude Code, Copil
 ## Read order
 
 1. This file.
-2. **V6 research sessions skip `docs/status.md` and any logs or linked material that could expose held outcomes.** Start with W2 in the [project roadmap](docs/planning/project-roadmap.md) and the registered research rules. Other sessions read [current status](docs/status.md) for live release IDs, week state and the scoreboard. Never copy run IDs elsewhere.
+2. **V6 research sessions skip `docs/status.md`, `docs/status_history.md` and any logs or linked material that could expose held outcomes.** Start with W2 in the [project roadmap](docs/planning/project-roadmap.md) and the registered research rules. Other sessions read [current status](docs/status.md) for live release IDs, week state and the scoreboard. Never copy run IDs elsewhere.
 3. Use the [project roadmap](docs/planning/project-roadmap.md) to identify the next deliverable and its acceptance criteria. Resume the existing contract where applicable.
 4. [`.codex/QUICKSTART.md`](.codex/QUICKSTART.md): commands. [`.agent/CONTEXT.md`](.agent/CONTEXT.md): architecture. [`.codex/MAP.md`](.codex/MAP.md): file map.
 5. The last three eligible logs in `session_logs/`, then code on demand.

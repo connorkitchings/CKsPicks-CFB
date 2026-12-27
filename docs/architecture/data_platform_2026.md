@@ -10,7 +10,19 @@
 
 ## Capacity and historical serving review
 
-The owner upgraded to Neon Launch on 2026-12-22. The [project review](../planning/project-review-2026-12-22.md) examines whether compact relational game history, independent catalog recovery and a revised serving-release retention policy should be adopted. This is a proposed design for future contracts. Current R2 authority, PostgreSQL interfaces and release gates remain in force.
+The owner upgraded to Neon Launch on 2026-12-22. The [project review](../planning/project-review-2026-12-22.md) proposed compact relational game history, independent catalog recovery and a revised serving-release retention policy. The history ledger has since been built (below); the retention policy is still an open proposal for a future contract. Current R2 authority, PostgreSQL interfaces and release gates remain in force.
+
+## Release archive and game history ledger
+
+State as recorded on 2026-12-26; not a fresh check.
+
+- **Storage.** The data lake (`lake/`, below) holds captures and datasets. A separate R2 archive bucket holds release bundles under `archives/season-releases/v1/` and the game history ledger under `archives/game-history/v1/`.
+- **Release archive.** Run by manual tools. The weekly workflow does not call it.
+- **Ledger.** Append-only and authoritative for game history: schedule identities, forecasts, market lineage, results and published grades. Corrections are appended, never written over.
+- **Neon `history.*`.** A rebuildable projection of the ledger (migrations `0031` and restricted `0032`), readable by the pipeline role; the web role has no access.
+- **Certification.** A downloaded ledger, R2, Preview and Production reported identically at sequence 9, with [documented limitations](../plans/2026-12-25/evidence/step15-0032/README.md#coverage-and-limitations). The projection can be rebuilt from the R2 ledger.
+- **Not evaluation.** History is storage. The 446 held games of 2026 Weeks 7 to 15 have schedule identities in the ledger; their outcomes are withheld. That population is not the 445-game research evaluation population.
+- **Outstanding.** Weekly archival and ledger increments (roadmap Step 1.6); capacity, recovery and pruning preconditions (Steps 1.7 and 1.8). See the [roadmap](../planning/project-roadmap.md#8-w1-data-and-operations).
 
 ## Immutable capture and build contracts
 

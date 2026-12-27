@@ -2,6 +2,8 @@
 
 > **Superseded in part (2026-12-25):** the current scope and order are in the [project roadmap](../../planning/project-roadmap.md) (section 8), the [Draft 0032 contract](../2026-12-25/step15-migration-0032.md) and Step 1.5 amendment A12. The text below is kept as the dated record.
 
+> **Step 1.5 closed 2026-12-26** ([certification](../2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout)).
+
 
 State (2026-12-24): R2 ledger, Preview and Production at sequence 8 ([next-session plan](step15-next-session-plan.md)).
 

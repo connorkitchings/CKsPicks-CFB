@@ -11,7 +11,7 @@ Stratum CFB forecasts college-football spreads and totals with the V5 Blitzkrieg
 | Resume approved work | The [implementation contract](plans/index.md) and the latest relevant handoff in `session_logs/` |
 | Develop or evaluate V6 | [W2 model research](planning/project-roadmap.md#9-w2-model-research), the [model specification](planning/v6-model-specification.md) and the [registered protocol and amendments](plans/2026-11-12/02-offseason-research-protocol.md). Skip the live status page and any handoffs containing held outcomes. |
 | Run weekly operations | [Weekly runbook](ops/weekly_runbook.md) and [current status](status.md) |
-| Work on infrastructure or history | [W1 data and operations](planning/project-roadmap.md#8-w1-data-and-operations), [repository boundaries](architecture/repository_boundaries.md) and [architecture blueprint](planning/data_architecture_blueprint.md) |
+| Work on infrastructure or history | [W1 data and operations](planning/project-roadmap.md#8-w1-data-and-operations), [repository boundaries](architecture/repository_boundaries.md), [data platform](architecture/data_platform_2026.md) and [architecture blueprint](planning/data_architecture_blueprint.md) |
 | Develop the website | [W3 website and historical product](planning/project-roadmap.md#10-w3-website-and-historical-product) and the repository's `web/README.md` |
 | Track deferred improvements | [Offseason backlog](planning/offseason-2027-backlog.md) |
 | Understand a previous decision | [Decision log](decisions/decision_log.md) and [December 22 project review](planning/project-review-2026-12-22.md) |

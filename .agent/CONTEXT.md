@@ -4,6 +4,8 @@
 
 Stratum CFB (repository `CKsPicks-CFB`) publishes college-football spread and total leans through a Next.js 16 / React 19 / Tailwind v4 web app. Python 3.12 produces V5 Blitzkrieg forecasts; Neon serves derived projections; Cloudflare R2 preserves immutable data and artifacts. See [`docs/status.md`](../docs/status.md) for live release IDs, week state and the scoreboard, the [V5 guide](../docs/modeling/v5_status.md) for the accepted model, and the [weekly runbook](../docs/ops/weekly_runbook.md) for all recurring operations.
 
+V6 research sessions: follow the research restriction in [`AGENTS.md`](../AGENTS.md); do not open `docs/status.md`.
+
 V5 is the only operational model. V4 lineage, windows and results are [historical evidence](../docs/modeling/v4_retrospective.md), no longer an operational rollback path. Rollback reactivates a prior verified V5 season release. Six slates are not a prelaunch gate; the cumulative 2026 record is monitoring evidence.
 
 Strategic direction, execution order and next actions live in the [project roadmap](../docs/planning/project-roadmap.md); identify the workstream and advance its next deliverable before opening unrelated downstream work.
@@ -20,7 +22,7 @@ CFBD / Odds API → immutable Bronze captures + catalog registry
 
 `build_season_revision.py` reuses controller ingestion/Silver steps and creates cumulative registered market inputs. `run_season.py prepare` reconstructs completed weeks and forecasts the next slate at its pre-week cutoff; `season_verification_v2` uses frozen checks per recorded projection set (24 for new `charts_v2` candidates). `run_season.py release` stages immutable projections and atomically activates the release after verification/readback, expected-prior-release checks and, for Production, independent Preview rehearsal proof. Active-release context makes the Games, Teams, Graphs and Model tabs and `/api/health` resolve the same release. Legacy web reads remain only as a fallback when there is no active season release.
 
-Neon `season_releases`, `season_release_policies` and `season_release_*` projection tables are defined by migration `0025`; the latest migration is `0031` (the `history` game-ledger projection, `contracts/migrations/`). Earlier `prediction_runs`, `current_week`, `games`, grades and optional matchup tables remain for compatibility. Schema upgrades are append-only under `contracts/migrations/`; `contracts/schema.sql` and `schema.ts` are canonical. Web copies must pass `make contracts-check`.
+Neon `season_releases`, `season_release_policies` and `season_release_*` projection tables are defined by migration `0025`; the latest migration is `0032` (restricted; the outcome query layer over the `history` game-ledger projection from `0031`; see [release archive and game history ledger](../docs/architecture/data_platform_2026.md#release-archive-and-game-history-ledger)). Earlier `prediction_runs`, `current_week`, `games`, grades and optional matchup tables remain for compatibility. Schema upgrades are append-only under `contracts/migrations/`; `contracts/schema.sql` and `schema.ts` are canonical. Web copies must pass `make contracts-check`.
 
 ## Operational invariants
 

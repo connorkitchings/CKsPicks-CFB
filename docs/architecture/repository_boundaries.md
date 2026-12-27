@@ -7,12 +7,13 @@ This page is the architectural authority for code ownership, dependency directio
 | Area | Location | Responsibility |
 |---|---|---|
 | Season engine | `src/cks_picks_cfb/season/`, `scripts/pipeline/run_season.py`, `scripts/pipeline/build_season_revision.py` | Revision manifests, chronological preparation, grading, verification, serving projections, atomic release and rollback |
+| Release archive and game history | `src/cks_picks_cfb/season/archive/`, `season/history/`, `scripts/ops/history_*`, `conf/history/` | Manual archival, append-only history ledger and its projection ([data platform](data_platform_2026.md#release-archive-and-game-history-ledger)) |
 | Weekly data steps | `src/cks_picks_cfb/ops/`, `scripts/pipeline/`, `scripts/data/` | Ingestion, Silver builds, `prepare-week`, team-stats and matchup-data publication, catalog reconciliation and audits |
 | Reusable libraries | `src/cks_picks_cfb/` (`data/`, `features/`, `charts/`, `metrics/`, `ratings/`, `forecast/`, `models/`, `quality/`, `db/`) | Lake and catalog, football measurements, ratings, forecasts, market grading, data-quality registry |
 | Operational configuration | `conf/season/2026/`, `conf/weekly_bets/`, `conf/policy/`, `conf/quality/` | Sealed model manifest, revision manifests, exact score exceptions, week policy, quality policy |
 | Research | `scripts/research/`, `scripts/analysis/`, `src/cks_picks_cfb/ratings_lab/`, `audit/`, `conf/research/` | Isolated research runners, verifiers and configurations |
-| Shared schema | `contracts/` | Canonical SQL and TypeScript schema, append-only migrations (latest 0028), team-name mapping |
-| Web application | `web/` | Read-only product (Games, Ratings, Stats, Model tabs; matchup and team pages; `/api/health`) |
+| Shared schema | `contracts/` | Canonical SQL and TypeScript schema, append-only migrations (latest 0032), team-name mapping |
+| Web application | `web/` | Read-only product (Games, Teams, Graphs, Model tabs; matchup and team pages; `/api/health`) |
 | Durable evidence | Cloudflare R2 | Immutable captures, datasets, runs and reports; the source of truth |
 | Serving state | Neon Postgres | Derived season releases and projections; catalog metadata |
 

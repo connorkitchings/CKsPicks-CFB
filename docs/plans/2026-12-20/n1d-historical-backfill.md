@@ -1,6 +1,6 @@
 # N1d: Historical 2026 Release Inventory and Canonical Archive Backfill
 
-- **Status:** In Progress — Phase 1 (offline tooling + read-only live 2026 inventory) complete; Phase 2 (Bucket Lock rehearsal, `64 MiB` single-part canonical safeguard, and permanent Indefinite Bucket Lock on `archives/season-releases/v1/`) complete; Phase 3 read-only `--dry-run` passed; Phase 3 live canonical backfill writes separately gated
+- **Status:** Implemented 2026-12-21 (Phase 3 complete; see the Gate note below). Earlier status, kept as history: In Progress — Phase 1 (offline tooling + read-only live 2026 inventory) complete; Phase 2 (Bucket Lock rehearsal, `64 MiB` single-part canonical safeguard, and permanent Indefinite Bucket Lock on `archives/season-releases/v1/`) complete; Phase 3 read-only `--dry-run` passed; Phase 3 live canonical backfill writes separately gated
 - **Created:** 2026-12-20
 - **Planner:** Sol
 - **Approval source:** Owner approved D1–D4 as recommended in chat on 2026-12-20 (strict 3-phase independently authorized rollout, zero artifact fabrication, git-verified historical `score_reconciliation_exceptions.json` resolution, prefix-scoped permanent Indefinite Bucket Lock, and restricted read-only Neon inventory via existing pipeline Keychain wrappers).

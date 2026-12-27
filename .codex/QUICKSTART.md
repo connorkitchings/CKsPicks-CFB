@@ -1,6 +1,8 @@
 # Quick Start Commands
 
-Read [`docs/status.md`](../docs/status.md) for the active release and week state, the [V5 guide](../docs/modeling/v5_status.md) for accepted model authority, and the [weekly runbook](../docs/ops/weekly_runbook.md) before any operational action. V5 Blitzkrieg is the only operational model; [V4](../docs/modeling/v4_retrospective.md) is historical evidence. Six slates are not a prelaunch requirement.
+V6 research sessions: follow the research restriction in [`AGENTS.md`](../AGENTS.md); do not open `docs/status.md`.
+
+Read [`docs/status.md`](../docs/status.md) for the active release and week state (non-research sessions), the [V5 guide](../docs/modeling/v5_status.md) for accepted model authority, and the [weekly runbook](../docs/ops/weekly_runbook.md) before any operational action. V5 Blitzkrieg is the only operational model; [V4](../docs/modeling/v4_retrospective.md) is historical evidence. Six slates are not a prelaunch requirement.
 
 ## Setup and development
 
@@ -69,7 +71,11 @@ Schema changes start in `contracts/` and append migrations under `contracts/migr
 
 ## Game history ledger
 
-R2, Preview and Production hold ledger sequence 8. `history_production.py --load` and `--verify` are pinned to sequence 6 and refuse. The sequence-8 tools are `history_preview_outcomes.py` and `history_production_outcomes.py`; their `--verify` stage needs the receipts of the earlier stages of the same run, so there is no standalone read-only check at head 8 (see the [Production evidence](../docs/plans/2026-12-24/evidence/track-o-production/README.md) and the [Draft 0032 contract](../docs/plans/2026-12-25/step15-migration-0032.md)). Every live stage needs its own owner approval.
+R2, Preview and Production were recorded at ledger head sequence 9 on 2026-12-26 ([certification](../docs/plans/2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout)); this is a dated record, not a fresh check. Every live stage needs its own owner approval. Take full commands from the linked procedures.
+
+- **Read-only check:** `scripts/ops/history_certification.py`, pinned to `conf/history/certification_pin_seq9_v1.json` ([live gates](../docs/plans/2026-12-25/step15-live-gates.md)). Each `--source` requires a particular credential scope, listed in the script's header.
+- **`history_production.py`:** `--load` and `--verify` are pinned to sequence 6 and refuse the current head.
+- **`history_preview_outcomes.py` and `history_production_outcomes.py`:** without `--increment` they are pinned to sequence 8 and refuse the current head. With `--increment manifest-0009-schedule-identity` they target sequence 9; `--stage verify` still needs the earlier receipts of that same run.
 
 ## Research
 

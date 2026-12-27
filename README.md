@@ -17,6 +17,8 @@ The [project roadmap](docs/planning/project-roadmap.md) sets priorities and defi
 
 See [`docs/status.md`](docs/status.md) for the active release, week state and published scoreboard. [V5 model development is complete and accepted](docs/modeling/v5_status.md). The 2026 record is one continuous point-in-time V5 record from Week 0 ([record methodology](docs/modeling/record_methodology.md)); six slates are not a prelaunch requirement. V4 is historical evidence, documented in the [V4 retrospective](docs/modeling/v4_retrospective.md), and is no longer an operational model.
 
+V6 research sessions: follow the research restriction in [`AGENTS.md`](AGENTS.md); do not open `docs/status.md`.
+
 The [weekly runbook](docs/ops/weekly_runbook.md) is the sole operational authority. `build_season_revision.py` produces pinned inputs; `run_season.py prepare` recomputes and verifies the season; `run_season.py release` stages and atomically activates its serving projections. Preview rehearsal is mandatory before Production activation. Rollback reactivates a prior verified V5 season release through the owner credential. Legacy publish/freeze/close commands refuse execution.
 
 Revision manifests and score exceptions must be committed before preparing from a clean tree. Do not commit between prepare and the last release: release requires the exact prepared commit. Agents commit locally on `dev`; the owner decides when `dev` is pushed, and Production releases through the `dev` into `main` release PR. Production activation is automatic when every gate passes (see [`docs/ops/weekly_runbook.md`](docs/ops/weekly_runbook.md)); rollback is owner-only.

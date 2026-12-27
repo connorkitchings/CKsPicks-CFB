@@ -15,6 +15,8 @@ Prepared 2026-11-11 as the single list of what to consider in the offseason. Own
 
 ## Start-now work (2026-11-12)
 
+> **Historical list (noted 2026-12-27):** this is the start-now list as of 2026-11-12, and its time-sensitive wording is from then. Check each contract for its status.
+
 Work that cannot wait for January, each under a Draft contract in `docs/plans/2026-11-12/`:
 
 - [Near-kickoff line capture](../plans/2026-11-12/01-near-kickoff-line-capture.md): closing lines cannot be reconstructed later, so capture them in Weeks 12 to 15 (analysis only, outside the record). Time-sensitive.

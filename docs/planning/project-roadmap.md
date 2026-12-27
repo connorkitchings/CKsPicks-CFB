@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-26. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Next deliverable: the owner's decision to register amendment 25 (section 9).
+Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Next deliverable: the owner's decision to register amendment 25 (section 9).
 
 ## 1. Purpose and authority
 
@@ -39,7 +39,7 @@ Phase and step IDs are unchanged, so existing references still resolve.
 |---|---|---|
 | **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.6 contract |
 | **W2 Model research** | Phases 2 to 5 | Registration decision for amendment 25 |
-| **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Scoped after Step 1.5 is done |
+| **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Certified historical read models (can be scoped; Step 1.5 is done) |
 
 The workstreams are independent except for the dependencies below. Choose the next deliverable by priority when several are ready.
 
@@ -95,13 +95,15 @@ No model change is made now; V5 and the frozen V6 candidates stay as they are.
 
 Status values: complete, partial, outstanding.
 
+Built and wired are different things. The release archive and the game history ledger exist and are run by manual tools ([architecture](../architecture/data_platform_2026.md#release-archive-and-game-history-ledger)); the weekly workflow neither archives releases nor writes ledger events (Step 1.6).
+
 ### Phase 1: Permanent data foundation
 
 **Goal.** Every retained historical release and the game-level prediction history survive in R2, independent of Neon, and the weekly workflow keeps it that way.
 
 | Step | Deliverable | Status and completion criterion |
 |---|---|---|
-| 1.1 | Merge N1a to N1d archive tooling into `dev` | **Done** 2026-12-21 (`5f76457f`, [integration contract](../plans/2026-12-21/n1-archive-integration.md)). PostgreSQL 16 CI awaits a push. |
+| 1.1 | Merge N1a to N1d archive tooling into `dev` | **Done** 2026-12-21 (`5f76457f`, [integration contract](../plans/2026-12-21/n1-archive-integration.md)). Pushed since; CI pass recorded in the dashboard (not re-verified). |
 | 1.2 | N1d live backfill | **Done** 2026-12-21: 10 of 10 eligible bundles archived and restored (`session_logs/2026-12-21/n1d-04c-canonical-backfill-remaining.md`). |
 | 1.3 | Classify every retained historical release | **Done** 2026-12-21: [disposition register](../plans/2026-12-20/n1d-release-disposition-register.md), 27 runs and 42 bindings. |
 | 1.4 | Coverage inventory | **Done** 2026-12-23: [FBS-involved report](../plans/2026-12-21/game-coverage-report-fbs-involved.md) under the [contract](../plans/2026-12-21/game-coverage-inventory.md). |
@@ -130,7 +132,7 @@ Not part of Step 1.5 (moved out, with prerequisites):
 |---|---|---|
 | 2015 to 2024 outcomes, one season at a time | W3 | Step 1.5 done; separate read and append approvals |
 | 2015 to 2024 quote ingestion | Backlog | Size budget decision |
-| 2026 Weeks 7 to 15 outcomes (446 games, held) | W2 releases them, W1 appends | Phase F releases the hold |
+| 2026 Weeks 7 to 15 outcomes (446 games, held; their schedule identities are in the ledger. Not the 445-game evaluation population) | W2 releases them, W1 appends | Phase F releases the hold |
 | Gap closure, 2026 datasets (gate G5), 2026 FBS-vs-FCS games, 8 CFP identities | Backlog | Separate approval per catalog write |
 | Unread sources (release bundles, serving CSV export, 2026 lake outcomes, 19 lake versions) | Backlog | Own read approval; content stays `NOT_VERIFIED` |
 | Reconstructed 2025 forecasts and their certification | W2 then W3 | A 2025 reconstruction methodology contract and approval |
@@ -166,9 +168,13 @@ Outstanding:
 - Website and record consistency.
 - An end-to-end preseason rehearsal.
 
-### Repository synchronization checkpoint
+### Repository synchronization checkpoint (completed, historical procedure)
 
-Local `dev` is hundreds of commits ahead of `origin/dev`, so the reviewed code, the research freezes and the evidence exist on one machine. Run this checkpoint as its own session, **before any new implementation**. Nothing in it is authorized by this document.
+**Outcome, recorded 2026-12-27:** the checkpoint closed at `7c176cef`, with CI recorded as passed (section 11). This is a dated record: it does not say that `dev` is synchronized today, CI was not re-verified, and it does not confirm that an off-machine bundle copy (step 4) was made. Current push rules are in `AGENTS.md` (Pushing `dev`).
+
+Still unstarted, each needing its own approval: the `dev` to `main` release (step 9), worktree cleanup (step 10) and the private run directory review (below).
+
+The procedure as written before it ran, when local `dev` was hundreds of commits ahead of `origin/dev`. Nothing in it is authorized by this document.
 
 1. **Freeze.** Confirm the state of `CFB_WEEKLY_AUTOMATION_ENABLED` and that no weekly run is queued or running; pushing `dev` changes what automation executes.
 2. **Preserve.** Create a Git bundle of all local branches and verify it (`git bundle verify`, then clone it and check out the references). Create one dedicated pre-synchronization preservation reference for the current `dev` tip. Do not tag every cited commit.
@@ -252,7 +258,7 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Steps 1.1 to 1.4 | done | None | None |
 | W1 | Step 1.5 offline package (`0032`, identity tooling, certification) | done (`103db63d`, PostgreSQL 16 CI passed 2026-12-26) | None | [Contract](../plans/2026-12-25/step15-migration-0032.md) |
 | W1 | Step 1.5 live stages (Preview, Production, identity reads, manifest 9) | done (sequence 9 certified identically from R2, Preview and Production, 2026-12-26) | None | [Certification](../plans/2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout) |
-| W1 | Step 1.6 increments and weekly archival | not started | Step 1.5 | Write contract |
+| W1 | Step 1.6 increments and weekly archival | not started | None | Write contract |
 | W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
 | W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
