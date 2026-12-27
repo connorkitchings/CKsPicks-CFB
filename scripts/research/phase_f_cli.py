@@ -83,7 +83,9 @@ def _verify(declaration_path: str, sources) -> None:
     raw = Path(declaration_path).read_bytes()
     rid = machinery.run_id(json.loads(raw))
     if (sources.storage.output.root / execution.ROOT / rid / "scoring.json").exists():
-        execution.verify_receipt(sources.storage, rid)
+        receipt = execution.verify_receipt(sources.storage, rid)
+        if receipt["declaration_sha256"] != sha256(raw):
+            raise machinery.PhaseFError("the declaration differs from the one scored")
         _emit("receipt_verified", None)
     else:
         machinery.verify_declaration(declaration_path, sources)

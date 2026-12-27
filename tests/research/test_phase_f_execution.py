@@ -888,6 +888,14 @@ def test_verify_checks_a_completed_run_against_its_receipt(w, capsys):
         cli._verify(str(w["path"]), w["sources"])
 
 
+def test_verify_refuses_a_declaration_other_than_the_one_scored(w, tmp_path):
+    run(w)
+    other = tmp_path / "other.json"
+    other.write_bytes(w["path"].read_bytes() + b"\n")  # same run id, other bytes
+    with pytest.raises(machinery.PhaseFError, match="differs from the one scored"):
+        cli._verify(str(other), w["sources"])
+
+
 def test_the_command_closure_holds_every_scoring_module():
     closure = binding.import_closure(machinery.REGISTERED.command_module, REPO)
     assert {

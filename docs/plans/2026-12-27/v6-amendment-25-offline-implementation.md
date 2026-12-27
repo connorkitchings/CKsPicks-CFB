@@ -191,7 +191,7 @@ Boundary cases use exactly representable values or a margin of 1e-6.
 | `scripts/research/phase_f_forecasts.py` | Remove `declare` and `--served-gate`; `forecast` unchanged |
 | `scripts/research/phase_f_rehearsal.py` | Section 6 |
 | `tests/research/test_phase_f_{machinery,identity_binding,outcomes,outcomes_alignment,teams_frame}.py` | Retarget to the new interfaces; move gate assertions to the helper |
-| `tests/research/test_phase_f_{binding,execution,readouts,rehearsal}.py` (new) | Sections 4 and 6 |
+| `tests/research/test_phase_f_{amendment25,binding,execution,readouts,rehearsal}.py` (new) | Sections 4 and 6 |
 | Docs: roadmap, plan index, methodology contract, contract file, session log, `scripts/research/README.md` | State only |
 
 `tests/research/test_phase_f_comparator_binding.py` changes only if an assertion depends on a moved name; its amendment 24 and 25 assertions stay.

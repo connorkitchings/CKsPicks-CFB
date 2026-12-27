@@ -41,7 +41,11 @@ for the two capture dates and the archive check.
 One command, `phase_f_cli`, always started through `scripts/ops/run_scoped.py`:
 
 ```bash
-RUN=(uv run python scripts/ops/run_scoped.py --scope <scope> -- uv run python -m scripts.research.phase_f_cli)
+# declare and score (not authorized today)
+LAKE=(uv run python scripts/ops/run_scoped.py --scope lake-read -- uv run python -m scripts.research.phase_f_cli)
+# verify and readout
+OFFLINE=(uv run python scripts/ops/run_scoped.py --scope offline -- uv run python -m scripts.research.phase_f_cli)
+$OFFLINE verify --help
 ```
 
 | Subcommand | Scope | What it does |

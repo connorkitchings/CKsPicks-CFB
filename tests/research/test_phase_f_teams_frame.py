@@ -4,11 +4,13 @@ import inspect
 import io
 import json
 import re
+import runpy
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from cks_picks_cfb.preseason_features import canonical_team
 from scripts.research import phase_f_teams_frame as tf
 
 REPO = Path(__file__).resolve().parents[2]
@@ -141,6 +143,24 @@ def test_teams_frame_alias_only_through_table(tmp_path, monkeypatch):
     monkeypatch.setattr(tf, "ALIASES", {})
     with pytest.raises(tf.TeamsFrameError, match="alias table"):
         build(tmp_path)
+
+
+def test_the_alias_table_is_the_map_the_frozen_inputs_used():
+    teams = runpy.run_path(str(REPO / "contracts/teams.py"))["TEAM_LOGO_MAP"]
+    assert tf.ALIASES == teams
+    assert all(tf.ALIASES.get(k, k) == canonical_team(k) for k in teams)
+
+
+@pytest.mark.parametrize(
+    "pin_name, inputs_name",
+    [
+        ("FIU", "Florida International"),
+        ("Hawaii", "Hawai_i"),
+        ("Hawai i", "Hawai_i"),
+    ],
+)
+def test_provider_spellings_resolve(pin_name, inputs_name):
+    assert tf._resolves(pin_name, inputs_name)
 
 
 def test_teams_frame_duplicate_game_refuses(tmp_path):

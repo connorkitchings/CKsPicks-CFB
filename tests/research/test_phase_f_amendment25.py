@@ -119,6 +119,18 @@ def test_the_amendment_25_binding_records_both_clause_hashes():
     )
 
 
+def test_the_registered_values_match_the_committed_files():
+    """Drift in a committed, outcome-free file shows here, before a declaration."""
+    registration = machinery.REGISTERED
+    assert machinery._protocol_fields(REPO)["protocol_md_sha256"]
+    evidence = machinery._evidence_fields(REPO, registration)
+    assert evidence["timing_evidence"]["verified_weeks"] == list(registration.weeks)
+    source = machinery._outcome_source(REPO, registration)
+    assert source["finals_uri"] != source["schedule_uri"]
+    audit = (REPO / registration.lineage_audit_path).read_text()
+    assert machinery._shared_components(audit)
+
+
 CLAUSE_HASH = machinery.EQUAL_INFORMATION_CLAUSE_SHA256
 GAME_HASH = machinery.REGISTERED_INPUT_SHA256["game_forecasts_sha256"]
 

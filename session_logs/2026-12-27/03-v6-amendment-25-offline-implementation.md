@@ -22,6 +22,7 @@
 - One-time scoring lifecycle and the `declare`, `score`, `verify` and `readout` command.
 - Five amendment 20 descriptive tables from the stored result bundle.
 - Rehearsal of the real command over the 445-game population, with one planted scenario per label.
+- Final review fixes: `verify` refuses a completed run scored under a different declaration file; the alias table is now `TEAM_LOGO_MAP` (adds FIU, Hawaii, Hawai i); an offline test runs the registered protocol, evidence, outcome-source and shared-component checks against the committed files; the contract file table and README commands are corrected.
 
 ## Files Modified
 
@@ -41,6 +42,8 @@
 
 - The rehearsal keeps the small generic fixtures for the unit tests and adds the 445-game world beside them, rather than rebuilding every fixture on 445 games.
 - Open risk: the one-time guard lives in the laboratory directory. A copied or restored laboratory can be scored again; binding ledger look 13 does not prevent that.
+- Open: `readout` needs the scoring receipt. If a step after the stored decisions fails, the five tables cannot be produced without new code.
+- Open: a rerun of `readout` at a later commit is not compared with the earlier tables.
 - Synthetic data cannot show the real finals schema, retrievability, lake credentials, bucket choice or the real laboratory.
 
 ## Handoff Notes

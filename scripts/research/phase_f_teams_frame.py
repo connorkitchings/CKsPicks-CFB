@@ -24,6 +24,8 @@ from typing import Any, Protocol
 import pandas as pd
 import pyarrow.parquet as pq
 
+from cks_picks_cfb.preseason_features import TEAM_LOGO_MAP
+
 REPO = Path(__file__).resolve().parents[2]
 WEEKS = tuple(range(7, 16))
 REVISION_DIR_PATH = "conf/season/2026"
@@ -44,18 +46,9 @@ PIN_COLUMNS = (
 )
 INPUT_COLUMNS = ("game_id", "week", "is_home", "team", "opponent")
 
-# Pinned schedule spelling -> inputs-file spelling, the nine found by the Week 14 parity audit.
-ALIASES = {
-    "UTSA": "UT San Antonio",
-    "San José State": "San Jose State",
-    "App State": "Appalachian State",
-    "Southern Miss": "Southern Mississippi",
-    "Sam Houston": "Sam Houston State",
-    "UL Monroe": "Louisiana Monroe",
-    "Hawai'i": "Hawai_i",
-    "Massachusetts": "UMass",
-    "UConn": "Connecticut",
-}
+# Pinned schedule spelling -> inputs-file spelling: the map `canonical_team` applied to the
+# frozen inputs.
+ALIASES = dict(TEAM_LOGO_MAP)
 
 
 class TeamsFrameError(ValueError):
