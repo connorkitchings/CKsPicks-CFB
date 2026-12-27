@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
 import pickle
 import shutil
@@ -16,6 +17,7 @@ import sys
 import time
 import traceback
 import warnings
+from importlib import metadata
 from pathlib import Path
 
 import numpy as np
@@ -447,6 +449,66 @@ def test_a_failure_writing_the_receipt_keeps_every_result_file(w):
     )
 
 
+@pytest.mark.parametrize("junk", [{"intervals": "junk"}, None, [float("nan")]])
+def test_a_garbage_report_cannot_change_or_lose_the_decisions(w, monkeypatch, junk):
+    broken = break_later(w, monkeypatch, "report", lambda _sample: junk)
+    run(broken)
+    base = phase(w) / rid(w)
+    decisions = json.loads((base / "decisions.json").read_bytes())
+    assert decisions["scientific_confirmation"]["label"]
+    assert execution.verify_receipt(w["sources"].storage, rid(w))
+
+
+def test_an_unstorable_report_keeps_the_decisions(w, monkeypatch):
+    broken = break_later(w, monkeypatch, "report", lambda _sample: {"x": object()})
+    after_marker(
+        broken,
+        stage="sensitivity",
+        expected_looks=14,
+        expected_results={"decisions.json", "scored_games.parquet"},
+        error="TypeError",
+    )
+
+
+def test_the_lab_is_local_even_with_remote_lab_credentials(w, monkeypatch):
+    for name in ("BUCKET", "ACCOUNT_ID", "ACCESS_KEY", "SECRET_KEY"):
+        monkeypatch.setenv(f"CFB_R2_LAB_{name}", "out")
+        monkeypatch.setenv(f"CFB_R2_LAB_SOURCE_{name}", "in")
+    old = w["sources"]
+    storage = execution.lab_sources(
+        old.repo_root, w["work"], old.forecast_dir, old.inputs_dir, w["registration"]
+    ).storage
+    assert type(storage.output) is LocalLabStore
+    assert storage.output.root == (w["work"] / "output").resolve()
+
+
+# ------------------------------------------------------------------ ledger before claim
+def test_a_ledger_that_moves_during_the_reads_spends_nothing(w):
+    class Rival(rehearsal.SyntheticPins):
+        def read_bytes(self, uri):
+            if uri == "synthetic://schedule":
+                rehearsal.seed_ledger_look(w["sources"].storage, 14)
+            return super().read_bytes(uri)
+
+    with pytest.raises(execution.AttemptError) as failure:
+        run(w, reader=Rival(w["reader"].blobs))
+    assert failure.value.stage == "input_checks"
+    assert failure.value.error == "DeclarationError"
+    assert results(w) == set() and looks(w) == 14
+
+
+def test_an_unwritable_ledger_directory_spends_nothing(w):
+    protocol_id = w["declaration"]["ledger"]["protocol_id"]
+    directory = w["sources"].storage.output.root / "ratings-lab/v1/ledger" / protocol_id
+    directory.chmod(0o500)
+    try:
+        assert_not_spent(
+            w, lambda: run(w), stage="input_checks", error="PermissionError"
+        )
+    finally:
+        directory.chmod(0o700)
+
+
 # ------------------------------------------------------------------ no values
 def test_a_failure_after_a_retrieval_carries_no_message_or_values(
     w, monkeypatch, capsys
@@ -475,6 +537,61 @@ def test_a_failure_after_a_retrieval_carries_no_message_or_values(
     ]
     captured = capsys.readouterr()
     assert SECRET not in captured.out + captured.err
+
+
+def test_an_interrupt_while_recording_the_failure_shows_no_value(w, monkeypatch):
+    broken = break_later(w, monkeypatch, "decide", boom)
+    real = execution._Journal.record
+
+    def record(self, name, **fields):
+        if name == "failed":
+            raise KeyboardInterrupt
+        real(self, name, **fields)
+
+    monkeypatch.setattr(execution._Journal, "record", record)
+    with pytest.raises(execution.AttemptError) as failure:
+        run(broken)
+    assert SECRET not in "".join(traceback.format_exception(failure.value))
+
+
+def test_a_failure_inside_a_library_also_names_the_repository_line(w, monkeypatch):
+    def deep(*_args, **_kwargs):
+        pd.DataFrame({"a": [1]})["absent"]
+
+    broken = break_later(w, monkeypatch, "decide", deep)
+    with pytest.raises(execution.AttemptError) as failure:
+        run(broken)
+    assert "pandas" in failure.value.file
+    record = json.loads(next(phase(w).glob("journal/*/*-failed.json")).read_bytes())
+    assert record["repo_file"] == "tests/research/test_phase_f_execution.py"
+    assert record["repo_line"] > 0
+
+
+def test_a_library_log_cannot_print_a_value(w, monkeypatch, caplog):
+    real = machinery.decide
+
+    def noisy(*args, **kwargs):
+        logging.getLogger("library").critical(SECRET)
+        return real(*args, **kwargs)
+
+    run(break_later(w, monkeypatch, "decide", noisy))
+    assert SECRET not in caplog.text
+    assert logging.root.manager.disable == logging.NOTSET
+
+
+@pytest.mark.parametrize("error", [BrokenPipeError, ValueError])
+def test_a_closed_output_pipe_does_not_fail_a_claimed_attempt(w, monkeypatch, error):
+    class Closed:
+        def write(self, _text):
+            raise error
+
+        def flush(self):
+            raise error
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", Closed())
+        run(w, emit=cli._emit)
+    assert looks(w) == 14 and "scoring.json" in results(w)
 
 
 # ------------------------------------------------------------------ processes
@@ -603,6 +720,16 @@ def test_declaring_records_each_pin_read_and_writes_once(w):
     assert len(reader.calls) == 9
 
 
+def test_declaring_after_a_marker_reads_no_pin(w):
+    marker = phase(w) / "phase-f-another" / "started.json"
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(b"{}")
+    reader = pins(w)
+    with pytest.raises(machinery.RepeatEvaluationError):
+        declare(w, w["work"] / "d.json", reader)
+    assert reader.calls == []
+
+
 def test_declaring_refuses_before_any_read_or_write(w):
     reader = pins(w)
     for changes, error in (
@@ -675,11 +802,11 @@ def test_the_lake_reader_reads_the_named_bucket_and_cannot_write(monkeypatch):
         execution.LakeReader("CFB_R2_LAKE_READ_SECRET_KEY", LAKE_ENV)
 
 
-def command(*args, **env):
+def command(*args, flags=(), **env):
     clean = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
     clean["PYTHONPATH"] = os.pathsep.join((str(REPO / "src"), str(REPO)))
     return subprocess.run(
-        [sys.executable, "-m", "scripts.research.phase_f_cli", *args],
+        [sys.executable, *flags, "-m", "scripts.research.phase_f_cli", *args],
         cwd=REPO,
         env=clean | env,
         capture_output=True,
@@ -688,8 +815,22 @@ def command(*args, **env):
 
 
 def test_the_command_refuses_an_unscoped_process():
-    out = command("score", "--help")
+    out = command("score", "--help", flags=("-X", "importtime"))
     assert out.returncode == 2 and "unscoped" in out.stderr and out.stdout == ""
+    # refused before any project module was imported
+    assert "scripts.research.phase_f_machinery" not in out.stderr
+
+
+def test_the_command_refuses_a_credential_outside_its_scope():
+    out = command(
+        "score",
+        "--help",
+        CKS_CREDENTIAL_SCOPE="offline",
+        PYTHON_DOTENV_DISABLED="1",
+        CFB_R2_LAKE_READ_SECRET_KEY="synthetic",
+    )
+    assert out.returncode == 2 and "CFB_R2_LAKE_READ_SECRET_KEY" in out.stderr
+    assert out.stdout == ""
 
 
 def test_the_scoped_command_takes_nothing_scientific():
@@ -754,7 +895,13 @@ def test_the_command_closure_holds_every_scoring_module():
         for name in ("cli", "execution", "machinery", "outcomes", "teams_frame")
     } <= set(closure["code"]["files"])
     assert "src/cks_picks_cfb/ratings_lab/ledger.py" in closure["code"]["files"]
-    assert "boto3" in closure["dependencies"]["distributions"]
+    assert closure["dependencies"]["distributions"]["boto3"] == metadata.version(
+        "boto3"
+    )
+    # read at import, not imported as modules
+    assert {"contracts/teams.py", "conf/research/offseason_2027/p3_reference.json"} <= (
+        set(closure["code"]["files"])
+    )
 
 
 def test_frozen_fit_prefixes_come_from_the_registered_hashes(w):

@@ -69,7 +69,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _emit(stage: str, digest: str | None) -> None:
     # a closed output pipe must never fail a claimed attempt
-    with suppress(OSError):
+    with suppress(OSError, ValueError):  # a closed pipe or a closed stream
         print(f"{stage} {digest}" if digest else stage, flush=True)
 
 

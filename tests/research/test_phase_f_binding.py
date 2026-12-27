@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import copy
 import inspect
+import platform
 import shutil
 import sys
 import types
+from importlib import metadata
 
 import pytest
 
+from cks_picks_cfb.ratings_lab import ledger
 from scripts.research import phase_f_binding as binding
+from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
 from scripts.research import phase_f_rehearsal as rehearsal
 
@@ -389,3 +393,162 @@ def test_the_numeric_self_check_repeats_and_follows_the_computation(monkeypatch)
         lambda *a: {**(g := gain(*a)), "gain": g["gain"] * (1 + 1e-9)},
     )
     assert binding.numeric_self_check() != first
+
+
+# ------------------------------------------------------------------ before any read
+@pytest.mark.parametrize("problem", ["dirty_tree", "foreign_module"])
+def test_a_dirty_tree_or_foreign_module_reads_no_pin(
+    clone, tmp_path, monkeypatch, problem
+):
+    if problem == "dirty_tree":
+        (_repo(clone) / "stray.txt").write_text("x")
+        error, message = machinery.DeclarationError, "not clean"
+    else:
+        foreign(monkeypatch, tmp_path, "cks_picks_cfb.elsewhere")
+        error, message = binding.BindingError, "cks_picks_cfb.elsewhere"
+    with pytest.raises(error, match=message):
+        build(clone)
+    assert clone["pins"].calls == []
+
+
+def foreign(monkeypatch, tmp_path, name):
+    module = types.ModuleType(name)
+    module.__file__ = str(tmp_path / "other_checkout" / "module.py")
+    monkeypatch.setitem(sys.modules, name, module)
+
+
+@pytest.mark.parametrize("name", ["cks_picks_cfb.elsewhere", "scripts.elsewhere"])
+def test_a_repository_package_from_another_checkout_refuses(
+    clone, tmp_path, monkeypatch, name
+):
+    path = rehearsal.commit_declaration(clone)
+    verify(clone, path)
+    foreign(monkeypatch, tmp_path, name)
+    with pytest.raises(binding.BindingError, match=name):
+        verify(clone, path)
+
+
+def test_the_running_code_must_be_under_the_declarations_repository(world):
+    """Without the rehearsal's `code_root`, this checkout is foreign to the synthetic
+    repository."""
+    with pytest.raises(binding.BindingError, match="outside"):
+        binding.require_loaded_in_closure({}, world["sources"].repo_root)
+    assert machinery.REGISTERED.code_root is None
+
+
+def test_the_binding_module_itself_must_load_from_the_checkout(tmp_path, monkeypatch):
+    monkeypatch.setattr(binding, "__file__", str(tmp_path / "phase_f_binding.py"))
+    with pytest.raises(binding.BindingError, match="phase_f_binding is loaded from"):
+        binding.require_loaded_in_closure({}, rehearsal.REPO)
+
+
+def test_a_file_the_import_only_reads_is_bound(tmp_path):
+    (tmp_path / "data").mkdir()
+    source = (
+        "from pathlib import Path\nfrom runpy import run_path\n"
+        "root = Path(__file__).parent / 'data'\n"
+        "run_path(str(root / 't.py'))\n(root / 'r.json').read_text()\n"
+    )
+    (tmp_path / "data" / "t.py").write_text("V = 1\n")
+    (tmp_path / "data" / "r.json").write_text("{}")
+    files = module(tmp_path, source)["code"]["files"]
+    assert set(files) == {"command.py", "data/t.py", "data/r.json"}
+    (tmp_path / "data" / "t.py").write_text("V = 2\n")
+    assert module(tmp_path, source)["code"]["files"] != files
+
+
+# ------------------------------------------------------------------ recorded values
+def test_the_recorded_values_are_the_actual_ones(world):
+    d, repo = world["declaration"], world["sources"].repo_root
+    games = world["games"]
+    ids = sorted(int(g) for g in games.loc[games.population.eq("fbs_fbs")].game_id)
+    assert d["population"]["game_ids_sha256"] == machinery.sha256(
+        fits.canonical_bytes(ids)
+    )
+    assert d["dependencies"]["python"] == platform.python_version()
+    assert d["dependencies"]["machine"] == platform.machine()
+    assert d["dependencies"]["distributions"]["numpy"] == metadata.version("numpy")
+    assert d["code"]["files"][HELPER] == machinery.sha256((repo / HELPER).read_bytes())
+    assert d["numeric_self_check_sha256"] == binding.numeric_self_check()
+    assert len(d["numeric_self_check_sha256"]) == 64
+    manifest = repo / REVISIONS / "revision_manifest_final.json"
+    assert d["outcome_source"]["manifest_sha256"] == machinery.sha256(
+        manifest.read_bytes()
+    )
+    assert d["spec"]["replicates"] == 2000 and d["spec"]["seed"] == 20260928
+    assert d["spec"]["alpha"] == 0.05 and d["spec"]["worse_tolerance"] == 0.10
+    assert d["thresholds"] == {
+        "gain_floor_log_loss": 0.0025,
+        "gain_floor_crps": 0.025,
+        "mae_tolerance": 1e-9,
+        "season_limit": 0.10,
+        "recalibration_slope": [0.85, 1.15],
+        "coverage": [0.87, 0.93],
+    }
+
+
+@pytest.mark.parametrize(
+    "owner, name, value",
+    [
+        (machinery.pl, "FLOOR_CRPS", 0.02),
+        (machinery.pl, "FLOOR_LOGLOSS", 0.002),
+        (machinery, "MAE_TOL", 1e-8),
+        (machinery, "SEASON_LIMIT", 0.2),
+    ],
+)
+def test_a_changed_threshold_refuses(world, monkeypatch, owner, name, value):
+    monkeypatch.setattr(owner, name, value)
+    message = "the thresholds differs from the registration"
+    with pytest.raises(machinery.DeclarationError, match=message):
+        check(world)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"replicates": 1000}, {"seed": 1}, {"alpha": 0.1}, {"worse_tolerance": 0.2}],
+)
+def test_a_changed_spec_value_refuses(world, change):
+    registration = world["registration"]
+    spec = rehearsal.dataclasses.replace(registration.spec, **change)
+    registration = rehearsal.dataclasses.replace(registration, spec=spec)
+    with pytest.raises(machinery.DeclarationError, match=f"spec {next(iter(change))}"):
+        machinery.check_declaration(
+            world["declaration"], world["sources"], registration=registration
+        )
+
+
+def test_a_float_where_an_integer_was_derived_refuses(world):
+    with pytest.raises(machinery.DeclarationError, match="expected_look"):
+        check(world, {**world["declaration"], "expected_look": 14.0})
+
+
+def test_a_look_of_this_family_refuses(clone):
+    storage = clone["sources"].storage
+    ledger.append(
+        storage,
+        ledger.LedgerEntry(
+            run_id="earlier",
+            commit=rehearsal.REHEARSAL_COMMIT,
+            protocol_hash=machinery.sha256(rehearsal.PROTOCOL_BYTES),
+            family=machinery.FAMILY,
+            arm=machinery.ARM,
+            look_count=14,
+            protocol_id=rehearsal.PROTOCOL_ID,
+        ),
+        protocol_reader=lambda _c: rehearsal.PROTOCOL_BYTES,
+    )
+    with pytest.raises(machinery.DeclarationError, match="already has a ledger look"):
+        check(clone)
+
+
+def test_forecast_games_other_than_the_declared_frame_refuse(world, monkeypatch):
+    fields, team, games = machinery._derive(world["sources"], world["registration"])
+    monkeypatch.setattr(machinery, "_derive", lambda *a: (fields, team, games.iloc[1:]))
+    with pytest.raises(machinery.DeclarationError, match="differ from the forecast"):
+        check(world)
+
+
+def test_the_population_of_a_declaration_is_checked(world):
+    games = world["games"]
+    with pytest.raises(machinery.PhaseFError, match="scored games"):
+        machinery._population(games.iloc[1:], world["registration"])

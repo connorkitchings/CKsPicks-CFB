@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import norm
 
 from cks_picks_cfb.ratings_lab import e2_layer, multiple_comparisons, scoring
 from cks_picks_cfb.ratings_lab import predictive_distributions as pl
@@ -162,6 +163,30 @@ def test_a_consistently_rewritten_clause_still_refuses(tmp_path):
     )
     with pytest.raises(machinery.DeclarationError, match="registration"):
         machinery.equal_information_binding(root)
+
+
+def test_the_decision_rules_quote_the_clause_completely():
+    text = machinery.comparator_clause_text(
+        (REPO / machinery.PROTOCOL_MD_PATH).read_text(),
+        machinery.EQUAL_INFORMATION_CLAUSE_START,
+        machinery.EQUAL_INFORMATION_CLAUSE_END,
+    )
+    rules = machinery.decision_rules(machinery.population_spec())
+    quoted = ("input_timing", "point_rules", "probability_rules", "recovery")
+    for key in quoted:
+        for sentence in rules[key]:
+            assert sentence in text, sentence
+    # every point rule bullet and every recovery rule of the clause is quoted
+    lines = text.split("\n")
+    start = lines.index("**Point decision rules (unchanged).**") + 1
+    bullets = [ln[2:] for ln in lines[start : lines.index("", start)]]
+    assert rules["point_rules"] == bullets
+    recovery = [ln.split(". ", 1)[1] for ln in lines if ln[:1].isdigit()][-9:]
+    assert rules["recovery"] == recovery
+    heading = "**Probability decision rules (unchanged).** "
+    paragraph = next(ln for ln in lines if ln.startswith(heading))
+    assert " ".join(rules["probability_rules"]) == paragraph.removeprefix(heading)
+    assert "9-block" not in rules["sensitivity"]
 
 
 def test_the_decision_rules_name_the_governing_clause_and_its_population():
@@ -512,3 +537,170 @@ def test_the_layer_adjustment_matches_a_non_blas_computation():
     ]
     got = e2_layer.layer_adjustment(fit, rows)
     np.testing.assert_allclose(got, expected, rtol=0, atol=1e-12)
+
+
+# ------------------------------------------------------------------ independent check
+SEED, REPLICATES = 20260928, 2000
+
+
+def independent(diff, weeks):
+    """Gain, 95% interval and p-value from the clause alone."""
+    rng = np.random.default_rng(SEED)
+    groups = [diff[weeks == w] for w in np.unique(weeks)]
+    boots = np.array(
+        [
+            np.concatenate(
+                [groups[i] for i in rng.integers(0, len(groups), len(groups))]
+            ).mean()
+            for _ in range(REPLICATES)
+        ]
+    )
+    gain = diff.mean()
+    above = np.count_nonzero(boots - gain >= gain)
+    p = 1.0 if gain <= 0 else min(1.0, 2 * (1 + above) / (REPLICATES + 1))
+    return gain, np.quantile(boots, [0.025, 0.975]), p
+
+
+def holm_by_hand(p: dict) -> dict:
+    out, running = {}, 0.0
+    for rank, key in enumerate(sorted(p, key=lambda k: (p[k], k))):
+        running = max(running, min(1.0, (len(p) - rank) * p[key]))
+        out[key] = running
+    return out
+
+
+#: error spreads of (v5, stack, blend, control). The two orders tell the four-member
+#: families apart from each other family: a control behind the stack, and ahead of it.
+@pytest.mark.parametrize("spreads", [(12, 9, 11.6, 11), (12, 11, 11.6, 9)])
+def test_the_holm_families_and_bootstrap_match_the_registration(spreads):
+    spec = machinery.population_spec().to_dict()
+    assert (spec["replicates"], spec["seed"], spec["alpha"]) == (2000, 20260928, 0.05)
+    _, games, outcomes, declaration = crafted({})
+    rng = np.random.default_rng(1)
+    margin = outcomes.home_points - outcomes.away_points
+    total = outcomes.home_points + outcomes.away_points
+    for arm, spread in zip(("v5", *ARMS), spreads, strict=True):
+        games[f"{arm}_margin"] = margin + rng.normal(0, spread, len(games))
+        games[f"{arm}_total"] = total + rng.normal(0, spread, len(games))
+    result = machinery.decide(
+        machinery.population_spec(), games, outcomes, declaration
+    )[0]
+    weeks = games.week.to_numpy()
+    raw = {}
+    for arm in ARMS:
+        for target, actual in (("margin", margin), ("total", total)):
+            diff = np.abs(games[f"v5_{target}"] - actual) - np.abs(
+                games[f"{arm}_{target}"] - actual
+            )
+            raw[f"{arm}_{target}"] = independent(diff.to_numpy(), weeks)
+    for key, (gain, ci, p) in raw.items():
+        got = result["hypotheses"][key]
+        assert got["gain"] == pytest.approx(gain, abs=1e-12)
+        assert got["ci95"] == pytest.approx(list(ci), abs=1e-12)
+        assert got["p"] == pytest.approx(p, abs=1e-12)
+    candidate = [k for k in raw if not k.startswith("blend_pa")]
+    control = [k for k in raw if k.startswith(("stack", "blend_pa"))]
+    assert len(candidate) == len(control) == 4
+    for keys, reported in ((candidate, candidate), (control, control[2:])):
+        expected = pl.holm_adjust({k: raw[k][2] for k in keys})
+        assert expected == pytest.approx(holm_by_hand({k: raw[k][2] for k in keys}))
+        for key in reported:
+            assert result["hypotheses"][key]["p_holm"] == pytest.approx(expected[key])
+
+
+def b_case():
+    """Noisy games on which B passes: a calibrated blend Gaussian with sigma 14 against
+    a V5 forecast that adds noise to the same mean and keeps sigma 17.9."""
+    spec, games, outcomes, declaration = crafted({})
+    rng = np.random.default_rng(2)
+    n = len(games)
+    mu = rng.normal(0, 14, n)
+    margin = np.rint(mu + rng.normal(0, 14, n))
+    margin[margin == 0] = 1
+    total = np.abs(margin) + 2 * rng.integers(10, 25, n)
+    outcomes = outcomes.assign(
+        home_points=(total + margin) / 2, away_points=(total - margin) / 2
+    )
+    games = games.assign(
+        blend_margin=mu,
+        v5_margin=mu + rng.normal(0, 8, n),
+        sigma_b=14.0,
+        blend_total=total + 1.0,
+        v5_total=total + 1.0,
+    )
+    games["win_prob_b"] = norm.cdf(games.blend_margin / games.sigma_b)
+    games["win_prob_v5"] = norm.cdf(games.v5_margin / games.v5_sigma)
+    return spec, games, outcomes, declaration
+
+
+def test_b_matches_an_independent_calculation_end_to_end():
+    spec, games, outcomes, declaration = b_case()
+    got = machinery.decide(spec, games, outcomes, declaration)[0]["probability"]
+    margin = (outcomes.home_points - outcomes.away_points).to_numpy()
+    won = (margin > 0).astype(float)
+    p_b = np.clip(games.win_prob_b.to_numpy(), 0.001, 0.999)
+    p_v5 = np.clip(games.win_prob_v5.to_numpy(), 0.001, 0.999)
+
+    def log_loss(p):
+        return -(won * np.log(p) + (1 - won) * np.log(1 - p))
+
+    def crps(mean, sigma):
+        z = (margin - mean.to_numpy()) / sigma.to_numpy()
+        return sigma.to_numpy() * (
+            z * (2 * norm.cdf(z) - 1) + 2 * norm.pdf(z) - 1 / math.sqrt(math.pi)
+        )
+
+    diffs = {
+        "log_loss": log_loss(p_v5) - log_loss(p_b),
+        "crps": crps(games.v5_margin, games.v5_sigma)
+        - crps(games.blend_margin, games.sigma_b),
+    }
+    family = {k: independent(d, games.week.to_numpy()) for k, d in diffs.items()}
+    adjusted = holm_by_hand({k: v[2] for k, v in family.items()})
+    for key, (gain, ci, p) in family.items():
+        value = got["family"][key]
+        assert value["gain"] == pytest.approx(gain, abs=1e-12) and gain > 0
+        assert value["ci95"] == pytest.approx(list(ci), abs=1e-12)
+        assert value["p"] == pytest.approx(p, abs=1e-12)
+        assert value["p_holm"] == pytest.approx(adjusted[key], abs=1e-12)
+    # Newton's method for the logistic recalibration of the win probability
+    design = np.column_stack([np.ones_like(p_b), np.log(p_b / (1 - p_b))])
+    w = np.array([0.0, 1.0])
+    for _ in range(50):
+        fitted = 1 / (1 + np.exp(-(design @ w)))
+        hessian = design.T @ (design * (fitted * (1 - fitted))[:, None])
+        w = w + np.linalg.solve(hessian, design.T @ (won - fitted))
+    calibration = got["calibration"]
+    assert calibration["recalibration_intercept"] == pytest.approx(w[0], abs=1e-4)
+    assert calibration["recalibration_slope"] == pytest.approx(w[1], abs=1e-4)
+    half = norm.ppf(0.95) * games.sigma_b.to_numpy()
+    coverage = np.mean(np.abs(margin - games.blend_margin.to_numpy()) <= half)
+    assert calibration["coverage"] == pytest.approx(coverage, abs=1e-12)
+    assert got["slope_ok"] and got["coverage_ok"] and got["b_passes"]
+
+
+def test_b_fails_when_only_the_blend_mean_is_worse_than_v5():
+    spec, games, outcomes, declaration = b_case()
+    games = games.assign(blend_total=games.blend_total + 5)
+    got = machinery.decide(spec, games, outcomes, declaration)[0]["probability"]
+    assert all(v["passes"] for v in got["family"].values())
+    assert got["slope_ok"] and got["coverage_ok"]
+    assert not got["mae_non_regression"]["total"]["ok"] and not got["b_passes"]
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ("fractional_week", "whole number"),
+        ("season", "season"),
+    ],
+)
+def test_a_fractional_week_or_wrong_season_is_refused(change, message):
+    _, games, _, _ = crafted({})
+    if change == "season":
+        games = games.assign(season=2025)
+    else:  # extra rows under week 7.5, which int() would fold into week 7
+        extra = games[games.week == 7].assign(week=7.5, game_id=lambda g: g.game_id + 1)
+        games = pd.concat([games, extra], ignore_index=True)
+    with pytest.raises(machinery.PhaseFError, match=message):
+        machinery.require_registered_population(games, machinery.REGISTERED)

@@ -6,6 +6,9 @@ columns only, and cross-checked game by game against the `inputs_weekNN.parquet`
 inputs run. No score, points, result, final or winner column is ever projected. The pins are
 read only through the reader the caller supplies; there is no default.
 
+Every check that needs only the inputs files runs before the first pin is read. The frame
+holds canonical team names (`ALIASES` applied), so one team cannot appear as two.
+
 `check_frame` re-checks an already built frame without reading any pin.
 """
 
@@ -14,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -63,7 +67,7 @@ class PinReader(Protocol):
 
 
 def _resolves(pin_name: str, inputs_name: str) -> bool:
-    return pin_name == inputs_name or ALIASES.get(pin_name) == inputs_name
+    return ALIASES.get(pin_name, pin_name) == ALIASES.get(inputs_name, inputs_name)
 
 
 def schedule_pin_refs(manifest: dict, revision_dir: str | Path) -> dict:
@@ -84,16 +88,37 @@ def schedule_pin_refs(manifest: dict, revision_dir: str | Path) -> dict:
 
 
 def _week_inputs(inputs_dir: Path, manifest: dict) -> dict[int, pd.DataFrame]:
-    """The identity columns of every week's inputs file, each hash-checked."""
+    """The identity columns of every week's inputs file, hash-checked and structurally
+    complete: one home and one away row per game, each game in one week, and the
+    manifest's total number of games."""
     out = {}
     for week in WEEKS:
         name = f"inputs_week{week:02d}.parquet"
         raw = (inputs_dir / name).read_bytes()
         if hashlib.sha256(raw).hexdigest() != manifest["files"][name]:
             raise TeamsFrameError(f"{name} differs from its manifest hash")
-        table = pq.read_table(io.BytesIO(raw), columns=list(INPUT_COLUMNS))
-        out[week] = table.to_pandas()
+        table = pq.read_table(io.BytesIO(raw), columns=list(INPUT_COLUMNS)).to_pandas()
+        if table.duplicated(["game_id", "is_home"]).any():
+            raise TeamsFrameError(f"Week {week} inputs repeat a game side")
+        if set(table.week) - {week}:
+            raise TeamsFrameError(f"Week {week} inputs carry another week")
+        sides = table.groupby("game_id").is_home.agg(["sum", "count"])
+        if not ((sides["sum"] == 1) & (sides["count"] == 2)).all():
+            raise TeamsFrameError(f"Week {week} inputs lack one home and one away row")
+        out[week] = table
+    ids = _game_ids(out)
+    if len(set(ids)) != len(ids):
+        raise TeamsFrameError("a game appears in more than one week")
+    if len(ids) != manifest["total_games"]:
+        raise TeamsFrameError(
+            f"{len(ids)} inputs games, inputs manifest declares {manifest['total_games']}"
+        )
     return out
+
+
+def _game_ids(inputs: dict[int, pd.DataFrame]) -> list:
+    """Every week's game ids, sorted; a game in two weeks appears twice."""
+    return sorted(g for table in inputs.values() for g in table.game_id.unique())
 
 
 def _read_pin(week: int, ref: dict, reader: PinReader) -> pd.DataFrame:
@@ -120,10 +145,6 @@ def _check_one_to_one(frame: pd.DataFrame) -> None:
 def _check_week(week: int, pin: pd.DataFrame, inputs: pd.DataFrame) -> pd.DataFrame:
     if pin.game_id.duplicated().any():
         raise TeamsFrameError(f"Week {week} pin repeats a game id")
-    if inputs.duplicated(["game_id", "is_home"]).any():
-        raise TeamsFrameError(f"Week {week} inputs repeat a game side")
-    if set(inputs.week) - {week}:
-        raise TeamsFrameError(f"Week {week} inputs carry another week")
     ids = set(inputs.game_id)
     chosen = pin[pin.game_id.isin(ids)]
     if set(chosen.game_id) != ids:
@@ -132,9 +153,6 @@ def _check_week(week: int, pin: pd.DataFrame, inputs: pd.DataFrame) -> pd.DataFr
         raise TeamsFrameError(f"Week {week} pin places an inputs game in another week")
     if chosen[list(TEAM_FRAME_COLUMNS)].isna().any().any():
         raise TeamsFrameError(f"Week {week} pin identity has missing values")
-    sides = inputs.groupby("game_id").is_home.agg(["sum", "count"])
-    if not ((sides["sum"] == 1) & (sides["count"] == 2)).all():
-        raise TeamsFrameError(f"Week {week} inputs lack one home and one away row")
     home = inputs[inputs.is_home].set_index("game_id")
     away = inputs[~inputs.is_home].set_index("game_id")
     for row in chosen.itertuples():
@@ -158,28 +176,28 @@ def build_teams_frame(
     *,
     reader: PinReader,
     revision_dir: str | Path = REVISION_DIR,
+    game_ids: Iterable[int] | None = None,
 ) -> pd.DataFrame:
     """Identity frame (`TEAM_FRAME_COLUMNS`), one row per game, sorted by `game_id`.
 
-    Every inputs file and pin reference is checked before the first pin is read."""
+    Every inputs file, pin reference and, when `game_ids` is given, the match between
+    the inputs games and those games is checked before the first pin is read."""
     inputs_dir = Path(inputs_dir)
     manifest = json.loads((inputs_dir / "manifest.json").read_bytes())
     inputs = _week_inputs(inputs_dir, manifest)
+    if game_ids is not None and _game_ids(inputs) != sorted(game_ids):
+        raise TeamsFrameError("the inputs games differ from the forecast games")
     refs = schedule_pin_refs(manifest, revision_dir)
     parts = [
         _check_week(week, _read_pin(week, refs[str(week)], reader), inputs[week])
         for week in WEEKS
     ]
     frame = pd.concat(parts, ignore_index=True)
-    if frame.game_id.duplicated().any():
-        raise TeamsFrameError("a game appears in more than one week")
-    if len(frame) != manifest["total_games"]:
-        raise TeamsFrameError(
-            f"{len(frame)} games found, inputs manifest declares {manifest['total_games']}"
-        )
     for col in ("game_id", "week", "home_id", "away_id"):
         frame[col] = frame[col].astype("int64")
     frame["neutral_site"] = frame.neutral_site.astype(bool)
+    for col in ("home_team", "away_team"):
+        frame[col] = frame[col].replace(ALIASES)
     _check_one_to_one(frame)
     return frame[list(TEAM_FRAME_COLUMNS)].sort_values("game_id").reset_index(drop=True)
 

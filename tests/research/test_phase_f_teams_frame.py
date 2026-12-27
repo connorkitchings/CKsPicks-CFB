@@ -126,7 +126,7 @@ def test_teams_frame_happy_path_projects_identity_only(tmp_path):
     assert frame.game_id.is_monotonic_increasing
     assert frame.home_id.dtype.kind == "i"
     row = frame[frame.game_id == 702].iloc[0]
-    assert row.home_team == "UTSA"  # declared pin spelling is kept
+    assert row.home_team == "UT San Antonio"  # canonical name
 
 
 def test_teams_frame_unknown_alias_refuses(tmp_path):
@@ -248,3 +248,109 @@ def test_teams_frame_reads_no_outcome_column():
 def test_teams_frame_files_have_no_machine_paths():
     for path in (SOURCE, THIS):
         assert "/" + "Users/" not in path.read_text()
+
+
+class Recording(FakeReader):
+    def __init__(self, blobs):
+        super().__init__(blobs)
+        self.calls = []
+
+    def read_bytes(self, uri):
+        self.calls.append(uri)
+        return super().read_bytes(uri)
+
+
+def test_two_spellings_across_weeks_are_one_team(tmp_path):
+    def mutate(w, pin):
+        return pin.replace("UTSA", "UT San Antonio") if w == 8 else pin
+
+    for name in ("one", "two"):
+        (tmp_path / name).mkdir()
+    one, two = build(tmp_path / "one"), build(tmp_path / "two", mutate_pin=mutate)
+    pd.testing.assert_frame_equal(one, two)  # same clusters, same hash
+    assert set(two.loc[two.home_id == 3, "home_team"]) == {"UT San Antonio"}
+    tf.check_frame(two, tf.frame_sha256(two), tmp_path / "two" / "inputs")
+
+
+def _one_side(w, inputs):
+    return inputs.iloc[1:] if w == 15 else inputs
+
+
+def _duplicate_side(w, inputs):
+    return pd.concat([inputs, inputs.iloc[:1]]) if w == 15 else inputs
+
+
+def _other_week(w, inputs):
+    return inputs.assign(week=14) if w == 15 else inputs
+
+
+def _repeated_game(w, inputs):
+    return _inputs(15, GAMES[7]) if w == 15 else inputs
+
+
+@pytest.mark.parametrize(
+    "mutate, message",
+    [
+        (_one_side, "one home and one away"),
+        (_duplicate_side, "repeat a game side"),
+        (_other_week, "carry another week"),
+        (_repeated_game, "more than one week"),
+    ],
+)
+def test_an_inputs_structure_refusal_reads_no_pin(tmp_path, mutate, message):
+    inputs_dir, rev_dir, reader = make(tmp_path, mutate_inputs=mutate)
+    reader = Recording(reader.blobs)
+    with pytest.raises(tf.TeamsFrameError, match=message):
+        tf.build_teams_frame(inputs_dir, reader=reader, revision_dir=rev_dir)
+    assert reader.calls == []
+
+
+def test_a_wrong_total_or_game_set_reads_no_pin(tmp_path):
+    inputs_dir, rev_dir, reader = make(tmp_path)
+    reader = Recording(reader.blobs)
+    ids = [g[0] for games in GAMES.values() for g in games]
+    for wrong in (ids[1:], [*ids, 1], [*ids, ids[0]]):
+        with pytest.raises(tf.TeamsFrameError, match="differ from the forecast games"):
+            tf.build_teams_frame(
+                inputs_dir, reader=reader, revision_dir=rev_dir, game_ids=wrong
+            )
+    manifest = json.loads((inputs_dir / "manifest.json").read_text())
+    manifest["total_games"] += 1
+    (inputs_dir / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(tf.TeamsFrameError, match="inputs manifest declares"):
+        tf.build_teams_frame(inputs_dir, reader=reader, revision_dir=rev_dir)
+    assert reader.calls == []
+
+
+def test_a_rewritten_inputs_file_is_refused_by_its_hash(tmp_path):
+    inputs_dir, rev_dir, reader = make(tmp_path)
+    path = inputs_dir / "inputs_week09.parquet"
+    path.write_bytes(_parquet(pd.read_parquet(path).assign(extra=1)))  # still valid
+    with pytest.raises(tf.TeamsFrameError, match="differs from its manifest hash"):
+        tf.build_teams_frame(inputs_dir, reader=reader, revision_dir=rev_dir)
+
+
+def test_check_frame_refuses_a_game_the_inputs_do_not_hold(tmp_path):
+    inputs_dir, rev_dir, reader = make(tmp_path)
+    frame = tf.build_teams_frame(inputs_dir, reader=reader, revision_dir=rev_dir)
+    extra = frame.iloc[[0]].assign(game_id=1)
+    longer = pd.concat([frame, extra], ignore_index=True)
+    with pytest.raises(tf.TeamsFrameError, match="games the inputs do not"):
+        tf.check_frame(longer, tf.frame_sha256(longer), inputs_dir)
+
+
+@pytest.mark.parametrize("problem", ["not_read_by_inputs", "wrong_prefix"])
+def test_a_schedule_pin_reference_the_inputs_did_not_read_refuses(tmp_path, problem):
+    inputs_dir, rev_dir, _ = make(tmp_path)
+    manifest = json.loads((inputs_dir / "manifest.json").read_text())
+    if problem == "not_read_by_inputs":
+        manifest["pins"]["7"]["pins_read"] = []
+    else:
+        path = rev_dir / "revision_manifest_w7.json"
+        other = "lake/silver/dataset=finals/data.parquet"
+        path.write_text(
+            json.dumps({"inputs": {"schedule": {"uri": other, "sha256": "0"}}})
+        )
+        manifest["pins"]["7"]["pins_read"] = [other]
+    with pytest.raises(tf.TeamsFrameError, match="not a pin the inputs read"):
+        tf.schedule_pin_refs(manifest, rev_dir)

@@ -44,8 +44,10 @@ from __future__ import annotations
 
 import fcntl
 import json
+import logging
 import os
 import subprocess
+import tempfile
 import traceback
 import uuid
 import warnings
@@ -69,6 +71,7 @@ from cks_picks_cfb.ratings_lab.artifacts import (
     sha256,
 )
 from scripts.research import e2_feasibility as e2
+from scripts.research import phase_f_binding as binding
 from scripts.research import phase_f_controls as controls
 from scripts.research import phase_f_fits as fits
 from scripts.research import phase_f_machinery as machinery
@@ -87,6 +90,8 @@ LAKE_BUCKET_VARIABLES = tuple(
 RECEIPT_SCHEMA = "phase_f_scoring_receipt_v1"
 RESULT_FILES = ("decisions.json", "scored_games.parquet", "sensitivity.json")
 ROOT = machinery.PHASE_F_ROOT
+#: The checkout this code runs from; failure records name the deepest frame inside it.
+CODE_ROOT = Path(__file__).resolve().parents[2]
 
 Emit = Callable[[str, str | None], None]
 
@@ -294,37 +299,58 @@ class _Recorder:
         return self.journal.retrieve(self.reader, uri, self.expected.get(uri))
 
 
+def _repo_frame(frames) -> dict:
+    """The deepest traceback frame inside the checkout: file and line only."""
+    for frame in reversed(frames):
+        if relative := binding._repo_path(frame.filename, CODE_ROOT):
+            return {"repo_file": relative, "repo_line": frame.lineno}
+    return {}
+
+
 @contextmanager
 def _value_free(journal: _Journal):
-    """Collect warnings by category and location; after a restricted read, turn any
-    failure into `AttemptError`."""
+    """Collect warnings by category and location and silence logging; after a
+    restricted read, turn any failure into `AttemptError`."""
 
     def collect(message, category, filename, lineno, file=None, line=None):
         journal.warnings.append(
             {"category": category.__name__, "file": filename, "line": lineno}
         )
 
+    disabled = logging.root.manager.disable
     with warnings.catch_warnings():
         warnings.simplefilter("always")
         warnings.showwarning = collect
+        # a library log line could print a value
+        logging.disable(logging.CRITICAL)
         try:
             yield
         except BaseException as error:
             if not journal.restricted:
                 raise
-            frame = traceback.extract_tb(error.__traceback__)[-1]
-            failure = AttemptError(
-                journal.stage, type(error).__name__, frame.filename, frame.lineno
-            )
-            with suppress(Exception):
-                journal.record(
-                    "failed",
-                    failed_stage=failure.stage,
-                    error=failure.error,
-                    file=failure.file,
-                    line=failure.line,
-                )
-            raise failure from None
+            failure = AttemptError(journal.stage, "unknown", "unknown", 0)
+            try:
+                # nothing here, an interrupt included, may let `error` be shown
+                with suppress(BaseException):
+                    frames = traceback.extract_tb(error.__traceback__)
+                    failure = AttemptError(
+                        journal.stage,
+                        type(error).__name__,
+                        frames[-1].filename,
+                        frames[-1].lineno,
+                    )
+                    journal.record(
+                        "failed",
+                        failed_stage=failure.stage,
+                        error=failure.error,
+                        file=failure.file,
+                        line=failure.line,
+                        **_repo_frame(frames),
+                    )
+            finally:
+                raise failure from None
+        finally:
+            logging.disable(disabled)
 
 
 # ------------------------------------------------------------------ declaration (E)
@@ -372,6 +398,21 @@ def declare(
 
 
 # ------------------------------------------------------------------ scoring (F)
+def _require_ledger_ready(
+    storage: ResearchStorage,
+    declaration: Mapping,
+    registration: machinery.Registration,
+) -> None:
+    """The ledger chain is still the declared one and its directory takes a new file."""
+    declared = declaration["ledger"]
+    protocol_id = declared["protocol_id"]
+    if machinery._ledger(storage, protocol_id, registration) != declared:
+        raise machinery.DeclarationError("the ledger differs from the declaration")
+    directory = storage.output.root / Path(ledger._key(protocol_id, 1)).parent
+    with tempfile.TemporaryFile(dir=directory):
+        pass
+
+
 def score(
     declaration_path: str | Path,
     sources: machinery.DeclarationSources,
@@ -444,6 +485,8 @@ def _attempt(
         schedule,
         declared,
     )
+    # a ledger problem found at append time would spend the attempt for nothing
+    _require_ledger_ready(storage, declaration, registration)
     journal.done("inputs_verified")
 
     journal.stage = "marker_claim"

@@ -1,7 +1,8 @@
 """What a Phase F declaration binds about the code that will score.
 
-The closure is every repository file loaded by importing the command module in a fresh
-interpreter, with each file's SHA-256, plus the installed version of every distribution
+The closure is every repository file loaded or opened by importing the command module in a
+fresh interpreter (so data the import reads, such as `contracts/teams.py`, is bound), with
+each file's SHA-256, plus the installed version of every distribution
 that import loads, the Python version and the CPU architecture. The numeric self-check
 hashes `evaluate()` on a fixed synthetic case.
 """
@@ -24,11 +25,16 @@ import pandas as pd
 #: Top-level packages that must load from the bound repository and nowhere else.
 REPO_PACKAGES = ("scripts", "cks_picks_cfb")
 _LIST_MODULES = (
-    "import importlib, json, sys\n"
+    "import importlib, json, os, sys\n"
+    "opened = set()\n"
+    "def hook(event, args):\n"
+    "    if event == 'open' and isinstance(args[0], (str, bytes, os.PathLike)):\n"
+    "        opened.add(os.path.abspath(os.fsdecode(args[0])))\n"
+    "sys.addaudithook(hook)\n"
     "importlib.import_module(sys.argv[1])\n"
+    "modules = {n: getattr(m, '__file__', None) for n, m in list(sys.modules.items())}\n"
     "print()\n"
-    "print(json.dumps({n: getattr(m, '__file__', None)"
-    " for n, m in list(sys.modules.items())}))\n"
+    "print(json.dumps([modules, sorted(opened)]))\n"
 )
 
 
@@ -71,7 +77,7 @@ def import_closure(command_module: str, repo_root: str | Path) -> dict:
     if run.returncode:
         last = run.stderr.strip().splitlines()[-1:]
         raise BindingError(f"cannot import {command_module}: {' '.join(last)}")
-    modules = json.loads(run.stdout.splitlines()[-1])
+    modules, opened = json.loads(run.stdout.splitlines()[-1])
     providers = metadata.packages_distributions()
     files, distributions = {}, {}
     for name, filename in modules.items():
@@ -84,6 +90,13 @@ def import_closure(command_module: str, repo_root: str | Path) -> dict:
         else:
             for dist in providers.get(top, ()):
                 distributions[dist] = metadata.version(dist)
+    for filename in opened:
+        relative = _repo_path(filename, root)
+        if not relative or relative.endswith(".pyc") or not (root / relative).is_file():
+            continue
+        if Path(relative).name.startswith(".env"):
+            raise BindingError(f"importing {command_module} opens {relative}")
+        files[relative] = _file_sha256(root / relative)
     if not files:
         raise BindingError(f"{command_module} loaded no repository file")
     return {
@@ -99,14 +112,27 @@ def import_closure(command_module: str, repo_root: str | Path) -> dict:
     }
 
 
-def require_loaded_in_closure(files: Mapping[str, str], repo_root: str | Path) -> None:
-    """Refuse if this process holds a repository module that was not declared."""
+def require_loaded_in_closure(
+    files: Mapping[str, str],
+    repo_root: str | Path,
+    code_root: str | Path | None = None,
+) -> None:
+    """Refuse if this process holds a repository module that was not declared, or any
+    `REPO_PACKAGES` module (this one included) loaded from outside `code_root`, the
+    checkout that runs; it is `repo_root` except in a synthetic rehearsal."""
     root = Path(repo_root).resolve()
-    loaded = {
-        _repo_path(filename, root)
-        for module in list(sys.modules.values())
-        if (filename := getattr(module, "__file__", None))
-    }
+    code = Path(code_root or repo_root).resolve()
+    if _repo_path(__file__, code) is None:
+        raise BindingError(f"{__name__} is loaded from outside {code}")
+    loaded, foreign = set(), []
+    for name, module in list(sys.modules.items()):
+        if not (filename := getattr(module, "__file__", None)):
+            continue
+        if name.partition(".")[0] in REPO_PACKAGES and not _repo_path(filename, code):
+            foreign.append(name)
+        loaded.add(_repo_path(filename, root))
+    if foreign:
+        raise BindingError(f"modules loaded from outside {code}: {sorted(foreign)}")
     if extra := sorted(loaded - set(files) - {None}):
         raise BindingError(f"loaded files are outside the declared closure: {extra}")
 

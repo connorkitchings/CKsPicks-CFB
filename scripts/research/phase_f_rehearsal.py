@@ -475,6 +475,7 @@ def synthetic_registration(
         lineage_audit_path=AUDIT_PATH,
         final_close_manifest="final",
         command_module=COMMAND_MODULE,
+        code_root=REPO,  # the synthetic repository holds no code that runs
     )
 
 

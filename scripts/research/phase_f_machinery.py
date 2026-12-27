@@ -120,6 +120,21 @@ MIRRORED_INPUT_KEYS = (
     "team_forecasts_sha256",
     "forecast_manifest_sha256",
 )
+#: The registered statistical values; deriving a declaration refuses any other.
+REGISTERED_SPEC_VALUES = {
+    "replicates": 2000,
+    "seed": 20260928,
+    "alpha": 0.05,
+    "worse_tolerance": 0.10,
+}
+REGISTERED_THRESHOLDS = {
+    "gain_floor_log_loss": 0.0025,
+    "gain_floor_crps": 0.025,
+    "mae_tolerance": 1e-9,
+    "season_limit": 0.10,
+    "recalibration_slope": [0.85, 1.15],
+    "coverage": [0.87, 0.93],
+}
 #: Confirmation never displaces Operational V5 (amendments 19 and 23).
 OPERATIONAL_STATUS = {
     "model": "operational_v5",
@@ -248,6 +263,8 @@ class Registration:
     final_close_manifest: str = "w16_v1"
     prior_looks: int = EXPECTED_LOOK - 1
     command_module: str = "scripts.research.phase_f_cli"
+    #: The checkout repository code must load from; None means the declaration's own.
+    code_root: Path | None = None
 
 
 REGISTERED = Registration(
@@ -263,9 +280,15 @@ def require_registered_population(
     excluded = sorted(set(scored.game_id) & set(registration.excluded_game_ids))
     if excluded:
         raise PhaseFError(f"excluded games {excluded} are among the scored games")
+    if (scored.season != registration.spec.season).any():
+        raise PhaseFError(
+            f"scored games are not all from season {registration.spec.season}"
+        )
+    if (scored.week % 1 != 0).any():
+        raise PhaseFError("scored games hold a week that is not a whole number")
     observed = {int(w): int(n) for w, n in scored.week.value_counts().items()}
     expected = dict(zip(registration.weeks, registration.games_per_week, strict=True))
-    if observed != expected:
+    if observed != expected or len(scored) != sum(registration.games_per_week):
         raise PhaseFError(
             f"{len(scored)} scored games by week {dict(sorted(observed.items()))} "
             f"differ from the registered population {expected}"
@@ -751,7 +774,8 @@ def _probability(spec, frame, margin, blocks, index, label, err) -> dict:
 
 # ------------------------------------------------------------------ declaration
 def decision_rules(spec: PhaseFSpec) -> dict:
-    """The registered decision rules, bound into the declaration as text."""
+    """The registered decision rules, bound into the declaration as text. The lists
+    quote the amendment 25 clause sentence for sentence."""
     per_week = ", ".join(str(n) for n in POPULATION_GAMES_PER_WEEK_2026)
     return {
         "governing_clause": {
@@ -770,6 +794,12 @@ def decision_rules(spec: PhaseFSpec) -> dict:
         "population": f"{sum(POPULATION_GAMES_PER_WEEK_2026)} FBS-vs-FBS games, 2026 "
         f"Weeks 7 to 15, per week {per_week}; game 401874049 stays excluded; no game "
         "is added or removed and there is no reduced-population fallback",
+        "input_timing": [
+            "Missing football-input timing evidence for any included week or input "
+            "blocks confirmation.",
+            "A reduced population needs a separate prospective amendment on "
+            "amendment 19's terms.",
+        ],
         "outcomes": "official final scores as published, from one hash-pinned "
         "final-close finals object and its same-revision schedule, both named in the "
         "committed declaration before any scoring; the score-reconciliation "
@@ -777,37 +807,84 @@ def decision_rules(spec: PhaseFSpec) -> dict:
         "pre-cutoff orientation, a swapped pair is reoriented and listed and any "
         "other difference refuses; neutral-site games keep the pre-cutoff "
         "orientation; later corrections are appended as notes and never rescored",
-        "recovery": "one result. A refusal before the started marker spends nothing; "
-        "a failure after it spends the evaluation unless the owner approves a "
-        "recovery. A computed result is final whether stored, displayed, used or "
-        "lost. No automatic retry. At most one recovery, needing affirmative "
-        "evidence that nothing was computed, exposed or used, nothing scientific "
-        "changed, a separate written owner authorization, an independent review and "
-        "a committed fix limited to the defect; uncertainty consumes the attempt; "
-        "every record is preserved and the recovery takes the next cumulative look "
-        "count",
+        "point_rules": [
+            "Gain is the V5 absolute error minus the candidate's, averaged over games, "
+            "for margin and total separately. Intervals are two-sided 95% paired "
+            "season-week block bootstrap (2,000 replicates, seed 20260928).",
+            "One Holm family, alpha 0.05: stack and blend, each on margin and total. "
+            "For the control decision, the control replaces the blend in a family with "
+            "the stack.",
+            "A hypothesis passes when its Holm-adjusted p is at most 0.05 and its 95% "
+            "lower bound is above 0.",
+            "A candidate, or the control, passes a target only if that hypothesis "
+            "passes and neither target's pooled MAE is worse than V5's by more than "
+            "0.10. No Weeks 0 to 4 gate is evaluated on 2026.",
+            "The stack beats the blend when the 95% lower bound of the "
+            "blend-minus-stack team-score MAE (per game, mean of the two team rows) "
+            "is above 0.",
+            "Label, in this order of precedence: `confirmed_stack` (stack passes both "
+            "targets and beats the blend); `confirmed_blend` (blend passes both "
+            "targets); `v5_retained_stack_descriptive` (stack passes both targets "
+            "without beating the blend and the blend fails); `partial_confirmation` (a "
+            "candidate passes one target only); `unsuccessful`.",
+        ],
+        "probability_rules": [
+            "B against V5 on home-win log loss and on margin CRPS, a separate Holm "
+            "family of exactly those two hypotheses, alpha 0.05, each with a 95% "
+            "block lower bound above 0 and a mean gain of at least 0.0025 log loss "
+            "and 0.025 CRPS points.",
+            "B passes only if both pass, the recalibration slope is within 0.85 to "
+            "1.15, 90% interval coverage is within 0.87 to 0.93, and the blend mean "
+            "is not worse than V5 on margin or total MAE by more than 1e-9 overall "
+            "or by more than 0.10 (plus 1e-9) in any season.",
+            "B is informational only if the label is `confirmed_stack`.",
+        ],
+        "recovery": [
+            "Phase F produces one result. A refusal before the started marker spends "
+            "nothing.",
+            "A failure after the started marker spends the evaluation unless the "
+            "owner approves a recovery under rules 4 to 8.",
+            "A computed result is final, whether it was stored, displayed, used or "
+            "lost, and even if partial. A disappointing, unexpected or disputed "
+            "result, a lost result, or a later score correction never permits a "
+            "rerun. A stored result with a missing receipt is reported from the "
+            "stored bytes without re-evaluating.",
+            "A recovery requires affirmative evidence that no evaluation statistic, "
+            "forecast-versus-outcome comparison, gain, interval, p-value, "
+            "classification or other decision-relevant result was computed, exposed, "
+            "persisted, transmitted or used, and that no population score was "
+            "displayed, saved, transmitted or inspected. A missing result file is not "
+            "that evidence. The evidence includes the complete captured process "
+            "output, the storage listing and the point in the code where execution "
+            "stopped. Uncertainty consumes the attempt.",
+            "Forecasts, fits, inputs, population, hypotheses, thresholds, outcome "
+            "pins, alignment and decision rules are unchanged. A failure that cannot "
+            "be corrected without changing one of them is not recoverable.",
+            "A recovery needs a separate written owner authorization naming the "
+            "failed attempt, an independent review by someone who wrote neither the "
+            "failed code nor the fix, and a committed code change limited to the "
+            "defect. The earlier scoring authorization does not carry over.",
+            "Every attempt marker, ledger entry, receipt and log is preserved. None "
+            "is deleted, replaced or renumbered; a recovery writes new records beside "
+            "them.",
+            "At most one recovery is permitted, and it is a scoring run under "
+            "amendment 17 that takes the next cumulative look count and refers to the "
+            "failed attempt. If the failure came before the original ledger append, "
+            "the failed attempt has a marker and no entry, none is added for it "
+            "afterwards, and the recovery takes the count the attempt would have "
+            "taken. If the failure came after the append, the original entry stays "
+            "and the recovery takes the following count. The report states the count "
+            "and the failed attempt. A failed recovery spends the evaluation.",
+            'This amendment grants no retry authority. "A failed 2026 score ends that '
+            'candidate" (amendment 19) refers to a computed result, not to an '
+            "execution that produced none. With no result there is no label and V5 "
+            "stays operational.",
+        ],
         "readouts": "amendment 20 descriptive tables only, produced after the "
         "registered look from hash-verified inputs that first reproduce the "
         "registered statistics, deciding nothing: V5 verified as served (189 games), "
         "without games 401871053, 401871054, 401871067 and 401871068 (441), without "
         "neutral-site games (436), neutral-site games only (9) and each week separately",
-        "hypotheses": f"Holm family, alpha {spec.alpha}: stack and blend against V5 on "
-        "margin MAE and on total MAE; the control replaces the blend in a family with "
-        "the stack (amendment 23)",
-        "pass_rule": "a hypothesis passes when its Holm-adjusted p <= alpha and its "
-        "95% season-week block lower bound > 0",
-        "candidate_gate": f"a candidate (and the control) passes a target only if its "
-        f"hypothesis on that target passes and neither target's pooled MAE is worse "
-        f"than V5 by more than {spec.worse_tolerance}; one target beyond the "
-        "tolerance fails both",
-        "families": {
-            "point": "stack and blend, each on margin and total",
-            "probability": "B on the blend mean: log loss (gain >= 0.0025) and CRPS "
-            "(gain >= 0.025), slope 0.85 to 1.15, coverage 0.87 to 0.93, and MAE "
-            "non-regression of the blend mean (amendment 18): not worse than V5 "
-            "overall by more than 1e-9 and not worse per season by more than 0.10; "
-            "the weeks 0 to 4 component is not evaluable on 2026 (amendment 22)",
-        },
         "outcome_table": [
             {
                 "label": "confirmed_stack",
@@ -838,8 +915,9 @@ def decision_rules(spec: PhaseFSpec) -> dict:
         "control_disclosure": "under the candidate-level gate the control can clear "
         "less often than under a per-target gate; it shares half its mean with the blend",
         "operational_status": OPERATIONAL_STATUS["note"],
-        "sensitivity": "game-level and team-clustered intervals, SPA and MCS are "
-        "reported on the 9-block season-week bootstrap and decide nothing",
+        "sensitivity": "game-level intervals, team-clustered intervals for totals, "
+        "SPA and MCS are reported and decide nothing; SPA and MCS use the season-week "
+        "block bootstrap",
     }
 
 
@@ -1152,6 +1230,17 @@ def _derive(sources: DeclarationSources, registration: Registration):
     """Every declaration field except the team frame, with the forecast tables. Reads no
     pin, finals or schedule object."""
     root, spec = Path(sources.repo_root), registration.spec
+    for name, value in REGISTERED_SPEC_VALUES.items():
+        _require_equal(f"spec {name}", getattr(spec, name), value)
+    thresholds = {
+        "gain_floor_log_loss": pl.FLOOR_LOGLOSS,
+        "gain_floor_crps": pl.FLOOR_CRPS,
+        "mae_tolerance": MAE_TOL,
+        "season_limit": SEASON_LIMIT,
+        "recalibration_slope": [0.85, 1.15],
+        "coverage": [0.87, 0.93],
+    }
+    _require_equal("the thresholds", thresholds, REGISTERED_THRESHOLDS)
     protocol = _protocol_fields(root)
     frozen = fits.load_frozen(sources.storage, sources.frozen_prefix)
     control_fits = controls.load_controls(sources.storage, sources.controls_prefix)
@@ -1185,14 +1274,7 @@ def _derive(sources: DeclarationSources, registration: Registration):
         "arm": ARM,
         "expected_look": EXPECTED_LOOK,
         "spec": spec.to_dict(),
-        "thresholds": {
-            "gain_floor_log_loss": pl.FLOOR_LOGLOSS,
-            "gain_floor_crps": pl.FLOOR_CRPS,
-            "mae_tolerance": MAE_TOL,
-            "season_limit": SEASON_LIMIT,
-            "recalibration_slope": [0.85, 1.15],
-            "coverage": [0.87, 0.93],
-        },
+        "thresholds": thresholds,
         "decision_rules": decision_rules(spec),
         "readouts": list(READOUT_DEFINITIONS),
         **protocol,
@@ -1227,18 +1309,23 @@ def build_declaration(
     registration: Registration = REGISTERED,
 ) -> dict:
     """The declaration. `reader.read_bytes(uri)` is called once per weekly schedule pin,
-    after every other bound item has been checked; it is the only retrieval."""
+    after every check that needs no pin (bound items, a clean tree, loaded modules,
+    inputs structure and games); it is the only retrieval."""
     if authorization != DECLARE_AUTHORIZATION_TEXT:
         raise AuthorizationError(
             f'declaring needs the exact text "{DECLARE_AUTHORIZATION_TEXT}"'
         )
     fields, _, games = _derive(sources, registration)
+    require_clean_tree(sources.repo_root)
+    binding.require_loaded_in_closure(
+        fields["code"]["files"], sources.repo_root, registration.code_root
+    )
     frame = teams_frame.build_teams_frame(
         sources.inputs_dir,
         reader=reader,
         revision_dir=Path(sources.repo_root) / teams_frame.REVISION_DIR_PATH,
+        game_ids=games.game_id,
     )
-    _require_same_games(frame, games)
     return {
         **fields,
         "teams_frame": frame_records(frame),
@@ -1261,7 +1348,8 @@ def check_declaration(
     forecasts. It takes no reader, so it cannot retrieve anything."""
     fields, team, games = _derive(sources, registration)
     for key, value in fields.items():
-        if declaration.get(key) != value:
+        # canonical bytes, so 2.0 is not accepted where 2 was derived
+        if fits.canonical_bytes(declaration.get(key)) != fits.canonical_bytes(value):
             raise DeclarationError(f"{key} differs from the declaration")
     if set(declaration) != {*fields, "teams_frame", "teams_frame_sha256"}:
         raise DeclarationError("the declaration's fields are not the expected ones")
@@ -1280,11 +1368,15 @@ def _git(repo_root: Path, *args: str) -> bytes:
     return run.stdout
 
 
+def require_clean_tree(repo_root: Path) -> None:
+    if _git(repo_root, "status", "--porcelain", "--untracked-files=all").strip():
+        raise DeclarationError("the working tree is not clean")
+
+
 def require_committed(repo_root: Path, path: Path) -> bytes:
     """The declaration file's bytes, if the tree is clean and HEAD holds the same bytes."""
     root = Path(repo_root).resolve()
-    if _git(root, "status", "--porcelain", "--untracked-files=all").strip():
-        raise DeclarationError("the working tree is not clean")
+    require_clean_tree(root)
     raw = _read(Path(path))
     resolved = Path(path).resolve()
     if not resolved.is_relative_to(root):
@@ -1303,7 +1395,9 @@ def verify_declaration(
     """Every check a scoring run makes on its declaration, all before any retrieval."""
     declaration = json.loads(require_committed(sources.repo_root, path))
     team, games = check_declaration(declaration, sources, registration=registration)
-    binding.require_loaded_in_closure(declaration["code"]["files"], sources.repo_root)
+    binding.require_loaded_in_closure(
+        declaration["code"]["files"], sources.repo_root, registration.code_root
+    )
     return declaration, team, games
 
 

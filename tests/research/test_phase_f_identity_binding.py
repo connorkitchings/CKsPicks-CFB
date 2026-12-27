@@ -197,7 +197,8 @@ def test_an_alias_spelling_passes_only_through_the_table(tmp_path):
     (tmp_path / "ok").mkdir()
     (tmp_path / "bad").mkdir()
     frame = _alias_frame(tmp_path / "ok", "UTSA", tf.ALIASES["UTSA"])
-    assert "UTSA" in set(frame.home_team) | set(frame.away_team)  # pin spelling kept
+    names = set(frame.home_team) | set(frame.away_team)
+    assert "UT San Antonio" in names and "UTSA" not in names
     with pytest.raises(tf.TeamsFrameError, match="alias table"):
         _alias_frame(tmp_path / "bad", "Texas SA", "UT San Antonio")
 
