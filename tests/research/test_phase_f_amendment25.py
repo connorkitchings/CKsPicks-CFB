@@ -1,0 +1,515 @@
+"""Amendment 25: binding, rules, decisions before reports, and rule boundaries.
+
+Synthetic data only; the protocol documents are the only real files read.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import itertools
+import math
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from cks_picks_cfb.ratings_lab import e2_layer, multiple_comparisons, scoring
+from cks_picks_cfb.ratings_lab import predictive_distributions as pl
+from scripts.research import phase_f_machinery as machinery
+from scripts.research.phase_f_outcomes import OutcomeSource, load_outcomes
+
+REPO = Path(__file__).resolve().parents[2]
+EPS = 1e-6
+WEEKS = machinery.POPULATION_WEEKS_2026
+PER_WEEK = machinery.POPULATION_GAMES_PER_WEEK_2026
+ARMS = ("stack", "blend", "blend_pa_v5")
+GOOD, BAD = (1.0, 1.0), (6.0, 6.0)
+
+
+def crafted(arms: dict):
+    """The registered 445-game shape; each arm's (margin, total) MAE is V5's 6.0 shape
+    moved by a constant, so every paired gain is exactly the offset."""
+    rng = np.random.default_rng(0)
+    n = sum(PER_WEEK)
+    home, away = rng.integers(14, 42, n), rng.integers(7, 35, n)
+    actual = {"margin": home - away, "total": home + away}
+    sign = rng.choice([-1.0, 1.0], n)
+    jitter = rng.uniform(0, 1, n)
+    games = pd.DataFrame(
+        {
+            "season": 2026,
+            "week": np.repeat(WEEKS, PER_WEEK),
+            "game_id": 5_000_000 + np.arange(n),
+            "population": "fbs_fbs",
+            "g": 3.0,
+            "v5_sigma": 17.9,
+            "sigma_b": 17.0,
+            "win_prob_b": 0.6,
+            "win_prob_v5": 0.6,
+        }
+    )
+    arms = {"v5": BAD, **{a: BAD for a in ARMS}, **arms}
+    for arm, errors in arms.items():
+        for target, error in zip(("margin", "total"), errors, strict=True):
+            games[f"{arm}_{target}"] = actual[target] + sign * (error + jitter)
+    outcomes = pd.DataFrame(
+        {
+            "season": 2026,
+            "game_id": games.game_id,
+            "home_points": home,
+            "away_points": away,
+        }
+    )
+    declaration = {
+        "teams_frame": [
+            {
+                "game_id": int(g),
+                "week": int(w),
+                "home_id": i % 130,
+                "away_id": 200 + i % 130,
+                "home_team": f"H{i % 130}",
+                "away_team": f"A{i % 130}",
+                "neutral_site": False,
+            }
+            for i, (g, w) in enumerate(zip(games.game_id, games.week, strict=True))
+        ]
+    }
+    # the count refusal under test is the registration's, not the spec's
+    spec = dataclasses.replace(machinery.population_spec(), games_per_week=None)
+    return spec, games, outcomes, declaration
+
+
+def decide(**arms):
+    return machinery.decide(*crafted(arms))[0]
+
+
+def passes(result, arm):
+    return {t: result["gates"][f"{arm}_{t}"]["passes"] for t in machinery.POINT_TARGETS}
+
+
+# ------------------------------------------------------------------ binding and rules
+def protocol_copy(tmp_path: Path) -> Path:
+    for rel in (machinery.PROTOCOL_MD_PATH, machinery.PROTOCOL_YAML_PATH):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / rel, tmp_path / rel)
+    return tmp_path
+
+
+def rewrite(root: Path, rel: str, old: str, new: str) -> None:
+    path = root / rel
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new))
+
+
+def test_the_amendment_25_binding_records_both_clause_hashes():
+    binding = machinery.equal_information_binding(REPO)
+    assert binding["equal_information_clause_sha256"] == (
+        "5a5ae9e8e8e080eb10692251de3cbaa5796df9627c4d6e0c6f5312a8b7bfdb63"
+    )
+    assert binding["comparator_clause_sha256"] == (
+        machinery.EXPECTED_COMPARATOR_CLAUSE_SHA256
+    )
+
+
+CLAUSE_HASH = machinery.EQUAL_INFORMATION_CLAUSE_SHA256
+GAME_HASH = machinery.REGISTERED_INPUT_SHA256["game_forecasts_sha256"]
+
+
+@pytest.mark.parametrize(
+    "rel, old, new",
+    [
+        (machinery.PROTOCOL_MD_PATH, "**Question.** Given", "**Question.** Assume"),
+        (
+            machinery.PROTOCOL_YAML_PATH,
+            f"clause_sha256: {CLAUSE_HASH}",
+            f"clause_sha256: {'0' * 64}",
+        ),
+        (
+            machinery.PROTOCOL_YAML_PATH,
+            f"game_forecasts_sha256: {GAME_HASH}",
+            f"game_forecasts_sha256: {'0' * 64}",
+        ),
+    ],
+)
+def test_a_changed_clause_or_mirror_refuses(tmp_path, rel, old, new):
+    root = protocol_copy(tmp_path)
+    rewrite(root, rel, old, new)
+    with pytest.raises(machinery.DeclarationError):
+        machinery.equal_information_binding(root)
+
+
+def test_a_consistently_rewritten_clause_still_refuses(tmp_path):
+    root = protocol_copy(tmp_path)
+    rewrite(root, machinery.PROTOCOL_MD_PATH, "**Question.** Given", "**Question.** If")
+    markdown = (root / machinery.PROTOCOL_MD_PATH).read_text()
+    changed = machinery.comparator_clause_text(
+        markdown,
+        machinery.EQUAL_INFORMATION_CLAUSE_START,
+        machinery.EQUAL_INFORMATION_CLAUSE_END,
+    )
+    rewrite(
+        root,
+        machinery.PROTOCOL_YAML_PATH,
+        CLAUSE_HASH,
+        hashlib.sha256(changed.encode()).hexdigest(),
+    )
+    with pytest.raises(machinery.DeclarationError, match="registration"):
+        machinery.equal_information_binding(root)
+
+
+def test_the_decision_rules_name_the_governing_clause_and_its_population():
+    rules = machinery.decision_rules(machinery.population_spec())
+    assert rules["governing_clause"]["sha256"] == CLAUSE_HASH
+    assert rules["governing_clause"]["amendment"] == 25
+    assert "59, 56, 56, 62, 67, 66, 69, 9, 1" in rules["population"]
+    assert "401874049" in rules["population"]
+    assert "No served release" in rules["comparator"]
+    assert {"recovery", "readouts"} <= set(rules)
+
+
+# ------------------------------------------------------------------ decisions, reports
+def raising(*args, **kwargs):
+    raise RuntimeError("report failure")
+
+
+def test_decisions_are_complete_when_every_report_raises(monkeypatch):
+    case = crafted({"blend": GOOD})
+    full = machinery.evaluate(*case)
+    for name in ("spa", "mcs"):
+        monkeypatch.setattr(multiple_comparisons, name, raising)
+    monkeypatch.setattr(scoring, "dyadic_team_se", raising)
+    decisions, sample = machinery.decide(*case)
+    assert decisions == {k: v for k, v in full.items() if k != "sensitivity"}
+    with pytest.raises(RuntimeError, match="report failure"):
+        machinery.report(sample)
+
+
+# ------------------------------------------------------------------ population
+def refused(games, outcomes, declaration, spec):
+    with pytest.raises(machinery.PhaseFError, match="scored games"):
+        machinery.decide(spec, games, outcomes, declaration)
+
+
+def test_the_registered_population_is_accepted_and_is_445_games():
+    assert decide()["population"]["fbs_vs_fbs_games"] == 445
+
+
+@pytest.mark.parametrize("case", ["444", "446", "wrong_week", "non_fbs", "excluded"])
+def test_any_other_scored_population_is_refused(case):
+    spec, games, outcomes, declaration = crafted({})
+    teams = declaration["teams_frame"]
+    if case == "444":
+        games, outcomes = games.iloc[1:], outcomes.iloc[1:]
+    elif case == "446":
+        extra = games.iloc[[0]].assign(game_id=1)
+        games = pd.concat([games, extra], ignore_index=True)
+        outcomes = pd.concat([outcomes, outcomes.iloc[[0]].assign(game_id=1)])
+        declaration = {"teams_frame": [*teams, {**teams[0], "game_id": 1}]}
+    elif case == "wrong_week":
+        games = games.copy()
+        games.loc[0, "week"] = 8
+    elif case == "non_fbs":
+        games = games.copy()
+        games.loc[0, "population"] = "fbs_fcs"
+    else:
+        swap = {int(games.game_id.iloc[0]): 401874049}
+        games = games.assign(game_id=games.game_id.replace(swap))
+        outcomes = outcomes.assign(game_id=outcomes.game_id.replace(swap))
+        declaration = {"teams_frame": [{**teams[0], "game_id": 401874049}, *teams[1:]]}
+    refused(games, outcomes, declaration, spec)
+
+
+def test_an_excluded_game_in_the_finals_is_ignored():
+    spec, games, outcomes, _ = crafted({})
+    finals = pd.concat([outcomes, outcomes.iloc[[0]].assign(game_id=401874049)])
+    raw = finals.to_parquet(index=False)
+    source = OutcomeSource("m", "finals", hashlib.sha256(raw).hexdigest(), "s", "s")
+    loaded = load_outcomes(spec, source, lambda _: raw, games.game_id)
+    assert len(loaded) == 445 and 401874049 not in set(loaded.game_id)
+
+
+# ------------------------------------------------------------------ gain and bootstrap
+def sample_gain_inputs():
+    rng = np.random.default_rng(11)
+    diff = rng.normal(0.2, 2.0, sum(PER_WEEK))
+    return diff, np.repeat(np.array(WEEKS) + 202600, PER_WEEK)
+
+
+def test_gain_and_block_interval_match_an_independent_recomputation():
+    diff, blocks = sample_gain_inputs()
+    index = scoring.block_index_matrix(blocks, 2000, 20260928)
+    got = machinery._gain(diff, blocks, index)
+    groups = [diff[blocks == b].tolist() for b in sorted(set(blocks.tolist()))]
+    rng = np.random.default_rng(20260928)
+    boots = []
+    for _ in range(2000):
+        picked = [x for i in rng.integers(0, 9, 9) for x in groups[i]]
+        boots.append(math.fsum(picked) / len(picked))
+    ordered = sorted(boots)
+
+    def quantile(q):
+        at = q * (len(ordered) - 1)
+        lo = math.floor(at)
+        return ordered[lo] + (at - lo) * (ordered[lo + 1] - ordered[lo])
+
+    gain = math.fsum(diff.tolist()) / len(diff)
+    above = sum(b - gain >= gain for b in boots)
+    assert got["gain"] == pytest.approx(gain, abs=1e-12)
+    assert got["ci95"] == pytest.approx([quantile(0.025), quantile(0.975)], abs=1e-12)
+    assert got["p"] == pytest.approx(min(1.0, 2 * (1 + above) / 2001), abs=1e-12)
+
+
+def test_the_bootstrap_gives_the_same_bytes_in_two_processes():
+    code = (
+        "import numpy as np\n"
+        "from cks_picks_cfb.ratings_lab import scoring\n"
+        "d = np.random.default_rng(11).normal(0.2, 2.0, 445)\n"
+        "b = np.arange(445) % 9\n"
+        "i = scoring.block_index_matrix(b, 2000, 20260928)\n"
+        "print(scoring.block_bootstrap(d, b, i)['replicates'].tobytes().hex())\n"
+    )
+    env = {
+        **os.environ,
+        "PYTHON_DOTENV_DISABLED": "1",
+        "PYTHONPATH": os.pathsep.join((str(REPO / "src"), str(REPO))),
+    }
+    first, second = (
+        subprocess.run(
+            [sys.executable, "-c", code], env=env, capture_output=True, check=True
+        ).stdout
+        for _ in range(2)
+    )
+    assert first == second and len(first) > 2000
+
+
+# ------------------------------------------------------------------ Holm and pass rule
+def holm(p: dict, lower: float = 1.0):
+    return machinery._holm_pass(
+        {k: {"p": v, "ci95": [lower, 2.0]} for k, v in p.items()}, 0.05
+    )
+
+
+def test_holm_steps_down_over_the_family_of_four():
+    out = holm({"a": 0.01, "b": 0.04, "c": 0.0125, "d": 0.5})
+    assert {k: v["p_holm"] for k, v in out.items()} == pytest.approx(
+        {"a": 0.04, "c": 0.04, "b": 0.08, "d": 0.5}
+    )
+    assert [k for k, v in out.items() if v["passes"]] == ["a", "c"]
+
+
+def test_the_control_never_enters_the_candidate_family():
+    weak, strong = decide(blend=GOOD), decide(blend=GOOD, blend_pa_v5=(0.5, 0.5))
+    for key in ("stack_margin", "stack_total", "blend_margin", "blend_total"):
+        assert weak["hypotheses"][key] == strong["hypotheses"][key]
+
+
+@pytest.mark.parametrize(
+    "p, lower, expected",
+    [
+        (0.05, EPS, True),
+        (0.05 + EPS, EPS, False),
+        (0.01, 0.0, False),
+        (0.01, EPS, True),
+    ],
+)
+def test_a_pass_needs_p_at_most_alpha_and_a_positive_lower_bound(p, lower, expected):
+    assert holm({"a": p}, lower)["a"]["passes"] is expected
+
+
+@pytest.mark.parametrize("arm", ARMS)
+@pytest.mark.parametrize("target", [0, 1])
+def test_a_target_worse_by_more_than_a_tenth_fails_both_targets(arm, target):
+    for worse, ok in ((0.099999, True), (0.100001, False)):
+        errors = [1.0, 1.0]
+        errors[target] = 6.0 + worse
+        result = decide(**{arm: tuple(errors)})
+        other = machinery.POINT_TARGETS[1 - target]
+        assert passes(result, arm)[other] is ok
+        assert passes(result, arm)[machinery.POINT_TARGETS[target]] is False
+
+
+def test_the_stack_must_beat_the_blend_on_team_score():
+    # equal margin error, better total: better team score, so the stack is confirmed
+    better = decide(stack=(1.0, 1.0), blend=(1.0, 5.0))
+    assert better["stack_over_blend_team_score"]["ci95"][0] > 0
+    assert better["scientific_confirmation"]["label"] == "confirmed_stack"
+    # identical forecasts: the lower bound is exactly 0, which is not above 0
+    tied = decide(stack=GOOD, blend=GOOD)
+    assert tied["stack_over_blend_team_score"]["ci95"][0] == 0.0
+    assert tied["scientific_confirmation"]["label"] == "confirmed_blend"
+
+
+TARGET_PASSES = [
+    dict(zip(("margin", "total"), v, strict=True))
+    for v in itertools.product((True, False), repeat=2)
+]
+
+
+@pytest.mark.parametrize("beats", [True, False])
+def test_the_label_precedence_over_all_pass_combinations(beats):
+    for stack, blend in itertools.product(TARGET_PASSES, repeat=2):
+        if all(stack.values()) and beats:
+            expected = "confirmed_stack"
+        elif all(blend.values()):
+            expected = "confirmed_blend"
+        elif all(stack.values()):
+            expected = "v5_retained_stack_descriptive"
+        elif any([*stack.values(), *blend.values()]):
+            expected = "partial_confirmation"
+        else:
+            expected = "unsuccessful"
+        got = machinery.classify({"stack": stack, "blend": blend}, beats)
+        assert got["label"] == expected
+
+
+# ------------------------------------------------------------------ probability
+def probability(
+    monkeypatch,
+    *,
+    log_loss=(1.0, 0.001),
+    crps=(1.0, 0.001),
+    slope=1.0,
+    coverage=0.9,
+    label="confirmed_blend",
+):
+    """`_probability` with its gains, slope and coverage dictated as (gain, p)."""
+    gains = iter(
+        {"gain": g, "p": p, "ci95": [EPS, 2.0], "se": 0.1} for g, p in (log_loss, crps)
+    )
+    monkeypatch.setattr(machinery, "_gain", lambda *a: next(gains))
+    monkeypatch.setattr(
+        pl,
+        "score_rows",
+        lambda *a: {"recalibration_slope": slope, "coverage": coverage},
+    )
+    spec, games, outcomes, _ = crafted({})
+    frame = games.merge(outcomes, on=["season", "game_id"])
+    margin = (frame.home_points - frame.away_points).to_numpy(float)
+    err = {
+        (m, t): np.zeros(len(frame))
+        for m in ("v5", "blend")
+        for t in machinery.POINT_TARGETS
+    }
+    return machinery._probability(spec, frame, margin, None, None, label, err)
+
+
+def test_b_needs_both_hypotheses_of_a_two_member_family(monkeypatch):
+    both = probability(monkeypatch)
+    assert set(both["family"]) == {"log_loss", "crps"} and both["b_passes"]
+    assert both["family"]["log_loss"]["p_holm"] == pytest.approx(0.002)
+    one = probability(monkeypatch, crps=(1.0, 0.06))
+    assert one["family"]["log_loss"]["passes"] and not one["b_passes"]
+
+
+@pytest.mark.parametrize("name, floor", [("log_loss", 0.0025), ("crps", 0.025)])
+def test_b_gain_floors(monkeypatch, name, floor):
+    at = probability(monkeypatch, **{name: (floor, 0.001)})
+    below = probability(monkeypatch, **{name: (floor - EPS, 0.001)})
+    assert at["b_passes"] and not below["b_passes"]
+
+
+@pytest.mark.parametrize(
+    "name, value, ok",
+    [
+        ("slope", 0.85, True),
+        ("slope", 0.85 - EPS, False),
+        ("slope", 1.15, True),
+        ("slope", 1.15 + EPS, False),
+        ("coverage", 0.87, True),
+        ("coverage", 0.87 - EPS, False),
+        ("coverage", 0.93, True),
+        ("coverage", 0.93 + EPS, False),
+    ],
+)
+def test_b_calibration_band_edges(monkeypatch, name, value, ok):
+    assert probability(monkeypatch, **{name: value})["b_passes"] is ok
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "confirmed_stack",
+        "confirmed_blend",
+        "v5_retained_stack_descriptive",
+        "partial_confirmation",
+        "unsuccessful",
+    ],
+)
+def test_b_is_informational_only_for_a_confirmed_stack(monkeypatch, label):
+    got = probability(monkeypatch, label=label)
+    assert got["informational_only"] is (label == "confirmed_stack")
+
+
+def test_the_recalibration_slope_matches_an_independent_newton_solver():
+    rng = np.random.default_rng(5)
+    p = rng.uniform(0.02, 0.98, 445)
+    logit = np.log(p / (1 - p))
+    y = (rng.uniform(size=445) < 1 / (1 + np.exp(-(0.2 + 0.8 * logit)))).astype(float)
+    w = [0.0, 1.0]
+    for _ in range(50):
+        fitted = [1 / (1 + math.exp(-(w[0] + w[1] * x))) for x in logit]
+        weight = [q * (1 - q) for q in fitted]
+        g0 = math.fsum(t - q for t, q in zip(y, fitted, strict=True))
+        g1 = math.fsum((t - q) * x for t, q, x in zip(y, fitted, logit, strict=True))
+        h00 = math.fsum(weight)
+        h01 = math.fsum(v * x for v, x in zip(weight, logit, strict=True))
+        h11 = math.fsum(v * x * x for v, x in zip(weight, logit, strict=True))
+        det = h00 * h11 - h01 * h01
+        w = [w[0] + (h11 * g0 - h01 * g1) / det, w[1] + (h00 * g1 - h01 * g0) / det]
+    assert scoring.recalibration(p, y) == pytest.approx(tuple(w), abs=1e-4)
+
+
+@pytest.mark.parametrize(
+    "first, second, ok",
+    [
+        (1e-9, 1e-9, True),  # overall exactly at the tolerance
+        (EPS, EPS, False),
+        (0.10 + 1e-9, -1.0, True),  # one season exactly at the season limit
+        (0.10 + EPS, -1.0, False),
+    ],
+)
+def test_blend_mean_non_regression_edges(first, second, ok):
+    frame = pd.DataFrame({"season": [2025, 2026]})
+    err = {("v5", t): np.zeros(2) for t in machinery.POINT_TARGETS}
+    err |= {("blend", t): np.array([first, second]) for t in machinery.POINT_TARGETS}
+    got = machinery._mae_non_regression(frame, err)
+    assert [v["ok"] for v in got.values()] == [ok, ok]
+
+
+# ------------------------------------------------------------------ adoption
+@pytest.mark.parametrize("cleared", ["margin", "total"])
+def test_a_control_clearing_either_target_blocks_the_blend(cleared):
+    for label in ("confirmed_blend", "confirmed_stack", "unsuccessful"):
+        got = machinery.adoption_eligibility(
+            label, {t: t == cleared for t in machinery.POINT_TARGETS}
+        )
+        assert not got["blend"]["eligible"] and got["amendment_16_blocks_adoption"]
+    assert machinery.OPERATIONAL_STATUS["displaced"] is False
+
+
+# ------------------------------------------------------------------ numeric check
+def test_the_layer_adjustment_matches_a_non_blas_computation():
+    """Accelerate raises spurious matmul flags at this size; the values must be right."""
+    rng = np.random.default_rng(7)
+    train = rng.normal(size=(2000, len(e2_layer.INPUTS)))
+    fit = e2_layer.fit_fold(train, train @ np.arange(1.0, 6.0) + rng.normal(size=2000))
+    rows = rng.normal(size=(890, len(e2_layer.INPUTS)))
+    rows[::7, 2] = np.nan
+    expected = [
+        math.fsum(
+            0.0 if math.isnan(x) else (x - m) / s * b
+            for x, m, s, b in zip(
+                row, fit.params.means, fit.params.sds, fit.ridge.beta, strict=True
+            )
+        )
+        for row in rows.tolist()
+    ]
+    got = e2_layer.layer_adjustment(fit, rows)
+    np.testing.assert_allclose(got, expected, rtol=0, atol=1e-12)

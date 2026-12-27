@@ -7,6 +7,8 @@ evidence fill it in Task 5b), 2026 inputs arrive as frames, and 2026 outcomes ar
 through `PhaseFEnvironment.outcome_loader`, which `real()` sets to a loader that refuses.
 
     forecast(spec, frozen, team_rows) -> (team forecasts, game forecasts)   outcome-blind
+    decide(spec, games, outcomes, ...) -> (decisions, sample)                pure
+    report(sample) -> the reports that decide nothing                        pure
     build_declaration(...)  /  check_declaration(...)                        outcome-blind
     score(env, declaration, team_forecasts, game_forecasts, text=...)        one time
     verify_receipt(env, ...)                                                 reads the receipt
@@ -59,6 +61,8 @@ NO_CONTROL_LABEL = "reported_not_adoptable"
 #: Amendment 23 corrected population (Weeks 7 to 15, FBS-vs-FBS): 445 games.
 POPULATION_WEEKS_2026 = (7, 8, 9, 10, 11, 12, 13, 14, 15)
 POPULATION_GAMES_PER_WEEK_2026 = (59, 56, 56, 62, 67, 66, 69, 9, 1)
+#: Amendment 25: absent from the Week 14 pre-cutoff schedule, so never scored.
+EXCLUDED_GAME_IDS_2026 = (401874049,)
 TEAM_COLUMNS = (
     "season",
     "week",
@@ -98,6 +102,26 @@ EXPECTED_INPUTS_MANIFEST_SHA256 = (
 )
 EXPECTED_FORECAST_MANIFEST_SHA256 = (
     "090f2df2d2f731178d67b8e434a42654da07b8b6bd666a6fa2687e4bb299f684"
+)
+EQUAL_INFORMATION_CLAUSE_START = "<!-- amendment-25-clause:start -->"
+EQUAL_INFORMATION_CLAUSE_END = "<!-- amendment-25-clause:end -->"
+EQUAL_INFORMATION_CLAUSE_SHA256 = (
+    "5a5ae9e8e8e080eb10692251de3cbaa5796df9627c4d6e0c6f5312a8b7bfdb63"
+)
+#: The frozen files the amendment 25 clause names; the forecast three are also mirrored
+#: in protocol.yaml.
+REGISTERED_INPUT_SHA256 = {
+    "game_forecasts_sha256": "5f9fc3f627aff60b537e50497a80eaee185164436c00469c90a322a6708a2f72",
+    "team_forecasts_sha256": "a14b4e58770491dfc50789d029ead751d7b7432c8fa4f2462eb4f225a20bcb02",
+    "forecast_manifest_sha256": EXPECTED_FORECAST_MANIFEST_SHA256,
+    "inputs_manifest_sha256": EXPECTED_INPUTS_MANIFEST_SHA256,
+    "frozen_fits_manifest_sha256": "68867e9c379cd601be29e371979864bf79b7b646bb0b19ccd50e796c1e6a216e",
+    "control_fits_manifest_sha256": "c52287d163024494ebb444461cd89c5e895d761195b431d242ad12782a883d2b",
+}
+MIRRORED_INPUT_KEYS = (
+    "game_forecasts_sha256",
+    "team_forecasts_sha256",
+    "forecast_manifest_sha256",
 )
 #: Confirmation never displaces Operational V5 (amendments 19 and 23).
 OPERATIONAL_STATUS = {
@@ -180,6 +204,38 @@ def population_spec(**overrides) -> PhaseFSpec:
         games_per_week=POPULATION_GAMES_PER_WEEK_2026,
         **overrides,
     )
+
+
+@dataclass(frozen=True)
+class Registration:
+    """The registered scored population. `REGISTERED` is the only real one; only tests
+    inject another."""
+
+    weeks: tuple[int, ...]
+    games_per_week: tuple[int, ...]
+    excluded_game_ids: tuple[int, ...] = ()
+
+
+REGISTERED = Registration(
+    POPULATION_WEEKS_2026, POPULATION_GAMES_PER_WEEK_2026, EXCLUDED_GAME_IDS_2026
+)
+
+
+def require_registered_population(
+    games: pd.DataFrame, registration: Registration
+) -> None:
+    """Refuse unless the scored (FBS-vs-FBS) rows are exactly the registered counts."""
+    scored = games.loc[games.population.eq("fbs_fbs")]
+    excluded = sorted(set(scored.game_id) & set(registration.excluded_game_ids))
+    if excluded:
+        raise PhaseFError(f"excluded games {excluded} are among the scored games")
+    observed = {int(w): int(n) for w, n in scored.week.value_counts().items()}
+    expected = dict(zip(registration.weeks, registration.games_per_week, strict=True))
+    if observed != expected:
+        raise PhaseFError(
+            f"{len(scored)} scored games by week {dict(sorted(observed.items()))} "
+            f"differ from the registered population {expected}"
+        )
 
 
 # ------------------------------------------------------------------ forecasts
@@ -322,18 +378,53 @@ def declared_teams(declaration: Mapping) -> pd.DataFrame:
     return frame
 
 
+@dataclass(frozen=True)
+class ScoredSample:
+    """The scored arrays that the non-deciding reports read."""
+
+    frame: pd.DataFrame
+    err: Mapping
+    diffs: Mapping
+    blocks: np.ndarray
+    index: scoring.BlockIndex
+
+
 def evaluate(
     spec: PhaseFSpec,
     games: pd.DataFrame,
     outcomes: pd.DataFrame,
     declaration: Mapping,
     swapped_game_ids: tuple[int, ...] = (),
+    *,
+    registration: Registration = REGISTERED,
 ) -> dict:
-    """Score the declared forecasts against outcomes; a pure function.
+    """The decisions of `decide` plus the non-deciding `report`."""
+    decisions, sample = decide(
+        spec,
+        games,
+        outcomes,
+        declaration,
+        swapped_game_ids,
+        registration=registration,
+    )
+    return {**decisions, "sensitivity": report(sample)}
 
+
+def decide(
+    spec: PhaseFSpec,
+    games: pd.DataFrame,
+    outcomes: pd.DataFrame,
+    declaration: Mapping,
+    swapped_game_ids: tuple[int, ...] = (),
+    *,
+    registration: Registration = REGISTERED,
+) -> tuple[dict, ScoredSample]:
+    """Gates, hypotheses, probability results, label and eligibility; a pure function.
+
+    It runs no report, so the decisions can be persisted before `report` can fail.
     `outcomes` are already in the declared orientation (`align_outcomes`). Team identity
     comes only from the declaration's `teams_frame`; it feeds the team-clustered
-    sensitivity interval for totals. `swapped_game_ids` are recorded in the result.
+    report for totals. `swapped_game_ids` are recorded in the result.
     """
     if not set(OUTCOME_COLUMNS) <= set(outcomes.columns):
         raise PhaseFError(f"outcomes need columns {OUTCOME_COLUMNS}")
@@ -361,10 +452,9 @@ def evaluate(
             raise PhaseFError(
                 "forecast games per week differ from the declared population"
             )
+    require_registered_population(frame, registration)
     fcs = int((frame.population != "fbs_fbs").sum())
     frame = frame.loc[frame.population.eq("fbs_fbs")].reset_index(drop=True)
-    if frame.empty:
-        raise PhaseFError("no FBS-vs-FBS game to score")
     actual = {
         "margin": (frame.home_points - frame.away_points).to_numpy(float),
         "total": (frame.home_points + frame.away_points).to_numpy(float),
@@ -432,7 +522,7 @@ def evaluate(
     probability = _probability(
         spec, frame, actual["margin"], blocks, index, confirmation["label"], err
     )
-    return {
+    decisions = {
         "population": {
             "fbs_vs_fbs_games": int(len(frame)),
             "fbs_vs_fcs_games_reported_separately": fcs,
@@ -442,7 +532,6 @@ def evaluate(
         "gates": gates,
         "stack_over_blend_team_score": team_gain,
         "probability": probability,
-        "sensitivity": _sensitivity(frame, err, diffs, blocks, index),
         "scientific_confirmation": confirmation,
         "adoption_eligibility": adoption_eligibility(
             confirmation["label"],
@@ -455,11 +544,14 @@ def evaluate(
             "signs follow the declared home team",
         },
     }
+    return decisions, ScoredSample(frame, err, diffs, blocks, index)
 
 
-def _sensitivity(frame, err, diffs, blocks, index) -> dict:
+def report(sample: ScoredSample) -> dict:
     """Reports that decide nothing: game-level intervals (amendment 2), team-clustered
     intervals for totals (amendment 15), and SPA and MCS on the shared block index."""
+    frame, err, diffs = sample.frame, sample.err, sample.diffs
+    blocks, index = sample.blocks, sample.index
     intervals = {}
     for key, diff in diffs.items():
         mean = float(diff.mean())
@@ -663,6 +755,7 @@ class PhaseFEnvironment:
     repo_root: Path = ledger.REPO_ROOT
     forecast_dir: Path | None = None
     identity: IdentitySource | None = None
+    registration: Registration = REGISTERED
 
     @classmethod
     def real(
@@ -695,12 +788,45 @@ class PhaseFEnvironment:
 # ------------------------------------------------------------------ declaration
 def decision_rules(spec: PhaseFSpec) -> dict:
     """The registered decision rules, bound into the declaration as text."""
+    per_week = ", ".join(str(n) for n in POPULATION_GAMES_PER_WEEK_2026)
     return {
-        "population": "445 FBS-vs-FBS games, Weeks 7 to 15 (amendment 23); no "
-        "377-game fallback; neutral-site, venue and manifest-stamp interpretations as "
-        "in amendment 23",
-        "outcomes": "score-reconciliation exceptions are play-by-play feed defects; "
-        "official finals are used as published and the exceptions file is not read",
+        "governing_clause": {
+            "amendment": 25,
+            "sha256": EQUAL_INFORMATION_CLAUSE_SHA256,
+            "note": "the registered amendment 25 clause governs; this text restates "
+            "it and the clause prevails. Amendment 24's comparator rule, tiers and "
+            "gate do not govern this evaluation",
+        },
+        "comparator": "Operational V5 computed from the inputs pinned for the game's "
+        "week at that week's registered pre-week cutoff, in the pre-cutoff "
+        "schedule's home and away orientation: the V5 column of the frozen forecast "
+        "set, with the Gaussian of its forecast margin and stored sigma as its "
+        "home-win probability. No served release, publication evidence or "
+        "served-parity gate is required; served-row equality is a descriptive audit",
+        "population": f"{sum(POPULATION_GAMES_PER_WEEK_2026)} FBS-vs-FBS games, 2026 "
+        f"Weeks 7 to 15, per week {per_week}; game 401874049 stays excluded; no game "
+        "is added or removed and there is no reduced-population fallback",
+        "outcomes": "official final scores as published, from one hash-pinned "
+        "final-close finals object and its same-revision schedule, both named in the "
+        "committed declaration before any scoring; the score-reconciliation "
+        "exceptions file is not read; games align by stable team id to the declared "
+        "pre-cutoff orientation, a swapped pair is reoriented and listed and any "
+        "other difference refuses; neutral-site games keep the pre-cutoff "
+        "orientation; later corrections are appended as notes and never rescored",
+        "recovery": "one result. A refusal before the started marker spends nothing; "
+        "a failure after it spends the evaluation unless the owner approves a "
+        "recovery. A computed result is final whether stored, displayed, used or "
+        "lost. No automatic retry. At most one recovery, needing affirmative "
+        "evidence that nothing was computed, exposed or used, nothing scientific "
+        "changed, a separate written owner authorization, an independent review and "
+        "a committed fix limited to the defect; uncertainty consumes the attempt; "
+        "every record is preserved and the recovery takes the next cumulative look "
+        "count",
+        "readouts": "amendment 20 descriptive tables only, produced after the "
+        "registered look from hash-verified inputs that first reproduce the "
+        "registered statistics, deciding nothing: V5 verified as served (189 games), "
+        "without games 401871053, 401871054, 401871067 and 401871068 (441), without "
+        "neutral-site games (436), neutral-site games only (9) and each week separately",
         "hypotheses": f"Holm family, alpha {spec.alpha}: stack and blend against V5 on "
         "margin MAE and on total MAE; the control replaces the blend in a family with "
         "the stack (amendment 23)",
@@ -753,22 +879,25 @@ def decision_rules(spec: PhaseFSpec) -> dict:
     }
 
 
-def comparator_clause_text(markdown: str) -> str:
-    """The canonical amendment 24 clause: the text between the markers, trailing
-    whitespace stripped per line, LF endings, surrounding blank lines removed."""
-    if markdown.count(CLAUSE_START) != 1 or markdown.count(CLAUSE_END) != 1:
-        raise DeclarationError("the amendment 24 clause markers are not unique")
-    start = markdown.index(CLAUSE_START) + len(CLAUSE_START)
-    end = markdown.index(CLAUSE_END)
+def comparator_clause_text(
+    markdown: str, start_marker: str | None = None, end_marker: str | None = None
+) -> str:
+    """A canonical clause: the text between the markers (amendment 24's unless given),
+    trailing whitespace stripped per line, LF endings, surrounding blank lines removed."""
+    start_marker = start_marker or CLAUSE_START
+    end_marker = end_marker or CLAUSE_END
+    if markdown.count(start_marker) != 1 or markdown.count(end_marker) != 1:
+        raise DeclarationError(f"clause markers {start_marker} are not unique")
+    start = markdown.index(start_marker) + len(start_marker)
+    end = markdown.index(end_marker)
     if end < start:
-        raise DeclarationError("the amendment 24 clause markers are misordered")
+        raise DeclarationError(f"clause markers {start_marker} are misordered")
     lines = markdown[start:end].replace("\r\n", "\n").strip().split("\n")
     return "\n".join(line.rstrip() for line in lines)
 
 
-def comparator_binding(repo_root: Path) -> dict:
-    """Hash the Markdown protocol and its clause, and require the yaml mirror to carry
-    the same clause hash; any difference between the two documents refuses."""
+def _protocol_documents(repo_root: Path) -> tuple[bytes, dict]:
+    """The Markdown protocol bytes and the parsed yaml mirror."""
     import yaml
 
     root = Path(repo_root)
@@ -777,8 +906,15 @@ def comparator_binding(repo_root: Path) -> dict:
         yaml_bytes = (root / PROTOCOL_YAML_PATH).read_bytes()
     except FileNotFoundError as error:
         raise DeclarationError(f"{error.filename} is missing") from error
+    return markdown_bytes, yaml.safe_load(yaml_bytes) or {}
+
+
+def comparator_binding(repo_root: Path) -> dict:
+    """Hash the Markdown protocol and its amendment 24 clause, and require the yaml
+    mirror to carry the same clause hash; any difference refuses."""
+    markdown_bytes, mirror = _protocol_documents(repo_root)
     clause = sha256(comparator_clause_text(markdown_bytes.decode()).encode())
-    block = (yaml.safe_load(yaml_bytes) or {}).get("phase_f_comparator")
+    block = mirror.get("phase_f_comparator")
     if not isinstance(block, dict) or block.get("clause_sha256") != clause:
         raise DeclarationError(
             "protocol.yaml phase_f_comparator differs from the Markdown clause"
@@ -786,6 +922,34 @@ def comparator_binding(repo_root: Path) -> dict:
     return {
         "protocol_md_sha256": sha256(markdown_bytes),
         "comparator_clause_sha256": clause,
+    }
+
+
+def equal_information_binding(repo_root: Path) -> dict:
+    """Bind the governing amendment 25 clause, its yaml mirror and the frozen file
+    hashes it names; the amendment 24 binding is recorded beside it, unchanged."""
+    markdown_bytes, mirror = _protocol_documents(repo_root)
+    text = comparator_clause_text(
+        markdown_bytes.decode(),
+        EQUAL_INFORMATION_CLAUSE_START,
+        EQUAL_INFORMATION_CLAUSE_END,
+    )
+    clause = sha256(text.encode())
+    if clause != EQUAL_INFORMATION_CLAUSE_SHA256:
+        raise DeclarationError("the amendment 25 clause differs from its registration")
+    block = mirror.get("phase_f_equal_information")
+    if not isinstance(block, dict) or block.get("clause_sha256") != clause:
+        raise DeclarationError(
+            "protocol.yaml phase_f_equal_information differs from the Markdown clause"
+        )
+    for key, value in REGISTERED_INPUT_SHA256.items():
+        if value not in text or (
+            key in MIRRORED_INPUT_KEYS and block.get(key) != value
+        ):
+            raise DeclarationError(f"{key} differs from the amendment 25 registration")
+    return {
+        **comparator_binding(repo_root),
+        "equal_information_clause_sha256": clause,
     }
 
 
@@ -1061,6 +1225,7 @@ def score(
         identity=env.identity,
         forecast_manifest=(Path(env.forecast_dir) / "manifest.json").read_bytes(),
     )
+    require_registered_population(games, env.registration)
     rid = run_id(declaration)
     started, done = (f"{PHASE_F_ROOT}/{rid}/{n}.json" for n in ("started", "scoring"))
     if _exists(env.storage, started) or _exists(env.storage, done):
@@ -1117,6 +1282,7 @@ def score(
         aligned.points.assign(season=spec.season),
         declaration,
         aligned.swapped_game_ids,
+        registration=env.registration,
     )
     receipt = {
         "run_id": rid,

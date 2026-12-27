@@ -357,12 +357,13 @@ def test_early_week_gate_is_a_spec_input(world):
     spec = world["spec"]
     outcomes = outcomes_of(world)
     decl = world["declaration"]
-    none = machinery.evaluate(spec, world["games"], outcomes, decl)
+    reg = world["env"].registration
+    none = machinery.evaluate(spec, world["games"], outcomes, decl, registration=reg)
     assert none["gates"]["blend_margin"]["early_weeks_not_worse"] is None
     early = machinery.PhaseFSpec(
         verified_weeks=WEEKS, early_week_max=9, games_per_week=spec.games_per_week
     )
-    result = machinery.evaluate(early, world["games"], outcomes, decl)
+    result = machinery.evaluate(early, world["games"], outcomes, decl, registration=reg)
     assert result["gates"]["blend_margin"]["early_weeks_not_worse"] in (True, False)
 
 
@@ -402,7 +403,11 @@ def test_a_week_with_the_wrong_game_count_is_refused(world):
 
 def test_the_control_is_scored_on_its_own_forecast_and_in_the_substituted_family(world):
     result = machinery.evaluate(
-        world["spec"], world["games"], outcomes_of(world), world["declaration"]
+        world["spec"],
+        world["games"],
+        outcomes_of(world),
+        world["declaration"],
+        registration=world["env"].registration,
     )
     for t in machinery.POINT_TARGETS:
         assert result["gates"][f"blend_pa_v5_{t}"]["pooled_mae"]["blend_pa_v5"] > 0
@@ -443,6 +448,7 @@ def test_an_early_week_gate_needs_a_verified_early_week():
 # ------------------------------------------------------------------ adversarial scoring
 CRAFT_WEEKS = (7, 8, 9, 10, 11, 12, 13, 14, 15)
 PER_WEEK = 20
+CRAFTED = machinery.Registration(CRAFT_WEEKS, (PER_WEEK,) * len(CRAFT_WEEKS))
 V5_ERROR = 6.0
 
 
@@ -509,7 +515,7 @@ GOOD, BAD = (1.0, 1.0), (V5_ERROR, V5_ERROR)
 
 def evaluate_arms(**arms):
     arms = {"stack": BAD, "blend": BAD, "blend_pa_v5": BAD, **arms}
-    return machinery.evaluate(*crafted(arms))
+    return machinery.evaluate(*crafted(arms), registration=CRAFTED)
 
 
 def test_a_target_worse_than_the_tolerance_fails_both_targets_and_no_partial():
@@ -623,9 +629,9 @@ def test_evaluate_needs_team_ids_for_every_game():
     spec, games, outcomes, decl = crafted({"blend": GOOD})
     short = {"teams_frame": decl["teams_frame"][:-1]}
     with pytest.raises(machinery.PhaseFError):
-        machinery.evaluate(spec, games, outcomes, short)
+        machinery.evaluate(spec, games, outcomes, short, registration=CRAFTED)
     nameless = {"teams_frame": [{"game_id": 1, "week": 7}]}
     with pytest.raises(machinery.PhaseFError):
-        machinery.evaluate(spec, games, outcomes, nameless)
+        machinery.evaluate(spec, games, outcomes, nameless, registration=CRAFTED)
     with pytest.raises(machinery.PhaseFError):
-        machinery.evaluate(spec, games, outcomes, {})
+        machinery.evaluate(spec, games, outcomes, {}, registration=CRAFTED)

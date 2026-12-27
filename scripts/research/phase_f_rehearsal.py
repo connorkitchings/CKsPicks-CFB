@@ -433,6 +433,10 @@ def make_environment(
         repo_root=repo_root,
         forecast_dir=forecast_dir,
         identity=identity,
+        # one fbs_fcs game a week is not scored
+        registration=machinery.Registration(
+            SYNTHETIC_WEEKS, (GAMES_PER_WEEK - 1,) * len(SYNTHETIC_WEEKS)
+        ),
     )
 
 
