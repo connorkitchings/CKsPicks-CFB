@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Amendment 25 was registered on 2026-12-27, and its [offline implementation](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) was built and rehearsed on synthetic data the same day; it awaits whole-change review and merge. Next deliverable: that review, then the owner's decision on the declaration (section 9).
+Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Amendment 25 was registered on 2026-12-27, and its [offline implementation](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) was built and rehearsed on synthetic data the same day; it passed independent review and is merged into local `dev`, not pushed. Next deliverable: the owner's decision on the declaration (section 9).
 
 ## 1. Purpose and authority
 
@@ -213,7 +213,7 @@ V5 is the operational model. Nothing in W2 changes serving behavior without a se
 | 2. Outcome-blind feasibility and evidence audit | Done 2026-12-26 |
 | 3. Decide whether sealed input recovery is necessary | Done: not necessary |
 | 4. Register amendment 25 | Done 2026-12-27 |
-| 5. Offline implementation and synthetic rehearsal | Implemented 2026-12-27 on synthetic data; awaiting whole-change review and merge |
+| 5. Offline implementation and synthetic rehearsal | Implemented, reviewed and merged into local `dev` 2026-12-27 (synthetic data only) |
 | 6. Declaration, including the schedule-pin read | **Next decision** (Decision E, not authorized) |
 | 7. One registered evaluation (ledger look 14) | Separate scoring authorization |
 | 8. Eligibility assessment and the 2027 strategy | After step 7; the 2027 registration does not wait for it |
@@ -263,8 +263,8 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
 | W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
 | W2 | Register amendment 25 | done 2026-12-27 ([amendment](../plans/2026-11-12/02-offseason-research-protocol.md)) | None | None |
-| W2 | Offline implementation | implemented, not merged ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | Whole-change review | Review and merge |
-| W2 | V6 declaration | not started | Merge; separate approval, including the schedule-pin read | Hold |
+| W2 | Offline implementation | reviewed and merged into local `dev`, not pushed ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | Owner decision on the laboratory-copy risk | Decision E (declaration), not authorized |
+| W2 | V6 declaration | not started | Separate approval, including the schedule-pin read | Hold |
 | W2 | V6 scoring | not started | Declaration; separate authorization | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
 | W3 | Certified historical read models | not started | None (Step 1.5 done) | Scope contract |

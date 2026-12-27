@@ -5,9 +5,9 @@
 - **Worked On:** Decision D, the Phase F machinery for amendment 25 and its synthetic rehearsal.
 - **Outcome:** Implemented and rehearsed on synthetic data. No declaration, outcome retrieval or remote operation happened.
 - **Plan Contract:** [`docs/plans/2026-12-27/v6-amendment-25-offline-implementation.md`](../../docs/plans/2026-12-27/v6-amendment-25-offline-implementation.md)
-- **Approval / Status:** Decision D approved 2026-12-27. Implemented; awaiting whole-change review and merge. Decisions E (declaration) and F (scoring) are not authorized.
+- **Approval / Status:** Decision D approved 2026-12-27. Implemented, reviewed and merged into local `dev`; not pushed. Decisions E (declaration) and F (scoring) are not authorized.
 - **Blockers:** `None`
-- **Next:** Whole-change review, merge into local `dev`, then the full gate (`make check`).
+- **Next:** Owner decisions on the laboratory-copy risk and on Decision E.
 
 **tags:** ["research", "v6", "phase-f"]
 
@@ -48,5 +48,14 @@
 
 ## Handoff Notes
 
-- **Resume at:** whole-change review.
+- **Resume at:** owner decisions before Decision E.
 - **Watch out for:** a change to any bound code file or package after a declaration makes `score` refuse.
+
+## Completion gate on local `dev` (2026-12-27, offline scope)
+
+`make check` did not pass as a single command.
+
+- `pytest tests`: 6902 passed, 21 skipped, 16 failed. All 16 require `CFBD_API_KEY` to be set, which the offline scope removes. Their four files pass (25 tests) with a placeholder value. None is a Phase F test.
+- A second full run with the placeholder stopped before any test ran: the scope guard rejects credential variables.
+- Run separately and passing: ruff format and check, `contracts-check`, `quality-check`, `mkdocs build --strict`, web lint, typecheck and publication tests (586 passed, 0 failed), noon-dispatch tests (14 passed).
+- Not run: `next build`, because it loads `web/.env` and `web/.env.local`. This change touches no web file.

@@ -1,6 +1,6 @@
 # V6 evaluation methodology contract (W2 Phase 2)
 
-- **Status:** Approved methodology (2026-12-26, [owner decisions](#owner-decisions) A and B, with refinements). **Registered 2026-12-27** (decision C) as [amendment 25](../2026-11-12/02-offseason-research-protocol.md), which governs. The [offline implementation](../2026-12-27/v6-amendment-25-offline-implementation.md) was approved (decision D) and built on synthetic data on 2026-12-27; it awaits whole-change review and merge. Declaration and scoring are not authorized. The pre-registration [feasibility audit](v6-feasibility-audit.md) (2026-12-26) found no blocker.
+- **Status:** Approved methodology (2026-12-26, [owner decisions](#owner-decisions) A and B, with refinements). **Registered 2026-12-27** (decision C) as [amendment 25](../2026-11-12/02-offseason-research-protocol.md), which governs. The [offline implementation](../2026-12-27/v6-amendment-25-offline-implementation.md) was approved (decision D) and built on synthetic data on 2026-12-27; it passed independent review and is merged into local `dev`, not pushed. Declaration and scoring are not authorized. The pre-registration [feasibility audit](v6-feasibility-audit.md) (2026-12-26) found no blocker.
 - **Created:** 2026-12-26
 - **Scope:** how V6 is evaluated against V5 on 2026, and what that means for 2027. No infrastructure work is proposed.
 - **Unchanged by this contract and the registration:** amendments 1 to 24 and their `protocol.yaml` entries, code behavior, frozen forecasts, the ledger and the 445-game population.

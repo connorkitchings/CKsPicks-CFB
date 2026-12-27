@@ -1,6 +1,6 @@
 # V6 Phase F offline implementation and synthetic rehearsal (Decision D)
 
-**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); awaiting whole-change review and merge. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
+**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); reviewed and merged into local `dev`, not pushed. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
 
 ## Context
 
