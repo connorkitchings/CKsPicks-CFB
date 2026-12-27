@@ -138,6 +138,16 @@ class LakeReader:
 
 
 # ------------------------------------------------------------------ lab
+def lab_storage(lab_root: str | Path) -> ResearchStorage:
+    """A local laboratory's storage: `source/` read-only, `output/` create-once."""
+    lab = Path(lab_root)
+    if not (lab / "output").is_dir():
+        raise machinery.PhaseFError(f"{lab} is not a laboratory: it has no output/")
+    return ResearchStorage(
+        ReadOnlySource(LocalLabStore(lab / "source")), LocalLabStore(lab / "output")
+    )
+
+
 def lab_sources(
     repo_root: str | Path,
     lab_root: str | Path,
@@ -147,12 +157,7 @@ def lab_sources(
 ) -> machinery.DeclarationSources:
     """The local lab's storage, with each frozen-fit directory found by its registered
     manifest hash, so no prefix is ever typed."""
-    lab = Path(lab_root)
-    if not (lab / "output").is_dir():
-        raise machinery.PhaseFError(f"{lab} is not a laboratory: it has no output/")
-    storage = ResearchStorage(
-        ReadOnlySource(LocalLabStore(lab / "source")), LocalLabStore(lab / "output")
-    )
+    storage = lab_storage(lab_root)
     root = storage.output.root
     prefixes = []
     for key, name in (

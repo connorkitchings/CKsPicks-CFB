@@ -1,14 +1,15 @@
-"""Phase F command: declare, score once, verify (amendment 25).
+"""Phase F command: declare, score once, verify, read out (amendment 25).
 
     uv run python scripts/ops/run_scoped.py --scope lake-read -- \\
         uv run python -m scripts.research.phase_f_cli declare|score ...
     uv run python scripts/ops/run_scoped.py --scope offline -- \\
-        uv run python -m scripts.research.phase_f_cli verify ...
+        uv run python -m scripts.research.phase_f_cli verify|readout ...
 
 The process must have been started by `run_scoped.py`: the scope is checked before any
 project code is imported, and it disables `.env` loading. `declare` and `score` need the
-`lake-read` scope and their exact authorization text; `verify` retrieves nothing. The
-command prints stage names and hashes only, never a score or a result.
+`lake-read` scope and their exact authorization text; `verify` and `readout` retrieve
+nothing, and `readout` writes the descriptive tables of a completed run. The command
+prints stage names and hashes only, never a score or a result.
 
 This module is the one whose import closure the declaration binds, so every module a
 scoring run uses is imported at the top.
@@ -47,6 +48,7 @@ from pathlib import Path
 from cks_picks_cfb.ratings_lab.artifacts import sha256
 from scripts.research import phase_f_execution as execution
 from scripts.research import phase_f_machinery as machinery
+from scripts.research import phase_f_readouts as readouts
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -56,13 +58,15 @@ def _parser() -> argparse.ArgumentParser:
         description=__doc__.split("\n\n")[0], allow_abbrev=False
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, extra in (
-        ("declare", ("output", "bucket-var", "authorization")),
-        ("score", ("declaration", "bucket-var", "authorization")),
-        ("verify", ("declaration",)),
+    frozen = ("lab-root", "forecast-dir", "inputs-dir")
+    for name, flags in (
+        ("declare", (*frozen, "output", "bucket-var", "authorization")),
+        ("score", (*frozen, "declaration", "bucket-var", "authorization")),
+        ("verify", (*frozen, "declaration")),
+        ("readout", ("lab-root", "declaration")),
     ):
         command = sub.add_parser(name, allow_abbrev=False)
-        for flag in ("lab-root", "forecast-dir", "inputs-dir", *extra):
+        for flag in flags:
             command.add_argument(f"--{flag}", required=True)
     return parser
 
@@ -90,6 +94,10 @@ def main(argv: list[str] | None = None) -> int:
     require_scope()
     args = _parser().parse_args(argv)
     try:
+        if args.command == "readout":
+            storage = readouts.lab_storage(args.lab_root)
+            readouts.run(args.declaration, REPO, storage, emit=_emit)
+            return 0
         sources = execution.lab_sources(
             REPO, args.lab_root, args.forecast_dir, args.inputs_dir
         )
