@@ -306,3 +306,21 @@ Every confirmed defect from the independent reviews is fixed. The last fix commi
 - The look-13 hash and the lineage audit table are taken as found at declaration. Team ids and neutral flags in the frame rest on the committed file and the schedule alignment.
 - Three declaration checks have no test of their own: the forecast-manifest file list, the forecast-to-inputs link and a declaration file outside the repository.
 - The section 8 risks about finals content, recovery, real storage and reproducibility on one machine still apply.
+
+### Addendum: test isolation from the real laboratory
+
+This corrects the two subsections above; their text is left as written. **Neither validation run was isolated from the laboratory.** The "fresh local clone" run had an empty home folder, but one test file named the laboratory by absolute path, which an empty home does not affect. The same setup also did **not** block outside network access: its own network probe printed `NETWORK OPEN`, because a rule allowing local addresses let outbound connections through. It had no `.env` file and an emptied environment, so it held no credentials.
+
+| Access to the real laboratory | Gate at the time | Status |
+| --- | --- | --- |
+| `test_phase_e_rehearsal.py` hashes every file in the real ledger directory | Home default | Confirmed, main-checkout gate |
+| Other Phase E rehearsal tests and the historical scorecard test | Home default | Confirmed, main-checkout gate |
+| `test_e2_look13.py`: two tests read a synthetic feasibility summary by hardcoded path | File present | Confirmed, main-checkout gate and isolated-clone runs (from skip counts) |
+| The same file's module-level `glob` | Any collection of `tests/research` | Path probed, including focused Phase F runs |
+| The second main-checkout run, which stopped at worker start-up | Unknown | Possible |
+
+No 2026 outcome is known to have been read. No write is known; these tests are written to read only. The laboratory was not inspected.
+
+**Fix.** A test reaches a real laboratory only when both `CKS_REAL_LAB_TESTS=1` and `CFB_LAB_LOCAL_ROOT` are set (`tests/real_lab.py`); there is no default or hardcoded path. `tests/test_real_lab_isolation.py` checks this against a fake laboratory with no permissions. `src/`, `conf/`, the research scripts and Amendment 25 are unchanged. Manual research scripts that default to the home laboratory when run by hand are not covered.
+
+While the fix was being written, two runs of the new regression test against the old code tried to stat the hardcoded path. The test sandbox refused it.

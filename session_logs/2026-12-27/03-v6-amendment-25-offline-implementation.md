@@ -63,3 +63,7 @@
 ## Validation reconciliation
 
 No laboratory path check (owner decision). The isolated-clone `make check` passed, and the earlier gate's read of the real ratings laboratory is recorded. Details: contract section 11.
+
+## Test isolation follow-up (2026-12-27)
+
+Tests now need both `CKS_REAL_LAB_TESTS=1` and `CFB_LAB_LOCAL_ROOT` to reach a real laboratory. Neither earlier validation run was laboratory-isolated, and the isolated-clone run's network was open. Details: the addendum in contract section 11.
