@@ -16,6 +16,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
+| [V6 amendment 25 offline implementation](2026-12-27/v6-amendment-25-offline-implementation.md) | Decision D: Phase F machinery for amendment 25 and its synthetic rehearsal. No declaration, outcome retrieval or remote operation. | Approved 2026-12-27; implementation in progress. |
 | [V6 evaluation methodology contract](2026-12-26/v6-evaluation-methodology.md) | W2 Phase 2: compares the as-served and equal-information evaluations of V6 against V5, leads to amendment 25 and sets the 2027 strategy. | Approved 2026-12-26 (decisions A and B). Amendment 25 [registered](2026-11-12/02-offseason-research-protocol.md) 2026-12-27 (decision C); nothing implemented or scored. [Feasibility audit](2026-12-26/v6-feasibility-audit.md) complete. Next: the offline implementation decision; implementation, declaration and scoring are each approved separately. |
 | [Step 1.5 offline package: migration 0032](2026-12-25/step15-migration-0032.md) | Migration `0032`, restricted-migration gate, identity and increment tooling, certification. | Implemented 2026-12-26; [live gates](2026-12-25/step15-live-gates.md) complete and sequence 9 certified. |
 | [Roadmap realignment](2026-12-25/project-roadmap-realignment.md) | Three workstreams, bounded Step 1.5, documentation reconciliation. | Implemented 2026-12-25. |
