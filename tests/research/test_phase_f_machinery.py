@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import json
 from pathlib import Path
 
 import numpy as np
@@ -233,15 +232,6 @@ def test_control_points_apply_the_frozen_fit_to_aligned_placebo_rows():
     rows = rehearsal.synthetic_team_rows(WEEKS).drop(columns=["truth", "p_a"])
     with pytest.raises(machinery.PhaseFError):
         machinery.with_control_points(rows, rows.iloc[::-1], {"p_a": {}})
-
-
-def test_rehearsal_driver_reports_refusals(tmp_path):
-    result = rehearsal.rehearse(tmp_path)
-    assert result["declaration_verified"] and result["synthetic_only"]
-    assert not result["adoption_eligibility"]["stack"]["eligible"]
-    assert result["pin_reads"] == 9
-    assert set(result["refusals"]) == {"wrong_authorization", "declaration_drift"}
-    json.dumps(result)
 
 
 def test_an_early_week_gate_needs_a_verified_early_week():

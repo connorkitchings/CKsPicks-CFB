@@ -35,3 +35,22 @@ Once the initial weekly revision is available, run
 to classify forecast coverage at its certified cutoff. See the
 [model preparation contract](../../docs/plans/2026-11-19/model-head-start.md)
 for the two capture dates and the archive check.
+
+## Phase F (amendment 25)
+
+One command, `phase_f_cli`, always started through `scripts/ops/run_scoped.py`:
+
+```bash
+RUN=(uv run python scripts/ops/run_scoped.py --scope <scope> -- uv run python -m scripts.research.phase_f_cli)
+```
+
+| Subcommand | Scope | What it does |
+|---|---|---|
+| `declare` | `lake-read` | Reads the nine weekly schedule pins and writes the declaration to commit |
+| `score` | `lake-read` | The one scoring: reads finals and the final-close schedule, spends ledger look 14 |
+| `verify` | `offline` | Checks the committed declaration, or a completed run against its receipt |
+| `readout` | `offline` | Writes the five amendment 20 descriptive tables from the stored results |
+
+`declare` and `score` each need their own exact authorization text and are **not authorized** today. A refusal or failure is never retried automatically; see the [contract](../../docs/plans/2026-12-27/v6-amendment-25-offline-implementation.md) for the states. The one-time guard lives in the laboratory directory, so never score a copied or restored laboratory.
+
+Forecasts are built separately by `phase_f_forecasts.py forecast` and are frozen. `uv run python scripts/ops/run_scoped.py --scope offline -- uv run python -m scripts.research.phase_f_rehearsal` rehearses the command end to end on synthetic data.

@@ -1,14 +1,17 @@
 """Phase F rehearsal on SYNTHETIC data only, in an isolated temporary lab.
 
-    uv run python -m scripts.research.phase_f_rehearsal --work-dir DIR
+    uv run python scripts/ops/run_scoped.py --scope offline -- \\
+        uv run python -m scripts.research.phase_f_rehearsal --work-dir DIR
 
-Builds synthetic frozen fits, synthetic 2026-labelled pregame inputs, forecasts, schedule
-pins and outcomes, a temporary git repository (copies of the two protocol documents plus
-synthetic evidence, revision manifests and command module) and a temporary ledger with
-thirteen looks. It drives `forecast -> declare -> commit -> verify` through the real
-machinery, evaluates the synthetic outcomes through the real outcome functions, and drives
-the declaration refusals. It reads no 2026 value and writes nothing outside the work
-directory. The one-time scoring lifecycle is not rehearsed here.
+The rehearsal (contract section 6) keeps only the public game ids and weeks of the 445
+registered games; teams, forecasts, probabilities, sigmas and scores are invented. It
+copies this checkout's code into a temporary git repository, seeds a temporary ledger
+with thirteen looks and runs the real command module as subprocesses: declare, commit,
+verify, score, verify, readout. Each subprocess gets a synthetic registration and a lake
+client that serves synthetic bytes from the work directory, and fails on a socket
+connection, a real credential or a loaded module outside the declared closure.
+
+The smaller helpers (`build_world` and its parts) serve the unit tests.
 """
 
 from __future__ import annotations
@@ -17,8 +20,11 @@ import argparse
 import dataclasses
 import io
 import json
+import os
+import pickle
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 from cks_picks_cfb.ratings_lab import e2_layer, ledger
+from cks_picks_cfb.ratings_lab import predictive_distributions as pl
 from cks_picks_cfb.ratings_lab.artifacts import (
     LocalLabStore,
     ReadOnlySource,
@@ -191,7 +198,7 @@ def synthetic_games(rows: pd.DataFrame) -> pd.DataFrame:
             "away_id": away.team.str[1:].astype(int) + 1000,
             "home_team": home.team,
             "away_team": away.team,
-            "neutral_site": False,
+            "neutral_site": home["neutral_site"] if "neutral_site" in home else False,
         }
     )
 
@@ -420,16 +427,38 @@ def _write(path: Path, data: bytes) -> str:
     return machinery.sha256(data)
 
 
-def write_repository(repo: Path) -> None:
-    """The committed files a declaration reads, all but the two protocol documents
-    synthetic."""
+def _copy(rel: str, repo: Path) -> None:
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(REPO / rel, repo / rel)
+
+
+def copy_code(repo: Path) -> None:
+    """This checkout's code and configuration, as the command imports them."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "-co", "--exclude-standard", "--"]
+        + ["src", "scripts", "contracts", "conf"],
+        cwd=REPO,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    for rel in filter(None, listed.split("\0")):
+        if (REPO / rel).is_file():
+            _copy(rel, repo)
+
+
+def write_repository(repo: Path, *, real_code: bool = False) -> None:
+    """The committed files a declaration reads: the two real protocol documents, a
+    synthetic audit and either synthetic stand-in code or a copy of the real code."""
+    if real_code:
+        copy_code(repo)
+    else:
+        for rel, text in COMMAND_FILES.items():
+            _write(repo / rel, text.encode())
+        for rel in {*fits.MODULES, *controls.MODULES}:
+            _write(repo / rel, f"synthetic {rel}\n".encode())
     for rel in (machinery.PROTOCOL_MD_PATH, machinery.PROTOCOL_YAML_PATH):
-        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO / rel, repo / rel)
-    for rel, text in COMMAND_FILES.items():
-        _write(repo / rel, text.encode())
-    for rel in {*fits.MODULES, *controls.MODULES}:
-        _write(repo / rel, f"synthetic {rel}\n".encode())
+        _copy(rel, repo)
     _write(repo / AUDIT_PATH, AUDIT_TEXT.encode())
 
 
@@ -603,55 +632,372 @@ def evaluate_synthetic(world: dict, declaration: dict, games: pd.DataFrame) -> d
     )
 
 
-def rehearse(work_dir: Path) -> dict:
-    """The synthetic run; returns the label, hashes and refusals."""
-    w = build_world(work_dir)
-    path = commit_declaration(w)
-    refusals = {}
+# ------------------------------------------------------------------ the 445-game rehearsal
+NEUTRAL_BY_WEEK = {9: 2, 10: 1, 14: 5, 15: 1}
+#: synthetic team -> (schedule pin spelling, inputs spelling)
+ALIASED = {"T1": ("UTSA", "UT San Antonio"), "T2": ("Hawai'i", "Hawai_i")}
+BUCKET_VARIABLE = "CFB_R2_PREVIEW_BUCKET"
+LAKE_VARIABLES = (
+    "CFB_R2_LAKE_READ_ACCOUNT_ID",
+    "CFB_R2_LAKE_READ_ACCESS_KEY",
+    "CFB_R2_LAKE_READ_SECRET_KEY",
+    BUCKET_VARIABLE,
+)
+#: name -> (label, blend eligible, B passes)
+SCENARIOS = {
+    "confirmed_stack": ("confirmed_stack", False, False),
+    "confirmed_blend": ("confirmed_blend", True, False),
+    "blend_blocked_by_control": ("confirmed_blend", False, False),
+    "stack_descriptive": ("v5_retained_stack_descriptive", False, False),
+    "b_passes": ("partial_confirmation", False, True),
+    "b_fails": ("partial_confirmation", False, False),
+    "unsuccessful": ("unsuccessful", False, False),
+}
 
-    def refuse(name, call):
-        try:
-            call()
-        except (RuntimeError, PermissionError) as error:
-            refusals[name] = type(error).__name__
 
-    declaration, _, games = machinery.verify_declaration(
-        path, w["sources"], registration=w["registration"]
+def public_population() -> pd.DataFrame:
+    """Game id and week of the 445 registered games, from the committed outcome-free
+    gate evidence. No other field of it is kept."""
+    path, digest = machinery.REGISTERED.served_equality_evidence[0]
+    raw = machinery._registered_file(REPO, path, digest)
+    games = pd.DataFrame(
+        [(g["game_id"], g["week"]) for g in json.loads(raw)["games"]],
+        columns=["game_id", "week"],
     )
-    refuse(
-        "wrong_authorization",
-        lambda: machinery.build_declaration(
-            w["sources"], w["pins"], authorization="go", registration=w["registration"]
-        ),
+    return games.sort_values(["week", "game_id"], ignore_index=True)
+
+
+def _pregame_rows(population: pd.DataFrame) -> pd.DataFrame:
+    """Two invented team rows a game: no team plays twice in a game."""
+    neutral = np.zeros(len(population), dtype=bool)
+    for week, count in NEUTRAL_BY_WEEK.items():
+        neutral[np.flatnonzero(population.week == week)[:count]] = True
+    rows = []
+    for i, game in enumerate(population.itertuples()):
+        for side, is_home in enumerate((True, False)):
+            rows.append(
+                {
+                    "week": game.week,
+                    "game_id": game.game_id,
+                    "is_home": is_home,
+                    "team": f"T{(2 * i + side) % 130}",
+                    "neutral_site": neutral[i],
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def planted(scenario: str, population: pd.DataFrame) -> tuple[pd.DataFrame, ...]:
+    """(game forecasts, final scores in the declared orientation) whose result is
+    `SCENARIOS[scenario]`.
+
+    Each arm's error is a planted constant plus a jitter V5 shares, so its gain over V5
+    is exactly 6 minus the constant. The two B scenarios use noisy margins instead."""
+    rng = np.random.default_rng(1)
+    n = len(population)
+    games = population[["week", "game_id"]].assign(
+        season=2026, population="fbs_fbs", g=3.0, v5_sigma=17.9, sigma_b=17.0
     )
-    refuse(
-        "declaration_drift",
-        lambda: machinery.check_declaration(
-            {**declaration, "forecast_sha256": "0" * 64},
-            w["sources"],
-            registration=w["registration"],
-        ),
+    games["win_prob_b"] = games["win_prob_v5"] = 0.6
+    if scenario.startswith("b_"):
+        mu = rng.normal(0, 14, n)
+        margin = np.rint(mu + rng.normal(0, 14, n))
+        margin[margin == 0] = 1
+        total = np.abs(margin) + 2 * rng.integers(10, 25, n)
+        home, away = (total + margin) / 2, (total - margin) / 2
+        noisy = mu + rng.normal(0, 8, n)
+        for arm in ("v5", "stack", "blend", machinery.CONTROL):
+            games[f"{arm}_margin"] = mu if arm == "blend" else noisy
+            games[f"{arm}_total"] = total + 1.0
+        games["sigma_b"] = 14.0 if scenario == "b_passes" else 40.0
+        games["win_prob_b"] = pl.gaussian_home_win_probability(
+            games.blend_margin.to_numpy(), games.sigma_b.to_numpy()
+        )
+        games["win_prob_v5"] = pl.gaussian_home_win_probability(
+            games.v5_margin.to_numpy(), games.v5_sigma.to_numpy()
+        )
+    else:
+        home, away = rng.integers(14, 42, n), rng.integers(7, 35, n)
+        odd = np.arange(n) % 2
+        arms = {
+            "confirmed_stack": {"stack": (1, 1), "blend": (3, 3)},
+            "confirmed_blend": {"blend": (1, 1)},
+            "blend_blocked_by_control": {"blend": (1, 1), machinery.CONTROL: (3, 3)},
+            # both stack MAEs beat V5, but its two errors fall on different games, so
+            # its team-score error is larger than the blend's
+            "stack_descriptive": {
+                "stack": (10 * odd, 10 * (1 - odd)),
+                "blend": (1, 6),
+            },
+            "unsuccessful": {},
+        }[scenario]
+        sign, jitter = rng.choice([-1.0, 1.0], n), rng.uniform(0, 1, n)
+        for arm in ("v5", "stack", "blend", machinery.CONTROL):
+            errors = arms.get(arm, (6, 6))
+            for target, actual, error in zip(
+                ("margin", "total"), (home - away, home + away), errors, strict=True
+            ):
+                games[f"{arm}_{target}"] = actual + sign * (error + jitter)
+    outcomes = pd.DataFrame(
+        {
+            "season": 2026,
+            "game_id": population.game_id,
+            "home_points": home,
+            "away_points": away,
+        }
     )
-    result = evaluate_synthetic(w, declaration, games)
+    return games, outcomes
+
+
+def _team_forecasts(games: pd.DataFrame) -> pd.DataFrame:
+    sides = []
+    for is_home, sign in ((True, 1), (False, -1)):
+        side = games[["season", "week", "game_id", "population"]].assign(
+            is_home=is_home
+        )
+        for arm in ("v5", "blend", "stack", machinery.CONTROL):
+            side[arm] = (games[f"{arm}_total"] + sign * games[f"{arm}_margin"]) / 2
+        sides.append(side)
+    return pd.concat(sides, ignore_index=True)
+
+
+def build_public_world(
+    work_dir: Path, scenario: str = "confirmed_blend", *, real_code: bool = False
+) -> dict:
+    """The lab, forecasts, inputs, lake objects and committed repository of one
+    scenario over the public population; nothing is declared yet.
+
+    Finals and the final-close schedule carry the excluded game and an unrelated one;
+    every seventh game is published in the reverse orientation."""
+    work_dir = Path(work_dir)
+    repo, lab, forecast_dir = (
+        work_dir / "repo",
+        work_dir / "lab",
+        work_dir / "forecasts",
+    )
+    storage = temporary_storage(lab)
+    seed_ledger(storage)
+    write_repository(repo, real_code=real_code)
+    fit_sources = dataclasses.replace(synthetic_fit_sources(), repo_root=repo)
+    frozen = fits.freeze(fit_sources, storage)
+    control_prefix = freeze_synthetic_controls(storage, repo)
+    control_fits = controls.load_controls(storage, control_prefix)
+
+    population = public_population()
+    rows = _pregame_rows(population)
+    games, outcomes = planted(scenario, population)
+    inputs_dir, pins = write_identity_inputs(
+        work_dir,
+        rows,
+        revisions=repo / teams_frame.REVISION_DIR_PATH,
+        pin_names={team: names[0] for team, names in ALIASED.items()},
+        input_names={team: names[1] for team, names in ALIASED.items()},
+    )
+    hashes = write_forecasts(
+        forecast_dir,
+        _team_forecasts(games),
+        games,
+        (inputs_dir / "manifest.json").read_bytes(),
+    )
+
+    swapped = sorted(int(g) for g in population.game_id[::7])
+    flip = outcomes.game_id.isin(swapped)
+    outcomes.loc[flip, ["home_points", "away_points"]] = outcomes.loc[
+        flip, ["away_points", "home_points"]
+    ].to_numpy()
+    excluded = machinery.EXCLUDED_GAME_IDS_2026[0]
+    others = pd.DataFrame(
+        {
+            "season": 2026,
+            "game_id": [excluded, 1],
+            "home_points": [21.0, np.nan],
+            "away_points": [14.0, np.nan],
+        }
+    )
+    finals = _parquet(pd.concat([outcomes, others], ignore_index=True))
+    schedule = synthetic_schedule(
+        rows,
+        swapped,
+        lambda s: pd.concat([s, s.tail(1).assign(game_id=excluded)], ignore_index=True),
+    )
+
+    base = synthetic_registration(
+        repo,
+        finals,
+        schedule,
+        hashes
+        | {
+            "frozen_fits_manifest_sha256": frozen["manifest_sha256"],
+            "control_fits_manifest_sha256": control_fits["manifest_sha256"],
+        },
+    )
+    # synthetic gate evidence: the first four Week 7 games do not pass, leaving 111
+    gate = controls.canonical_bytes(
+        {
+            "games": [
+                {"game_id": int(g.game_id), "week": int(g.week), "pass": i >= 4}
+                for i, g in enumerate(population.itertuples())
+            ]
+        }
+    )
+    served = (
+        (SERVED_PATHS[0], _write(repo / SERVED_PATHS[0], gate)),
+        base.served_equality_evidence[1],
+    )
+    real = machinery.REGISTERED
+    registration = dataclasses.replace(
+        base,
+        games_per_week=real.games_per_week,
+        excluded_game_ids=real.excluded_game_ids,
+        spec=real.spec,
+        served_equality_evidence=served,
+        command_module=real.command_module if real_code else COMMAND_MODULE,
+        code_root=None if real_code else REPO,
+    )
+    git(repo, "init", "-q")
+    commit_all(repo)
     return {
-        "frozen_manifest_sha256": w["frozen"]["manifest_sha256"],
-        "forecast_sha256": declaration["forecast_sha256"],
-        "declaration_verified": True,
-        "scientific_confirmation": result["scientific_confirmation"],
-        "adoption_eligibility": result["adoption_eligibility"],
-        "operational_status": result["operational_status"],
-        "refusals": refusals,
-        "pin_reads": len(w["pins"].calls),
+        "work": work_dir,
+        "repo": repo,
+        "lab": lab,
+        "forecast_dir": forecast_dir,
+        "inputs_dir": inputs_dir,
+        "declaration_path": repo / "declaration.json",
+        "registration": registration,
+        "sources": machinery.DeclarationSources(
+            repo, storage, frozen["prefix"], control_prefix, forecast_dir, inputs_dir
+        ),
+        "pins": pins,
+        "lake": pins.blobs
+        | {"synthetic://finals": finals, "synthetic://schedule": schedule},
+        "swapped": swapped,
+    }
+
+
+# ------------------------------------------------------------------ the real command
+#: Runs `phase_f_cli.main` with a synthetic registration and lake; lives outside the
+#: repository, so it is not part of the closure it checks.
+_DRIVER = """
+import json, os, pickle, re, socket, sys
+from pathlib import Path
+
+work = Path(sys.argv[1])
+
+def credentials():
+    shaped = re.compile("KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL|ACCOUNT_ID|BUCKET")
+    held = {n: v for n, v in os.environ.items() if shaped.search(n)}
+    assert set(held.values()) <= {"synthetic"}, sorted(held)
+    return set(held)
+
+def refuse_network(*args, **kwargs):
+    raise AssertionError("a socket connection in the rehearsal")
+
+before = credentials()
+socket.socket.connect = socket.socket.connect_ex = refuse_network
+socket.create_connection = refuse_network
+
+from scripts.research import phase_f_binding as binding
+from scripts.research import phase_f_cli as cli
+from scripts.research import phase_f_execution as execution
+from scripts.research import phase_f_machinery as machinery
+from scripts.research import phase_f_readouts as readouts
+
+registration = pickle.loads((work / "registration.pickle").read_bytes())
+objects = pickle.loads((work / "lake.pickle").read_bytes())
+
+class Lake:
+    def __init__(self, **kwargs):
+        pass
+    def read(self, uri):
+        with (work / "lake.log").open("a") as log:
+            log.write(uri + "\\n")
+        return objects[uri]
+
+execution.R2LabStore = Lake
+execution.lab_sources.__defaults__ = (registration,)
+for function in (execution.declare, execution.score, machinery.verify_declaration,
+                 readouts.run):
+    function.__kwdefaults__["registration"] = registration
+
+argv = sys.argv[2:]
+code = cli.main(argv)
+assert credentials() == before
+if code == 0 and "--declaration" in argv:
+    declared = json.loads(Path(argv[argv.index("--declaration") + 1]).read_bytes())
+    binding.require_loaded_in_closure(declared["code"]["files"], cli.REPO)
+    with (work / "closure.log").open("a") as log:
+        log.write(argv[0] + "\\n")
+sys.exit(code)
+"""
+
+
+def run_command(world: dict, command: str) -> subprocess.CompletedProcess:
+    """One real Phase F command as its own process, in the scope it needs."""
+    work, repo = Path(world["work"]), Path(world["work"]) / "repo"
+    (work / "registration.pickle").write_bytes(pickle.dumps(world["registration"]))
+    (work / "lake.pickle").write_bytes(pickle.dumps(world["lake"]))
+    (work / "driver.py").write_text(_DRIVER)
+    lab, declaration = str(work / "lab"), str(repo / "declaration.json")
+    frozen = ["--lab-root", lab, "--forecast-dir", str(work / "forecasts")]
+    frozen += ["--inputs-dir", str(work / "inputs")]
+    remote = ["--bucket-var", BUCKET_VARIABLE, "--authorization"]
+    argv = {
+        "declare": [*frozen, "--output", declaration, *remote]
+        + [machinery.DECLARE_AUTHORIZATION_TEXT],
+        "score": [*frozen, "--declaration", declaration, *remote]
+        + [machinery.AUTHORIZATION_TEXT],
+        "verify": [*frozen, "--declaration", declaration],
+        "readout": ["--lab-root", lab, "--declaration", declaration],
+    }[command]
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
+    env |= {
+        "PYTHONPATH": os.pathsep.join((str(repo / "src"), str(repo))),
+        "PYTHON_DOTENV_DISABLED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "CKS_CREDENTIAL_SCOPE": "offline",
+    }
+    if command in ("declare", "score"):
+        env["CKS_CREDENTIAL_SCOPE"] = "lake-read"
+        env |= dict.fromkeys(LAKE_VARIABLES, "synthetic")
+    return subprocess.run(
+        [sys.executable, str(work / "driver.py"), str(work), command, *argv],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+
+def rehearse(work_dir: Path) -> dict:
+    """The one-time lifecycle through the real command; returns the label and each
+    command's stage lines. Refuses at the first command that fails."""
+    w = build_public_world(work_dir, real_code=True)
+    stages = []
+    for command in ("declare", "verify", "score", "verify", "readout"):
+        done = run_command(w, command)
+        if done.returncode:
+            raise machinery.PhaseFError(f"{command} failed: {done.stderr.strip()}")
+        stages.append(done.stdout.split("\n")[:-1])
+        if command == "declare":
+            commit_all(w["repo"])
+    decisions = next(
+        (w["lab"] / "output" / machinery.PHASE_F_ROOT).glob("*/decisions.json")
+    )
+    return {
+        "label": json.loads(decisions.read_bytes())["scientific_confirmation"]["label"],
+        "stages": stages,
         "synthetic_only": True,
     }
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--work-dir")
+    parser.add_argument(
+        "--work-dir", help="an empty directory to keep; default temporary"
+    )
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory() as tmp:
-        result = rehearse(Path(args.work_dir or tmp))
+        result = rehearse(Path(args.work_dir or tmp).resolve())
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

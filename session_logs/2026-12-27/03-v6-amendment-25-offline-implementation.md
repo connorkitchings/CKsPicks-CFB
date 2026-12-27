@@ -1,0 +1,49 @@
+# Session: V6 amendment 25 offline implementation
+
+## TL;DR
+
+- **Worked On:** Decision D, the Phase F machinery for amendment 25 and its synthetic rehearsal.
+- **Outcome:** Implemented and rehearsed on synthetic data. No declaration, outcome retrieval or remote operation happened.
+- **Plan Contract:** [`docs/plans/2026-12-27/v6-amendment-25-offline-implementation.md`](../../docs/plans/2026-12-27/v6-amendment-25-offline-implementation.md)
+- **Approval / Status:** Decision D approved 2026-12-27. Implemented; awaiting whole-change review and merge. Decisions E (declaration) and F (scoring) are not authorized.
+- **Blockers:** `None`
+- **Next:** Whole-change review, merge into local `dev`, then the full gate (`make check`).
+
+**tags:** ["research", "v6", "phase-f"]
+
+## Context and Decisions
+
+- The registered statistics are unchanged; the work is the binding, declaration, data access, one-time lifecycle, readouts and rehearsal.
+- The rehearsal takes only the 445 public game ids and weeks from the committed, outcome-free served-parity gate evidence. Everything else is invented.
+
+## Work Completed
+
+- Amendment 25 binding and decision rules; declaration schema 2 with the code and dependency closure; explicit readers only.
+- One-time scoring lifecycle and the `declare`, `score`, `verify` and `readout` command.
+- Five amendment 20 descriptive tables from the stored result bundle.
+- Rehearsal of the real command over the 445-game population, with one planted scenario per label.
+
+## Files Modified
+
+- `scripts/research/phase_f_*.py` (machinery, binding, execution, cli, outcomes, teams frame, forecasts, readouts, rehearsal)
+- `tests/research/test_phase_f_*.py`
+- `scripts/research/README.md`, roadmap, plan index, methodology contract and implementation contract
+
+## Validation
+
+- [x] `uv run pytest tests/research -k phase_f` (offline scope)
+- [x] `ruff check` and `ruff format --check` on `scripts/research` and `tests/research`
+- [x] `mkdocs build --strict`
+- [x] `git diff --check`
+- [ ] `make check` (completion gate, on local `dev` after the merge)
+
+## Amendments and Blockers
+
+- The rehearsal keeps the small generic fixtures for the unit tests and adds the 445-game world beside them, rather than rebuilding every fixture on 445 games.
+- Open risk: the one-time guard lives in the laboratory directory. A copied or restored laboratory can be scored again; binding ledger look 13 does not prevent that.
+- Synthetic data cannot show the real finals schema, retrievability, lake credentials, bucket choice or the real laboratory.
+
+## Handoff Notes
+
+- **Resume at:** whole-change review.
+- **Watch out for:** a change to any bound code file or package after a declaration makes `score` refuse.
