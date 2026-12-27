@@ -1,6 +1,6 @@
 # Implementation Contracts
 
-Strategic ordering, phase status and the next action live in the [project roadmap](../planning/project-roadmap.md); it runs three parallel workstreams, Step 1.5 closed on 2026-12-26; the next deliverable is the owner's decision to register amendment 25.
+Strategic ordering, phase status and the next action live in the [project roadmap](../planning/project-roadmap.md); it runs three parallel workstreams, Step 1.5 closed on 2026-12-26; amendment 25 was registered on 2026-12-27, and the next deliverable is the owner's decision on its offline implementation.
 
 `docs/plans/` holds open execution contracts and the October 2026 contracts; `docs/planning/` holds strategic roadmaps. Start with the [project roadmap](../planning/project-roadmap.md). Non-research sessions read [Current Status](../status.md) for live releases, week state and the scoreboard; V6 research sessions follow the restriction in `AGENTS.md`. Use the [V5 status guide](../modeling/v5_status.md) for model meaning, and the [weekly runbook](../ops/weekly_runbook.md) for recurring operations. Historical freeze/cutover contracts do not add gates to the installed atomic season workflow.
 
@@ -16,7 +16,7 @@ Contracts whose status is In Progress, Draft or Approved (newest first).
 
 | Contract | Role | State / next gate |
 | --- | --- | --- |
-| [V6 evaluation methodology contract](2026-12-26/v6-evaluation-methodology.md) | W2 Phase 2: compares the as-served and equal-information evaluations of V6 against V5, drafts amendment 25 and sets the 2027 strategy. | Approved 2026-12-26 (decisions A and B). Amendment 25 not registered; nothing scored. [Feasibility audit](2026-12-26/v6-feasibility-audit.md) complete: ready for registration. Next: the registration decision; implementation, declaration and scoring are each approved separately. |
+| [V6 evaluation methodology contract](2026-12-26/v6-evaluation-methodology.md) | W2 Phase 2: compares the as-served and equal-information evaluations of V6 against V5, leads to amendment 25 and sets the 2027 strategy. | Approved 2026-12-26 (decisions A and B). Amendment 25 [registered](2026-11-12/02-offseason-research-protocol.md) 2026-12-27 (decision C); nothing implemented or scored. [Feasibility audit](2026-12-26/v6-feasibility-audit.md) complete. Next: the offline implementation decision; implementation, declaration and scoring are each approved separately. |
 | [Step 1.5 offline package: migration 0032](2026-12-25/step15-migration-0032.md) | Migration `0032`, restricted-migration gate, identity and increment tooling, certification. | Implemented 2026-12-26; [live gates](2026-12-25/step15-live-gates.md) complete and sequence 9 certified. |
 | [Roadmap realignment](2026-12-25/project-roadmap-realignment.md) | Three workstreams, bounded Step 1.5, documentation reconciliation. | Implemented 2026-12-25. |
 | [2026 CFP enhanced experience & interactive bracket](2026-12-20/cfp-enhanced-experience.md) | Upgrade CFP Games cards, add interactive 12-team bracket (`Games \| Bracket`) and in-page matchup drawer on frozen Week 15 V5 state. | Implemented 2026-12-20 and integrated into local `dev` (`4c3083a4`); full `make check` and `make web-e2e` (561 passed) passed on `dev`; worktree cleaned up; awaiting owner push/release PR. |

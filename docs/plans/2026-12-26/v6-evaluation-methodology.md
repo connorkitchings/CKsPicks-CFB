@@ -1,9 +1,9 @@
 # V6 evaluation methodology contract (W2 Phase 2)
 
-- **Status:** Approved methodology (2026-12-26, [owner decisions](#owner-decisions) A and B, with refinements). **Not registered:** amendment 25 is a draft, and no code change, declaration or scoring is authorized. The pre-registration [feasibility audit](v6-feasibility-audit.md) (2026-12-26) found no blocker.
+- **Status:** Approved methodology (2026-12-26, [owner decisions](#owner-decisions) A and B, with refinements). **Registered 2026-12-27** (decision C) as [amendment 25](../2026-11-12/02-offseason-research-protocol.md), which governs. Offline implementation, declaration and scoring are not authorized. The pre-registration [feasibility audit](v6-feasibility-audit.md) (2026-12-26) found no blocker.
 - **Created:** 2026-12-26
 - **Scope:** how V6 is evaluated against V5 on 2026, and what that means for 2027. No infrastructure work is proposed.
-- **Unchanged by this draft:** the [research protocol](../2026-11-12/02-offseason-research-protocol.md) and amendments 1 to 24, `protocol.yaml`, code, frozen forecasts, the ledger and the 445-game population.
+- **Unchanged by this contract and the registration:** amendments 1 to 24 and their `protocol.yaml` entries, code behavior, frozen forecasts, the ledger and the 445-game population.
 
 ## Recommendation
 
@@ -18,10 +18,12 @@ The revised evaluation is a different evaluation, not a new way of passing the o
 | | As-served evaluation (amendment 24) | Equal-information evaluation (this contract) |
 |---|---|---|
 | Research question | Does rebuilt V6 beat the V5 forecasts that were published? | Given the same point-in-time information, does V6 forecast better than V5? |
-| Status | Registered and **blocked** under its own evidence requirements (189 of 445). Not scored, not withdrawn, not satisfied | Approved as methodology, not yet registered |
-| Text | Amendment 24, its clause, its `protocol.yaml` mirror and the gate evidence stay as they are | Draft amendment 25 |
+| Status | Registered and **blocked** under its own evidence requirements (189 of 445). Not scored, not withdrawn, not satisfied | Registered 2026-12-27; not implemented or scored |
+| Text | Amendment 24, its clause, its `protocol.yaml` mirror and the gate evidence stay as they are | Amendment 25 |
 
 The as-served question stays unanswered. Both evaluations would score the same numbers, so once the equal-information look is taken, a later as-served run could add publication evidence but **no second independent test**.
+
+> Clarification (2026-12-27, at registration): the statements here and under "The two evaluations" that both would score the same numbers hold only where V5 as served equals the frozen V5 column. The evaluations share the frozen candidates and population. That equality is demonstrated for 189 games and unverified for 256. A later as-served run would still not be an independent statistical test.
 
 **Why the evidence requirement changed.** Amendment 24 (2026-12-21) required served-forecast evidence for all 445 games before any declaration. The outcome-blind [gate v2](../2026-12-21/v6-provenance-identity-remediation-contract.md#implementation-results-2026-12-21) then failed: 189 games proven, 251 with digests but no retained rows, 5 uncovered. The [readiness review](../2026-12-21/v6-phase-f-readiness-review.md) found that two games were never served, so the requirement cannot be met on this population. The change was made **after** that failure was seen and **before** any candidate outcome on Weeks 7 to 15 was read.
 
@@ -65,7 +67,7 @@ No further evidence about the forecasts is needed. The only new data is the outc
 
 | Required before scoring | Not required |
 |---|---|
-| Owner approval and registration of [amendment 25](#draft-amendment-25-not-applied) | Recovering or rebuilding Weeks 9 to 12 |
+| [Amendment 25](../2026-11-12/02-offseason-research-protocol.md), registered 2026-12-27 | Recovering or rebuilding Weeks 9 to 12 |
 | The [code change](#implementation-after-approval) and a synthetic rehearsal | Production reads, the legacy Week 7 file |
 | A declaration commit, then the exact text `Authorized: score Phase F.` | Roadmap Steps 1.6 to 1.8, the close-week replay fix, website work |
 | A hash-verified read of the pinned final-close `finals` and schedule objects, inside scoring only (their retrievability has not been checked) | Appending the held outcomes to the game history ledger |
@@ -82,7 +84,9 @@ A private backup of the local lab outputs is advisable, not required.
 
 No result is relabelled upward. The [game history ledger certification](../2026-12-25/evidence/step15-0032/README.md#coverage-and-limitations) reports original publication for 2026 Weeks 0 to 6 and for no 2025 target, and it does not cover Weeks 7 to 15, whose outcomes are held. It is a class A store and supplies nothing Phase F needs.
 
-## Draft amendment 25 (not applied)
+## Draft amendment 25 (superseded)
+
+**Superseded 2026-12-27.** The [registered amendment 25](../2026-11-12/02-offseason-research-protocol.md) replaces this draft and differs from it, including on recovery after a failure and on the exposure disclosures. The draft is kept as history and has no force.
 
 > ### Amendment (DRAFT, NOT REGISTERED) 25: Phase F equal-information evaluation
 >
@@ -179,8 +183,8 @@ B follows its own probability result. B uses the blend's mean, so the registrati
 |---|---|---|
 | **A** | Adopt the equal-information, point-in-time comparator as the preferred methodology | **Approved** 2026-12-26 |
 | **B** | Accept the documented limitations and prior exposures | **Approved** 2026-12-26, with the refinements below |
-| **C** | Register amendment 25 | Not decided. **Next** |
-| **D** | Implement offline, tested on synthetic data | Not decided |
+| **C** | Register amendment 25 | **Approved** 2026-12-27; [registered](../2026-11-12/02-offseason-research-protocol.md) |
+| **D** | Implement offline, tested on synthetic data | Not decided. **Next** |
 | **E** | Build the declaration, including the read of the nine schedule pins | Not decided |
 | **F** | Score Phase F (exact text `Authorized: score Phase F.`), including the outcome reads | Not decided |
 
@@ -196,17 +200,17 @@ Refinements attached to B, all incorporated above:
 
 ## Implementation after approval
 
-This contract authorizes no code change, registration, remote read or outcome read.
+This contract authorizes no code change, remote read or outcome read.
 
-**Under C (registration):**
+**Under C (registration, done 2026-12-27):**
 
 1. Register amendment 25 in the protocol with clause markers and mirror it in `protocol.yaml`.
 
-Registration alone fails three tests in `tests/research/test_phase_f_comparator_binding.py`, which pin the protocol Markdown and YAML hashes. The C approval therefore has to cover updating the two `EXPECTED_PROTOCOL_*` constants and that test (which must also set the new YAML block aside when checking that no threshold changed), or explicitly accept a failing `dev` until D.
+Registration alone fails three tests in `tests/research/test_phase_f_comparator_binding.py`, which pin the protocol Markdown and YAML hashes. The C approval therefore covered updating the two `EXPECTED_PROTOCOL_*` file-hash constants and that test. The hash split with D: C updated the two file hashes; D adds the amendment 25 clause hash and markers and moves `comparator_binding` to them.
 
 **Under D (offline implementation):**
 
-2. In `scripts/research/phase_f_machinery.py`: move `comparator_binding` to the new clause, state the comparator in `decision_rules`, update the `EXPECTED_*` protocol and clause hashes, and add the lineage record amendment 19 requires.
+2. In `scripts/research/phase_f_machinery.py`: move `comparator_binding` to the amendment 25 markers and clause hash, state the comparator in `decision_rules`, and add the lineage record amendment 19 requires.
 3. In `scripts/research/phase_f_forecasts.py`: stop `cmd_declare` requiring the served gate for this evaluation. The gate script and the amendment 24 clause stay.
 4. Add what does not exist yet: a `score` command, a real outcome reader (the default reader refuses), the sensitivity readout, and an explicit schedule-pin reader in place of the ambient `.env` default.
 5. Rehearse on synthetic outcomes, with credentials removed.

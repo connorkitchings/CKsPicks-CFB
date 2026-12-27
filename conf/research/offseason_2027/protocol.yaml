@@ -167,3 +167,29 @@ phase_f_comparator:
   population_games: 445
   clause_sha256: ef9e54c451b947629a21465e2e0ae88e7bd77118eb060507cf9393befa271692
   mirror: docs/plans/2026-11-12/02-offseason-research-protocol.md#amendment-24
+# Amendment 25 (2026-12-27): Phase F equal-information evaluation. No numeric threshold changes.
+# Authority and clause text: docs/plans/2026-11-12/02-offseason-research-protocol.md (amendment 25, between the
+# amendment-25-clause markers). The clause governs; clause_sha256 is the SHA-256 of its canonical text.
+phase_f_equal_information:
+  amendment: 25
+  rule_id: frozen_point_in_time_v5_column
+  evidence_class: point_in_time_historical_not_prospective
+  comparator: operational_v5_at_the_weeks_registered_pre_week_cutoff
+  served_parity: descriptive_audit_not_a_gate
+  served_equality: {demonstrated_games: 189, unverified_games: 256}
+  as_served_evaluation_amendment_24: registered_blocked_unchanged
+  independent_second_test: none
+  forecast_manifest_sha256: 090f2df2d2f731178d67b8e434a42654da07b8b6bd666a6fa2687e4bb299f684
+  game_forecasts_sha256: 5f9fc3f627aff60b537e50497a80eaee185164436c00469c90a322a6708a2f72
+  team_forecasts_sha256: a14b4e58770491dfc50789d029ead751d7b7432c8fa4f2462eb4f225a20bcb02
+  population_games: 445
+  results_produced: 1
+  recovery:
+    automatic: false
+    maximum: 1
+    requires: [nothing_computed_exposed_or_used, nothing_scientific_changed, owner_authorization, independent_review, reviewed_code_change]
+    uncertainty: consumes_the_attempt
+    records: preserved_never_deleted_replaced_or_renumbered
+    ledger: next_cumulative_look_count
+  clause_sha256: 5a5ae9e8e8e080eb10692251de3cbaa5796df9627c4d6e0c6f5312a8b7bfdb63
+  mirror: docs/plans/2026-11-12/02-offseason-research-protocol.md#amendment-25

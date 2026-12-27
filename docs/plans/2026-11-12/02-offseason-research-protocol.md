@@ -236,3 +236,108 @@ Source: the [provenance and identity remediation contract](../2026-12-21/v6-prov
   - Application: Week 7 has no release active at its first kickoff (2026-10-13 23:00 UTC precedes the first retained Production activation, `d0272a48`, 2026-10-15 02:09:01 UTC), so the rule falls through to own-kickoff: the 55 Week 7 games kicking off at or after that activation qualify under `d0272a48`; the four earlier games (ids `401871053`, `401871054`, `401871067`, `401871068`) are `UNCOVERED`. Weeks 8 to 14 use the first-kickoff rule (own-kickoff differs for no game). Week 15 stays unresolved until the Production history is read.
   - Disclosures: (1) the one Week 15 game's final score was exposed accidentally on 2026-12-21 after the 2026-12-13 score-line commit; amendments 22 and 23 (2026-12-20) and the forecast freeze (2026-12-20) preceded it, and no performance quantity was computed; (2) Week 6 final scores and a 166-157-6 record appeared in two session-log lines printed on 2026-12-21; Weeks 0 to 6 are outside the 445-game population and were already disclosed as exposed (amendment 22), and no Week 7 to 15 result was seen.
   - Why it is not a loosening: the comparator is fixed from activation timestamps and kickoff times alone, before any outcome is read, and no tier admits an unverified forecast.
+
+### Amendment 2026-12-27 (owner approved amendment 25: Phase F equal-information evaluation)
+
+Source: [V6 evaluation methodology contract](../2026-12-26/v6-evaluation-methodology.md) (owner decisions A and B) and [feasibility audit](../2026-12-26/v6-feasibility-audit.md). Each item is previous state, revised state. No numeric threshold changes. Earlier amendment text is not edited. `protocol.yaml` mirrors the clause in its `phase_f_equal_information` block.
+
+- **25. Research question and comparator.**
+  - Previous: amendment 19 names the comparator as Operational V5 as served at each pre-week cutoff, and amendment 24 requires tier 1 to 3 served-forecast evidence for all 445 games before any declaration. No rule says what happens when an execution fails after it has started.
+  - Revised: the clause below registers a separate, equal-information evaluation and governs it. Its canonical text is the text between the clause markers, trailing whitespace stripped per line, LF line endings, surrounding blank lines removed.
+  - Why the evidence requirement changed: the outcome-free served-parity gate failed (189 of 445 games proven) and two Week 7 games were never served, so amendment 24's requirement cannot be met on this population. The change was made after that failure was seen. It relaxes an evidence requirement and is recorded as a relaxation. It changes no threshold.
+
+<!-- amendment-25-clause:start -->
+**Question.** Given the same point-in-time information, does a frozen V6 candidate forecast the 2026 population better than Operational V5?
+
+**Two evaluations.** This evaluation is not a new way of passing amendment 24's. Amendment 24, its clause, its `protocol.yaml` block, its evidence requirements and its blocked state are unchanged: it is not withdrawn, satisfied or reinterpreted. Its comparator rule, tiers and gate, and the "as served" wording of amendment 19, do not govern this evaluation. The two evaluations share the frozen candidates and the population. Equality of this comparator with V5 as served is demonstrated for 189 games and unverified for the other 256, where the published comparator could differ. A later as-served run could add publication evidence but would not be an independent statistical test. The unregistered drafts numbered 25 to 28, including the 443-game mask and the draft text in the methodology contract, are dropped and have no force.
+
+**Precedence.** This clause restates the earlier rules as they are in force after these intentional supersessions, which are not conflicts: amendment 22 replaced amendment 19's full-season population and Weeks 0 to 4 gate; amendment 23 replaced amendment 22's 446 games with 445 and named the only control; amendment 21 is inoperative, so amendment 16 governs controls. If a restatement here differs in any other way from amendment 16, 17, 18, 19, 20, 22 or 23, nothing is scored until a further amendment resolves the difference.
+
+**Comparator.** For each game, Operational V5 computed from the inputs pinned for the game's week at that week's registered pre-week cutoff, in the pre-cutoff schedule's home and away orientation. It is the V5 column of the frozen forecast set. Its home-win probability is the Gaussian of its forecast margin with its stored sigma. No served release, publication evidence or served-parity gate is required. Served-row equality is a descriptive audit.
+
+**Frozen forecasts.**
+- Game forecast file: `5f9fc3f627aff60b537e50497a80eaee185164436c00469c90a322a6708a2f72`
+- Team forecast file: `a14b4e58770491dfc50789d029ead751d7b7432c8fa4f2462eb4f225a20bcb02`
+- Forecast manifest: `090f2df2d2f731178d67b8e434a42654da07b8b6bd666a6fa2687e4bb299f684`
+- Inputs manifest: `edda1b11ec658686e6850511fb85fcb28e58023a77f253f85c1ad8117a3965af`
+- Candidate fit manifest: `68867e9c379cd601be29e371979864bf79b7b646bb0b19ccd50e796c1e6a216e`
+- Control fit manifest: `c52287d163024494ebb444461cd89c5e895d761195b431d242ad12782a883d2b`
+
+No forecast, fit or input is regenerated or replaced for this evaluation. A file that does not match its hash refuses.
+
+**Population.** 445 FBS-vs-FBS games, 2026 Weeks 7 to 15, per week 59, 56, 56, 62, 67, 66, 69, 9 and 1. Game `401874049` stays excluded (absent from the Week 14 pre-cutoff schedule). No game is added or removed and there is no reduced-population fallback.
+
+**Input timing and lineage (preserved from amendment 19).** Missing football-input timing evidence for any included week or input blocks confirmation. A reduced population needs a separate prospective amendment on amendment 19's terms. The timing evidence for Weeks 7 to 15 is `holdout-week-evidence-2026-12-20.json` (SHA-256 `2d0ec58aa60983096b3f24f91416d94d9c3680dbae855addf202bafab2563c7f`). The declaration records a lineage audit of the shared components.
+
+**Candidates and control.** All are per team row; margin is home minus away and total is home plus away.
+- Blend: 0.5 * F3-A + 0.5 * V5.
+- Stack: the blend plus the frozen E2 additive team-profile adjustment.
+- B: probability only. A Gaussian with the blend's margin as its mean and the frozen variable scale (the frozen fit has b2 = 0, so the scale depends on g only).
+- Control `blend_pa_v5`: 0.5 * p_a + 0.5 * V5, where p_a is the F3-A fit on placebo-shuffled points per possession (ppp). Offense and defense ppp values move jointly among active FBS teams within each season-week cutoff, within observed-unit groups; weights, exposure and missingness stay with the recipient. It controls the blend only. The stack and B have no eligible control.
+- Shared components: V5 is the comparator, half of the blend and of the control, and the base of the stack and B. The R0 ratings chain is inside F3-A and p_a. The baseline, B1s, B3 and P1 to P4, whose Weeks 0 to 6 were scored on 2026-11-15, are not finalists.
+- Development seasons are 2015 to 2019 and 2021 to 2025; 2020 is excluded. The frozen fits train on 2018, 2019 and 2021 to 2025.
+
+**Point decision rules (unchanged).**
+- Gain is the V5 absolute error minus the candidate's, averaged over games, for margin and total separately. Intervals are two-sided 95% paired season-week block bootstrap (2,000 replicates, seed 20260928).
+- One Holm family, alpha 0.05: stack and blend, each on margin and total. For the control decision, the control replaces the blend in a family with the stack.
+- A hypothesis passes when its Holm-adjusted p is at most 0.05 and its 95% lower bound is above 0.
+- A candidate, or the control, passes a target only if that hypothesis passes and neither target's pooled MAE is worse than V5's by more than 0.10. No Weeks 0 to 4 gate is evaluated on 2026.
+- The stack beats the blend when the 95% lower bound of the blend-minus-stack team-score MAE (per game, mean of the two team rows) is above 0.
+- Label, in this order of precedence: `confirmed_stack` (stack passes both targets and beats the blend); `confirmed_blend` (blend passes both targets); `v5_retained_stack_descriptive` (stack passes both targets without beating the blend and the blend fails); `partial_confirmation` (a candidate passes one target only); `unsuccessful`.
+
+**Probability decision rules (unchanged).** B against V5 on home-win log loss and on margin CRPS, a separate Holm family of exactly those two hypotheses, alpha 0.05, each with a 95% block lower bound above 0 and a mean gain of at least 0.0025 log loss and 0.025 CRPS points. B passes only if both pass, the recalibration slope is within 0.85 to 1.15, 90% interval coverage is within 0.87 to 0.93, and the blend mean is not worse than V5 on margin or total MAE by more than 1e-9 overall or by more than 0.10 (plus 1e-9) in any season. B is informational only if the label is `confirmed_stack`.
+
+**Control and adoption (unchanged).** The control clears if it passes either target under the same candidate-level gate; the blend is then not adoptable. The blend is eligible only if `confirmed_blend` and the control clears no target. The stack and B are reported and not adoptable. Confirmation is not adoption: full promotion needs margin and total confirmation and a separately approved promotion contract, and Operational V5 stays operational until then. The control shares half its mean with the blend, so it will probably clear if the blend does; under the candidate-level gate it can clear less often than under a per-target gate.
+
+**Rule provenance.**
+- Registered in earlier amendments: the separate probabilistic Holm family, the gain floors, the slope and coverage bands and the requirement of margin and total MAE non-regression (amendment 18); B as a probability-only finalist and the 0.10 limit (amendment 19); the control's test and the pooled-difference reading of 0.10 (amendment 23).
+- Existing pre-evaluation implementation semantics, registered here for the first time: B's family holding exactly its two hypotheses, and B requiring both (code of 2026-12-20, commit `a1f91bb9`); the definition of MAE non-regression with its 1e-9 tolerance (tolerance from the Phase E code of 2026-12-18, commit `6194e622`; applied to Phase F on 2026-12-21, commit `f02c34d4`); the candidate-level application of the 0.10 gate, including to the control (2026-12-21, commit `f02c34d4`).
+- None was selected using a Phase F candidate result, because none had been computed. The 2026-12-21 changes followed the forecast freeze, and their order relative to that day's incumbent-only exposures is not established.
+
+**Outcomes and alignment.** Outcomes are official final scores as published, from one hash-pinned final-close finals object and its same-revision schedule, both named in the committed declaration before any scoring. The score-reconciliation exceptions file is not read. Games are aligned by stable team id to the declared pre-cutoff orientation; a swapped pair is reoriented and listed, and any other difference refuses. Neutral-site games keep the pre-cutoff orientation. Later provider corrections are appended as notes and never rescored.
+
+**Market.** Lines are not an input, gate or selection criterion. A missing line affects betting-evaluation eligibility only. Any market comparison is a later descriptive table on identically covered games, with cutoff-time and closing lines separate; Week 7 is excluded from it or shown both ways.
+
+**Reported, deciding nothing.** Game-level intervals, team-clustered intervals for totals, SPA and MCS.
+
+**Descriptive readouts (amendment 20).** Each table below is a readout only if all of these hold: (a) it is declared and committed before it runs; (b) every input is verified against its registered SHA-256, and the readout reproduces the registered statistics it overlaps before reporting any new one; (c) it fits nothing, adds no model, threshold, hypothesis or comparison rule, and makes no decision; (d) it cannot change any disposition, candidate set or finalist; (e) it writes a receipt (inputs, code commit, output hashes, command) and an entry in the readout register, repeats byte-identically, and states that it was produced after the registered look. Otherwise it is a scoring run. Each shows, per candidate and control and per target, the game count, season-week block count, both MAEs and the mean gain.
+
+| Table | Games | Interval |
+|---|---|---|
+| V5 verified as served: 111 games in `served-parity-gate-v2-2026-12-21.json` (SHA-256 `0d753a823f19defac9fe61ba8f235c888c9e0287f61cf0a8f28b8ef99dfc34c0`) plus 69 Week 13 and 9 Week 14 games in `week14-parity-audit-2026-12-21.json` (SHA-256 `bd4aa1b90ca031eed7e4b0694101e0b2e80d7646a05e629356a4cc766c6db5d2`) | 189 | registered 95% block |
+| Without games `401871053`, `401871054`, `401871067`, `401871068` | 441 | registered 95% block |
+| Without neutral-site games (declared `neutral_site` flag) | 436 | registered 95% block |
+| Neutral-site games only (Week 9: 2, Week 10: 1, Week 14: 5, Week 15: 1), MAEs to one decimal | 9 | none |
+| Each week separately | Week 7: 59; Week 8: 56; Week 9: 56; Week 10: 62; Week 11: 67; Week 12: 66; Week 13: 69; Week 14: 9; Week 15: 1 | none |
+
+**What the result can support.** It is point-in-time historical evidence of comparative predictive ability. It is not blind or prospective evidence: the candidates were designed after these games were played. It is not evidence of what was published: the public record is unverified against this comparator for 256 games (251 in Weeks 9 to 12, four in Week 7 and the Week 15 game). No early-season claim is made, and 2026 and 2027 results are not pooled.
+
+**Known limitations.** Intervals rest on nine season-week blocks and may be too narrow. Margin power is about 0.25 to 0.40 and total power about 0.85 to 0.95, both optimistic. V5 has no neutral-site rule, so its forecast at a neutral game depends on the listed home team. The 2026 R0 values were verified only against synthetic fixtures. Week 7 is weaker: four of its games have no V5 forecast in the retained release chain and its manifest was stamped after its cutoff. Input timing for Weeks 7 and 14 depends on the owner's ruling on the score-exceptions file (amendment 22).
+
+**Known and documented exposures before registration.** This amendment is not registered before any 2026 outcome was accessed, and makes no such claim. The list holds the exposures known and documented at registration; it does not claim that no other exists. None can be undone.
+1. The results of 2026 games are public, and V5's public 2026 record, including a final regular-season spread and total record, covers games in this population. No blinding of the owner or of assisting agents to results is claimed.
+2. On 2026-11-15, Weeks 0 to 6 were scored for the baseline, B1s, B3 and P1 to P4 (amendment 7).
+3. The builds of the frozen inputs read final scores of earlier weeks, including Weeks 7 to 14, as permitted point-in-time inputs to later weeks (amendment 23).
+4. On 2026-12-21, two printed session-log lines showed Week 6 final scores and a cumulative V5 record (amendment 24).
+5. On 2026-12-21, a search of the status page printed the final score of the Week 15 game, which is one of the 445, V5's final regular-season spread and total record and cumulative records through Weeks 8 to 10 (amendment 24 and the Phase F readiness review). The same lines were in scope of the 2026-12-25 strategic review.
+6. On 2026-12-26, against the research restrictions, the nine weekly schedule pins, which carry earlier weeks' scores, were downloaded in full from Preview R2 in two runs with credentials loaded from `.env`, the second after remote operations had been ruled out. This included the Weeks 9 to 12 pins listed for sealed handling. Only identity columns were decoded; no score was decoded, printed or inspected (feasibility audit).
+7. The candidates and control were chosen after development results had been seen, and the question was changed after the served-parity gate was seen to fail.
+
+Items 4 to 6 followed the 2026-12-20 forecast freeze and changed no frozen file. The committed evidence records no Phase F evaluation: at the 2026-12-26 feasibility audit the ledger held 13 looks, none for Phase F, and no Phase F result directory existed.
+
+**One-time evaluation.** Three things are distinct:
+- An **outcome retrieval** is any download or read of an object holding a population game's score, whether or not a score column is decoded. It is recorded. By itself it is neither an attempt nor a look.
+- An **execution attempt** starts when the create-once started marker is written, before any score is decoded.
+- A **statistical look** is a scoring run as amendment 20 defines it, logged under amendment 17. The ledger entry is written before scores are decoded, so an entry alone does not show that a result was computed.
+
+Rules:
+1. Phase F produces one result. A refusal before the started marker spends nothing.
+2. A failure after the started marker spends the evaluation unless the owner approves a recovery under rules 4 to 8.
+3. A computed result is final, whether it was stored, displayed, used or lost, and even if partial. A disappointing, unexpected or disputed result, a lost result, or a later score correction never permits a rerun. A stored result with a missing receipt is reported from the stored bytes without re-evaluating.
+4. A recovery requires affirmative evidence that no evaluation statistic, forecast-versus-outcome comparison, gain, interval, p-value, classification or other decision-relevant result was computed, exposed, persisted, transmitted or used, and that no population score was displayed, saved, transmitted or inspected. A missing result file is not that evidence. The evidence includes the complete captured process output, the storage listing and the point in the code where execution stopped. Uncertainty consumes the attempt.
+5. Forecasts, fits, inputs, population, hypotheses, thresholds, outcome pins, alignment and decision rules are unchanged. A failure that cannot be corrected without changing one of them is not recoverable.
+6. A recovery needs a separate written owner authorization naming the failed attempt, an independent review by someone who wrote neither the failed code nor the fix, and a committed code change limited to the defect. The earlier scoring authorization does not carry over.
+7. Every attempt marker, ledger entry, receipt and log is preserved. None is deleted, replaced or renumbered; a recovery writes new records beside them.
+8. At most one recovery is permitted, and it is a scoring run under amendment 17 that takes the next cumulative look count and refers to the failed attempt. If the failure came before the original ledger append, the failed attempt has a marker and no entry, none is added for it afterwards, and the recovery takes the count the attempt would have taken. If the failure came after the append, the original entry stays and the recovery takes the following count. The report states the count and the failed attempt. A failed recovery spends the evaluation.
+9. This amendment grants no retry authority. "A failed 2026 score ends that candidate" (amendment 19) refers to a computed result, not to an execution that produced none. With no result there is no label and V5 stays operational.
+<!-- amendment-25-clause:end -->

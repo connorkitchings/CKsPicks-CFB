@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Next deliverable: the owner's decision to register amendment 25 (section 9).
+Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Amendment 25 was registered on 2026-12-27. Next deliverable: the owner's decision on the offline implementation (section 9).
 
 ## 1. Purpose and authority
 
@@ -38,7 +38,7 @@ Phase and step IDs are unchanged, so existing references still resolve.
 | Workstream | Contains | First deliverable |
 |---|---|---|
 | **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.6 contract |
-| **W2 Model research** | Phases 2 to 5 | Registration decision for amendment 25 |
+| **W2 Model research** | Phases 2 to 5 | Decision on the offline implementation of amendment 25 |
 | **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Certified historical read models (can be scoped; Step 1.5 is done) |
 
 The workstreams are independent except for the dependencies below. Choose the next deliverable by priority when several are ready.
@@ -197,13 +197,13 @@ V5 is the operational model. Nothing in W2 changes serving behavior without a se
 
 ### Phase 2: Evaluation methodology
 
-**Status.** Complete 2026-12-26, pending registration.
+**Status.** Complete. Methodology approved 2026-12-26; amendment 25 registered 2026-12-27.
 
-- Approved: the [methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) (evidence classes, the equal-information question, rules, amendment map, D1 to D6, 2027 strategy) and its draft amendment 25. The [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) found no blocker.
+- Approved: the [methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) (evidence classes, the equal-information question, rules, amendment map, D1 to D6, 2027 strategy). The registered [amendment 25](../plans/2026-11-12/02-offseason-research-protocol.md) supersedes its draft and governs. The [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) found no blocker.
 - The as-served evaluation of amendment 24 stays registered and blocked as written: two Week 7 games were never served. It does not govern the equal-information evaluation.
-- Not needed: D1 to D5 and sealed recovery. D6 is recorded as a disclosure. The unregistered drafts numbered 25 to 28 and the 443-game mask are dropped when amendment 25 is registered.
+- Not needed: D1 to D5 and sealed recovery. D6 is recorded as a disclosure. The unregistered drafts numbered 25 to 28 and the 443-game mask were dropped with the registration.
 
-**Exposures to disclose** (none can be undone): 2026 Weeks 0 to 6 (amendment 22); the public V5 record; the Week 15 score and cumulative V5 records in long header lines of `status.md` (readiness review), which were also in scope of the December 25 strategic review; and the December 26 full-object reads of the nine schedule pins, with only identity columns decoded ([audit](../plans/2026-12-26/v6-feasibility-audit.md#departure-from-the-bounds-remote-reads)). V6 research sessions do not open `status.md`.
+**Exposures disclosed in amendment 25** (none can be undone): 2026 Weeks 0 to 6 (amendment 22); the public V5 record; the Week 15 score and cumulative V5 records in long header lines of `status.md` (readiness review), which were also in scope of the December 25 strategic review; and the December 26 full-object reads of the nine schedule pins, with only identity columns decoded ([audit](../plans/2026-12-26/v6-feasibility-audit.md#departure-from-the-bounds-remote-reads)). V6 research sessions do not open `status.md`.
 
 ### Dependency sequence
 
@@ -212,8 +212,8 @@ V5 is the operational model. Nothing in W2 changes serving behavior without a se
 | 1. Methodology planning | Done 2026-12-26 |
 | 2. Outcome-blind feasibility and evidence audit | Done 2026-12-26 |
 | 3. Decide whether sealed input recovery is necessary | Done: not necessary |
-| 4. Register amendment 25 | **Next decision** |
-| 5. Offline implementation and synthetic rehearsal | Separate approval |
+| 4. Register amendment 25 | Done 2026-12-27 |
+| 5. Offline implementation and synthetic rehearsal | **Next decision** |
 | 6. Declaration, including the schedule-pin read | Separate approval |
 | 7. One registered evaluation (ledger look 14) | Separate scoring authorization |
 | 8. Eligibility assessment and the 2027 strategy | After step 7; the 2027 registration does not wait for it |
@@ -262,8 +262,8 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
 | W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
-| W2 | Register amendment 25 | **next decision** | Owner approval | Decide |
-| W2 | Offline implementation | not started | Registration; separate approval | Hold |
+| W2 | Register amendment 25 | done 2026-12-27 ([amendment](../plans/2026-11-12/02-offseason-research-protocol.md)) | None | None |
+| W2 | Offline implementation | **next decision** | Owner approval | Decide |
 | W2 | V6 declaration | not started | Implementation; separate approval, including the schedule-pin read | Hold |
 | W2 | V6 scoring | not started | Declaration; separate authorization | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |

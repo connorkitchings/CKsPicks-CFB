@@ -85,10 +85,10 @@ CLAUSE_END = "<!-- amendment-24-clause:end -->"
 #: Registered hashes the declare command asserts; scoring compares the declaration with
 #: what it re-hashes and never consults these.
 EXPECTED_PROTOCOL_YAML_SHA256 = (
-    "3a0592039da2150d0022b0e599e04b92ff4478600d9cd0e86e4e15c573bba1ee"
+    "d4880b2a69afdc406878af409b129eeae415f4e5b6a5b84f9116f6af6e47f7a0"
 )
 EXPECTED_PROTOCOL_MD_SHA256 = (
-    "33e40767e34581c9c07748f2a178b5b259ae8810ada0c23de67a8aa264449ae4"
+    "8d2f0397f35e9db06fbd9d0aa6e38759013ef637622526a8ce4f4e7fd0b3a3bb"
 )
 EXPECTED_COMPARATOR_CLAUSE_SHA256 = (
     "ef9e54c451b947629a21465e2e0ae88e7bd77118eb060507cf9393befa271692"
