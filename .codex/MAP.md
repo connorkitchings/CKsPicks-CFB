@@ -84,4 +84,4 @@ V4 code was removed on 2026-10-22; see the [V4 retrospective](../docs/modeling/v
 | `tests/`, `web/src/**/*.test.ts` | Python and web behavioral tests |
 | `session_logs/` | Dated execution evidence |
 
-Run `make test`, `make contracts-check`, `make quality-check` and affected web scripts; see quickstart for strict docs and non-mutating lint checks. Database tests require disposable PostgreSQL. Durable football data lives in R2 or the external `CFB_MODEL_DATA_ROOT`, never repository-local `./data/`.
+Run `make check-quick` and focused tests; `make pre-push` picks checks from the changed paths (`scripts/ops/pre_push_route.py`), and `make check` is the full gate. See the quickstart for individual commands. Database tests require disposable PostgreSQL. Durable football data lives in R2 or the external `CFB_MODEL_DATA_ROOT`, never repository-local `./data/`.

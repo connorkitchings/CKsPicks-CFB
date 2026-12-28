@@ -83,7 +83,7 @@ Use these project preferences when the model is selectable. Follow the owner's i
 - **Single writer.** The lead coordinates integration, shared validation and any separately authorized ledger registration, migration or release. A separate worktree still shares the lab, credentials and databases. Workers use isolated fixtures and temporary outputs.
 - **Handoff.** Reuse the approved plan and report only new findings. Once scope and interfaces are settled, implement and test. Reopen planning only for a material conflict with the contract or an authorization boundary.
 
-Use [quickstart](../.codex/QUICKSTART.md) and `make help` for commands. `make check` mirrors CI (Ruff, contracts, quality registry, pytest, strict MkDocs, web lint/typecheck/tests/build); finish with `git diff --check`. CI combines Python-suite coverage with a 60% threshold. Database suites use disposable local clusters, never serving databases.
+Use [quickstart](../.codex/QUICKSTART.md) and `make help` for commands. `make check` is the full local gate (Ruff, contracts, quality registry, pytest, strict MkDocs, web lint/typecheck/tests/build, noon dispatcher); pushes of `dev` run the [route that matches the changed paths](../AGENTS.md#workflow), while CI runs everything. Finish with `git diff --check`. CI combines Python-suite coverage with a 60% threshold. Database suites use disposable local clusters, never serving databases.
 
 Substantial work follows a durable Sol-to-Terra contract in `docs/plans/`; review recent logs before editing, preserve unrelated changes, and follow the [branch and commit workflow](../AGENTS.md#workflow). Update status only when current release/week state changes. Historical contracts and dated logs are evidence, not operating authority.
 

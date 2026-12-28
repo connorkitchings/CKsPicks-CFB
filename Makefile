@@ -1,4 +1,4 @@
-.PHONY: help format lint test check pre-push hooks web-install web-e2e all clean contracts-check quality-check data-quality migrate-db web-dev web-local web-build web-lint web-typecheck ingest-season ingest-week inventory-source import-history hydrate-history fetch-source build-silver build-team-game prepare-week team-stats promote-silver matchup-data reconcile audit-data season-close-week season-revision season-market-revision season-prepare season-release season-rollback
+.PHONY: help format lint test check check-quick py-tests docs-check web-checks noon-test repo-tests docs-code-tests pre-push hooks web-install web-e2e all clean contracts-check quality-check data-quality migrate-db web-dev web-local web-build web-lint web-typecheck ingest-season ingest-week inventory-source import-history hydrate-history fetch-source build-silver build-team-game prepare-week team-stats promote-silver matchup-data reconcile audit-data season-close-week season-revision season-market-revision season-prepare season-release season-rollback
 
 # Default target
 help:
@@ -8,11 +8,14 @@ help:
 	@echo "  make format    - Format code with ruff"
 	@echo "  make lint      - Run linter with ruff"
 	@echo "  make test      - Run tests with pytest"
-	@echo "  make check     - Fast local gate: lint, contracts, tests, docs build, web lint/typecheck/unit/build"
+	@echo "  make check     - Full local gate: check-quick, tests, docs build, web lint/build/typecheck/publication, noon dispatcher"
+	@echo "  make check-quick - Ruff format/lint, contracts, quality registry"
 	@echo "  make hooks     - Enable the versioned git hooks (.githooks/pre-push gates pushes of dev)"
 	@echo "  make web-install - Install web dependencies (npm ci --prefix web)"
-	@echo "  make pre-push  - Pre-push gate: Python checks always; web lint/build/typecheck/publication/e2e only if web-affecting paths changed in PRE_PUSH_RANGE (default origin/dev..HEAD)."
-	@echo "                   After a web-gated push web/.next holds a CFB_UI_TEST_MODE=1 fixture build (gitignored artifact); never serve it as real data."
+	@echo "  make pre-push  - Checks chosen by what PRE_PUSH_RANGE changes (default origin/dev..HEAD):"
+	@echo "                   always check-quick and repo-tests; docs: docs-check; web/: web-checks and web-e2e;"
+	@echo "                   noon dispatcher: noon-test; isolated research: no tests (run them yourself);"
+	@echo "                   anything else: check. web-e2e leaves a fixture build in web/.next; never serve it."
 	@echo "  make web-e2e   - Browser tests (fixture build + Playwright); the Web CI step make check omits"
 	@echo "  make all       - Format + lint + test + contracts + quality registry"
 	@echo "  make clean     - Clean cache files"
@@ -66,45 +69,49 @@ all: format lint test contracts-check quality-check
 	@echo ""
 	@echo "✅ All checks complete!"
 
-# Fast local gate: Python lint/contracts/tests, docs build, web lint/typecheck/unit/build.
-# Does NOT run the Playwright suite; CI does. Run `make web-e2e` for that.
-check:
-	uv run ruff format --check .
-	uv run ruff check .
-	$(MAKE) contracts-check quality-check
-	PYTHONPATH=src:. uv run pytest tests -q -n 4
-	uv run mkdocs build --strict
-	npm --prefix web run lint
-	npm --prefix web run typecheck
-	npm --prefix web run test:publication
-	npm --prefix web run build
-	cd ops/noon-dispatch && node --experimental-strip-types --test src/index.test.ts
+# Local checks. `make check` is the full gate; the other targets are the parts
+# `make pre-push` picks from, so Make runs each at most once per invocation.
+# `check` does NOT run the Playwright suite; CI does. Run `make web-e2e` for that.
+check: check-quick py-tests docs-check web-checks noon-test
 	@echo "✅ All checks passed (run make web-e2e for the browser tests CI also runs)"
 
-# Local pre-push gate, run by .githooks/pre-push (enable with `make hooks`).
-# Python checks always run; the web gate runs only when the range touches web-affecting paths.
-# The last web step rebuilds web/.next with CFB_UI_TEST_MODE=1 fixture data: never serve it as real data.
-PRE_PUSH_RANGE ?= origin/dev..HEAD
-PRE_PUSH_WEB_PATHS = web/ contracts/teams.ts contracts/schema.ts contracts/projection_sets.json Makefile .github/workflows/ci.yml
-
-pre-push:
+check-quick:
 	uv run ruff format --check .
 	uv run ruff check .
 	$(MAKE) contracts-check quality-check
-	PYTHONPATH=src:. uv run pytest tests -q -n 4
+
+py-tests:
+	PYTHONPATH=src:. uv run pytest tests -q -n 4 --durations=15
+
+docs-check:
 	uv run mkdocs build --strict
-	@if [ -n "$$(git diff --name-only $(PRE_PUSH_RANGE) -- $(PRE_PUSH_WEB_PATHS))" ]; then \
-		echo "pre-push: web gate RUNNING (web-affecting paths changed in $(PRE_PUSH_RANGE))"; \
-		if [ ! -d web/node_modules ]; then echo "pre-push: web/node_modules is missing; run 'make web-install' first" >&2; exit 1; fi; \
-		npm --prefix web run lint && \
-		npm --prefix web run build && \
-		npm --prefix web run typecheck && \
-		npm --prefix web run test:publication && \
-		$(MAKE) web-e2e || exit 1; \
-	else \
-		echo "pre-push: web gate SKIPPED (no web-affecting paths changed in $(PRE_PUSH_RANGE))"; \
-	fi
-	@echo "pre-push: Python gate passed"
+
+# Same order as the CI `Web` job.
+web-checks:
+	@if [ ! -d web/node_modules ]; then echo "web/node_modules is missing; run 'make web-install' first" >&2; exit 1; fi
+	npm --prefix web run lint
+	npm --prefix web run build
+	npm --prefix web run typecheck
+	npm --prefix web run test:publication
+
+noon-test:
+	cd ops/noon-dispatch && node --experimental-strip-types --test src/index.test.ts
+
+# Tests that read files across the repository; `make check` runs them too.
+repo-tests:
+	PYTHONPATH=src:. uv run pytest -q tests/test_data_first_documentation_authority.py tests/test_repository_boundaries.py tests/test_quality_catalog.py tests/test_env_example.py tests/test_env_example_defaults.py
+
+docs-code-tests:
+	PYTHONPATH=src:. uv run pytest -q docs
+
+# Local pre-push gate, run by .githooks/pre-push (enable with `make hooks`).
+# scripts/ops/pre_push_route.py picks the targets from the changed paths.
+# web-e2e rebuilds web/.next with CFB_UI_TEST_MODE=1 fixture data: never serve it as real data.
+PRE_PUSH_RANGE ?= origin/dev..HEAD
+
+pre-push:
+	@targets="$$(uv run python scripts/ops/pre_push_route.py '$(PRE_PUSH_RANGE)')" && $(MAKE) $$targets
+	@echo "pre-push: selected checks passed"
 
 hooks:
 	git config core.hooksPath .githooks

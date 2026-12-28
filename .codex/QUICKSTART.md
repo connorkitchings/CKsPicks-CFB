@@ -48,10 +48,12 @@ Preview rollback is unsupported by the provided wrappers. `make weekly`, `publis
 
 ## Validation
 
-Run focused checks during development. Reserve the full local gate for completed implementation contracts, integration milestones and required push/release checks. Documentation-only changes use scoped validation as described in [AGENTS.md](../AGENTS.md).
+Run focused checks during development. The `pre-push` hook picks checks from the changed paths, and release gates are unchanged; see [AGENTS.md](../AGENTS.md#validation). For research changes, run the relevant tests yourself and record them in the session log before pushing.
 
 ```bash
-make check    # mirrors CI: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/tests/build
+make check-quick   # ruff, contracts, quality registry
+make pre-push      # what a push of dev would run
+make check         # full local gate: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/tests/build, noon dispatcher
 make test
 make contracts-check
 make quality-check

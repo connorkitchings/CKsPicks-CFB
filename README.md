@@ -58,8 +58,11 @@ V5 Blitzkrieg is the only operational model. Research uses 2015â€“2019 and 2021â
 uv sync
 npm --prefix web install
 make help     # every available target
-make check    # mirrors CI: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/tests/build
+make check-quick  # ruff, contracts, quality registry
+make check    # full local gate: ruff, contracts, quality registry, pytest, mkdocs --strict, web lint/typecheck/tests/build, noon dispatcher
 ```
+
+Pushes of `dev` run the checks that match what changed; see [AGENTS.md](AGENTS.md#workflow).
 
 The web app has four tabs: Games, Teams, Graphs and Model. See [web development](web/README.md).
 
