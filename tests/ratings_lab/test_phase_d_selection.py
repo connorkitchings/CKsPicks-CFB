@@ -1,3 +1,4 @@
+import functools
 import io
 import json
 import os
@@ -1033,6 +1034,15 @@ def test_a_parent_without_three_earlier_folds_has_no_rows_in_the_blocked_season(
 
 
 # ------------------------------------------------------------------ one look
+_LOCAL_MODULES = runner.local_modules
+
+
+@functools.cache
+def _module_graph(entry: str) -> tuple[str, ...]:
+    """Which files are imported; their contents are still hashed on every call."""
+    return tuple(_LOCAL_MODULES(entry))
+
+
 @pytest.fixture
 def lab(monkeypatch, tmp_path):
     """A history-staged, preflighted and declared run over synthetic pinned files."""
@@ -1053,6 +1063,11 @@ def lab(monkeypatch, tmp_path):
     monkeypatch.setattr(runner.benchmarks, "_git", git)
     monkeypatch.setattr(runner.benchmarks, "_require_clean", lambda: commit)
     monkeypatch.setattr(runner, "EXPECTED_LOOK", 1)
+    monkeypatch.setattr(
+        runner,
+        "local_modules",
+        lambda entry=runner.THIS_MODULE: list(_module_graph(entry)),
+    )
 
     class Lab:
         def open(self, placebo_error: float):

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import copy
 import importlib.util
 import json
 from pathlib import Path
@@ -118,9 +120,9 @@ def _args(run_id: str = "rating-run-test") -> argparse.Namespace:
     )
 
 
-@pytest.fixture(autouse=True)
-def _close_progress_heartbeats(monkeypatch):
-    """Stop each apply's heartbeat thread when its test ends.
+@contextlib.contextmanager
+def _closed_heartbeats(monkeypatch: pytest.MonkeyPatch):
+    """Stop the heartbeat thread of every progress started inside the block.
 
     The runner only closes its progress thread via ``atexit``, so a finished
     test would otherwise keep reprinting its last phase for the rest of the
@@ -134,9 +136,17 @@ def _close_progress_heartbeats(monkeypatch):
         original_start(self)
 
     monkeypatch.setattr(runner._Progress, "start", tracked_start)
-    yield
-    for progress in started:
-        progress.close()
+    try:
+        yield
+    finally:
+        for progress in started:
+            progress.close()
+
+
+@pytest.fixture(autouse=True)
+def _close_progress_heartbeats(monkeypatch):
+    with _closed_heartbeats(monkeypatch):
+        yield
 
 
 @pytest.fixture()
@@ -144,17 +154,35 @@ def inputs() -> RatingTournamentInputs:
     return _fixture()
 
 
-def _dry_run_evidence(
-    storage: _MemoryStorage, args: argparse.Namespace, tmp_path: Path
-) -> tuple[dict, Path]:
-    payload = runner.preflight(storage=storage, args=args)
+@pytest.fixture(scope="module")
+def _preflight_payload() -> dict:
+    """One dry run over the seeded parents, which every test reseeds identically."""
+    storage = _MemoryStorage()
+    _seed_parents(storage)
+    fixture_inputs = _fixture()
+    with pytest.MonkeyPatch.context() as patch, _closed_heartbeats(patch):
+        patch.setattr(
+            runner,
+            "load_rating_inputs",
+            lambda **kwargs: fixture_inputs,
+            raising=True,
+        )
+        return runner.preflight(storage=storage, args=_args())
+
+
+@pytest.fixture()
+def payload(_preflight_payload) -> dict:
+    return copy.deepcopy(_preflight_payload)
+
+
+def _dry_run_evidence(payload: dict, tmp_path: Path) -> Path:
     path = tmp_path / "preflight-evidence.json"
     path.write_text(json.dumps(payload, indent=2, sort_keys=True, default=str))
-    return payload, path
+    return path
 
 
 def test_apply_publishes_manifest_last_and_is_evidence_bound(
-    monkeypatch, inputs, tmp_path
+    monkeypatch, inputs, payload, tmp_path
 ) -> None:
     storage = _MemoryStorage()
     _seed_parents(storage)
@@ -162,7 +190,7 @@ def test_apply_publishes_manifest_last_and_is_evidence_bound(
         runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
     )
     args = _args()
-    payload, path = _dry_run_evidence(storage, args, tmp_path)
+    path = _dry_run_evidence(payload, tmp_path)
     identity = payload["identity"]
     evidence = runner._load_rating_preflight_evidence(path, identity=identity)
     assert evidence.selected_candidate == payload["selected_candidate"]
@@ -186,14 +214,16 @@ def test_apply_publishes_manifest_last_and_is_evidence_bound(
     assert manifest["selected_candidate"] == payload["selected_candidate"]
 
 
-def test_repeat_apply_returns_already_applied(monkeypatch, inputs, tmp_path) -> None:
+def test_repeat_apply_returns_already_applied(
+    monkeypatch, inputs, payload, tmp_path
+) -> None:
     storage = _MemoryStorage()
     _seed_parents(storage)
     monkeypatch.setattr(
         runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
     )
     args = _args()
-    payload, path = _dry_run_evidence(storage, args, tmp_path)
+    path = _dry_run_evidence(payload, tmp_path)
     identity = payload["identity"]
     evidence = runner._load_rating_preflight_evidence(path, identity=identity)
     first = runner.apply(
@@ -209,7 +239,7 @@ def test_repeat_apply_returns_already_applied(monkeypatch, inputs, tmp_path) -> 
 
 
 def test_apply_rejects_partial_prefix_permanently(
-    monkeypatch, inputs, tmp_path
+    monkeypatch, inputs, payload, tmp_path
 ) -> None:
     storage = _MemoryStorage()
     _seed_parents(storage)
@@ -217,7 +247,7 @@ def test_apply_rejects_partial_prefix_permanently(
         runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
     )
     args = _args()
-    payload, path = _dry_run_evidence(storage, args, tmp_path)
+    path = _dry_run_evidence(payload, tmp_path)
     identity = payload["identity"]
     evidence = runner._load_rating_preflight_evidence(path, identity=identity)
     prefix = f"{runner.POSSESSION_RATING_OUTPUT_ROOT}/{args.run_id}"
@@ -226,14 +256,14 @@ def test_apply_rejects_partial_prefix_permanently(
         runner.apply(storage=storage, args=args, identity=identity, evidence=evidence)
 
 
-def test_apply_rejects_drifted_evidence(monkeypatch, inputs, tmp_path) -> None:
+def test_apply_rejects_drifted_evidence(monkeypatch, inputs, payload, tmp_path) -> None:
     storage = _MemoryStorage()
     _seed_parents(storage)
     monkeypatch.setattr(
         runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
     )
     args = _args()
-    payload, path = _dry_run_evidence(storage, args, tmp_path)
+    path = _dry_run_evidence(payload, tmp_path)
     drifted = json.loads(path.read_text())
     victim = drifted["preflight_plans"]["priors"]
     victim["records_sha"] = "0" * 64
@@ -245,16 +275,7 @@ def test_apply_rejects_drifted_evidence(monkeypatch, inputs, tmp_path) -> None:
         runner.apply(storage=storage, args=args, identity=identity, evidence=evidence)
 
 
-def test_evidence_loader_rejects_identity_mismatch(
-    monkeypatch, inputs, tmp_path
-) -> None:
-    storage = _MemoryStorage()
-    _seed_parents(storage)
-    monkeypatch.setattr(
-        runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
-    )
-    args = _args()
-    payload = dict(runner.preflight(storage=storage, args=args))
+def test_evidence_loader_rejects_identity_mismatch(payload, tmp_path) -> None:
     path = tmp_path / "evidence.json"
     path.write_text(json.dumps(payload, sort_keys=True, default=str))
     other = dict(payload["identity"])
@@ -265,16 +286,7 @@ def test_evidence_loader_rejects_identity_mismatch(
         runner._load_rating_preflight_evidence(path, identity=other)
 
 
-def test_evidence_loader_rejects_unordered_partitions(
-    monkeypatch, inputs, tmp_path
-) -> None:
-    storage = _MemoryStorage()
-    _seed_parents(storage)
-    monkeypatch.setattr(
-        runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
-    )
-    args = _args()
-    payload = dict(runner.preflight(storage=storage, args=args))
+def test_evidence_loader_rejects_unordered_partitions(payload, tmp_path) -> None:
     parts = payload["preflight_plans"]["priors"]["parts"]
     if len(parts) < 2:
         pytest.skip("fixture needs multiple priors partitions")
@@ -286,7 +298,7 @@ def test_evidence_loader_rejects_unordered_partitions(
 
 
 def test_existing_manifest_rejects_identity_collision(
-    monkeypatch, inputs, tmp_path
+    monkeypatch, inputs, payload, tmp_path
 ) -> None:
     storage = _MemoryStorage()
     _seed_parents(storage)
@@ -294,7 +306,7 @@ def test_existing_manifest_rejects_identity_collision(
         runner, "load_rating_inputs", lambda **kwargs: inputs, raising=True
     )
     args = _args()
-    payload, path = _dry_run_evidence(storage, args, tmp_path)
+    path = _dry_run_evidence(payload, tmp_path)
     identity = payload["identity"]
     evidence = runner._load_rating_preflight_evidence(path, identity=identity)
     runner.apply(storage=storage, args=args, identity=identity, evidence=evidence)

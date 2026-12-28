@@ -258,13 +258,27 @@ jobs:
           )
           PY
 
-      - name: PostgreSQL integration tests
-        # The first two files create their databases on the service server.
-        # Every other suite here keeps its own socket-only private cluster.
+      - name: PostgreSQL integration tests (shared service server)
+        # These files create their databases on the service server, so they
+        # run serially.
+        id: service_db
         run: >-
           PYTHONPATH=src:. uv run pytest
           tests/test_migration_integration.py
           tests/test_publish_matchup_data.py
+          -q -W error
+          --cov=cks_picks_cfb --cov-report= --cov-fail-under=0
+          --junitxml=junit-database-service.xml
+          --durations=15 -o faulthandler_timeout=300
+
+      - name: PostgreSQL integration tests (private clusters)
+        # Every suite here keeps its own socket-only private cluster, so files
+        # run in parallel. Also runs after a failure in the step above.
+        if: >-
+          ${{ !cancelled() && (steps.service_db.outcome == 'success' ||
+          steps.service_db.outcome == 'failure') }}
+        run: >-
+          PYTHONPATH=src:. uv run pytest
           tests/test_season_release_postgres.py
           tests/test_season_archive_restore_pg.py
           tests/test_season_archive_backfill.py
@@ -279,19 +293,40 @@ jobs:
           tests/test_season_history_outcome_queries.py
           tests/test_season_history_certification_db.py
           tests/test_season_history_identity.py
-          -q -W error
-          --cov=cks_picks_cfb --cov-report= --cov-fail-under=0
+          -q -W error -n 4 --dist loadfile
+          --cov=cks_picks_cfb --cov-append --cov-report= --cov-fail-under=0
           --junitxml=junit-database.xml
           --durations=15 -o faulthandler_timeout=300
 
-      - name: Require executed archive, release and history PostgreSQL suites (zero skips)
+      - name: Require executed PostgreSQL suites (zero skips)
         run: |
           uv run python - <<'PY'
           import xml.etree.ElementTree as ET
 
-          tree = ET.parse("junit-database.xml")
-          cases = list(tree.iter("testcase"))
-          required_modules = (
+          def require(report, required_modules):
+              cases = list(ET.parse(report).iter("testcase"))
+              for module in required_modules:
+                  matched = [
+                      tc
+                      for tc in cases
+                      if (tc.attrib.get("classname") or "").startswith(module)
+                  ]
+                  skipped = [tc for tc in matched if tc.find("skipped") is not None]
+                  executed = [tc for tc in matched if tc.find("skipped") is None]
+                  assert executed, f"No tests executed for {module} in {report}"
+                  assert not skipped, (
+                      f"Unexpected skipped tests in {module}: "
+                      f"{[tc.attrib.get('name') for tc in skipped]}"
+                  )
+
+          require(
+              "junit-database-service.xml",
+              (
+                  "tests.test_migration_integration",
+                  "tests.test_publish_matchup_data",
+              ),
+          )
+          private_modules = (
               "tests.test_season_release_postgres",
               "tests.test_season_archive_restore_pg",
               "tests.test_season_archive_backfill",
@@ -307,19 +342,7 @@ jobs:
               "tests.test_season_history_certification_db",
               "tests.test_season_history_identity",
           )
-          for module in required_modules:
-              matched = [
-                  tc
-                  for tc in cases
-                  if (tc.attrib.get("classname") or "").startswith(module)
-              ]
-              skipped = [tc for tc in matched if tc.find("skipped") is not None]
-              executed = [tc for tc in matched if tc.find("skipped") is None]
-              assert executed, f"No tests executed for {module} in junit-database.xml"
-              assert not skipped, (
-                  f"Unexpected skipped tests in {module}: "
-                  f"{[tc.attrib.get('name') for tc in skipped]}"
-              )
+          require("junit-database.xml", private_modules)
           PY
 
       - name: Upload database coverage
@@ -336,7 +359,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: junit-database
-          path: junit-database.xml
+          path: |
+            junit-database.xml
+            junit-database-service.xml
           if-no-files-found: warn
 
   pytest:

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -118,11 +121,29 @@ def _run(storage, argv):
     return captured
 
 
-def test_cli_builds_all_three_artifacts_and_passes_checks(seeded_storage, capsys):
-    storage, uris = seeded_storage
+@pytest.fixture(scope="module")
+def default_build(tmp_path_factory):
+    """One real default-config build, copied by each test that starts from it."""
+    root = tmp_path_factory.mktemp("default-build")
+    storage = LocalStorage(root)
+    uris = _seed_parents(storage)
+    stdout = io.StringIO()
+    with contextlib.redirect_stdout(stdout):
+        _run(storage, _argv(uris, None, load_measurement_config(CONFIG_PATH).design_id))
+    return root, uris, stdout.getvalue()
+
+
+@pytest.fixture()
+def built_storage(default_build, tmp_path):
+    root, uris, stdout = default_build
+    shutil.copytree(root, tmp_path, dirs_exist_ok=True)
+    return LocalStorage(tmp_path), uris, stdout
+
+
+def test_cli_builds_all_three_artifacts_and_passes_checks(built_storage):
+    storage, _, stdout = built_storage
     design_id = load_measurement_config(CONFIG_PATH).design_id
-    _run(storage, _argv(uris, None, design_id))
-    payload = json.loads(capsys.readouterr().out)
+    payload = json.loads(stdout)
     assert payload["status"] == "built"
     assert payload["all_checks_passed"] is True
 
@@ -151,12 +172,11 @@ def test_cli_builds_all_three_artifacts_and_passes_checks(seeded_storage, capsys
     )
 
 
-def test_cli_rerun_is_idempotent(seeded_storage, capsys):
-    storage, uris = seeded_storage
+def test_cli_rerun_is_idempotent(built_storage, capsys):
+    storage, uris, stdout = built_storage
     design_id = load_measurement_config(CONFIG_PATH).design_id
     argv = _argv(uris, None, design_id)
-    _run(storage, argv)
-    first = json.loads(capsys.readouterr().out)
+    first = json.loads(stdout)
     _run(storage, argv)
     second = json.loads(capsys.readouterr().out)
     assert first["observations_ref"] == second["observations_ref"]
@@ -190,11 +210,10 @@ def test_cli_v3_true_ppso_builds_new_schemas_and_is_idempotent(tmp_path, capsys)
     assert observations_ref.schema_version == "rating_measurement_observations_v3"
 
 
-def test_cli_report_collision_fails_loudly(seeded_storage):
-    storage, uris = seeded_storage
+def test_cli_report_collision_fails_loudly(built_storage):
+    storage, uris, _ = built_storage
     design_id = load_measurement_config(CONFIG_PATH).design_id
     argv = _argv(uris, None, design_id)
-    _run(storage, argv)
     prefix = f"artifacts/research/rating-successor/measurements/{design_id}"
     storage.write_bytes(b"tampered", f"{prefix}/audit/report.json")
     with pytest.raises(FileExistsError, match="Immutable artifact exists"):
@@ -237,12 +256,10 @@ def test_cli_rejects_wrong_parent_dataset(seeded_storage):
 
 
 def test_state_cli_requires_passing_phase1_v2_refs_and_builds_states(
-    seeded_storage, capsys
+    built_storage, capsys
 ):
-    storage, uris = seeded_storage
+    storage, _, _ = built_storage
     design_id = load_measurement_config(CONFIG_PATH).design_id
-    _run(storage, _argv(uris, None, design_id))
-    capsys.readouterr()
     prefix = (
         "artifacts/research/rating-successor/states/"
         + state_cli.load_team_state_config(
