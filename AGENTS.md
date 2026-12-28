@@ -59,6 +59,7 @@ Stratum CFB develops and evaluates defensible college football forecasts and pub
 - **Finish the selected deliverable.** Work through implementation, testing and fixes within the approved scope. Resolve routine issues without another handoff. Use the task's acceptance criteria to decide when to stop.
 - **Justify new prerequisites.** Name what would fail if the work waited. Send non-blocking improvements to the [existing backlog](docs/planning/offseason-2027-backlog.md). Document known limitations and close the deliverable when its criteria pass.
 - **Keep the solution simple.** Reuse existing tools and checks. Add automation or abstraction when it addresses a concrete risk or offers a measurable benefit.
+- **Justify each new safeguard.** Name the specific failure it would prevent, explain why existing protections are insufficient, and show why the risk warrants the added work and ongoing maintenance.
 - **Respect settled decisions.** Reopen a decision when new evidence changes its assumptions. Use independent review at consequential integration, scientific, security and operational boundaries.
 
 All data integrity, security, reproducibility, research, validation and owner approval requirements still apply.
