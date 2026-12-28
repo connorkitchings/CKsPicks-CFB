@@ -1,6 +1,6 @@
 # V6 Phase F offline implementation and synthetic rehearsal (Decision D)
 
-**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); reviewed and merged into local `dev`, not pushed. Validation reconciled in [section 11](#11-closeout-2026-12-27); closeout awaits the owner's acceptance of the recorded laboratory read. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
+**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); reviewed and merged into local `dev`, not pushed. Validation reconciled in [section 11](#11-closeout-2026-12-27); the owner accepted the closeout on 2026-12-27, with the documented limitations. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
 
 ## Context
 
@@ -326,3 +326,7 @@ No 2026 outcome is known to have been read. No write is known; these tests are w
 While the fix was being written, two runs of the new regression test against the old code tried to stat the hardcoded path. The test sandbox refused it.
 
 **Validation of the fix.** On local `dev` at `aaa39bb2`, in a fresh local clone with no `.env`, an emptied environment, an empty home, outside network blocked (checked) and a sandbox rule denying `/Users/*/cfb_ratings_lab*` and `/Volumes` (checked on a decoy folder): `make check` exited 0 with 6,892 tests passed, 55 skipped and 0 failed, and the Phase F tests passed with warnings as errors (483). The two added skips are the `test_e2_look13.py` tests. The authorized path of the gated tests was not exercised, and CI has not run.
+
+### Owner acceptance (2026-12-27)
+
+The owner accepted Decision D and Assignment 05A after Codex independently reviewed the isolation fix and the corrected incident disclosure. The implementation and validation closeout are accepted with the documented limitations. The incident history above and the remaining risks in section 11 and section 8 stand. Acceptance does not authorize a declaration, outcome retrieval, scoring or promotion.

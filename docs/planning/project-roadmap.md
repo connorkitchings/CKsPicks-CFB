@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Amendment 25 was registered on 2026-12-27, and its [offline implementation](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) was built and rehearsed on synthetic data the same day; it passed independent review and is merged into local `dev`, not pushed. Next deliverable: the owner's decision on the declaration (section 9).
+Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Amendment 25 was registered on 2026-12-27, and its [offline implementation](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) was built and rehearsed on synthetic data the same day; it passed independent review and is merged into local `dev`, not pushed. The owner accepted the Decision D closeout and Assignment 05A the same day, with the documented limitations. Next deliverable: the owner's decision on the declaration (section 9).
 
 ## 1. Purpose and authority
 
@@ -38,7 +38,7 @@ Phase and step IDs are unchanged, so existing references still resolve.
 | Workstream | Contains | First deliverable |
 |---|---|---|
 | **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.6 contract |
-| **W2 Model research** | Phases 2 to 5 | Review and merge of the amendment 25 offline implementation, then the declaration decision |
+| **W2 Model research** | Phases 2 to 5 | The declaration decision |
 | **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Certified historical read models (can be scoped; Step 1.5 is done) |
 
 The workstreams are independent except for the dependencies below. Choose the next deliverable by priority when several are ready.
@@ -263,7 +263,7 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
 | W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
 | W2 | Register amendment 25 | done 2026-12-27 ([amendment](../plans/2026-11-12/02-offseason-research-protocol.md)) | None | None |
-| W2 | Offline implementation | reviewed and merged into local `dev`, not pushed ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | Owner acceptance of the closeout report | Decision E (declaration), not authorized |
+| W2 | Offline implementation | reviewed and merged into local `dev`, not pushed ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | None (closeout accepted 2026-12-27 with documented limitations) | Decision E (declaration), not authorized |
 | W2 | V6 declaration | not started | Separate approval, including the schedule-pin read | Hold |
 | W2 | V6 scoring | not started | Declaration; separate authorization | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
