@@ -91,6 +91,8 @@ Recovery backup from the 2026-10-28 worktree cleanup (owner decision 2026-11-11:
 
 - **Dependency audit findings** (CI on `55f7b3db`, 2026-12-26, non-blocking jobs): the Python audit reports `pillow` 13.0.0 (`CVE-2026-137940`), new since the December 16 run; the web audit was already failing then and includes a critical `cross-spawn` advisory (Windows only). Review and upgrade as separate work.
 
+- **Two PostgreSQL tests never run in CI** (2026-12-28): `tests/test_build_season_revision_postgres.py` skips as a whole file in the general Python job, which has no PostgreSQL binaries. Moving it to the database job (and its zero-skip check) is a separate change.
+
 - **Implicit laboratory defaults in manual research scripts** (2026-12-27, not reached by current tests): `run_prediction_error_diagnostics.py`, `run_score_attribution_investigation.py`, `audit_polarity_and_continuity.py` and `re_evaluate_checkpoint.py` in `scripts/research/` fall back to the laboratory in the home folder. In the first two, an empty `CFB_LAB_LOCAL_ROOT` resolves to the current directory instead. Require an explicit, non-empty root.
 
 - **History follow-ups from the `0032` work** (2026-12-26, none blocking): the `0031` views `history.forecast` and `history.coverage_matrix` take minutes on the full ledger and need rework before any consumer reads them; `--restricted 0032 --target local` trusts any loopback host, so consider refusing owner or migrator logins; `binding_from_increment` does not recheck appended games against the increment's schedule keys (the plan stage does); disposable clusters print a harmless libpq `password file "/dev/null"` warning.
