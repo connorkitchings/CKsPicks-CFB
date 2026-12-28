@@ -1,6 +1,6 @@
 # V6 research program
 
-> **Current ordering (2026-12-25):** V6 work follows workstream W2 of the [project roadmap](project-roadmap.md): methodology planning and an outcome-blind audit come first. This page does not set the next action.
+> **Current ordering (2026-12-28).** Execution is paused. On resumption, start with the [W2 foundation and replay review](project-roadmap.md#foundation-and-replay-review). The project roadmap governs the order of work.
 
 
 **Status:** Owner decisions recorded 2026-11-24 (Section 9); family F5 and diagnostic G1 added 2026-11-29, owner decisions on F5 recorded 2026-11-29 (Section 10); the owner directed that the program go ahead. Each experiment still needs its own approved contract. Documentation only: no code, model, configuration, data or production change is authorized by this page.

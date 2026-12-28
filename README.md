@@ -33,6 +33,8 @@ Site version and history: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Modeling and research
 
+V6 work is paused. When it resumes, [check the data foundation](docs/planning/project-roadmap.md#foundation-and-replay-review) for a week-by-week 2026 comparison with V5. Keep the registered 445-game evaluation and the 2027 forward test distinct.
+
 ```text
 verified football data → validated measurements → opponent adjustment
 → continuous team ratings/state → spread/total forecast

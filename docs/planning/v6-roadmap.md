@@ -1,6 +1,6 @@
 # V6 roadmap
 
-> **Current ordering (2026-12-25):** V6 work follows workstream W2 of the [project roadmap](project-roadmap.md): methodology planning and an outcome-blind audit come first. This page does not set the next action.
+> **Current ordering (2026-12-28).** Execution is paused. On resumption, start with the [W2 foundation and replay review](project-roadmap.md#foundation-and-replay-review). The project roadmap governs the order of work.
 
 
 > **Status (2026-12-21):** This page records V6 progress only through 2026-12-20 and contains stale or self-contradicting sentences: the "Approved sequence and proposed additions" text ("remains in force pending the December 19 proposal"), the E2 row marked "proposed" in the phase table (look 13 was scored 2026-12-20 and the interaction direction is closed), the "confirmation is blocked" and "D7" next-action statements (overtaken by the 2026-12-21 provenance remediation and the Phase F readiness review), and the "Next action, December 20, 2026" paragraph. Ordering now lives in the [project roadmap](project-roadmap.md); the 2026-12-21 state is in the [Phase F readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md).

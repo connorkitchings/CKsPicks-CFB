@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Status: Authoritative strategic roadmap. Last updated 2026-12-27. Step 1.5 completed and the W2 Phase 2 [evaluation methodology](../plans/2026-12-26/v6-evaluation-methodology.md) approved, with its [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) passed, on 2026-12-26. Amendment 25 was registered on 2026-12-27, and its [offline implementation](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) was built and rehearsed on synthetic data the same day; it passed independent review and is merged into local `dev`, not pushed. The owner accepted the Decision D closeout and Assignment 05A the same day, with the documented limitations. Next deliverable: the owner's decision on the declaration (section 9).
+**Authoritative roadmap · 2026-12-28.** V6 execution is paused. When the owner resumes, start with the [foundation and replay review](#foundation-and-replay-review). Decisions E and F remain on hold. V5 continues to serve the site.
 
 ## 1. Purpose and authority
 
@@ -24,6 +24,7 @@ How sessions use this roadmap:
 Recorded in [`../decisions/decision_log.md`](../decisions/decision_log.md).
 
 - Permanent data foundation first (2026-12-21).
+- Stabilize the inputs for a fair V5 versus V6 comparison, learn from the whole 2026 season where feasible, preserve the registered test and plan the 2027 forward comparison (2026-12-28).
 - R2 is the durable source of truth. Neon is derived serving data and may be pruned.
 - Three separate forms of performance evidence are kept apart (section 4).
 - Information boundaries are explicit (section 6).
@@ -61,7 +62,7 @@ Phase and step IDs are unchanged, so existing references still resolve.
 | Workstream | Contains | First deliverable |
 |---|---|---|
 | **W1 Data and operations** | Phase 1 (Steps 1.1 to 1.8), Phase 6 | Step 1.6 contract |
-| **W2 Model research** | Phases 2 to 5 | The declaration decision |
+| **W2 Model research** | Phases 2 to 5 | Read-only foundation and replay review when resumed |
 | **W3 Website and historical product** | Step 1.5 contract stage 10 (Track W), historical analytics, reconstructed predictions | Certified historical read models (can be scoped; Step 1.5 is done) |
 
 The workstreams are independent except for the dependencies below. Choose the next deliverable by priority when several are ready.
@@ -69,7 +70,7 @@ The workstreams are independent except for the dependencies below. Choose the ne
 - W3 reads outcome data only after migration `0032` is applied and verified on the branch it reads.
 - W3 shows reconstructed predictions only after a separate 2025 reconstruction methodology contract (the V6 evaluation contract does not cover it), certification and owner approval.
 - The approved methodology needs no recovery of 2026 Weeks 9 to 12. The 30 sealed R2 objects identified for them ([readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md), F3) stay sealed; only the as-served evaluation would need them.
-- Phase 4 needs Phases 2 and 3. Phase 5 uses Phase 4 if it exists but **must not depend on it**: the 2027 forward registration happens before any 2027 outcome either way.
+- Phase 4 needs Phases 2 and 3. The broader replay also needs its own coverage and methodology decisions. Register Phase 5 before any 2027 outcome even if Phase 4 is delayed.
 - Pruning (Step 1.7) needs weekly archival (Step 1.6).
 
 ## 4. Evidence classes
@@ -84,13 +85,19 @@ Three different questions. None replaces another. [`record_methodology.md`](../m
 
 ## 5. Historical reconstruction as a methodological option
 
-An option to evaluate, not an instruction. Any use is subject to strict point-in-time availability and leakage protections.
+**Main question.** If we had run V6 alongside V5 each week of 2026, where would it have forecast better or worse, and why? Use three comparisons. The first two overlap and cannot count as independent evidence.
 
-- In principle a whole season can be rebuilt with frozen V5 and historical point-in-time data.
-- The Phase F question registered in amendments 19 to 24 is "does V6 beat V5 as served", which needs exact served-forecast provenance (see the [readiness review](../plans/2026-12-21/v6-phase-f-readiness-review.md)).
-- The revised question, "does V6 beat V5 on equivalent point-in-time boundaries", is the approved methodology (2026-12-26), not yet registered. It is a separate evaluation that needs no reconstruction of served releases, with its relation to the public record audited through class A.
-- Amendment 24 stays preserved as registered, as do all registered rules, until a methodology contract explicitly changes them.
-- "189 of 445" measures how many games have verified served-publication evidence. It is not a V6 completion percentage.
+| Comparison | What we want to learn | Scope and limits |
+|---|---|---|
+| Full 2026 replay | How well did each approach handle the season, especially the transition from preseason expectations to observed play? | Primary learning exercise. Target Weeks 0–15, FBS vs FBS. Coverage and permission to reconstruct are open. Keep the public V5 record separate. |
+| Registered 2026 comparison | How do the frozen candidates compare with V5 on identical pre-week information? | Exactly 445 games in Weeks 7–15 under amendment 25. Preserve the one evaluation, controls, thresholds and claim limits. Published V5 equality was verified for 189 games and remains unverified for 256. |
+| 2027 forward comparison | Do the findings hold on new games? | Register before any 2027 outcome. Preserve parallel V5 and eligible V6 forecasts before kickoff throughout the season. Report this season separately. |
+
+**Where the counts come from.** The [history inventory](../plans/2026-12-25/evidence/step15-0032/README.md#coverage-and-limitations) records 329 early games (Weeks 0–6) and 446 held schedule identities (Weeks 7–15). Together they give a target of **up to 775 games**. The [frozen set](../plans/2026-12-20/v6-task5b-forecasts.md) excludes game `401874049`, absent from the Week 14 pre-week schedule. Consider it separately only if both models could have forecast it fairly. Report actual paired coverage and every exclusion. A stored schedule or V5 forecast alone cannot establish replay feasibility.
+
+**Replay principle.** Reproduce the forecasting process. An exact publication timestamp matters for an as-served claim. For the proposed replay, show what each model could have known at the same weekly decision point, regardless of when the run is performed. Start Week 0 from preseason information with fits through 2025 excluding 2020. Update state using only eligible completed earlier weeks. Reject later corrections, future opponent information and full-season transforms. Distinguish original inputs from defensible reconstructions. Exclude uncertain availability from verified comparisons and label any permitted exploration separately.
+
+**Questions for the later analysis.** Compare V5 with eligible V6 candidates on the same games. Where permitted, use R0 as a simple benchmark, examine F3-A, Blend and Stack, and assess B for probabilities. Compare margin, total and team-score errors (bias, MAE and RMSE), win probabilities and calibration. Show sample sizes by games played and season stage (Weeks 0–2, 3–4, 5–8, 9–13 and 14–15). Investigate team learning, offense versus defense, close matchups, mismatches and neutral sites. Compare opening and closing lines separately after forecasts are frozen. These are proposed diagnostics outside the registered decision rules.
 
 ## 6. Information boundaries
 
@@ -178,7 +185,7 @@ This is the root fix for the `NEON_ONLY_MISSING_PREPARED` class: today the weekl
 
 One contract covering: measured growth and billed usage; capacity forecast and reserve; recovery objectives; a restore rehearsal; protection of active, rollback, unverified and held records; and the preconditions for any deletion. **No automated pruning.** Pruning still requires a verified archive and restore.
 
-Dated evidence, not billed usage: after the Production outcome load all branch databases totalled 586,170,368 of 2,147,483,648 bytes. The [project review](project-review-2026-12-22.md) quotes pre-Launch growth of 75 to 90 MB per release per branch, so a 2027 season could approach that operating ceiling. Raising the ceiling is the first option to decide before 2027 Week 0 (list price then about $0.35 per GB-month, checked 2026-12-22). That decision is the owner's and is not made here.
+The owner reports expanded storage capacity (2026-12-28). The previous snapshot of 586,170,368 bytes across branch databases against a 2,147,483,648-byte operating ceiling is historical. Verify current limits, billed usage, growth and restore needs before choosing more capacity or pruning. Use available room first to preserve versioned weekly inputs and frozen forecasts that would be difficult to reconstruct. R2 remains authoritative and Neon remains derived. No storage change is approved here.
 
 ### Phase 6: 2027 production readiness
 
@@ -218,9 +225,22 @@ The three private run directories under `~/cks-private/` stay preserved until a 
 
 V5 is the operational model. Nothing in W2 changes serving behavior without a separate promotion decision.
 
+### Foundation and replay review
+
+**Paused.** When the owner resumes, review existing permitted documentation, code and metadata first. Return one short table showing what is ready, partial or blocked, with evidence, affected weeks or games, and the smallest necessary fix for each real gap. Leave unverified facts explicit. Stop at the assessment. This direction gives no access to the laboratory, held outcomes, credentials, remote objects or backups.
+
+| Check | What would establish readiness? |
+|---|---|
+| Coverage and identity | Map the 329 early and 446 later games to schedules, stable IDs, team orientation and neutral sites. Separate missing inputs from missing proof of publication. |
+| Weekly inputs | Identify versions and availability evidence for preseason priors, prior games, plays, measurements and ratings. Check whether frozen V5 and V6 can initialize in Week 0 and advance week by week. Flag corrections and any inputs that cannot be dated. |
+| Reproducibility and isolation | Identify reusable code, fits, manifests and frozen forecasts. Specify how a later permitted rehearsal would reproduce the same predictions and show that changing future data cannot change earlier forecasts. Keep held data and production isolated. |
+| Durable storage and recovery | Identify where inputs, forecasts and receipts survive, what can be restored and what remains unverified. Distinguish the R2 history ledger, Neon serving copies and the research evaluation ledger. Check whether capacity actually constrains this comparison. |
+
+**Ready to plan the comparison** when the review identifies a defensible paired scope, a reproducible path for both models and any unresolved exclusions. If a required input is missing, narrow the scope or fix that specific gap before modeling. Reuse the existing archive and ledger. Track weekly archival, recovery, the close-week replay defect and the preseason rehearsal under W1 for 2027. Bring one forward only if it directly affects the comparison. Avoid rebuilding the data platform by default.
+
 ### Phase 2: Evaluation methodology
 
-**Status.** Complete. Methodology approved 2026-12-26; amendment 25 registered 2026-12-27.
+**Status.** Complete for the frozen 445 games. Methodology approved 2026-12-26 and amendment 25 registered 2026-12-27. The broader replay requires a separate methodology decision.
 
 - Approved: the [methodology contract](../plans/2026-12-26/v6-evaluation-methodology.md) (evidence classes, the equal-information question, rules, amendment map, D1 to D6, 2027 strategy). The registered [amendment 25](../plans/2026-11-12/02-offseason-research-protocol.md) supersedes its draft and governs. The [feasibility audit](../plans/2026-12-26/v6-feasibility-audit.md) found no blocker.
 - The as-served evaluation of amendment 24 stays registered and blocked as written: two Week 7 games were never served. It does not govern the equal-information evaluation.
@@ -230,24 +250,24 @@ V5 is the operational model. Nothing in W2 changes serving behavior without a se
 
 ### Dependency sequence
 
-| Step | State |
-|---|---|
-| 1. Methodology planning | Done 2026-12-26 |
-| 2. Outcome-blind feasibility and evidence audit | Done 2026-12-26 |
-| 3. Decide whether sealed input recovery is necessary | Done: not necessary |
-| 4. Register amendment 25 | Done 2026-12-27 |
-| 5. Offline implementation and synthetic rehearsal | Implemented, reviewed and merged into local `dev` 2026-12-27 (synthetic data only) |
-| 6. Declaration, including the schedule-pin read | **Next decision** (Decision E, not authorized) |
-| 7. One registered evaluation (ledger look 14) | Separate scoring authorization |
-| 8. Eligibility assessment and the 2027 strategy | After step 7; the 2027 registration does not wait for it |
+The owner accepted [Decision D and Assignment 05A](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) with their limitations. The [declaration utility](../plans/2026-12-27/v6-phase-f-declaration.md) passed synthetic review. The push at `63bc08d8` included both. The owner reported passing CI at `64363932` on 2026-12-28.
+
+1. **Assess the foundation** as above. Resolve demonstrated blockers before starting model work.
+2. **Reconcile the rules.** Revisit [D7](../plans/2026-12-20/v6-path-to-confirmation.md#owner-decisions-2026-12-20) for early-season replay feasibility only. Agree on coverage, information boundaries, permitted reuse and what happens to the hold after success or failure. Approve and register required changes before any new use. Existing rules govern meanwhile.
+3. **Freeze additional forecasts** under the approved method before seeing the registered results. Reuse the frozen 445 where equivalent. Record inputs, versions, eligibility and gaps.
+4. **Run the registered comparison once**, only after separate owner decisions for E (declaration, including retrieval of nine schedule files containing earlier scores) and F (scoring, ledger look 14). Preserve the registered failure and recovery rules.
+5. **Complete the broader replay** only where the hold and permissions allow. Reuse authorized results on overlapping games without repeating the registered evaluation.
+6. **Explain the differences** using the questions in section 5. Separate findings from hypotheses.
+7. **Refine V6** within approved development rules. Follow the [candidate decisions](../plans/2026-12-26/v6-evaluation-methodology.md#2027-strategy), including retirement of failed candidates. Label any changes informed by 2026 as development work. Replaying that season cannot independently confirm those changes.
+8. **Compare forward in 2027.** Plan this independently if earlier work slips. Registration must precede any 2027 outcome.
 
 ### Phase 3: V6 evaluation dataset
 
-**Status.** Forecasts ready; not declared. 445 frozen forecasts are preserved with fit and input manifests and the 13-entry ledger, and the audit reproduced them. The declaration depends on step 5's merge and step 6's approval.
+**Status.** The 445 frozen forecasts, fit and input manifests and 13-entry research ledger are preserved. The audit reproduced the forecasts. Declaration is paused. Full-season coverage remains unverified.
 
 ### Phase 4: V6 evaluation
 
-**Status.** Not started; blocked on Phase 3.
+**Status.** Paused. The registered test awaits declaration and separate scoring approval. Its eligibility rules apply only to that test.
 
 Adoption eligibility under the current rules (amendments 16 and 23, amendment 21 inoperative):
 
@@ -260,7 +280,7 @@ The evaluation results are unknown. V5 remains operational pending a separate pr
 
 ### Phase 5: 2027 model strategy
 
-Choose production and shadow candidates and register the class C forward evaluation before any 2027 outcome. It must be workable whether or not Phase 4 has produced an adoptable candidate.
+Choose the production and shadow candidates and a simple benchmark where eligible. Freeze weekly forecasts before kickoff for the full eligible season. Register the class C comparison before any 2027 outcome even if Phase 4 is incomplete. V5 stays operational until a separate promotion decision.
 
 ## 10. W3: Website and historical product
 
@@ -282,12 +302,13 @@ Rules: the official public record stays separate from reconstructed results; rea
 | W1 | Step 1.5 offline package (`0032`, identity tooling, certification) | done (`103db63d`, PostgreSQL 16 CI passed 2026-12-26) | None | [Contract](../plans/2026-12-25/step15-migration-0032.md) |
 | W1 | Step 1.5 live stages (Preview, Production, identity reads, manifest 9) | done (sequence 9 certified identically from R2, Preview and Production, 2026-12-26) | None | [Certification](../plans/2026-12-25/evidence/step15-0032/README.md#certification-at-sequence-9-step-15-closeout) |
 | W1 | Step 1.6 increments and weekly archival | not started | None | Write contract |
-| W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Write contract; Neon ceiling decision |
+| W1 | Steps 1.7 + 1.8 capacity and recovery | not started | Step 1.6 for any deletion | Verify current capacity and recovery needs |
 | W1 | Close-week replay defect | not started | None | Write contract before 2027 |
-| W2 | Methodology and feasibility audit | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
+| W2 | Methodology and feasibility for 445 games | done 2026-12-26 ([contract](../plans/2026-12-26/v6-evaluation-methodology.md), [audit](../plans/2026-12-26/v6-feasibility-audit.md)) | None | None |
 | W2 | Register amendment 25 | done 2026-12-27 ([amendment](../plans/2026-11-12/02-offseason-research-protocol.md)) | None | None |
-| W2 | Offline implementation | reviewed and merged into local `dev`, not pushed ([contract](../plans/2026-12-27/v6-amendment-25-offline-implementation.md)) | None (closeout accepted 2026-12-27 with documented limitations) | Decision E (declaration), not authorized |
-| W2 | V6 declaration | not started | Separate approval, including the schedule-pin read | Hold |
+| W2 | Offline implementation and declaration utility | [D accepted](../plans/2026-12-27/v6-amendment-25-offline-implementation.md) and [A1 synchronized](../plans/2026-12-27/v6-phase-f-declaration.md) | None | None |
+| W2 | Full-season replay feasibility | deferred by owner | Await resumption | [Read-only review](#foundation-and-replay-review), then reconcile methodology |
+| W2 | V6 declaration | paused | Follow section 9 order and obtain separate approval including schedule reads | Hold |
 | W2 | V6 scoring | not started | Declaration; separate authorization | Hold |
 | W2 | 2027 forward registration | not started | None hard; before any 2027 outcome | Draft with Phase 5 |
 | W3 | Certified historical read models | not started | None (Step 1.5 done) | Scope contract |

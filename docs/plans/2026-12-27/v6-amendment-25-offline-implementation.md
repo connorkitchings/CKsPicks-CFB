@@ -1,6 +1,6 @@
 # V6 Phase F offline implementation and synthetic rehearsal (Decision D)
 
-**Status:** Approved 2026-12-27 (Decision D, the wording in section 10, decisions 1 to 4 as recommended). Implemented offline on synthetic data (2026-12-27); reviewed and merged into local `dev`, not pushed. Validation reconciled in [section 11](#11-closeout-2026-12-27); the owner accepted the closeout on 2026-12-27, with the documented limitations. No declaration, outcome retrieval or remote operation has happened, and Decisions E and F are not authorized. Open risk: the one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
+**Status.** Decision D was approved, implemented on synthetic data and independently reviewed on 2026-12-27. The owner accepted the [closeout](#11-closeout-2026-12-27) with the documented limitations. Pushed in `63bc08d8`. [Decisions E and F are paused](../../planning/project-roadmap.md#foundation-and-replay-review). The one-time guard lives in the laboratory directory, so a copied or restored laboratory can be scored again (section 8).
 
 ## Context
 

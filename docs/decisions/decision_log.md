@@ -2,6 +2,14 @@
 
 This log records architectural and product decisions, newest first. Older entries retain their dated decisions rather than current operating instructions; the latest entries and [Current Status](../status.md) govern. Add new entries with [`decision_template.md`](decision_template.md) and link the supporting implementation contract and session log.
 
+## 2026-12-28 — Stabilize the V6 comparison inputs before declaration
+
+- **Decision.** The owner paused [Decision E](../plans/2026-12-27/v6-phase-f-declaration.md) and scoring. On resumption, begin with a read-only [foundation and replay review](../planning/project-roadmap.md#foundation-and-replay-review). Resolve concrete data gaps and reconcile the methodology before preparing additional forecasts or seeing results.
+- **Why.** We want to understand how V6 would compare with V5 from preseason through the end of 2026. The frozen 445 games omit the early season. A fair replay needs evidence of what was knowable each week. Reproducing the exact publication time is a separate question.
+- **Impact.** Keep the [three comparisons](../planning/project-roadmap.md#5-historical-reconstruction-as-a-methodological-option) distinct. Explore full-season feasibility, preserve amendment 25 unchanged, and register the 2027 forward comparison before any 2027 outcome. The order of execution is in W2. The owner reports more storage flexibility. Favor retaining reproducible inputs and forecasts using the existing architecture. Revisit capacity or design if the review identifies a specific constraint.
+- **Limits.** This sets direction only. No change to [D7](../plans/2026-12-20/v6-path-to-confirmation.md#owner-decisions-2026-12-20), the registered rules, outcome holds, access permissions or V5 operations. No work on models or infrastructure starts today.
+- **Source.** Owner direction, 2026-12-28. Session log `session_logs/2026-12-28/02-v6-evaluation-direction.md`.
+
 ## 2026-12-27: Register amendment 25 (Phase F equal-information evaluation)
 
 - **Decision:** Owner approved decision C only: register amendment 25, clause SHA-256 `5a5ae9e8e8e080eb10692251de3cbaa5796df9627c4d6e0c6f5312a8b7bfdb63`, with its `protocol.yaml` mirror. It records a relaxation of the evidence requirement, made after the served-parity gate failed; no numeric threshold changes. One result, with at most one owner-authorized recovery and only if nothing was computed, exposed or used. Amendment 24 is unchanged and blocked. The dropped draft amendments have no force.

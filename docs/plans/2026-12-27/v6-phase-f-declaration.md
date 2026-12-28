@@ -1,6 +1,6 @@
 # V6 Phase F declaration (Decision E)
 
-- **Status:** Approved (Stage A1 only, 2026-12-27); A1 implemented, accepted by Codex after independent review and approved for local integration (2026-12-27). The push has not happened; steps 2 to 4 are not authorized.
+- **Paused 2026-12-28.** Stage A1 was approved, reviewed and integrated on 2026-12-27. Synchronization is complete. Follow the [W2 review and sequence](../../planning/project-roadmap.md#foundation-and-replay-review) before revisiting Decision E. Steps 2 to 4 remain unauthorized. Approval wording below is a template only.
 - **Scope:** create, check and commit the one real Phase F declaration under protocol amendment 25. It does not score. Scoring (Decision F) is separate and unauthorized.
 - **Changes:** this contract, [`check.py`](v6-phase-f-declaration/check.py), its [tests](v6-phase-f-declaration/test_check.py). No change to `src/`, `scripts/`, `conf/`, `tests/`, the protocol or evidence.
 
@@ -8,8 +8,8 @@
 
 | Step | Work | Authority |
 |---|---|---|
-| 1. Implement and synchronize | A1: these files, reviewed. Then commit and push `dev` once under `AGENTS.md` "Pushing `dev`". Stop on a conflict, a CI failure, or an incoming change to Phase F code or protocol material | A1 and its local integration approved; the push needs the owner's go-ahead |
-| 2. Preflight and declare | Fresh restricted research session, below | Not authorized |
+| 1. Implement and synchronize | A1 utility and synthetic tests integrated and pushed in `63bc08d8`. Owner reported passing CI at `64363932`. | Complete |
+| 2. Preflight and declare | Fresh restricted research session, below | Paused pending methodology review and explicit approval |
 | 3. Review | Reviewer reads the committed declaration, the retrieval and journal records and the command output, with no laboratory access. Then synchronize `dev`; if the rebase brings changes, rerun offline `verify` | Not authorized |
 | 4. Scoring | Decision F | Not authorized |
 
