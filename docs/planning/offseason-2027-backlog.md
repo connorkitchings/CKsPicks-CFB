@@ -89,7 +89,12 @@ Recovery backup from the 2026-10-28 worktree cleanup (owner decision 2026-11-11:
 - Automation commits made with `GITHUB_TOKEN` do not trigger CI; add an in-workflow post-commit verification step (`contracts/validation.py` + focused season/manifest pytest checks) in `weekly-season-update.yml`, and add refusal guards to legacy `Makefile` targets (`team-stats`, `matchup-data`, `prepare-week`, `promote-silver`).
 - Unused market-quotes catalog version and other small cleanups listed under Open items in the status page.
 
-- **Dependency audit findings** (CI on `55f7b3db`, 2026-12-26, non-blocking jobs): the Python audit reports `pillow` 13.0.0 (`CVE-2026-137940`), new since the December 16 run; the web audit was already failing then and includes a critical `cross-spawn` advisory (Windows only). Review and upgrade as separate work.
+- **Deferred dependency audit findings** (reviewed 2026-12-28 from CI on `455e239c`). No applicable exposure was identified in current usage. The `cross-spawn` and `semver` findings are fixed in `web/package-lock.json`.
+  - `pillow` 13.0.0 in `uv.lock` (`CVE-2026-137940`, moderate, via `matplotlib`): no fixed release yet, so the Python audit job stays red. Revisit when 13.1.0 is released and no V6 stage is part-way through, then run `uv lock --upgrade-package pillow` alone; later stages hash the whole `uv.lock` into their identity.
+  - `minimatch` 10.2.5 (moderate, ESLint only): revisit at the next Next.js / `eslint-config-next` upgrade.
+  - `esbuild` 0.18.20 (moderate, via `drizzle-kit`, used by `db:studio`): revisit when `drizzle-kit` drops `@esbuild-kit`, or remove `drizzle-kit` if `db:studio` is no longer used.
+  - `ws` 8.21.0 in `ops/noon-dispatch` (high, via `wrangler`, local `wrangler dev` only; CI does not audit this lockfile): upgrade `wrangler` before the next Worker change, deploy or `wrangler dev` session, and run `npm audit` there.
+  - Audit policy: both CI audit jobs stay non-blocking. Review a new failure before each `dev` to `main` release; act promptly if it is high or critical and reachable in production or the weekly job.
 
 - **Two PostgreSQL tests never run in CI** (2026-12-28): `tests/test_build_season_revision_postgres.py` skips as a whole file in the general Python job, which has no PostgreSQL binaries. Moving it to the database job (and its zero-skip check) is a separate change.
 
