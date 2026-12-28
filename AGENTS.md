@@ -54,11 +54,13 @@ Site: the 4-tab interface (Games `/`, Teams `/teams`, Graphs `/stats`, Model `/m
 
 ## Execution principles
 
-Stratum CFB develops and evaluates defensible college football forecasts and publishes trustworthy analytics. Judge infrastructure by how well it supports those goals.
+One person maintains Stratum CFB with AI assistance. Protect the owner's time and leave room to enjoy the project, learn about football and try new ideas. Use the [project priorities](docs/planning/project-roadmap.md#project-priorities) to weigh the value of a change against the work it creates.
 
+- **Match effort to consequences.** Start with the simplest reliable way to answer the question. Favor inexpensive, reversible experiments. Report what an unsuccessful experiment taught us, even when the model stays unchanged.
+- **Consolidate decisions.** Group related questions and approvals where authorization rules allow. Handle routine choices within the approved scope.
 - **Finish the selected deliverable.** Work through implementation, testing and fixes within the approved scope. Resolve routine issues without another handoff. Use the task's acceptance criteria to decide when to stop.
 - **Justify new prerequisites.** Name what would fail if the work waited. Send non-blocking improvements to the [existing backlog](docs/planning/offseason-2027-backlog.md). Document known limitations and close the deliverable when its criteria pass.
-- **Keep the solution simple.** Reuse existing tools and checks. Add automation or abstraction when it addresses a concrete risk or offers a measurable benefit.
+- **Keep the solution simple.** Reuse existing tools and checks. Question unnecessary complexity, including steps introduced by earlier agents. Add automation or abstraction when it addresses a concrete risk or offers a measurable benefit.
 - **Justify each new safeguard.** Name the specific failure it would prevent, explain why existing protections are insufficient, and show why the risk warrants the added work and ongoing maintenance.
 - **Respect settled decisions.** Reopen a decision when new evidence changes its assumptions. Use independent review at consequential integration, scientific, security and operational boundaries.
 

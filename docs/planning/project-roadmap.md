@@ -31,6 +31,29 @@ Recorded in [`../decisions/decision_log.md`](../decisions/decision_log.md).
 - Website direction: current season first, then 2025 full football analytics with explicitly labelled reconstructed predictions, complete 2026-to-date coverage, then earlier seasons one by one (2026-12-22, [project review](project-review-2026-12-22.md)).
 - Three parallel workstreams replace the strictly sequential Phase 1 to 6 ordering; Step 1.5 has a bounded definition of done (2026-12-25).
 
+### Project priorities
+
+When deciding where to spend time, use this order of priority.
+
+1. Enjoy the project and learn from it.
+2. Understand college football more deeply.
+3. Develop better predictive models.
+4. Publish useful, trustworthy analytics.
+5. Keep the infrastructure reliable and affordable for one person to maintain.
+
+### Research and development
+
+Match the work to the question and the consequences of getting it wrong. For example, a quick comparison on development seasons can tell us whether a football idea is worth pursuing. A claim that the idea improves forecasts needs a reproducible comparison against a baseline.
+
+| Kind of work | What it needs |
+|---|---|
+| Exploratory analysis | A quick, reversible investigation using permitted data. Capture what was interesting, including ideas that went nowhere. |
+| Model development | Reproducible experiments and meaningful comparisons using information available at each forecast cutoff. |
+| Formal model evaluation | A frozen methodology, protected evaluation data and an honest account of results and limitations. |
+| Production deployment | Thorough validation, a reliable release process and a verified way to recover. |
+
+The registered research rules, access restrictions and required approvals apply throughout.
+
 ## 3. Workstreams and dependencies
 
 Phase and step IDs are unchanged, so existing references still resolve.

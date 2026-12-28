@@ -4,6 +4,12 @@ Stratum CFB forecasts college football spreads and totals and publishes team and
 
 The public product is **Stratum CFB**. Repository, package, infrastructure identifiers and the existing website address retain their technical names. See the [brand decision](docs/decisions/2026-10-27-stratum-cfb-brand.md).
 
+## Project philosophy
+
+Stratum CFB is a personal project built by one person who enjoys college football, statistics and software engineering. It’s a place to explore questions about the game, build better forecasts and understand why a prediction held up or fell short. An experiment that teaches us something about football is worthwhile even when it leaves the model unchanged.
+
+Published results should be honest, reproducible and clear about their limits. The tools and weekly routines should be practical for one person to maintain.
+
 ## Project objectives
 
 - Improve forecast accuracy and explain the football factors behind each prediction.
