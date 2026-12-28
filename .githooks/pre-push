@@ -22,7 +22,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       running="$(gh run list --workflow weekly-season-update.yml --status "$status" \
         --json databaseId --jq 'length' 2>/dev/null </dev/null || true)"
       if [[ "$running" =~ ^[0-9]+$ && "$running" -gt 0 ]]; then
-        echo "WARNING: weekly season update is ${status}; pushing code to dev now can break that run" >&2
+        echo "pre-push: stopped: a weekly season update is ${status}; pushing to dev now can break that run. Push after it finishes." >&2
+        exit 1
       fi
     done
   fi

@@ -30,7 +30,8 @@ if os.environ.get("CFB_UI_TEST_MODE"):
 with open(os.environ["STAND_IN_LOG"], "a") as log:
     log.write(json.dumps(line) + "\\n")
 if name == "gh":
-    print(1)
+    status = args[args.index("--status") + 1]
+    print(int(status == os.environ.get("STAND_IN_WEEKLY")))
 fail = os.environ.get("STAND_IN_FAIL")
 sys.exit(1 if fail and fail in line else 0)
 """
@@ -121,11 +122,13 @@ class Repo:
         self.git("add", "-A")
         self.git("commit", "-qm", "change")
 
-    def push(self, fail: str = "") -> subprocess.CompletedProcess[str]:
+    def push(
+        self, fail: str = "", weekly: str = ""
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["git", "push", "origin", "dev"],
             cwd=self.work,
-            env={**self.env, "STAND_IN_FAIL": fail},
+            env={**self.env, "STAND_IN_FAIL": fail, "STAND_IN_WEEKLY": weekly},
             capture_output=True,
             text=True,
         )
@@ -315,14 +318,33 @@ def test_unfetched_remote_commit_fails_the_hook(repo: Repo):
     assert "fetch first" in result.stderr
 
 
-def test_hook_asks_for_queued_and_running_weekly_updates(repo: Repo):
+def weekly_queries(repo: Repo) -> list[str]:
+    queries = [c for c in repo.commands() if c.startswith("gh ")]
+    assert all(c.count("--status") == 1 for c in queries)
+    return [c.split("--status ")[1].split()[0] for c in queries]
+
+
+@pytest.mark.parametrize(
+    ("status", "queried"),
+    [("queued", ["queued"]), ("in_progress", ["queued", "in_progress"])],
+)
+def test_active_weekly_update_stops_the_push(
+    repo: Repo, status: str, queried: list[str]
+):
     repo.write("docs/guide.md")
     repo.commit()
-    result = repo.push()
-    queries = [c for c in repo.commands() if c.startswith("gh ")]
-    assert [c.split("--status ")[1].split()[0] for c in queries] == [
-        "queued",
-        "in_progress",
-    ]
-    assert all(c.count("--status") == 1 for c in queries)
-    assert "is queued" in result.stderr and "is in_progress" in result.stderr
+    result = repo.push(weekly=status)
+    assert result.returncode != 0
+    assert f"weekly season update is {status}" in result.stderr
+    assert not repo.pushed()
+    assert weekly_queries(repo) == queried
+    assert repo.ran() == set()
+
+
+@pytest.mark.parametrize("fail", ["", "gh "])
+def test_push_proceeds_when_no_weekly_update_is_detected(repo: Repo, fail: str):
+    repo.write("docs/guide.md")
+    repo.commit()
+    assert repo.push(fail=fail).returncode == 0
+    assert repo.pushed()
+    assert weekly_queries(repo) == ["queued", "in_progress"]

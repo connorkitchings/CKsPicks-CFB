@@ -3,11 +3,11 @@
 ## TL;DR
 
 - **Worked On:** `make pre-push` now picks checks from the pushed range (`scripts/ops/pre_push_route.py`). CI is unchanged.
-- **Outcome:** Implemented on `connor/validation-routing`, not merged or pushed.
+- **Outcome:** Implemented, corrected after review and merged into local `dev`; not pushed.
 - **Plan Contract:** `N/A` (plan approved in the session)
-- **Approval / Status:** Owner approved the plan and one CI rerun; stopped for review.
+- **Approval / Status:** Owner approved the plan and one CI rerun, then local integration after two corrections following an independent Codex review.
 - **Blockers:** None
-- **Next:** Owner review.
+- **Next:** Owner decides when to push `dev`.
 
 **tags:** ["tooling", "validation", "ci"]
 
@@ -19,6 +19,7 @@
 
 ## Work Completed
 
+- After review: a detected queued or in-progress weekly run now stops the push, and `AGENTS.md` says when to run `make pre-push` by hand. Focused checks were rerun; the full gate result below was reused.
 - Component Make targets, the router, two `gh run list` calls in the hook, guide updates and end-to-end routing tests.
 
 ## Files Modified
@@ -40,5 +41,5 @@
 
 ## Handoff Notes
 
-- **Resume at:** Owner review of the branch.
+- **Resume at:** Session complete.
 - **Watch out for:** The CI general-test limit.
