@@ -4,6 +4,11 @@ set -euo pipefail
 
 remote_name="${1:-}"
 
+# Git exports GIT_DIR here for a linked worktree. Inherited, it would point the
+# tests' own `git init` and `git config` at this repository.
+local_git_env="$(git rev-parse --local-env-vars)"
+unset $local_git_env
+
 cd "$(git rev-parse --show-toplevel)"
 
 while read -r local_ref local_sha remote_ref remote_sha; do

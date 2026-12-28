@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTER = "scripts/ops/pre_push_route.py"
 
 STAND_IN = """#!{python}
-import json, os, sys
+import json, os, subprocess, sys
 name, args = os.path.basename(sys.argv[0]), sys.argv[1:]
 if name == "uv" and args[:3] == ["run", "python", "{router}"]:
     os.execv(sys.executable, [sys.executable, *args[2:]])
@@ -32,6 +32,16 @@ with open(os.environ["STAND_IN_LOG"], "a") as log:
 if name == "gh":
     status = args[args.index("--status") + 1]
     print(int(status == os.environ.get("STAND_IN_WEEKLY")))
+scratch = os.environ.get("STAND_IN_SCRATCH_REPO")
+if scratch and name == "uv" and "pytest" in args:
+    # Some real tests build a repository of their own like this.
+    subprocess.run(["git", "init", "-q", scratch], check=True)
+    for command in (
+        ["config", "user.name", "scratch"],
+        ["config", "user.email", "scratch@example.com"],
+        ["commit", "-qm", "scratch", "--allow-empty"],
+    ):
+        subprocess.run(["git", *command], cwd=scratch, check=True)
 fail = os.environ.get("STAND_IN_FAIL")
 sys.exit(1 if fail and fail in line else 0)
 """
@@ -348,3 +358,38 @@ def test_push_proceeds_when_no_weekly_update_is_detected(repo: Repo, fail: str):
     assert repo.push(fail=fail).returncode == 0
     assert repo.pushed()
     assert weekly_queries(repo) == ["queued", "in_progress"]
+
+
+def test_linked_worktree_push_keeps_test_repositories_separate(
+    repo: Repo, tmp_path: Path
+):
+    """Git exports GIT_DIR to hooks run from a linked worktree."""
+    linked, scratch = tmp_path / "linked", tmp_path / "scratch"
+    repo.git("worktree", "add", "-q", "-b", "side", str(linked))
+    (linked / "docs/guide.md").write_text("changed\n")
+    repo.git("commit", "-qam", "change", cwd=linked)
+
+    def refs() -> dict[str, str]:
+        listing = repo.git("for-each-ref", "--format=%(refname) %(objectname)")
+        return dict(line.split() for line in listing.splitlines())
+
+    config = repo.work / ".git/config"
+    config_before, refs_before = config.read_bytes(), refs()
+
+    result = subprocess.run(
+        ["git", "push", "origin", "HEAD:dev"],
+        cwd=linked,
+        env={**repo.env, "STAND_IN_SCRATCH_REPO": str(scratch)},
+        capture_output=True,
+        text=True,
+    )
+
+    assert config.read_bytes() == config_before, result.stderr
+    assert result.returncode == 0, result.stderr
+    head = repo.git("rev-parse", "HEAD", cwd=linked)
+    assert refs() == {**refs_before, "refs/remotes/origin/dev": head}
+    assert repo.git("rev-parse", "dev", cwd=repo.origin) == head
+    assert (scratch / ".git").is_dir()
+    assert repo.git("log", "--format=%s", cwd=scratch) == "scratch"
+    assert weekly_queries(repo) == ["queued", "in_progress"]
+    assert repo.ran() == BASE | {"docs-check"}
